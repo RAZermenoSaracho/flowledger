@@ -16,7 +16,7 @@ Approved product principles (owner):
 Everything below the principles is PROPOSED architecture unless marked otherwise.
 
 - **#194, original transaction delete.** `DELETE /transactions/:id` (REST, `/v1`, MCP share one service) removes only the caller's transaction and the caller's own notifications. A linked shared expense is detached (`transactionId` null) with a snapshot of type, currency, date, group and category written at detach time. The `assertNoSettlementActivity` refusal is removed from this path only.
-- **#198, settlement transaction delete.** Already matches principle C (`SetNull`, status and `paidAmount` unchanged). Derives the indicator from the null link, plus one `directSettle` flag where a null id is ambiguous, the "Linked transaction deleted" indicator, and the missing tests. #198's premise (re-open the debt) contradicts principle C; see OD6.
+- **#198, settlement transaction delete.** Already matches principle C (`SetNull`, status and `paidAmount` unchanged). Adds one nullable `SettlementRequest.linkedTransactionDeletedAt` written at delete time (no backfill), the "Linked transaction deleted" indicator, and the missing tests. #198's premise (re-open the debt) contradicts principle C; see OD6.
 - **#199, group and category delete.** Delete group and delete group category are refused with 409 when another user's records reference them; Archive is the primary action. No migration.
 - Direct shared-expense delete and unshare: only when all other shares are proposed or rejected (OD2, resolved).
 - **#197, settlement reversal.** Designed as an explicit two-party, auditable action (request, counterparty approval, `SettlementReversal` audit row); never part of any delete. One migration (M2).
@@ -42,4 +42,4 @@ Everything below the principles is PROPOSED architecture unless marked otherwise
 
 ## Impact
 
-`database/prisma/schema.prisma` plus two Prisma migrations, M1 (#194, carries #198's `directSettle`) and M2 (#197) (no backfill; attached rows need no snapshot, so existing records stay valid), `apps/api` transactions, shared-expenses, debts, groups, categories and reports modules, notification cleanup util, web Debts, Shared Expenses, Transactions and Groups pages, `docs/DATA_MODEL.md`, `docs/DOMAIN_LOGIC.md`. No new dependency.
+`database/prisma/schema.prisma` plus two Prisma migrations, M1 (#194, carries #198's `linkedTransactionDeletedAt`) and M2 (#197) (no backfill; attached rows need no snapshot, so existing records stay valid), `apps/api` transactions, shared-expenses, debts, groups, categories and reports modules, notification cleanup util, web Debts, Shared Expenses, Transactions and Groups pages, `docs/DATA_MODEL.md`, `docs/DOMAIN_LOGIC.md`. No new dependency.

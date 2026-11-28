@@ -5,10 +5,10 @@ import {
 } from "../../../components/EditableField";
 import type { FormDraft } from "../../../types/common.types";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
-import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { formatPublicUser } from "../../../utils/publicUser";
+import { formatSharedExpenseTotal } from "../../../utils/sharedExpenseOrigin";
 import type { SharedExpenseDraft } from "../types/sharedExpenses.types";
 import { splitDirectionLabel } from "../utils/sharedExpenseDisplay";
 
@@ -26,11 +26,8 @@ export function SharedExpenseGeneralTab({
 }) {
   const { transaction } = sharedExpense;
   const facts: [string, string][] = [
-    ["Transaction", transaction?.name ?? "-"],
-    [
-      "Amount",
-      formatMoney(sharedExpense.totalAmount, transaction?.executionCurrency ?? "USD")
-    ],
+    ["Transaction", transaction?.name ?? (sharedExpense.originTransactionDeleted ? "Original transaction deleted" : "-")],
+    ["Amount", formatSharedExpenseTotal(sharedExpense)],
     ["Date", transaction ? formatTransactionDate(transaction) : "-"],
     ["Owner", sharedExpense.owner ? formatPublicUser(sharedExpense.owner) : "-"],
     ["Direction", splitDirectionLabel(sharedExpense, currentUserId)]

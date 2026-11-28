@@ -1,5 +1,5 @@
 import type { PublicUser } from "./users.types";
-import type { SHARE_ACCEPTANCES, ParticipantStatus, SharedExpenseStatus } from "@flowledger/shared";
+import type { SHARE_ACCEPTANCES, ParticipantStatus, SharedExpenseStatus, TransactionType } from "@flowledger/shared";
 import type { Transaction } from "./transactions.types";
 
 /** A participant's response state on a share. */
@@ -29,13 +29,21 @@ export type SharedExpenseTransaction = Pick<
 /** Shared expense record shape. */
 export type SharedExpense = {
   id: string;
-  transactionId: string;
+  /** `null` once the original transaction was deleted. */
+  transactionId: string | null;
+  /** True once the original transaction was deleted; the `origin*` snapshot then replaces `transaction`. */
+  originTransactionDeleted?: boolean;
+  originType?: TransactionType | null;
+  originCurrency?: string | null;
+  /** Hidden (`null`) from viewers outside the Group. */
+  originGroupId?: string | null;
+  originCategoryId?: string | null;
   ownerUserId: string;
   title: string;
   /** Exact decimal string in the transaction's currency. */
   totalAmount: string;
   status: SharedExpenseStatus;
-  transaction?: SharedExpenseTransaction;
+  transaction?: SharedExpenseTransaction | null;
   owner?: PublicUser;
   participants: SharedExpenseParticipant[];
   createdAt: string;

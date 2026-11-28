@@ -475,17 +475,21 @@ model TransactionRelation {
 }
 
 model SharedExpense {
-  id            String                     @id @default(cuid())
-  transactionId String                     @unique
-  ownerUserId   String
-  title         String
-  totalAmount   Decimal                    @db.Decimal(38, 18)
-  status        SharedExpenseStatus        @default(open)
-  createdAt     DateTime                   @default(now())
-  updatedAt     DateTime                   @updatedAt
-  transaction   Transaction                @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  owner         User                       @relation("OwnedSharedExpenses", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  participants  SharedExpenseParticipant[]
+  id               String                     @id @default(cuid())
+  transactionId    String?                    @unique
+  originType       TransactionType?
+  originCurrency   String?
+  originGroupId    String?
+  originCategoryId String?
+  ownerUserId      String
+  title            String
+  totalAmount      Decimal                    @db.Decimal(38, 18)
+  status           SharedExpenseStatus        @default(open)
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+  transaction      Transaction?               @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  owner            User                       @relation("OwnedSharedExpenses", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  participants     SharedExpenseParticipant[]
 
   @@index([ownerUserId])
 }
@@ -526,6 +530,7 @@ model SettlementRequest {
   creditorCategoryId         String?
   debtorTransactionId        String?                  @unique
   creditorTransactionId      String?                  @unique
+  linkedTransactionDeletedAt DateTime?
   createdAt                  DateTime                 @default(now())
   updatedAt                  DateTime                 @updatedAt
   approvedAt                 DateTime?

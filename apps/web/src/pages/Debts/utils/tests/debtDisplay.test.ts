@@ -175,6 +175,16 @@ describe("debtDescription", () => {
   });
 });
 
+describe("debtDescription on a detached shared expense", () => {
+  it("uses the snapshot type and flags the deleted original", () => {
+    const debt = makeDebt();
+    debt.sharedExpense = { ...debt.sharedExpense, transaction: null, originType: "income", originTransactionDeleted: true };
+
+    expect(transactionTypeLabel(debt)).toBe("income split");
+    expect(debtDescription(debt, "user-2")).toMatch(/ · Original transaction deleted$/);
+  });
+});
+
 describe("statusLabel", () => {
   it("labels a fully-settled debt as 'settled'", () => {
     expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("settled");

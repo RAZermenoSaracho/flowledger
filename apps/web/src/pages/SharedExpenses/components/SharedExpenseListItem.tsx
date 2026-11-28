@@ -3,6 +3,7 @@ import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
+import { formatSharedExpenseTotal } from "../../../utils/sharedExpenseOrigin";
 import { splitDirectionLabel } from "../utils/sharedExpenseDisplay";
 
 /** One row in the shared expenses list, showing split direction and participant status; the whole card links to the Shared Expense view. */
@@ -33,11 +34,9 @@ export function SharedExpenseListItem({
             {sharedExpense.status} ·{" "}
             {splitDirectionLabel(sharedExpense, currentUserId)} ·{" "}
             <span className="font-semibold text-ink dark:text-slate-100">
-              {formatMoney(
-                sharedExpense.totalAmount,
-                sharedExpense.transaction?.executionCurrency ?? "USD"
-              )}
+              {formatSharedExpenseTotal(sharedExpense)}
             </span>
+            {sharedExpense.originTransactionDeleted ? " · Original transaction deleted" : null}
           </p>
         }
       >

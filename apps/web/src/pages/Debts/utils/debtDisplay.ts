@@ -2,6 +2,7 @@ import type { Debt, PersonBalance } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { compare, isPositive, subtract } from "../../../utils/money";
 import { formatPublicUser } from "../../../utils/publicUser";
+import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 
 /** Shared expense title for a debt. */
 export function debtTitle(debt: Debt) {
@@ -60,7 +61,7 @@ export function displayPerson(balance: PersonBalance) {
 
 /** "income split" or "expense split" label for the transaction a debt originated from. */
 export function transactionTypeLabel(debt: Debt) {
-  return debt.sharedExpense.transaction?.type === "income"
+  return sharedExpenseOrigin(debt.sharedExpense).type === "income"
     ? "income split"
     : "expense split";
 }
@@ -75,7 +76,9 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
   return `${otherPartyName ?? "Unknown user"} · ${transactionTypeLabel(debt)} · ${formatMoney(
     debt.paidAmount,
     debt.currency
-  )} settled of ${formatMoney(debt.shareAmount, debt.currency)}`;
+  )} settled of ${formatMoney(debt.shareAmount, debt.currency)}${
+    debt.sharedExpense.originTransactionDeleted ? " · Original transaction deleted" : ""
+  }`;
 }
 
 /** Derives a "settled" / "settlement pending" / raw status label for a debt. */

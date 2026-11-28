@@ -79,6 +79,7 @@ export type SettlementOrigin = {
   date: string;
   type: string;
   owner: PublicUser;
+  originTransactionDeleted?: boolean;
 };
 
 /** Review status of a provider-imported transaction. */

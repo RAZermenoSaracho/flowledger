@@ -41,7 +41,16 @@ const sharedExpense: SharedExpense = {
   updatedAt: "2024-01-01T00:00:00.000Z"
 };
 
-function mock(userId: string, found = true) {
+const detachedExpense: SharedExpense = {
+  ...sharedExpense,
+  transactionId: null,
+  transaction: null,
+  originTransactionDeleted: true,
+  originType: "expense",
+  originCurrency: "MXN"
+};
+
+function mock(userId: string, found = true, body: SharedExpense = sharedExpense) {
   server.use(
     http.post(`${API_URL}/auth/refresh`, () =>
       HttpResponse.json({
@@ -59,7 +68,7 @@ function mock(userId: string, found = true) {
     ),
     http.get(`${API_URL}/shared-expenses/se-1`, () =>
       found
-        ? HttpResponse.json({ sharedExpense })
+        ? HttpResponse.json({ sharedExpense: body })
         : HttpResponse.json({ message: "Not found" }, { status: 404 })
     )
   );
@@ -83,6 +92,17 @@ function renderPage() {
     { route: "/debts/shared-expenses/se-1", withAuth: true }
   );
 }
+
+describe("SharedExpenseDetailPage detached", () => {
+  it("shows the Original transaction deleted indicator, the snapshot currency and no dead transaction link", async () => {
+    mock("user-1", true, detachedExpense);
+    renderPage();
+
+    expect((await screen.findAllByText(/Original transaction deleted/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/MX\$100\.00/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Open transaction")).not.toBeInTheDocument();
+  });
+});
 
 describe("SharedExpenseDetailPage", () => {
   it("lets the owner save a changed title with only that key", async () => {

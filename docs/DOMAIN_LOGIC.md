@@ -119,17 +119,21 @@ Raising an accepted share or flipping its debt direction proposes it again. Lowe
 
 The owner's transaction update can convert, edit or disable sharing atomically. Participant rows are diffed by id/userId, preserving payments and status; client payment fields are ignored. Duplicate conversion returns 409 "This transaction is already shared". Structural edits are owner-scoped in database queries.
 
-The same guards apply to transaction updates/deletes and legacy shared-expense updates/deletes, with 400 field-addressable errors:
+The same guards apply to transaction updates and legacy shared-expense updates/deletes, with 400 field-addressable errors (409 for the accepted-or-paid guard below):
 
 - A share cannot fall below paid amount plus pending settlement amounts.
 - A settled allocation (accepted and fully paid) is immutable: no change of share, user, direction or acceptance, no removal, no new settlement request. Add an additional allocation instead.
 - A share with a payment or pending request cannot be raised; the extra amount goes in an additional allocation line.
 - Additional allocation lines: participant input may carry the row `id`. An id-less app-user input matches the user's only row; with several rows it needs an `id` (400 "participant id required"). A new line for a user who already has rows is allowed only when every existing row has payment activity (else 400 "Edit the existing allocation instead"). New lines start `proposed` with their own invitation. Accept/reject takes an optional `participantId`; without it all of the caller's proposed lines are answered.
-- Removing a participant requires zero payments and no pending request.
+- Removing a participant requires zero payments and no pending request, and the share must not be accepted by an app user (409 "Ask the participants to reverse them first"; manual participants are always accepted and removable).
 - Concurrency: settlement request creation runs in a Serializable transaction (conflict gives 409 "Please retry"); approval and direct settle use compare-and-set updates (409 on a concurrent change). Database uniqueness of one pending request per debt is not enforced without a migration.
-- Disabling sharing or deleting requires no payments or pending/approved settlements.
+- Disabling sharing, owner removal of a participant and `DELETE /shared-expenses/:id` return 409 unless every other app-user share is `proposed` or `rejected` with no payment and no pending/approved request. Guard and write run in one Serializable transaction (a concurrent accept yields 409 "Please retry" or the existing 400 for the loser). Participants of a deleted or unshared expense are notified.
 - Expense/income direction changes and conversion to transfer are blocked by payments or pending requests; transfers cannot be shared.
 - Allocated shares cannot exceed the transaction amount.
+
+### Deleting the original transaction
+
+`DELETE /transactions/:id` (REST, `/v1`, MCP) removes only the caller's transaction and the caller's own notifications about it, in one database transaction. It is never refused for payments or settlements. A linked shared expense is detached: the snapshot (`originType`, `originCurrency`, `originGroupId`, `originCategoryId`) is written and `transactionId` becomes null, while shares, accepted obligations, payments and settlements stay exactly as they were and the debt views show "Original transaction deleted". A pending request on a detached expense can still be approved from the snapshot. `sharedExpenseOrigin()` is the single read path for type, currency, group and category; viewers outside the Group get the snapshot Group and category hidden. A detached expense accepts only title and status edits (participant edits are 409). A settlement request whose debtor or creditor transaction is deleted keeps its status, the share stays paid, and `linkedTransactionDeletedAt` is set once; nothing is reversed and the counterparty's transaction is untouched.
 
 ### Blocking
 

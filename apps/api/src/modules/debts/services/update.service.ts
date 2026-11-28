@@ -10,6 +10,7 @@ import {
   participantStatus,
   settlementNotes
 } from "../utils/debtCalculations.js";
+import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import {
   getDebtDirection,
@@ -47,20 +48,18 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     const debt = await tx.sharedExpenseParticipant.findFirst({
       where: {
         id: debtId,
-        OR: [
-          { sharedExpense: { ownerUserId: userId, transaction: { type: "expense" } } },
-          { userId, sharedExpense: { transaction: { type: "income" } } }
-        ]
+        OR: [{ sharedExpense: { ownerUserId: userId } }, { userId }]
       },
       include: debtInclude
     });
     if (!debt) throw notFound("Debt");
 
+    const direction = getDebtDirection(debt);
+    if (!direction || direction.creditorUserId !== userId) throw notFound("Debt");
+
     if (!isCountedShare(debt)) {
       throw new HttpError(400, "This share has not been accepted");
     }
-    const direction = getDebtDirection(debt);
-    if (!direction) throw notFound("Debt");
 
     const outstandingAmount = debtOutstanding(debt);
     if (outstandingAmount.lte(0)) {
@@ -85,6 +84,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
       data: { status: "approved", approvedAt: new Date() }
     });
 
+    const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
     if (direction.debtorUserId) {
       await createNotifications(tx, [
         {
@@ -96,9 +96,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,
-            ...(debt.sharedExpense.transaction.groupId
-              ? { groupId: debt.sharedExpense.transaction.groupId }
-              : {})
+            ...(groupId ? { groupId } : {})
           }
         },
         {
@@ -110,9 +108,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,
-            ...(debt.sharedExpense.transaction.groupId
-              ? { groupId: debt.sharedExpense.transaction.groupId }
-              : {})
+            ...(groupId ? { groupId } : {})
           }
         }
       ]);
@@ -239,8 +235,9 @@ export async function approveSettlement(
       );
     }
 
-    const originalTransaction =
-      approvedRequest.sharedExpenseParticipant.sharedExpense.transaction;
+    const origin = sharedExpenseOrigin(
+      approvedRequest.sharedExpenseParticipant.sharedExpense
+    );
     const [debtorAccount, creditorAccount] = await Promise.all([
       assertSettlementAccount(
         tx,
@@ -254,21 +251,21 @@ export async function approveSettlement(
       approvedRequest.creditorUserId,
       body.categoryId,
       "income",
-      originalTransaction.groupId
+      origin.groupId
     );
     const expenseOffsetCategoryId = await resolveSettlementExpenseOffsetCategoryId(
       tx,
       {
         userId: approvedRequest.creditorUserId,
         requestedCategoryId:
-          originalTransaction.type === "expense"
+          origin.type === "expense"
             ? body.expenseOffsetCategoryId
             : null,
         defaultCategoryId:
-          originalTransaction.type === "expense"
-            ? originalTransaction.categoryId
+          origin.type === "expense"
+            ? origin.categoryId
             : null,
-        groupId: originalTransaction.groupId
+        groupId: origin.groupId
       }
     );
 
@@ -328,9 +325,7 @@ export async function approveSettlement(
         date: transactionDate,
         accountId: settlementRequest.debtorAccountId,
         categoryId: settlementRequest.debtorCategoryId,
-        groupId:
-          approvedRequest.sharedExpenseParticipant.sharedExpense.transaction
-            .groupId,
+        groupId: origin.groupId,
         notes: notes || null
       }
     });
@@ -345,9 +340,7 @@ export async function approveSettlement(
         accountId: body.accountId,
         categoryId: body.categoryId,
         date: transactionDate,
-        groupId:
-          approvedRequest.sharedExpenseParticipant.sharedExpense.transaction
-            .groupId,
+        groupId: origin.groupId,
         expenseOffsetCategoryId,
         notes: notes || null
       }
@@ -412,14 +405,7 @@ export async function approveSettlement(
             approvedRequestWithTransactions.sharedExpenseParticipantId,
           debtorTransactionId: debtorTransaction.id,
           creditorTransactionId: creditorTransaction.id,
-          ...(approvedRequestWithTransactions.sharedExpenseParticipant
-            .sharedExpense.transaction.groupId
-            ? {
-                groupId:
-                  approvedRequestWithTransactions.sharedExpenseParticipant
-                    .sharedExpense.transaction.groupId
-              }
-            : {})
+          ...(origin.groupId ? { groupId: origin.groupId } : {})
         }
       }
     ]);
@@ -492,6 +478,7 @@ export async function rejectSettlement(
     }
   });
 
+  const rejectedGroupId = sharedExpenseOrigin(rejectedRequest.sharedExpenseParticipant.sharedExpense).groupId;
   await createNotifications(prisma, [
     {
       userId: rejectedRequest.debtorUserId,
@@ -507,14 +494,7 @@ export async function rejectSettlement(
         sharedExpenseId:
           rejectedRequest.sharedExpenseParticipant.sharedExpenseId,
         participantId: rejectedRequest.sharedExpenseParticipantId,
-        ...(rejectedRequest.sharedExpenseParticipant.sharedExpense.transaction
-          .groupId
-          ? {
-              groupId:
-                rejectedRequest.sharedExpenseParticipant.sharedExpense
-                  .transaction.groupId
-            }
-          : {})
+        ...(rejectedGroupId ? { groupId: rejectedGroupId } : {})
       }
     }
   ]);

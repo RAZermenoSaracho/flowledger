@@ -35,7 +35,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/transactions/:id` | read | `404` if not yours |
 | POST | `/transactions` | write | `201`, body as in the web API |
 | PUT | `/transactions/:id` | write | body as in the web API |
-| DELETE | `/transactions/:id` | write | `204`; irreversible, blocked with 400 while sharing has payments or pending/approved settlements; otherwise removes related notifications and the linked shared expense |
+| DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
 | DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: no guards, its transactions are kept but lose their account link (a transfer loses that leg's account), imported-transaction and provider-account links are cleared |
 | DELETE | `/categories/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but become uncategorized; group categories need group admin |
 | POST | `/accounts` | write | `201` |

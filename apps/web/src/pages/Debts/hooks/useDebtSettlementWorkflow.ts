@@ -12,6 +12,7 @@ import type {
 } from "../types/debts.types";
 import { amountPrecisionError } from "../../../utils/currency";
 import { compare, isPositive } from "../../../utils/money";
+import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import { availableSettlementAmount } from "../utils/debtDisplay";
 
 /**
@@ -141,8 +142,14 @@ export function useDebtSettlementWorkflow({
     }
   });
 
+  function originGroupIdOf(request: SettlementRequest) {
+    return request.sharedExpenseParticipant
+      ? (sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense).groupId ?? "")
+      : "";
+  }
+
   function categoryOptionsFor(debt: Debt) {
-    const originalGroupId = debt.sharedExpense.transaction?.groupId ?? "";
+    const originalGroupId = sharedExpenseOrigin(debt.sharedExpense).groupId ?? "";
     const originalGroup = originalGroupId
       ? groupById.get(originalGroupId)
       : undefined;
@@ -154,9 +161,7 @@ export function useDebtSettlementWorkflow({
   }
 
   function incomeCategoryOptionsFor(request: SettlementRequest) {
-    const originalGroupId =
-      request.sharedExpenseParticipant?.sharedExpense.transaction?.groupId ??
-      "";
+    const originalGroupId = originGroupIdOf(request);
     const originalGroup = originalGroupId
       ? groupById.get(originalGroupId)
       : undefined;
@@ -168,9 +173,7 @@ export function useDebtSettlementWorkflow({
   }
 
   function expenseOffsetCategoryOptionsFor(request: SettlementRequest) {
-    const originalGroupId =
-      request.sharedExpenseParticipant?.sharedExpense.transaction?.groupId ??
-      "";
+    const originalGroupId = originGroupIdOf(request);
     const originalGroup = originalGroupId
       ? groupById.get(originalGroupId)
       : undefined;
@@ -190,9 +193,9 @@ export function useDebtSettlementWorkflow({
     const expenseOffsetCategories = request
       ? expenseOffsetCategoryOptionsFor(request)
       : privateExpenseCategories;
-    const originalCategoryId =
-      request?.sharedExpenseParticipant?.sharedExpense.transaction
-        ?.categoryId ?? "";
+    const originalCategoryId = request?.sharedExpenseParticipant
+      ? (sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense).categoryId ?? "")
+      : "";
 
     return {
       accountAmount: "",
@@ -226,11 +229,8 @@ export function useDebtSettlementWorkflow({
   }
 
   function defaultDraftFor(debt: Debt): SettlementDraft {
-    const originalGroupId = debt.sharedExpense.transaction?.groupId ?? "";
-    const originalCategoryId =
-      originalGroupId && debt.sharedExpense.transaction?.categoryId
-        ? debt.sharedExpense.transaction.categoryId
-        : "";
+    const origin = sharedExpenseOrigin(debt.sharedExpense);
+    const originalCategoryId = origin.groupId && origin.categoryId ? origin.categoryId : "";
     return {
       amount: availableSettlementAmount(debt),
       accountAmount: "",

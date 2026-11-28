@@ -7,7 +7,7 @@ import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
 import type { FormViewTab } from "../../types/common.types";
-import { formatMoney } from "../../utils/currency";
+import { formatSharedExpenseTotal, sharedExpenseOrigin } from "../../utils/sharedExpenseOrigin";
 import { SharedExpenseGeneralTab } from "./components/SharedExpenseGeneralTab";
 import { SharedExpenseParticipantsTab } from "./components/SharedExpenseParticipantsTab";
 import { useSharedExpenseForm } from "./hooks/useSharedExpenseForm";
@@ -44,8 +44,8 @@ export function SharedExpenseDetailPage() {
   }
 
   const isOwner = sharedExpense.ownerUserId === auth.user?.id;
-  const currency = sharedExpense.transaction?.executionCurrency ?? "USD";
-  const transactionRoute = routes.transaction(sharedExpense.transactionId);
+  const origin = sharedExpenseOrigin(sharedExpense);
+  const transactionRoute = sharedExpense.transactionId ? routes.transaction(sharedExpense.transactionId) : null;
   const state = { from: location.pathname };
 
   const tabs: FormViewTab[] = [
@@ -68,7 +68,7 @@ export function SharedExpenseDetailPage() {
         <SharedExpenseParticipantsTab
           sharedExpense={sharedExpense}
           onManage={
-            isOwner
+            isOwner && transactionRoute
               ? () => navigate(`${transactionRoute}?tab=sharing`, { state })
               : undefined
           }
@@ -81,12 +81,12 @@ export function SharedExpenseDetailPage() {
     <Card>
       <FormView
         title={sharedExpense.title}
-        subtitle={`${formatMoney(sharedExpense.totalAmount, currency)} · ${splitDirectionLabel(sharedExpense, auth.user?.id)}`}
+        subtitle={`${formatSharedExpenseTotal(sharedExpense)} · ${splitDirectionLabel(sharedExpense, auth.user?.id)}${origin.deleted ? " · Original transaction deleted" : ""}`}
         draft={draft}
         tabs={tabs}
         backLink={{ to: listLink, label: "Back to shared expenses" }}
         actions={
-          isOwner ? (
+          isOwner && transactionRoute ? (
             <>
               <ActionMenuItem
                 onClick={() => navigate(`${transactionRoute}?tab=sharing`, { state })}

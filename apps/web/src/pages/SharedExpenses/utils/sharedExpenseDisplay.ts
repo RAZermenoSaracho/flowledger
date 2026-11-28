@@ -1,4 +1,5 @@
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
+import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import { formatPublicUser } from "../../../utils/publicUser";
 
 /**
@@ -17,7 +18,7 @@ export function splitDirectionLabel(
   sharedExpense: SharedExpense,
   currentUserId: string | undefined
 ) {
-  const type = sharedExpense.transaction?.type;
+  const { type } = sharedExpenseOrigin(sharedExpense);
   if (type !== "income" && type !== "expense") return "No debt direction";
 
   const isSettled = sharedExpense.status === "settled";

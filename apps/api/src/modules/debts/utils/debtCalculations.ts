@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { getDebtDirection, isSettlementDirectionCurrent } from "./debtDirection.js";
+import type { SharedExpenseOriginInput } from "../../shared-expenses/types/sharedExpenses.types.js";
 import type { debtInclude } from "./debtInclude.js";
 
 /** Remaining unpaid amount on a debt in its own currency, floored at 0 (exact `Decimal`). */
@@ -13,10 +14,7 @@ export function debtOutstanding(debt: {
 /** Sums a debt's pending settlement requests that still match its current debtor/creditor direction. */
 export function pendingSettlementTotal(debt: {
   userId: string | null;
-  sharedExpense: {
-    ownerUserId: string;
-    transaction: { type: "income" | "expense" | "transfer" };
-  };
+  sharedExpense: SharedExpenseOriginInput & { ownerUserId: string };
   settlementRequests: {
     status: string;
     amount: Prisma.Decimal;
