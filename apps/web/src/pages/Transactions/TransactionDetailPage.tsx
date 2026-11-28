@@ -201,7 +201,7 @@ export function TransactionDetailPage() {
               disabled={deleteTransaction.isPending}
               onClick={() => {
                 const sharedCleanup = transaction.sharedExpense
-                  ? " This transaction has a shared expense, so participants, debts, settlements, and related notifications will also be removed."
+                  ? " Its shared expense, participants, debts, and settlements are kept and will show \"Original transaction deleted\"."
                   : "";
                 if (window.confirm(`Delete "${transaction.name}" permanently?${sharedCleanup}`)) {
                   void deleteTransaction.mutateAsync(transaction.id);
@@ -215,6 +215,11 @@ export function TransactionDetailPage() {
         headerExtra={
           transaction ? (
             <>
+              {deleteTransaction.error ? (
+                <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-700 dark:bg-red-950/30 dark:text-red-200">
+                  {deleteTransaction.error.message}
+                </p>
+              ) : null}
               <CrossCurrencyRecord transaction={transaction} />
               {needsClassification(transaction) ? (
                 <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">

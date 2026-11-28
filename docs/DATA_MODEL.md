@@ -309,12 +309,14 @@ Unique: `(groupId, userId)`
 
 ### SharedExpense
 
-An expense split across multiple participants. Attached 1:1 to a Transaction.
+An expense split across multiple participants. Attached 1:1 to a Transaction until the owner deletes that transaction; it then survives detached.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String (cuid) | PK |
-| `transactionId` | String (unique) | FK → Transaction |
+| `transactionId` | String? (unique) | FK → Transaction, `onDelete: SetNull`; `null` means the original transaction was deleted |
+| `originType` / `originCurrency` | TransactionType? / String? | Snapshot written when the original transaction is deleted; `null` while attached |
+| `originGroupId` / `originCategoryId` | String? | Snapshot of the original's Group and category (no FK); hidden from viewers outside the Group |
 | `ownerUserId` | String | FK → User (who paid) |
 | `title` | String | Display title |
 | `totalAmount` | Decimal(38,18) | Total expense amount |
@@ -362,6 +364,7 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `debtorTransactionId` | String? (unique) | Created on approval |
 | `creditorTransactionId` | String? (unique) | Created on approval |
 | `approvedAt` | DateTime? | When approved |
+| `linkedTransactionDeletedAt` | DateTime? | Set once when either settlement transaction is deleted; the status and the share stay unchanged |
 
 ---
 

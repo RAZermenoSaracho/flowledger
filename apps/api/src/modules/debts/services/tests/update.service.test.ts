@@ -94,23 +94,29 @@ describe("settleDebtDirectly", () => {
     );
   });
 
-  it("scopes the lookup to the creditor, so a non-creditor gets the same 404", async () => {
-    prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(null);
+  it("loads the debt for the owner or participant, then 404s unless the caller is the creditor", async () => {
+    prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(debtRow() as never);
 
-    await expect(settleDebtDirectly("not-the-owner", "debt-1")).rejects.toThrow(
-      "Debt not found"
-    );
+    await expect(settleDebtDirectly("user-1", "debt-1")).rejects.toThrow("Debt not found");
     expect(prismaMock.sharedExpenseParticipant.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          id: "debt-1",
-          OR: [
-            { sharedExpense: { ownerUserId: "not-the-owner", transaction: { type: "expense" } } },
-            { userId: "not-the-owner", sharedExpense: { transaction: { type: "income" } } }
-          ]
-        }
+        where: { id: "debt-1", OR: [{ sharedExpense: { ownerUserId: "user-1" } }, { userId: "user-1" }] }
       })
     );
+  });
+
+  it("derives the creditor from the origin snapshot once the original transaction was deleted", async () => {
+    const detached = debtRow({
+      sharedExpense: { ownerUserId: "owner-1", title: "Dinner", transaction: null, originType: "expense", originGroupId: null }
+    });
+    prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(detached as never);
+    prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.sharedExpenseParticipant.findUniqueOrThrow.mockResolvedValue({ ...detached, paidAmount: detached.shareAmount } as never);
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.sharedExpenseParticipant.count.mockResolvedValue(1);
+
+    await expect(settleDebtDirectly("owner-1", "debt-1")).resolves.toBeDefined();
+    await expect(settleDebtDirectly("user-1", "debt-1")).rejects.toThrow("Debt not found");
   });
 
   it("throws a 400 when the share has not been accepted", async () => {

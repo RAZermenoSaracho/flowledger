@@ -1,7 +1,9 @@
 import type { Prisma } from "@prisma/client";
 
+/** Deletes `sharedExpense` and only `userId`'s own notifications about it; other users' notifications are never touched. */
 export async function deleteSharedTransactionData(
   tx: Prisma.TransactionClient,
+  userId: string,
   sharedExpense:
     | {
         id: string;
@@ -17,6 +19,7 @@ export async function deleteSharedTransactionData(
 
   await tx.notification.deleteMany({
     where: {
+      userId,
       OR: [
         { metadata: { path: ["sharedExpenseId"], equals: sharedExpense.id } },
         ...sharedExpense.participants.map((participant) => ({

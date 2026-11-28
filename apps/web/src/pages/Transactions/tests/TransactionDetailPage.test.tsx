@@ -470,6 +470,24 @@ describe("TransactionDetailPage (existing transaction)", () => {
     expect(await screen.findByText("Transactions list")).toBeInTheDocument();
   });
 
+  it("shows the server's message when the delete is refused and stays on the page", async () => {
+    mockBaseline();
+    server.use(
+      http.delete(`${API_URL}/transactions/tx-1`, () =>
+        HttpResponse.json({ message: "Cannot delete right now" }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await loaded();
+    await user.click(screen.getByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot delete right now");
+    expect(screen.queryByText("Transactions list")).not.toBeInTheDocument();
+  });
+
   it("does not delete when the confirmation is dismissed", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(false);
     mockBaseline();

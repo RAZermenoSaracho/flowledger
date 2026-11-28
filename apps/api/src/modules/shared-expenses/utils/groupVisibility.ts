@@ -9,24 +9,28 @@ function walk(value: unknown, visit: Visit) {
   Object.values(value).forEach((nested) => walk(nested, visit));
 }
 
-const sharedTransaction = (node: Record<string, unknown>) =>
-  typeof node.ownerUserId === "string" &&
-  node.transaction !== null &&
-  typeof node.transaction === "object" &&
-  typeof (node.transaction as Record<string, unknown>).groupId === "string"
-    ? { ownerUserId: node.ownerUserId, transaction: node.transaction as Record<string, unknown> }
-    : null;
+const sharedExpenseNode = (node: Record<string, unknown>) =>
+  typeof node.ownerUserId === "string" && ("transaction" in node || "originGroupId" in node) ? node : null;
+
+const groupIdOf = (node: Record<string, unknown>) => {
+  const transaction = node.transaction as Record<string, unknown> | null | undefined;
+  const groupId = transaction ? transaction.groupId : node.originGroupId;
+  return typeof groupId === "string" ? groupId : null;
+};
 
 /**
- * Nulls `transaction.groupId` on every shared expense inside `value` (mutating it) that `viewerUserId` does not own
- * and whose Group the viewer is not a member of, so a participant outside the Group never receives Group data.
+ * Post-processes shared expenses inside `value` (mutating it) for `viewerUserId`. Every shared expense gets
+ * `originTransactionDeleted`. For one the viewer does not own and whose Group the viewer is not a member of, the Group
+ * is hidden: `transaction.groupId` when attached, else the snapshot `originGroupId` and `originCategoryId`.
  * Pass freshly loaded result objects only.
  */
 export async function redactGroupForNonMembers<T>(viewerUserId: string, value: T): Promise<T> {
   const groupIds = new Set<string>();
   walk(value, (node) => {
-    const shared = sharedTransaction(node);
-    if (shared && shared.ownerUserId !== viewerUserId) groupIds.add(shared.transaction.groupId as string);
+    if (!sharedExpenseNode(node)) return;
+    if ("transactionId" in node) node.originTransactionDeleted = node.transactionId === null;
+    const groupId = groupIdOf(node);
+    if (groupId && node.ownerUserId !== viewerUserId) groupIds.add(groupId);
   });
   if (groupIds.size === 0) return value;
 
@@ -36,9 +40,13 @@ export async function redactGroupForNonMembers<T>(viewerUserId: string, value: T
   });
   const memberOf = new Set(memberships.map((membership) => membership.groupId));
   walk(value, (node) => {
-    const shared = sharedTransaction(node);
-    if (shared && shared.ownerUserId !== viewerUserId && !memberOf.has(shared.transaction.groupId as string)) {
-      shared.transaction.groupId = null;
+    if (!sharedExpenseNode(node) || node.ownerUserId === viewerUserId) return;
+    const groupId = groupIdOf(node);
+    if (!groupId || memberOf.has(groupId)) return;
+    if (node.transaction) (node.transaction as Record<string, unknown>).groupId = null;
+    else {
+      node.originGroupId = null;
+      node.originCategoryId = null;
     }
   });
   return value;

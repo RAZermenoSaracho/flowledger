@@ -200,6 +200,7 @@ export interface SettlementOriginSummary {
   date: Date;
   type: string;
   owner: PublicUser;
+  originTransactionDeleted: boolean;
 }
 
 /** Merged (request over stored) financial state handed to `resolveAppliedAmounts`; stated amounts are decimal strings. */

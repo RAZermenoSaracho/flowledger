@@ -1,12 +1,9 @@
+import type { SharedExpenseOriginInput } from "../../shared-expenses/types/sharedExpenses.types.js";
+
 /** Minimal shared-expense-participant shape needed to derive who owes whom. */
 export type DebtDirectionInput = {
   userId: string | null;
-  sharedExpense: {
-    ownerUserId: string;
-    transaction: {
-      type: "income" | "expense" | "transfer";
-    };
-  };
+  sharedExpense: SharedExpenseOriginInput & { ownerUserId: string };
 };
 
 /** Resolved debtor/creditor pair for a debt, or `null` for a non-shareable (transfer) transaction. */

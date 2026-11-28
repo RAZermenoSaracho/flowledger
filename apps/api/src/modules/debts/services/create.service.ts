@@ -5,6 +5,7 @@ import { createNotifications } from "../../notifications/services/create.service
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { resolveAppliedAmounts } from "../../transactions/utils/appliedAmounts.js";
 import { assertAmountPrecision } from "../../shared-expenses/utils/assertions.js";
+import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { debtOutstanding, pendingSettlementTotal } from "../utils/debtCalculations.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { getDebtDirection } from "../utils/debtDirection.js";
@@ -68,7 +69,7 @@ export async function createSettlementRequest(
           userId,
           body.categoryId!,
           "expense",
-          debt.sharedExpense.transaction.groupId
+          sharedExpenseOrigin(debt.sharedExpense).groupId
         );
 
         if (outstandingAmount.lte(0)) {
@@ -125,6 +126,7 @@ export async function createSettlementRequest(
           }
         });
 
+        const { groupId } = sharedExpenseOrigin(settlementRequest.sharedExpenseParticipant.sharedExpense);
         await createNotifications(tx, [
           {
             userId: settlementRequest.creditorUserId,
@@ -140,14 +142,7 @@ export async function createSettlementRequest(
               sharedExpenseId:
                 settlementRequest.sharedExpenseParticipant.sharedExpenseId,
               participantId: settlementRequest.sharedExpenseParticipantId,
-              ...(settlementRequest.sharedExpenseParticipant.sharedExpense
-                .transaction.groupId
-                ? {
-                    groupId:
-                      settlementRequest.sharedExpenseParticipant.sharedExpense
-                        .transaction.groupId
-                  }
-                : {})
+              ...(groupId ? { groupId } : {})
             }
           }
         ]);
