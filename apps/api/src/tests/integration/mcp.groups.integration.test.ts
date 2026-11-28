@@ -194,6 +194,7 @@ describe("MCP group tools", () => {
     expect(awaiting.awaitingAcceptance).toHaveLength(1);
     expect(awaiting.iOwe).toHaveLength(0);
     expect((await call(c.write, "reject_shared_expense", { id: personalShareId })).isError).toBeFalsy();
+    await request(app).delete(`/shared-expenses/${personalShareId}`).set(bearer(a.jwt)).expect(204);
     await request(app).delete(`/transactions/${personal.id}`).set(bearer(a.jwt)).expect(204);
     await prisma.notification.deleteMany({ where: { userId: c.userId } });
     const before = await counts();
@@ -236,6 +237,7 @@ describe("MCP group tools", () => {
     expect(visible.transaction.accountId).toBeUndefined();
     expect(visible.owner).toMatchObject({ id: a.userId, username: expect.any(String), nickname: null, displayName: null });
     expect((await request(app).get(`/v1/groups/${groupId}`).set(bearer(c.readKey))).status).toBe(404);
+    await request(app).delete(`/shared-expenses/${shared.id}`).set(bearer(a.jwt)).expect(204);
     await request(app).delete(`/transactions/${tx.id}`).set(bearer(a.jwt)).expect(204);
     const profile = (await call(a.read, "get_profile")).structuredContent!;
     expect(profile).toEqual((await request(app).get("/v1/me").set(bearer(a.readKey))).body);

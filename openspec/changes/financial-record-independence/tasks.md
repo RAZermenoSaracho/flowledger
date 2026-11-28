@@ -8,14 +8,14 @@ Group 1 and Group 5 = #194 (`razs/task-194`, migration M1); Group 2 = #198 (`raz
 
 Scope: principles A, B, D. Depends on: nothing.
 
-- [ ] 1.1 Prisma: `SharedExpense.transactionId String? @unique`, `onDelete: SetNull`; add only `originType`, `originCurrency`, `originGroupId`, `originCategoryId` (design D2; no `transactionDeletedAt`, `originDate` or `originExpenseOffsetCategoryId`). One migration, no raw SQL, no backfill. Update `docs/DATA_MODEL.md`.
-- [ ] 1.2 `shared-expenses/utils/sharedExpenseOrigin.ts` helper and tests; replace every reader listed in design.md R2 (API and web); remove the `?? "USD"` fallback; fix compile errors from the nullable relation.
-- [ ] 1.3 `transactions/services/delete.service.ts` per design D4; drop `assertNoSettlementActivity` from this path; scope notification deletion by `userId` there and in `transactions/utils/sharedTransactionCleanup.ts`.
-- [ ] 1.4 API fields `originTransactionDeleted`; web indicator, no dead transaction link, notification targets resolve to the debt view; confirmation copy; show server errors on delete; update `delete_transaction` MCP description.
-- [ ] 1.5 Rename the guard message in `shareGuards.ts` (no more "Settle or reverse them first" unless reversal exists; no ids in any message).
-- [ ] 1.6 Add `SettlementRequest.linkedTransactionDeletedAt DateTime?` to the same migration (no backfill) so #198 needs none. Add the #199 `originGroupId`/`originCategoryId` clause helper here.
-- [ ] 1.7 `sharedExpenseOrigin()` is the single read path with group redaction (extend `groupVisibility.redactGroupForNonMembers`); test with participant C outside the group.
-- [ ] 1.8 Edge-case rows in design.md (detached edit 409, archived group or departed member on a proposed share, Syncfy-imported delete, pending reversal).
+- [x] 1.1 Prisma: `SharedExpense.transactionId String? @unique`, `onDelete: SetNull`; add only `originType`, `originCurrency`, `originGroupId`, `originCategoryId` (design D2; no `transactionDeletedAt`, `originDate` or `originExpenseOffsetCategoryId`). One migration, no raw SQL, no backfill. Update `docs/DATA_MODEL.md`.
+- [x] 1.2 `shared-expenses/utils/sharedExpenseOrigin.ts` helper and tests; replace every reader listed in design.md R2 (API and web); remove the `?? "USD"` fallback; fix compile errors from the nullable relation.
+- [x] 1.3 `transactions/services/delete.service.ts` per design D4; drop `assertNoSettlementActivity` from this path; scope notification deletion by `userId` there and in `transactions/utils/sharedTransactionCleanup.ts`.
+- [x] 1.4 API fields `originTransactionDeleted`; web indicator, no dead transaction link, notification targets resolve to the debt view; confirmation copy; show server errors on delete; update `delete_transaction` MCP description.
+- [x] 1.5 Rename the guard message in `shareGuards.ts` (no more "Settle or reverse them first" unless reversal exists; no ids in any message).
+- [x] 1.6 Add `SettlementRequest.linkedTransactionDeletedAt DateTime?` to the same migration (no backfill) so #198 needs none. Add the #199 `originGroupId`/`originCategoryId` clause helper here.
+- [x] 1.7 `sharedExpenseOrigin()` is the single read path with group redaction (extend `groupVisibility.redactGroupForNonMembers`); test with participant C outside the group.
+- [x] 1.8 Edge-case rows in design.md (detached edit 409, archived group or departed member on a proposed share, Syncfy-imported delete, pending reversal).
 
 Acceptance (staging): with disposable users A and B, deleting A's original transaction in each matrix row returns 204; B's debt, share, paid amount, settlements, transactions and notifications are unchanged; both see "Original transaction deleted"; a pending request can still be approved; B deleting A's id returns 404; a repeat returns 404.
 
@@ -63,8 +63,8 @@ Tests: per design.md test matrix (all settlement and reversal states, rollback, 
 
 Scope: operations 2 and 3. Depends on: nothing beyond Group 1; delivered on `razs/task-194` as a second commit.
 
-- [ ] 5.1 Extend `hasSettlementActivity`/`assertNoSettlementActivity` in `shareGuards.ts` with an acceptance check (no new helper), each path in one Serializable transaction with P2034 mapped to 409; `DELETE /shared-expenses/:id` returns 409 unless all other shares are proposed or rejected with no payment or request; owner unshare and owner removal of a participant use the same guard; participants of a deletable expense are notified; same on REST, `/v1` and MCP; participant reject of an accepted share keeps returning the existing 400.
-- [ ] 5.2 Tests (including delete versus concurrent accept, unshare versus concurrent accept): every share state in the matrix, other-user 404, rollback, no ids in messages.
+- [x] 5.1 Extend `hasSettlementActivity`/`assertNoSettlementActivity` in `shareGuards.ts` with an acceptance check (no new helper), each path in one Serializable transaction with P2034 mapped to 409; `DELETE /shared-expenses/:id` returns 409 unless all other shares are proposed or rejected with no payment or request; owner unshare and owner removal of a participant use the same guard; participants of a deletable expense are notified; same on REST, `/v1` and MCP; participant reject of an accepted share keeps returning the existing 400.
+- [x] 5.2 Tests (including delete versus concurrent accept, unshare versus concurrent accept): every share state in the matrix, other-user 404, rollback, no ids in messages.
 
 ## Verification
 

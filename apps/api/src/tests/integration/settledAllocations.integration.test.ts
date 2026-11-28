@@ -117,7 +117,7 @@ describe("settled allocations and additional allocation lines", () => {
     expect(edit.body.message ?? JSON.stringify(edit.body)).toContain("fully settled");
 
     const removal = await putSharing(owner, transactionId, [{ id: carlosLine, userId: carlos.user.id, share: "800" }]);
-    expect(removal.status).toBe(400);
+    expect(removal.status).toBe(409);
 
     const carlosEdit = await putSharing(owner, transactionId, [
       { id: anaLine1, userId: ana.user.id, share: "1200" },

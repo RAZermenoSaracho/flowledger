@@ -339,18 +339,19 @@ function changedWhileEditing() {
   return new HttpError(409, "This shared expense changed while you were editing; please reload");
 }
 
-async function removeSharedExpense(
+/** Deletes `existing` with the owner's notifications about it and tells each participant it is no longer shared. */
+export async function removeSharedExpense(
   tx: Prisma.TransactionClient,
   ownerUserId: string,
   existing: {
     id: string;
     title: string;
-    transactionId: string;
+    transactionId: string | null;
     participants: { id: string; userId: string | null; settlementRequests: { id: string }[] }[];
   }
 ) {
   const recipients = existing.participants.flatMap((participant) => (participant.userId ? [participant.userId] : []));
-  await deleteSharedTransactionData(tx, existing);
+  await deleteSharedTransactionData(tx, ownerUserId, existing);
   await createDedupedNotifications(
     tx,
     recipients.map((userId) => ({

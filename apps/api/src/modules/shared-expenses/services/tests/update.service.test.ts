@@ -94,6 +94,35 @@ describe("updateSharedExpense", () => {
   });
 });
 
+describe("updateSharedExpense on a detached shared expense", () => {
+  const detached = { id: "se-1", transactionId: null, status: "open", ownerUserId: "owner-1", transaction: null };
+
+  it("returns a 409 without ids for participant edits and writes nothing", async () => {
+    prismaMock.sharedExpense.findFirst.mockResolvedValue(detached as never);
+
+    await expect(
+      updateSharedExpense("owner-1", "se-1", { participants: [{ userId: "user-2", participantName: "x", shareAmount: "30" }] } as never)
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: "The original transaction was deleted; this shared expense can no longer be edited."
+    });
+    expect(applyMock).not.toHaveBeenCalled();
+    expect(prismaMock.sharedExpense.update).not.toHaveBeenCalled();
+  });
+
+  it("still lets the owner change title and status from the snapshot", async () => {
+    prismaMock.sharedExpense.findFirst.mockResolvedValue(detached as never);
+    prismaMock.sharedExpense.update.mockResolvedValue({ id: "se-1", participants: [] } as never);
+
+    await updateSharedExpense("owner-1", "se-1", { title: "Renamed", status: "settled" } as never);
+
+    expect(prismaMock.sharedExpense.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "se-1" }, data: { title: "Renamed", status: "settled" } })
+    );
+    expect(applyMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("respondToSharedExpense", () => {
   const participantRow = (acceptance = "proposed", id = "p1") => ({
     id,

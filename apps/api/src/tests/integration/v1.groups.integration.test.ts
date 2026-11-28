@@ -232,6 +232,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
     expect((await call(c, "get", "/v1/users/blocks", undefined, 200)).body.blocks).toEqual([]);
     await call(a, "delete", `/v1/users/blocks/${c.userId}`, {}, 204, "user.unblock");
     for (const method of ["put", "delete"] as const) await call(a, method, `/v1/shared-expenses/${id}`, {}, 404);
+    await request(app).delete(`/shared-expenses/${id}`).set(bearer(a.jwt)).expect(204);
     await request(app).delete(`/transactions/${tx.id}`).set(bearer(a.jwt)).expect(204);
     await prisma.notification.deleteMany({ where: { userId: c.userId } });
   });

@@ -95,7 +95,7 @@ describe("shared expense -> debt -> notification chain", () => {
     ).toEqual(expect.arrayContaining(["shared_expense_accepted"]));
   });
 
-  it("deleting the transaction cascades to remove the shared expense and its notifications", async () => {
+  it("deleting the transaction keeps the shared expense and the participant's debt", async () => {
     const owner = await createAuthedUser(app);
     const participant = await createAuthedUser(app);
 
@@ -136,11 +136,12 @@ describe("shared expense -> debt -> notification chain", () => {
     const getSharedExpenseResponse = await request(app)
       .get(`/shared-expenses/${sharedExpenseId}`)
       .set("Authorization", `Bearer ${owner.token}`);
-    expect(getSharedExpenseResponse.status).toBe(404);
+    expect(getSharedExpenseResponse.status).toBe(200);
+    expect(getSharedExpenseResponse.body.sharedExpense).toMatchObject({ transactionId: null, originTransactionDeleted: true });
 
     const participantDebts = await request(app)
       .get("/debts")
       .set("Authorization", `Bearer ${participant.token}`);
-    expect(participantDebts.body.iOwe).toHaveLength(0);
+    expect(participantDebts.body.awaitingAcceptance).toHaveLength(1);
   });
 });

@@ -1,17 +1,17 @@
-import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
-import { deleteSharedTransactionData } from "../../transactions/utils/sharedTransactionCleanup.js";
+import { removeSharedExpense } from "./apply.service.js";
+import { runSerializable } from "../utils/serializableTransaction.js";
 import { assertNoSettlementActivity } from "../utils/shareGuards.js";
 
-/** Deletes a shared expense (and its notifications), throwing 404 if not owned by `userId` and 400 while any payment or pending/approved settlement exists. */
+/** Deletes a shared expense (and the owner's notifications about it), notifying its participants,, throwing 404 if not owned by `userId` and 409 while any other participant accepted, paid or has a pending/approved settlement. */
 export async function deleteSharedExpense(userId: string, sharedExpenseId: string) {
-  await prisma.$transaction(async (tx) => {
+  await runSerializable(async (tx) => {
     const existing = await tx.sharedExpense.findFirst({
       where: { id: sharedExpenseId, ownerUserId: userId },
       include: { participants: { include: { settlementRequests: true } } }
     });
     if (!existing) throw notFound("Shared expense");
     assertNoSettlementActivity(existing.participants, "delete the shared expense", "sharedExpense");
-    await deleteSharedTransactionData(tx, existing);
+    await removeSharedExpense(tx, userId, existing);
   });
 }
