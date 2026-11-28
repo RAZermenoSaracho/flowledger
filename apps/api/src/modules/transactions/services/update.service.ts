@@ -13,7 +13,8 @@ import {
 } from "./transactionValidation.service.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
 import { financialFieldsChanged, financialSnapshot } from "../utils/transactionCorrection.js";
-import { runSerializable } from "../../shared-expenses/utils/serializableTransaction.js";
+import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { applySharedExpenseToTransaction } from "../../shared-expenses/services/apply.service.js";
 import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
 import {
@@ -184,7 +185,8 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     };
   }
 
-  const run: typeof runSerializable = sharedExpenseInput ? runSerializable : (fn) => prisma.$transaction(fn);
+  const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
+    sharedExpenseInput ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
   return run(async (tx) => {
     const updatedTransaction = await tx.transaction.update({
       where: { id: existing.id },

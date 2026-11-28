@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { notFound } from "../../../utils/httpError.js";
@@ -10,14 +11,18 @@ import type {
 
 const categoriesSieve = createSieve(prisma.category);
 
-/** Fetches a category the user is allowed to edit: their own personal category, or a group category where they're a group admin. */
-export async function getEditableCategory(userId: string, categoryId: string) {
-  const category = await prisma.category.findFirst({
+/** Fetches a category the user is allowed to edit: their own personal category, or a group category where they're a group admin; pass `db` to run inside a transaction. */
+export async function getEditableCategory(
+  userId: string,
+  categoryId: string,
+  db: Prisma.TransactionClient = prisma
+) {
+  const category = await db.category.findFirst({
     where: { id: categoryId, users: { some: { userId } } }
   });
   if (!category) throw notFound("Category");
   if (category.groupId) {
-    await getGroupAdmin(userId, category.groupId);
+    await getGroupAdmin(userId, category.groupId, db);
   }
   return category;
 }

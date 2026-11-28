@@ -39,3 +39,6 @@ export function detachedOriginReferenceWhere(input: {
   if (input.categoryIds?.length) references.push({ originCategoryId: { in: input.categoryIds } });
   return { transactionId: null, ownerUserId: { not: input.ownerUserId }, OR: references };
 }
+
+/** 409 text when a share-affecting write loses a Serializable race with a concurrent accept, payment or delete. */
+export const SHARED_EXPENSE_RETRY_MESSAGE = "The shared expense changed at the same time. Please retry";

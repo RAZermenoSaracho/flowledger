@@ -165,7 +165,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_category",
     {
       description:
-        "Permanently delete one of the user's categories by id (the same operation as the web app; prefer set_category_archived to hide it). Irreversible: its transactions are kept but become uncategorized. Group categories require group admin. You MUST obtain explicit user confirmation before calling.",
+        "Permanently delete one of the user's categories by id (the same operation as the web app; prefer set_category_archived to hide it). Irreversible: its transactions are kept but become uncategorized. Group categories require group admin, and a group category used by other members' records cannot be deleted (409): archive it with set_category_archived instead. You MUST obtain explicit user confirmation before calling.",
       inputSchema: transactionIdToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
