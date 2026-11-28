@@ -6,6 +6,7 @@ import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { formatPublicUser } from "../../../utils/publicUser";
+import { hasDeletedLinkedTransaction, LINKED_TRANSACTION_DELETED_LABEL } from "../../Debts/utils/debtDisplay";
 
 /** Whether `transaction` is an original expense with settlement requests to list. */
 export function hasRelatedSettlements(transaction: Transaction): boolean {
@@ -40,8 +41,8 @@ export function TransactionSettlementsTab({ transaction }: { transaction: Transa
               ) : (
                 "-"
               )}
-              {row.debtorTransactionDeleted || row.creditorTransactionDeleted ? (
-                <span className="block text-sm text-slate-500 dark:text-slate-400">Linked transaction deleted</span>
+              {hasDeletedLinkedTransaction(row) ? (
+                <span className="block text-sm text-slate-500 dark:text-slate-400">{LINKED_TRANSACTION_DELETED_LABEL}</span>
               ) : null}
             </>
           )

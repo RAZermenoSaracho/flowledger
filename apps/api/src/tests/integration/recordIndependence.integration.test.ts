@@ -763,6 +763,14 @@ describe("financial record independence", () => {
       for (const body of [rest, v1, mcp]) {
         expect(flagsOf(body, s.requestId!)).toEqual({ debtor: true, creditor: false });
       }
+
+      const wanted = [expect.objectContaining({ id: s.requestId, debtorTransactionDeleted: true, creditorTransactionDeleted: false })];
+      const restTx = (await as(s.a, request(app).get(`/transactions/${s.transactionId}`))).body.transaction;
+      const v1Tx = (await request(app).get(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`)).body;
+      const mcpTx = JSON.parse((await callTool(client, "get_transaction", { id: s.transactionId })).content[0]!.text) as Json;
+      for (const tx of [restTx, v1Tx.transaction ?? v1Tx, mcpTx.transaction ?? mcpTx]) {
+        expect(tx.relatedSettlements).toEqual(wanted);
+      }
     });
 
     it("refuses an unshare of an accepted share with the same 409 message on REST, /v1 and MCP", async () => {

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatPublicUser } from "../../../utils/publicUser";
-import { hasDeletedLinkedTransaction } from "../utils/debtDisplay";
+import { hasDeletedLinkedTransaction, LINKED_TRANSACTION_DELETED_LABEL } from "../utils/debtDisplay";
 
 /** Card displaying one settlement request's amount, note, and status. */
 export function SettlementRequestCard({
@@ -45,7 +45,7 @@ export function SettlementRequestCard({
         </p>
       ) : null}
       {hasDeletedLinkedTransaction(request) ? (
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Linked transaction deleted</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{LINKED_TRANSACTION_DELETED_LABEL}</p>
       ) : null}
       {actions ? <div className="mt-3">{actions}</div> : null}
     </div>

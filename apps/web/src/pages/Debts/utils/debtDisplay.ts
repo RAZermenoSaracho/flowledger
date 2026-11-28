@@ -66,6 +66,9 @@ export function transactionTypeLabel(debt: Debt) {
     : "expense split";
 }
 
+/** Indicator text shown when a settlement's linked transaction was deleted. */
+export const LINKED_TRANSACTION_DELETED_LABEL = "Linked transaction deleted";
+
 /** Whether either side's settlement transaction was deleted after the settlement was recorded. */
 export function hasDeletedLinkedTransaction(request: {
   debtorTransactionDeleted?: boolean;
@@ -86,7 +89,7 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
     debt.currency
   )} settled of ${formatMoney(debt.shareAmount, debt.currency)}${
     debt.sharedExpense.originTransactionDeleted ? " · Original transaction deleted" : ""
-  }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? " · Linked transaction deleted" : ""}`;
+  }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}` : ""}`;
 }
 
 /** Derives a "settled" / "settlement pending" / raw status label for a debt. */
