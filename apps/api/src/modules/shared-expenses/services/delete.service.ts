@@ -3,7 +3,7 @@ import { removeSharedExpense } from "./apply.service.js";
 import { runSerializable } from "../utils/serializableTransaction.js";
 import { assertNoSettlementActivity } from "../utils/shareGuards.js";
 
-/** Deletes a shared expense (and the owner's notifications about it), notifying its participants,, throwing 404 if not owned by `userId` and 409 while any other participant accepted, paid or has a pending/approved settlement. */
+/** Deletes a shared expense (and the owner's notifications about it), notifying its participants, throwing 404 if not owned by `userId` and 409 while any other participant accepted, paid or has a pending/approved settlement. */
 export async function deleteSharedExpense(userId: string, sharedExpenseId: string) {
   await runSerializable(async (tx) => {
     const existing = await tx.sharedExpense.findFirst({

@@ -193,7 +193,7 @@ Merge order: #194, then #198 and #199 in either order (rebase the later one), th
 
 ## Planned migrations
 
-- M1 (#194, also carries #198's column): `SharedExpense.transactionId` nullable with `onDelete: SetNull`, `originType`, `originCurrency`, `originGroupId`, `originCategoryId`; `SettlementRequest.linkedTransactionDeletedAt`. No backfill, no data reset.
+- M1 (#194, also carries #198's column): `SharedExpense.transactionId` nullable with `onDelete: SetNull`, `originType`, `originCurrency`, `originGroupId`, `originCategoryId`; `SettlementRequest.linkedTransactionDeletedAt`. No backfill, no data reset. Rollback of M1 is a code revert only: restoring `NOT NULL` on `SharedExpense.transactionId` fails once detached rows exist.
 - M2 (#197): option (a) `SettlementReversal` table, `ReversalStatus` enum, partial unique index; or option (b) four `SettlementRequest` columns; both add `SettlementStatus.reversed` and three `NotificationType` values.
 - None for #199 or the OD2 guard.
 

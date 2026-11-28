@@ -1,16 +1,16 @@
-import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
+import { runSerializable } from "../../shared-expenses/utils/serializableTransaction.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
 
 /**
  * Deletes a transaction owned by `userId` (404 otherwise) and nothing else of anyone else's, in one transaction.
  * A linked shared expense survives: its origin snapshot is written and the database detaches it (`SetNull`), keeping
  * every share, payment and settlement. A settlement request that referenced the transaction keeps its status and gets
- * `linkedTransactionDeletedAt` set once. Only the deleter's notifications about the transaction are removed, and a
+ * `linkedTransactionDeletedAt` set once. Runs Serializable so the snapshot is taken from the row being deleted (a concurrent edit is a 409 "Please retry"). Only the deleter's notifications about the transaction are removed, and a
  * final `TransactionCorrection` row outlives the transaction.
  */
 export async function deleteTransaction(userId: string, id: string) {
-  await prisma.$transaction(async (tx) => {
+  await runSerializable(async (tx) => {
     const existing = await tx.transaction.findFirst({
       where: { id, userId },
       include: { sharedExpense: { select: { id: true } } }

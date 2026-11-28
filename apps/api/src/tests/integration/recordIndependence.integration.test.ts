@@ -390,6 +390,43 @@ describe("financial record independence", () => {
       }
     });
 
+    it("loses deterministically to an accept that commits between the guard read and the delete", async () => {
+      const s = await scenario("proposed");
+      const original = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
+      let armed = true;
+      let acceptStatus = 0;
+      const spy = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: unknown, options: unknown) => {
+        if (typeof fn !== "function" || !armed) return original(fn, options);
+        armed = false;
+        return original(async (tx: object) => {
+          const sharedExpense = new Proxy((tx as { sharedExpense: object }).sharedExpense, {
+            get(target, prop, receiver) {
+              const value = Reflect.get(target, prop, receiver);
+              if (prop !== "findFirst") return value;
+              return async (...args: unknown[]) => {
+                const row = await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+                acceptStatus = (await as(s.b, request(app).post(`/shared-expenses/${s.sharedExpenseId}/accept`))).status;
+                return row;
+              };
+            }
+          });
+          return (fn as (tx: object) => Promise<unknown>)(new Proxy(tx, { get: (t, p, r) => (p === "sharedExpense" ? sharedExpense : Reflect.get(t, p, r)) }));
+        }, options);
+      }) as never);
+
+      const del = await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`));
+      spy.mockRestore();
+
+      expect(acceptStatus).toBe(200);
+      expect([204, 409]).toContain(del.status);
+      if (del.status === 409) {
+        expect(await sharedExpenseRow(s.sharedExpenseId)).not.toBeNull();
+        expect((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).acceptance).toBe("accepted");
+      } else {
+        expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
+      }
+    });
+
     it.each([0, 1, 2])("never loses to a concurrent accept: unshare versus accept, round %i", async () => {
       const s = await scenario("proposed");
 
@@ -431,6 +468,13 @@ describe("financial record independence", () => {
       await prisma.$executeRawUnsafe(`CREATE TRIGGER boom_transaction BEFORE DELETE ON "Transaction" FOR EACH ROW WHEN (OLD.name = 'boom') EXECUTE FUNCTION fail_on_boom()`);
       await prisma.$executeRawUnsafe(`CREATE TRIGGER boom_shared_expense BEFORE DELETE ON "SharedExpense" FOR EACH ROW WHEN (OLD.title = 'boom') EXECUTE FUNCTION fail_on_boom()`);
       await prisma.$executeRawUnsafe(`CREATE TRIGGER boom_participant BEFORE DELETE ON "SharedExpenseParticipant" FOR EACH ROW WHEN (OLD."participantName" = 'boom') EXECUTE FUNCTION fail_on_boom()`);
+    });
+
+    afterAll(async () => {
+      for (const [name, table] of [["boom_transaction", "Transaction"], ["boom_shared_expense", "SharedExpense"], ["boom_participant", "SharedExpenseParticipant"]]) {
+        await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${name} ON "${table}"`);
+      }
+      await prisma.$executeRawUnsafe("DROP FUNCTION IF EXISTS fail_on_boom()");
     });
 
     it("transaction delete: snapshot, marker, notification cleanup and correction all roll back", async () => {

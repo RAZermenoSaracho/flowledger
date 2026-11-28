@@ -19,6 +19,19 @@ function mockTx(found: unknown) {
 }
 
 describe("deleteTransaction", () => {
+  it("runs in a Serializable transaction and maps a serialization failure to 409", async () => {
+    mockTx({ id: "txn-1", sharedExpense: null });
+    await deleteTransaction("user-1", "txn-1");
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+    await expect(deleteTransaction("user-1", "txn-1")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
   it("throws a 404 when not owned by the user", async () => {
     const tx = mockTx(null);
 
