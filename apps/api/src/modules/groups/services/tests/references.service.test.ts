@@ -7,11 +7,12 @@ import {
   runGuardedDelete
 } from "../references.service.js";
 
-function fakeTx(found: { transaction?: unknown; imported?: unknown; settlement?: unknown } = {}) {
+function fakeTx(found: { transaction?: unknown; imported?: unknown; settlement?: unknown; detached?: unknown } = {}) {
   return {
     transaction: { findFirst: vi.fn().mockResolvedValue(found.transaction ?? null) },
     providerImportedTransaction: { findFirst: vi.fn().mockResolvedValue(found.imported ?? null) },
-    settlementRequest: { findFirst: vi.fn().mockResolvedValue(found.settlement ?? null) }
+    settlementRequest: { findFirst: vi.fn().mockResolvedValue(found.settlement ?? null) },
+    sharedExpense: { findFirst: vi.fn().mockResolvedValue(found.detached ?? null) }
   };
 }
 
@@ -51,6 +52,21 @@ describe("assertNoOtherUserReferences", () => {
     });
   });
 
+  it("looks for detached shared expenses owned by others whose origin points at the scope", async () => {
+    const tx = fakeTx();
+
+    await assertNoOtherUserReferences(tx as never, "u1", { groupId: "g1", categoryIds: ["c1"] });
+
+    expect(tx.sharedExpense.findFirst).toHaveBeenCalledWith({
+      where: {
+        transactionId: null,
+        ownerUserId: { not: "u1" },
+        OR: [{ originGroupId: "g1" }, { originCategoryId: { in: ["c1"] } }]
+      },
+      select: { id: true }
+    });
+  });
+
   it("omits the group clause when checking a single category", async () => {
     const tx = fakeTx();
 
@@ -62,7 +78,8 @@ describe("assertNoOtherUserReferences", () => {
   it.each([
     ["transaction", { transaction: { id: "t" } }],
     ["imported transaction", { imported: { id: "i" } }],
-    ["settlement request", { settlement: { id: "s" } }]
+    ["settlement request", { settlement: { id: "s" } }],
+    ["detached shared expense", { detached: { id: "d" } }]
   ])("refuses with 409 and the shared message when another user's %s references it", async (_label, found) => {
     await expect(
       assertNoOtherUserReferences(fakeTx(found) as never, "u1", { categoryIds: ["c1"] })

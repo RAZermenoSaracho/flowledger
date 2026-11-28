@@ -1,13 +1,14 @@
 import { Prisma } from "@prisma/client";
 import { conflict } from "../../../utils/httpError.js";
 import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
-import { mapSerializationConflict } from "../../../utils/serializationConflict.js";
-import { prisma } from "../../../db/prisma.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
+import { detachedOriginReferenceWhere } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 
 /**
  * Throws a 409 (group text when `scope.groupId` is given, category text otherwise) when a record owned by a user other than `userId` references the group or any of
  * the category ids: a transaction (group, category or offset category), an imported transaction
- * category, or a settlement request category on the other party's side. The caller's own
+ * category, a settlement request category on the other party's side, or a detached shared expense
+ * whose stored origin points at them. The caller's own
  * references are ignored.
  */
 export async function assertNoOtherUserReferences(
@@ -23,7 +24,7 @@ export async function assertNoOtherUserReferences(
   ];
   if (groupId) transactionRefs.push({ groupId });
 
-  const [transaction, imported, settlement] = await Promise.all([
+  const [transaction, imported, settlement, detachedExpense] = await Promise.all([
     tx.transaction.findFirst({
       where: { ...other, OR: transactionRefs },
       select: { id: true }
@@ -40,10 +41,14 @@ export async function assertNoOtherUserReferences(
         ]
       },
       select: { id: true }
+    }),
+    tx.sharedExpense.findFirst({
+      where: detachedOriginReferenceWhere({ ownerUserId: userId, groupId, categoryIds }),
+      select: { id: true }
     })
   ]);
 
-  if (transaction || imported || settlement) {
+  if (transaction || imported || settlement || detachedExpense) {
     throw conflict(groupId ? OTHER_USERS_GROUP_RECORDS_MESSAGE : OTHER_USERS_CATEGORY_RECORDS_MESSAGE);
   }
 }
@@ -52,15 +57,6 @@ export async function assertNoOtherUserReferences(
  * Runs `work` in a Serializable transaction so a concurrent create of a referencing record cannot
  * slip past the reference check; a serialization failure becomes a 409 asking the caller to retry.
  */
-export async function runGuardedDelete(work: (tx: Prisma.TransactionClient) => Promise<void>) {
-  try {
-    await prisma.$transaction(work, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
-    });
-  } catch (error) {
-    throw mapSerializationConflict(
-      error,
-      "Records changed at the same time. Please retry"
-    );
-  }
+export function runGuardedDelete(work: (tx: Prisma.TransactionClient) => Promise<void>) {
+  return runSerializable(work, "Records changed at the same time. Please retry");
 }

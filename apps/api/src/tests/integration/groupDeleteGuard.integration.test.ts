@@ -184,6 +184,32 @@ describe("group and group category delete guards", () => {
     });
   });
 
+  it("refuses while another user's detached shared expense still points at the group and category", async () => {
+    const { groupId, categoryId } = await newGroup();
+    const tx = await createTransaction(b, groupId, categoryId);
+    const shared = await request(app).put(`/transactions/${tx.body.transaction.id}`).set(bearer(b.jwt)).send({
+      sharedExpense: { enabled: true, title: "Split", participants: [{ userId: a.userId, share: "4" }] }
+    });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: a.userId, sharedExpense: { transactionId: tx.body.transaction.id } } });
+    expect((await request(app).post(`/shared-expenses/${share.sharedExpenseId}/accept`).set(bearer(a.jwt))).status).toBe(200);
+    expect((await request(app).delete(`/transactions/${tx.body.transaction.id}`).set(bearer(b.jwt))).status).toBe(204);
+    const detached = await prisma.sharedExpense.findUniqueOrThrow({ where: { id: share.sharedExpenseId } });
+    expect(detached).toMatchObject({ transactionId: null, ownerUserId: b.userId, originGroupId: groupId, originCategoryId: categoryId });
+
+    const group = await request(app).delete(`/groups/${groupId}`).set(bearer(a.jwt));
+    const category = await request(app).delete(`/categories/${categoryId}`).set(bearer(a.jwt));
+
+    expect(group.status).toBe(409);
+    expect(group.body.message).toBe(GROUP_MESSAGE);
+    expect(category.status).toBe(409);
+    expect(category.body.message).toBe(CATEGORY_MESSAGE);
+    expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
+    expect(await prisma.category.count({ where: { id: categoryId } })).toBe(1);
+    expect(await prisma.sharedExpense.findUniqueOrThrow({ where: { id: share.sharedExpenseId } })).toEqual(detached);
+    expect(await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: share.id } })).toMatchObject({ userId: a.userId, acceptance: "accepted" });
+  });
+
   it("archives instead on REST and MCP, keeping every record", async () => {
     const { groupId, categoryId } = await newGroup();
     await createTransaction(b, groupId, categoryId);
