@@ -12,6 +12,23 @@ const schemaPath = path.resolve(
   "../../../../../database/prisma/schema.prisma"
 );
 
+/** Hard cap on one test database's lifetime; Postgres exits, and Docker then removes the container and its volume. */
+export const TEST_DATABASE_MAX_LIFETIME_SECONDS = 3600;
+
+/** Postgres container that Docker removes on exit, independent of the Ryuk reaper. */
+export class SelfRemovingPostgreSqlContainer extends PostgreSqlContainer {
+  constructor(image: string) {
+    super(image);
+    this.hostConfig.AutoRemove = true;
+    this.withEntrypoint([
+      "timeout",
+      String(TEST_DATABASE_MAX_LIFETIME_SECONDS),
+      "docker-entrypoint.sh",
+      "postgres"
+    ]);
+  }
+}
+
 let container: StartedPostgreSqlContainer | undefined;
 
 /**
@@ -24,7 +41,9 @@ let container: StartedPostgreSqlContainer | undefined;
  * locally; never used by unit tests.
  */
 export async function startTestDatabase(): Promise<string> {
-  container = await new PostgreSqlContainer("postgres:16-alpine").start();
+  container = await new SelfRemovingPostgreSqlContainer(
+    "postgres:16-alpine"
+  ).start();
   const connectionUri = container.getConnectionUri();
   process.env.DATABASE_URL = connectionUri;
 
@@ -40,8 +59,8 @@ export async function startTestDatabase(): Promise<string> {
   return connectionUri;
 }
 
-/** Stops the container started by `startTestDatabase()`. Call in `afterAll`. */
+/** Stops the container started by `startTestDatabase()`; Docker then auto-removes it and its volume. Call in `afterAll`. */
 export async function stopTestDatabase(): Promise<void> {
-  await container?.stop();
+  await container?.stop({ remove: false });
   container = undefined;
 }

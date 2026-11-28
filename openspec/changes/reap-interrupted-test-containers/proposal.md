@@ -7,11 +7,9 @@ Odoo #196: 34 Postgres testcontainers and 28 anonymous volumes (about 1.14 GB) a
 Fix the harness lifecycle in `startTestDatabase()` (`apps/api/src/tests/helpers/testDatabase.ts`) so the Postgres container removes itself, with no dependency on Ryuk:
 
 - Create the container with Docker `HostConfig.AutoRemove = true`, so Docker removes the container and its anonymous volume as soon as it exits.
-- Start Postgres under `timeout <N> docker-entrypoint.sh postgres` (entrypoint override, N = 30 minutes, well above the longest file, bounded by the 180 s start and 60 s stop hooks), so a container whose owner died exits by itself and is then auto-removed.
+- Start Postgres under `timeout <N> docker-entrypoint.sh postgres` (entrypoint override, N = 60 minutes: the longest measured container lifetime in a full `apps/api` run is well below 20 minutes, and under concurrent load on the 2 GB VM files take longer, so the cap needs headroom; a leaked container still disappears within the hour), so a container whose owner died exits by itself and is then auto-removed.
 - Ryuk stays enabled and unchanged; it remains the fast path. `TESTCONTAINERS_RYUK_DISABLED` is not set anywhere and must not be.
 - `docs/TESTING.md` documents the lifetime cap, the read-only leftover listing command (Engine API `curl`), and that Ryuk must stay enabled.
-
-Optional, off by default, needs explicit owner approval before any recurring job exists: a host-level fallback on docker-test-vm, outside this repository, that only lists (default) or removes containers labelled `org.testcontainers=true`, older than 3 hours, with no running Ryuk of the same session; see `design.md`. It is not part of the required change.
 
 Out of scope: a vitest `globalSetup` with a shared container, VM sizing (#193), Ryuk timeout tuning, any broad prune.
 
@@ -28,4 +26,4 @@ None.
 
 - Code: `apps/api/src/tests/helpers/testDatabase.ts` and its test under `apps/api/src/tests/helpers/tests/`.
 - Docs: `docs/TESTING.md`.
-- No application, API, schema, frontend or VM change. The optional sweep is a separate, owner-approved step.
+- No application, API, schema, frontend or VM change. 

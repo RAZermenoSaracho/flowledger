@@ -30,16 +30,16 @@ The harness depends on a single out-of-process reaper and has no independent bou
 
 ## Decision: fix the lifecycle in the harness
 
-1. **Docker `AutoRemove` + bounded lifetime (chosen).** Prototype on the VM with `TESTCONTAINERS_RYUK_DISABLED=true` (so no Ryuk at all): a PostgreSqlContainer subclass setting `this.hostConfig.AutoRemove = true` and entrypoint `["timeout","25","docker-entrypoint.sh","postgres"]`, test process SIGKILLed right after start. Container and volume were gone 25 s after start (0/0 at the next poll), with no reaper and no host job. Production value: N = 1800 s. `timeout` is a busybox applet in the alpine image, so no new dependency.
+1. **Docker `AutoRemove` + bounded lifetime (chosen).** Prototype on the VM with `TESTCONTAINERS_RYUK_DISABLED=true` (so no Ryuk at all): a PostgreSqlContainer subclass setting `this.hostConfig.AutoRemove = true` and entrypoint `["timeout","25","docker-entrypoint.sh","postgres"]`, test process SIGKILLed right after start. Container and volume were gone 25 s after start (0/0 at the next poll), with no reaper and no host job. Production value: N = 3600 s. `timeout` is a busybox applet in the alpine image, so no new dependency.
 2. Why not just rely on Ryuk: it is already enabled and works whenever it is alive; the failure is its absence.
 3. Why not afterAll or signal handlers: they do not run on SIGKILL or a crash.
-4. Why not a recurring host sweep as the fix: it treats the symptom, needs a second system to maintain, and, being time-based, still leaves leftovers for hours. Kept only as an optional fallback.
+4. Why not a recurring host sweep as the fix: it treats the symptom, needs a second system to maintain, and, being time-based, still leaves leftovers for hours. Not built.
 
-Risks of option 1: a single test file running longer than N would lose its database mid-run (N is 1800 s against files that take seconds to minutes; the 180 s start and 60 s stop hooks bound the rest). Postgres started under `timeout` is not PID 1; `stop()` uses SIGKILL, so shutdown behaviour is unchanged. `HostConfig` is a protected field, so the change is a small subclass inside `testDatabase.ts`; if a later testcontainers release exposes the flag publicly, switch to that.
+Risks of option 1: a single test file running longer than N would lose its database mid-run (N is 3600 s against files that take seconds to minutes; the 180 s start and 60 s stop hooks bound the rest). Postgres started under `timeout` is not PID 1; `stop()` uses SIGKILL, so shutdown behaviour is unchanged. `HostConfig` is a protected field, so the change is a small subclass inside `testDatabase.ts`; if a later testcontainers release exposes the flag publicly, switch to that.
 
-## Optional host fallback (not required, owner approval before enabling)
+## Host-level sweep: not built
 
-Outside this repo (`~/scripts/docker-test-vm`), only if the owner still wants a belt-and-braces check after option 1 ships. Selection rule, all must hold: label `org.testcontainers=true`; not a running Ryuk; `Created` older than 3 hours; if running, no running Ryuk with the same `org.testcontainers.session-id`. Removal via `docker rm -f -v <id>` only; never `prune` of any kind; lists by default and removes only with `--apply`; logs each removal. A recurring job (systemd timer) must not be installed or enabled without the owner's explicit approval; running the script manually in list mode is fine. Applying it to the running VM must not restart dockerd (a separate `vagrant provision --provision-with` step).
+A recurring or manual host sweep on docker-test-vm is deliberately not part of this change; the lifetime cap replaces it. Only the read-only listing command is documented.
 
 ## Tracking
 
@@ -47,6 +47,5 @@ Keep #196 in Flowledger (project 56). Update its description with this root caus
 
 ## Open questions (owner)
 
-- N = 30 minutes acceptable for the lifetime cap?
-- Is the optional host fallback wanted at all, and as list-only?
+- Decided: N = 60 minutes (the longest measured container lifetime in a full run is far below 20 minutes; the cap only needs to outlast a slow run on a loaded VM). The host sweep is not built.
 - #193: check the VM kernel log for OOM kills around Nov 23 15:34 to 16:02 to confirm the trigger.
