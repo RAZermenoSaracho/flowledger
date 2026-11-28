@@ -62,7 +62,7 @@ Deleting a transaction created by an approved settlement SHALL remove only the d
 
 ### Requirement: Group and group-category deletion never alters other members' records
 
-Deleting a group or a group category SHALL be refused with 409 and the message "Other members have records in this group. Archive it instead." when any `Transaction`, `ProviderImportedTransaction`, `SharedExpense` (including `originGroupId` and `originCategoryId`) or `SettlementRequest` category reference owned by another user references the group or its categories. The check and the delete SHALL run in one database transaction, including the admin or ownership check. The caller's own references SHALL keep their current behavior. Personal categories SHALL be unchanged. Archive SHALL remain available on every surface. MCP SHALL NOT gain a group delete tool. Status: proposed, subject to OD4.
+Deleting a group or a group category SHALL be refused with 409 and the message "Other members have records in this group. Archive it instead." when any `Transaction`, `ProviderImportedTransaction`, `SharedExpense` (including `originGroupId` and `originCategoryId`) or `SettlementRequest` category reference owned by another user references the group or its categories. The check and the delete SHALL run in one database transaction, including the admin or ownership check. The caller's own references SHALL keep their current behavior. Personal categories SHALL be unchanged. Archive (existing `set_group_archived`, `set_category_archived` and REST equivalents) SHALL remain available on every surface and be the primary action. MCP SHALL NOT gain a group delete tool. Nothing SHALL cascade. Status: owner-approved (OD4).
 
 #### Scenario: Group with another member's transactions
 - **WHEN** an admin deletes a group in which another member has transactions
@@ -83,3 +83,47 @@ Deleting a group or a group category SHALL be refused with 409 and the message "
 #### Scenario: Archive
 - **WHEN** an admin archives a group that other members use
 - **THEN** it is archived and other members' records are unchanged
+
+### Requirement: Deleting a shared expense requires that no other user holds an accepted stake
+
+`DELETE /shared-expenses/:id`, owner unshare and owner removal of a participant SHALL succeed only when every other participant's share is `proposed` or `rejected` with `paidAmount = 0` and no pending or approved settlement request; otherwise the response SHALL be 409 with an actionable message and nothing changes. A participant SHALL be able to reject only a `proposed` share. Participants of a deletable expense SHALL be notified. REST, `/v1` and MCP SHALL behave identically. Status: owner-approved (OD2).
+
+#### Scenario: Only proposed and rejected shares
+- **WHEN** the owner deletes an expense whose other shares are proposed or rejected
+- **THEN** the response is 2xx, the expense and shares are deleted and participants are notified
+
+#### Scenario: Accepted, partial or paid share
+- **WHEN** the owner deletes an expense with any accepted, partially paid or fully paid share
+- **THEN** the response is 409, nothing changes, and the message says accepted or paid shares must be reversed first
+
+#### Scenario: Detached expense with proposed share stays actionable
+- **WHEN** the origin transaction is deleted while a share is proposed
+- **THEN** the participant can still accept or reject it
+
+### Requirement: Settlement reversal is an explicit, auditable two-party action
+
+Either party of an `approved` settlement request SHALL be able to request a reversal; nothing SHALL change until the counterparty approves. Approval SHALL, in one database transaction using compare-and-swap claims, mark the reversal `approved` with requester, approver and timestamps (the audit record), mark the request `reversed`, decrement the share's `paidAmount` by the settled amount, recompute the share and expense statuses, and SHALL NOT create, edit or delete any transaction. The requester SHALL be able to cancel and the counterparty to reject while pending. Only one pending reversal SHALL exist per request. Unrelated users SHALL get 404, and the requester approving their own request SHALL get 404. REST, `/v1` and MCP SHALL expose the same operations. Status: owner-approved design (OD5); whether approval also creates offsetting entries is an open Owner decision (default: no).
+
+#### Scenario: Request changes nothing
+- **WHEN** a party requests reversal of an approved settlement
+- **THEN** a pending reversal exists, the counterparty is notified, and shares, requests, transactions and balances are unchanged
+
+#### Scenario: Approval
+- **WHEN** the counterparty approves
+- **THEN** `paidAmount` and statuses are restored, the request is `reversed`, the audit row names both users, and no transaction changed
+
+#### Scenario: Concurrent approvals
+- **WHEN** two approvals race
+- **THEN** exactly one succeeds and the other returns 409 with no partial write
+
+#### Scenario: Delete never reverses
+- **WHEN** a settlement or origin transaction is deleted
+- **THEN** no reversal occurs
+
+### Requirement: User-facing errors are actionable and id-free
+
+Every expected refusal in these operations SHALL be a 400, 404 or 409 whose message explains what happened and what to do, SHALL contain no database ids, and SHALL NOT be a generic 500, identically on web, `/v1` and MCP.
+
+#### Scenario: Refused operation
+- **WHEN** an operation in this change is refused
+- **THEN** the response has a 4xx status and a message without ids

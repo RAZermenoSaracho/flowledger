@@ -1,5 +1,9 @@
 Groups 1 and 2 share one migration file if implemented together. Group 3 is independent. Group 4 is blocked. Nothing here is implemented until the owner approves the plan and the OD items they affect.
 
+## Odoo mapping and order
+
+Group 1 and Group 5 = #194 (`razs/task-194`, migration M1); Group 2 = #198 (`razs/task-198`, stacked on #194, no migration); Group 3 = #199 (`razs/task-199`, off the plan commit, no migration); Group 4 = #197 (`razs/task-197`, stacked on #198, migration M2). Merge order: #194, #198 and #199, then #197. Test matrix and overlaps: design.md.
+
 ## Group 1. #194 Original transaction delete
 
 Scope: principles A, B, D. Depends on: nothing.
@@ -8,7 +12,8 @@ Scope: principles A, B, D. Depends on: nothing.
 - [ ] 1.2 `shared-expenses/utils/sharedExpenseOrigin.ts` helper and tests; replace every reader listed in design.md R2 (API and web); remove the `?? "USD"` fallback; fix compile errors from the nullable relation.
 - [ ] 1.3 `transactions/services/delete.service.ts` per design D4; drop `assertNoSettlementActivity` from this path; scope notification deletion by `userId` there and in `transactions/utils/sharedTransactionCleanup.ts`.
 - [ ] 1.4 API fields `originTransactionDeleted`; web indicator, no dead transaction link, notification targets resolve to the debt view; confirmation copy; show server errors on delete; update `delete_transaction` MCP description.
-- [ ] 1.5 Rename the guard message in `shareGuards.ts`.
+- [ ] 1.5 Rename the guard message in `shareGuards.ts` (no more "Settle or reverse them first" unless reversal exists; no ids in any message).
+- [ ] 1.6 Add the #198 columns to the same migration (`debtorTransactionDeletedAt`, `creditorTransactionDeletedAt`) so #198 needs none.
 
 Acceptance (staging): with disposable users A and B, deleting A's original transaction in each matrix row returns 204; B's debt, share, paid amount, settlements, transactions and notifications are unchanged; both see "Original transaction deleted"; a pending request can still be approved; B deleting A's id returns 404; a repeat returns 404.
 
@@ -18,9 +23,9 @@ Staging verification: disposable users only, no production data. Rollback: code 
 
 ## Group 2. #198 Settlement transaction markers
 
-Scope: principle C. Depends on: the Group 1 migration.
+Scope: principle C. Depends on: #194 (M1 already holds the columns); branch stacked on `razs/task-194`.
 
-- [ ] 2.1 Add `debtorTransactionDeletedAt` and `creditorTransactionDeletedAt` (same migration if bundled); set the matching side in the delete service.
+- [ ] 2.1 Set the matching `*TransactionDeletedAt` side in the delete service (columns come from M1). Reword the guard message that promises a reversal (OD6: paid stays paid).
 - [ ] 2.2 Expose `debtorTransactionDeleted` and `creditorTransactionDeleted`; "Linked transaction deleted" in settlement and debt views and the Related tab; direct-settle requests never show it.
 - [ ] 2.3 Tests for the previously untested path.
 
@@ -39,13 +44,25 @@ Acceptance (staging): with a second member holding a transaction in the group, d
 
 Tests: unit for the guard with each reference type; two-user integration on REST, `/v1`, MCP. Rollback: code revert only.
 
-## Group 4. #197 Settlement reversal (blocked)
+## Group 4. #197 Settlement reversal (two-party, auditable)
 
-Blocked on OD5. No implementation tasks until the owner decides who initiates, the consent model and how transactions are offset. Depends on the Group 2 markers.
+Scope: operation 4, design D10. Depends on: #198 (markers) and #194; branch `razs/task-197` stacked on `razs/task-198`. Migration M2. Decision OD5 resolved; see "Owner decision" in design.md for the one open sub-decision (offsetting entries, recommended none).
 
-## Group 5. Direct shared-expense delete (OD2, pending)
+- [ ] 4.1 Prisma M2: `SettlementReversal`, `ReversalStatus`, partial unique index for one pending reversal per request, `SettlementStatus.reversed`, three notification types. Update `docs/DATA_MODEL.md` and `docs/DOMAIN_LOGIC.md`.
+- [ ] 4.2 `debts` services: request (either party of an approved request), approve (counterparty only; compare-and-swap on reversal and request, `paidAmount` decrement, status recompute, expense status), reject, cancel; reuse `approveSettlement` claim helpers; notifications. No transaction is touched.
+- [ ] 4.3 Shared Zod schemas, REST routes, `/v1` routes, MCP tools (`request_settlement_reversal` and respond), parity.
+- [ ] 4.4 Web: request/approve/reject/cancel on the debt view; "Settlement reversed" status; hint to adjust one's own transaction.
 
-- [ ] 5.1 After approval: refuse delete and unshare with 409 unless only proposed or rejected shares exist; notify participants; same on REST and `/v1`. Update `shareGuards` and its tests.
+Acceptance (staging): request creates only a pending row; approval restores `paidAmount` and status on both sides consistently with an audit row; requester cannot approve own request (404); unrelated user 404; concurrent double approve gives one success and one 409; after reversal the debt shows as owed again and the original transaction delete still succeeds.
+
+Tests: per design.md test matrix (all settlement and reversal states, rollback, concurrency, parity, frontend, DB state). Rollback: M2 enum additions need an owner-approved test-data reset to revert.
+
+## Group 5. #194 Direct shared-expense delete and unshare (OD2, resolved)
+
+Scope: operations 2 and 3. Depends on: nothing beyond Group 1; delivered on `razs/task-194` as a second commit.
+
+- [ ] 5.1 `assertNoAcceptedStake` in `shareGuards.ts`; `DELETE /shared-expenses/:id` returns 409 unless all other shares are proposed or rejected with no payment or request; owner unshare and owner removal of a participant use the same guard; participants of a deletable expense are notified; same on REST, `/v1` and MCP; participant reject of an accepted share keeps returning the existing 400.
+- [ ] 5.2 Tests: every share state in the matrix, other-user 404, rollback, no ids in messages.
 
 ## Verification
 
