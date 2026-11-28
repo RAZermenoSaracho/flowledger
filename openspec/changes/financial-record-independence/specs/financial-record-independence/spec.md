@@ -46,7 +46,7 @@ A shared expense whose original transaction was deleted SHALL stay visible to it
 
 ### Requirement: Deleting a settlement transaction never reverses the settlement
 
-Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear and mark only that user's side of the request (`debtorTransactionDeletedAt` or `creditorTransactionDeletedAt`). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversal is a separate explicit operation (#197). Status: approved principle C.
+Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear only that user's side of the request link (its null link, with `directSettle` distinguishing direct-settle requests). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversal is a separate explicit operation (#197). Status: approved principle C.
 
 #### Scenario: Debtor deletes first, creditor second
 - **WHEN** the debtor deletes their settlement transaction and later the creditor deletes theirs
@@ -86,7 +86,7 @@ Deleting a group or a group category SHALL be refused with 409 and the message "
 
 ### Requirement: Deleting a shared expense requires that no other user holds an accepted stake
 
-`DELETE /shared-expenses/:id`, owner unshare and owner removal of a participant SHALL succeed only when every other participant's share is `proposed` or `rejected` with `paidAmount = 0` and no pending or approved settlement request; otherwise the response SHALL be 409 with an actionable message and nothing changes. A participant SHALL be able to reject only a `proposed` share. Participants of a deletable expense SHALL be notified. REST, `/v1` and MCP SHALL behave identically. Status: owner-approved (OD2).
+`DELETE /shared-expenses/:id`, owner unshare and owner removal of a participant SHALL, atomically with its guard (Serializable transaction, P2034 mapped to 409), succeed only when every other participant's share is `proposed` or `rejected` with `paidAmount = 0` and no pending or approved settlement request; otherwise the response SHALL be 409 with an actionable message and nothing changes. A participant SHALL be able to reject only a `proposed` share. Participants of a deletable expense SHALL be notified. REST, `/v1` and MCP SHALL behave identically. Status: owner-approved (OD2).
 
 #### Scenario: Only proposed and rejected shares
 - **WHEN** the owner deletes an expense whose other shares are proposed or rejected
@@ -102,7 +102,7 @@ Deleting a group or a group category SHALL be refused with 409 and the message "
 
 ### Requirement: Settlement reversal is an explicit, auditable two-party action
 
-Either party of an `approved` settlement request SHALL be able to request a reversal; nothing SHALL change until the counterparty approves. Approval SHALL, in one database transaction using compare-and-swap claims, mark the reversal `approved` with requester, approver and timestamps (the audit record), mark the request `reversed`, decrement the share's `paidAmount` by the settled amount, recompute the share and expense statuses, and SHALL NOT create, edit or delete any transaction. The requester SHALL be able to cancel and the counterparty to reject while pending. Only one pending reversal SHALL exist per request. Unrelated users SHALL get 404, and the requester approving their own request SHALL get 404. REST, `/v1` and MCP SHALL expose the same operations. Status: owner-approved design (OD5); whether approval also creates offsetting entries is an open Owner decision (default: no).
+Either party of an `approved` settlement request SHALL be able to request a reversal; nothing SHALL change until the counterparty approves. Approval SHALL, in one database transaction using compare-and-swap claims, mark the reversal `approved` with requester, approver and timestamps (the audit record), mark the request `reversed`, decrement the share's `paidAmount` by the settled amount using a compare-and-swap on the current `paidAmount`, recompute the share and expense statuses, and SHALL NOT create, edit or delete any transaction. The counterparty SHALL be able to reject while pending. Only one pending reversal SHALL exist per request. Unrelated users SHALL get 404, and the requester approving their own request SHALL get 404. REST, `/v1` and MCP SHALL expose the same operations. Status: design approved in principle (OD5); storage (separate table or request columns) and offsetting entries (default: no) are open Owner decisions and block implementation.
 
 #### Scenario: Request changes nothing
 - **WHEN** a party requests reversal of an approved settlement
@@ -127,3 +127,15 @@ Every expected refusal in these operations SHALL be a 400, 404 or 409 whose mess
 #### Scenario: Refused operation
 - **WHEN** an operation in this change is refused
 - **THEN** the response has a 4xx status and a message without ids
+
+### Requirement: Detached expenses never leak group data and cannot be edited from the missing transaction
+
+The single origin read path SHALL return group and group-derived fields and group or category names only to users entitled to see them; a participant outside the group SHALL receive null. Edits of a detached expense that need transaction fields (type, amount, currency) SHALL return 409 with a clear message.
+
+#### Scenario: Participant outside the group
+- **WHEN** participant C is not a member of the origin group and views a detached expense
+- **THEN** group fields and names are null and the amount, direction and currency are intact
+
+#### Scenario: Edit detached expense
+- **WHEN** the owner edits the type or amount of a detached expense
+- **THEN** the response is 409 and nothing changes

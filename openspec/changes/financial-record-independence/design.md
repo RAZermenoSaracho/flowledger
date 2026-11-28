@@ -14,26 +14,28 @@ Line references verified against `origin/razs_ai` (head at planning time).
 
 ### D1. Referential strategy (proposed)
 
-`SetNull` plus an explicit detach marker, with snapshot columns written at detach time only. Rejected: `Restrict` plus app-level detach (needs the same columns and more code); per-user hidden flags (leak deleted amounts into every balance and report query).
+`SetNull`; `transactionId IS NULL` is the detach marker (no separate timestamp; display may use the existing `TransactionCorrection` row). Snapshot columns are written at detach time only. Rejected: `Restrict` plus app-level detach (needs the same columns and more code); per-user hidden flags (leak deleted amounts into every balance and report query).
 
 ### D2. Migration (one Prisma migration, no backfill)
 
-Attached rows need no snapshot, so existing records remain valid. On `SharedExpense`: `transactionId` nullable, `onDelete: SetNull`, still `@unique`; add `originType TransactionType?`, `originCurrency String?`, `originDate DateTime?`, `originGroupId String?` (no FK), `originCategoryId String?` (no FK), `originExpenseOffsetCategoryId String?` (no FK), `transactionDeletedAt DateTime?`. On `SettlementRequest`: `debtorTransactionDeletedAt`, `creditorTransactionDeletedAt` (`DateTime?`).
+Attached rows need no snapshot, so existing records remain valid. On `SharedExpense`: `transactionId` nullable, `onDelete: SetNull`, still `@unique`; add only columns with a named reader: `originType TransactionType?` (debt direction, `debtDirection.ts`), `originCurrency String?` (every money display; replaces the `?? "USD"` fallback), `originGroupId String?` (no FK; `groupVisibility`, the #199 clause), `originCategoryId String?` (no FK; the #199 clause and the display name). Dropped: `transactionDeletedAt` (use `transactionId IS NULL`), `originDate` (no reader found; detached display uses `SharedExpense.createdAt`; task 1.2 re-adds it only if a named reader appears), `originExpenseOffsetCategoryId` (the debts approve flow reads it from the request body, not the origin).
+
+On `SettlementRequest`: null `debtorTransactionId` or `creditorTransactionId` is ambiguous only for direct-settle requests (approved with null ids from the start). Smallest marker: one boolean-like `directSettle Boolean @default(false)` written by `settleDebtDirectly`; "Linked transaction deleted" is then `status = approved AND NOT directSettle AND <side id> IS NULL`. No per-side timestamps. Rows created before the migration default to `false`; a pre-existing direct-settle row would show the indicator, acceptable under the pre-production policy (the owner may reset test data).
 
 ### D3. Read helper
 
-One `sharedExpenseOrigin(sharedExpense)` util returns `{type, currency, date, groupId, categoryId, expenseOffsetCategoryId, name, deleted}`, from the transaction when attached, else from the snapshot. Every reader in R2, including `debtDirection`, uses it. The API exposes `originTransactionDeleted` and a nullable `transaction`; the web removes the `?? "USD"` fallback, shows the indicator and drops the dead link. The type filter in `settleDebtDirectly` becomes load by id and ownership, then `getDebtDirection`.
+One `sharedExpenseOrigin(sharedExpense)` util returns `{type, currency, groupId, categoryId, deleted}`, from the transaction when attached, else from the snapshot. Every reader in R2, including `debtDirection`, uses it, and it is the single read path. It applies `redactGroupForNonMembers` (extending `groupVisibility.ts`) so `groupId`, any group-derived field and the group and category names are returned only to users entitled to see them (group members); a participant outside the group gets null, never the snapshot ids. Category names for `originCategoryId` resolve only for the category's owner or group members. The API exposes `originTransactionDeleted` and a nullable `transaction`; the web removes the `?? "USD"` fallback, shows the indicator and drops the dead link. The type filter in `settleDebtDirectly` becomes load by id and ownership, then `getDebtDirection`.
 
 ### D4. deleteTransaction (one service for REST, /v1, MCP), one `$transaction`
 
 1. Load the transaction scoped by `userId` (404 otherwise).
-2. If it is the original of a shared expense, write the snapshot and `transactionDeletedAt`.
-3. If it is a settlement side, set that side's `*TransactionDeletedAt`.
+2. If it is the original of a shared expense, write the snapshot columns.
+3. If it is a settlement side, nothing to write: the `SetNull` FK is the marker (D2).
 4. Write the `TransactionCorrection` row (existing).
 5. Delete notifications only where `userId` is the deleter (R4).
 6. Delete the transaction; the database `SetNull` detaches it.
 
-`assertNoSettlementActivity` is removed from this path only. Shares, requests, `paidAmount`, statuses and the counterparty's transactions are never touched. A repeat delete returns 404. A concurrent approve still works because it reads the snapshot; delete versus snapshot is covered by the single transaction.
+Isolation: one default (READ COMMITTED) `$transaction`; the snapshot write and the delete are the same statement group, and the `SetNull` detach is executed by the database in the delete, so a concurrent approve either runs before (sees the transaction) or after (reads the snapshot). `assertNoSettlementActivity` is removed from this path only. Shares, requests, `paidAmount`, statuses and the counterparty's transactions are never touched. A repeat delete returns 404. A concurrent approve still works because it reads the snapshot; delete versus snapshot is covered by the single transaction.
 
 ### D5. Detached shared expense keeps working
 
@@ -49,7 +51,7 @@ Markers from D2, the "Linked transaction deleted" indicator on settlement and de
 
 ### D8. #199 (no migration)
 
-Delete group and delete group category become guarded inside one `$transaction`. If any `Transaction`, `ProviderImportedTransaction`, `SharedExpense` (`originGroupId`, `originCategoryId`, a clause that only exists once the #194 migration has landed) or `SettlementRequest` (`*CategoryId`) owned by another user references the group or its categories, refuse with 409 "Other members have records in this group. Archive it instead." The caller's own references keep today's behavior. Personal categories unchanged. UI: Archive primary (reuses `archiveGroup`/`archiveCategory`, REST, `/v1` and MCP `set_group_archived`/`set_category_archived`; no new archive code); Delete shown with the reason when blocked. MCP keeps no group delete. The ownership check moves into the same transaction (R7).
+Delete group and delete group category become guarded inside one `$transaction`. If any `Transaction`, `ProviderImportedTransaction`, `SharedExpense` (`originGroupId`, `originCategoryId`; the clause is added by #194 together with the columns, so #199 does not depend on M1) or `SettlementRequest` (`*CategoryId`) owned by another user references the group or its categories, refuse with 409 "Other members have records in this group. Archive it instead." The caller's own references keep today's behavior. Personal categories unchanged. UI: Archive primary (reuses `archiveGroup`/`archiveCategory`, REST, `/v1` and MCP `set_group_archived`/`set_category_archived`; no new archive code); Delete shown with the reason when blocked. MCP keeps no group delete. The ownership check moves into the same transaction (R7), run at Serializable isolation with `mapSerializationConflict` (P2034 to 409), the existing pattern in `accounts/utils/serializationConflict.ts`, so a concurrent create of a referencing record cannot slip past the count.
 
 ### D9. Five distinct operations (never equivalent)
 
@@ -63,7 +65,7 @@ Delete group and delete group category become guarded inside one `$transaction`.
 
 Invariants (all rows, REST, `/v1` and MCP):
 
-- I1. Deleting a transaction never deletes or mutates another user's transactions, payments, accepted shares, settlement history or balances. No cross-owner cascade exists after D2.
+- I1. Deleting a transaction, group or category never deletes or mutates another user's transactions, payments, accepted shares, settlement history or balances. No cross-owner cascade exists from these deletes after D2. User-deletion cascades (`SharedExpense.owner` and `SettlementRequest` debtor/creditor `onDelete: Cascade`) are latent, out of scope here, and no user-delete service exists today; a future one needs its own plan.
 - I2. A paid settlement stays paid and shows "Linked transaction deleted".
 - I3. A shared expense survives deletion of its origin transaction with a minimal snapshot (type, currency, date, group, category; no account, notes or tags) and shows "Original transaction deleted".
 - I4. Accepted obligations never disappear automatically.
@@ -73,21 +75,27 @@ Invariants (all rows, REST, `/v1` and MCP):
 ### D9a. Decisions resolved by the owner
 
 - OD1: unaccepted (`proposed`) shares on a detached expense stay actionable (accept, reject); accepted ones stay owed.
-- OD2: a shared expense can be deleted by its creator only when no other participant has an accepted, paid or settled stake, meaning all other shares are `proposed` or `rejected` with `paidAmount = 0` and no pending or approved request. Otherwise 409 "This shared expense has accepted or paid shares. Ask the participants to reverse them first." The same rule gates owner unshare and owner removal of a participant (op 2). Participants of a deletable expense are notified, as unshare already does. New guard `assertNoAcceptedStake` in `shareGuards.ts` replaces `assertNoSettlementActivity` on these paths.
+- OD2: a shared expense can be deleted by its creator only when no other participant has an accepted, paid or settled stake, meaning all other shares are `proposed` or `rejected` with `paidAmount = 0` and no pending or approved request. Otherwise 409 "This shared expense has accepted or paid shares. Ask the participants to reverse them first." The same rule gates owner unshare and owner removal of a participant (op 2). Participants of a deletable expense are notified, as unshare already does. `hasSettlementActivity` / `assertNoSettlementActivity` in `shareGuards.ts` are extended with an `acceptance === "accepted"` check (no new helper); the delete path maps the refusal to 409. Atomicity: delete, owner unshare and owner remove-participant each run guard and write in one Serializable `$transaction` (existing pattern from `debts/create.service.ts` and `accounts/services/update.service.ts`, P2034 mapped to 409 "Please retry") so a concurrent accept or payment cannot slip between check and write. `deleteSharedExpense`, `updateSharedExpense` (participant removal) and the transaction unshare path in `transactions/services/update.service.ts` each use it. The accept/reject path (`respondToShare`) already claims `acceptance: proposed` with `updateMany`, so a lost race returns the existing 400.
 - OD3: no counterparty notification when an origin or settlement transaction is deleted; the indicator is enough.
 - OD4: block with 409 when other users' records reference the group or its categories; archive is the primary path; never cascade (D8).
 - OD6: #198 is re-scoped from "share stays paid is a bug" to: paid stays paid, add the "Linked transaction deleted" indicator, leave other transactions untouched.
 
-### D10. #197 reversal as an auditable two-party action (OD5, resolved)
+### D10. #197 reversal as an auditable two-party action (blocked on owner decisions)
 
-Reuses the settlement request/approval pattern (`approveSettlement` compare-and-swap claims, `createNotifications`). Nothing changes until the counterparty approves.
+Reuses the settlement request/approval pattern (`approveSettlement` compare-and-swap claims, `createNotifications`). Nothing changes until the counterparty approves. Implementation is blocked until the owner picks option (a) or (b) and answers the offsetting question below.
 
-- Model (one migration): `SettlementReversal { id, settlementRequestId, requestedByUserId, counterpartyUserId, amount (snapshot of the request amount), reason?, status (pending | approved | rejected | cancelled), createdAt, resolvedAt?, resolvedByUserId? }`; a partial unique index allows one pending reversal per settlement request. Add `SettlementStatus.reversed` and notification types `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`. The approved `SettlementReversal` row is the audit record (who requested, who approved, when, amount).
-- Request: either party of an `approved` request creates a pending reversal (404 for anyone else). Rejecting a pending request is unchanged.
-- Approve (counterparty only), one `$transaction` with compare-and-swap claims: claim reversal `pending` to `approved`; claim request `approved` to `reversed`; decrement `paidAmount` by the amount; recompute participant `status` (`paid` to `partial` or `pending`); re-open `SharedExpense.status`. Reject or cancel (requester) change only the reversal row.
-- Settlement transactions are not touched. Each user keeps or deletes their own transaction (it then carries the D7 marker); the UI explains this and offers the user's own delete. No automatic offsetting entries (see Owner decision).
-- Scope: REST, `/v1` and MCP in the same task (parity), plus web request/approve UI on the debt view. Depends on #198 markers and the `reversed` status in readers.
-- Reversal of an accepted but unpaid share is not offered: the participant can ask the owner to withdraw it only through a future task; today an accepted unpaid share is simply an open debt.
+- Request: either party of an `approved` request creates a pending reversal (404 for anyone else). The counterparty is derivable (the other of `debtorUserId` and `creditorUserId`), so no counterparty column.
+- Approve (counterparty only): one Serializable `$transaction` (P2034 to 409) with compare-and-swap claims: claim the reversal `pending` to `approved`; claim the request `approved` to `reversed`; decrement `paidAmount` with a claim `updateMany where paidAmount = <value read>` (CAS on `paidAmount`, so a concurrent payment or second reversal loses with 409); recompute participant `status` (`paid` to `partial` or `pending`); re-open `SharedExpense.status`. Reject withdraws nothing else.
+- Settlement transactions are not touched. Each user keeps or deletes their own (the null FK then shows "Linked transaction deleted"); no automatic offsetting entries.
+- REST, `/v1` and MCP in the same task (parity), plus web request/approve UI. Depends on #198 and the `reversed` status in readers.
+- Reversal of an accepted but unpaid share is not offered.
+
+**Owner decision (storage).** Statuses are only `pending | approved | rejected` for a reversal row (no `cancelled`; the requester's withdrawal is out of scope).
+- (a) `SettlementReversal { id, settlementRequestId, requestedByUserId, amount, reason?, status, createdAt, resolvedAt?, resolvedByUserId? }` plus partial unique index for one pending per request, `SettlementStatus.reversed`, three notification types. Keeps history of rejected and repeated attempts. More tables and joins.
+- (b) Columns on `SettlementRequest`: `reversalRequestedAt/ById`, `reversedAt/ById`, plus `SettlementStatus.reversed` and the notification types. Smallest; the audit is the approved row itself; a rejected attempt just clears the request columns (no attempt history, only the notification trail).
+- Recommendation: (b), the smallest design that satisfies "who reversed what and when". Choose (a) only if rejected-attempt history is a requirement.
+
+**Owner decision (offsetting entries).** Should approval also create offsetting transactions in each party's own accounts? Recommended no: it would create rows in the requester's account on the counterparty's click.
 
 ## Operation by actor by state matrix
 
@@ -98,7 +106,7 @@ Reuses the settlement request/approval pattern (`approveSettlement` compare-and-
 | Op | Actor | Share state | Persisted effect |
 |---|---|---|---|
 | 1 delete original | Owner | none | Transaction row deleted; no shared expense |
-| 1 | Owner | proposed | Transaction deleted; expense detached with snapshot and `transactionDeletedAt`; share kept and actionable (OD1) |
+| 1 | Owner | proposed | Transaction deleted; expense detached with snapshot (`transactionId` null); share kept and actionable (OD1) |
 | 1 | Owner | rejected | Detached; rejected share kept as history |
 | 1 | Owner | accepted, unpaid | Detached; share still owed; debtor and creditor figures unchanged |
 | 1 | Owner | accepted, partially paid (`partial`) | Detached; `paidAmount`, requests and settlement transactions unchanged |
@@ -118,8 +126,8 @@ Reuses the settlement request/approval pattern (`approveSettlement` compare-and-
 
 | Op | Actor | Settlement state | Persisted effect |
 |---|---|---|---|
-| 1 delete a settlement transaction | Debtor | approved (with transactions) | Debtor row deleted; `debtorTransactionDeletedAt` set; status and `paidAmount` unchanged; creditor side unchanged |
-| 1 | Creditor | approved | Mirror with `creditorTransactionDeletedAt` |
+| 1 delete a settlement transaction | Debtor | approved (with transactions) | Debtor row deleted; `debtorTransactionId` becomes null (the marker); status and `paidAmount` unchanged; creditor side unchanged |
+| 1 | Creditor | approved | Mirror via `creditorTransactionId` null |
 | 1 | Either, either order, or both | approved | Final state is order-independent; share stays paid |
 | 1 | Debtor or creditor | pending | Pending requests have no transactions; nothing to delete |
 | 1 | Unrelated | any | 404 |
@@ -132,8 +140,19 @@ Reuses the settlement request/approval pattern (`approveSettlement` compare-and-
 | 4 approve | Counterparty | pending reversal | Reversal `approved` with audit fields, request `reversed`, `paidAmount` decremented, share status and expense status recomputed; no transaction touched |
 | 4 approve | Requester | pending reversal | 404 (only the counterparty can approve) |
 | 4 reject | Counterparty | pending reversal | Reversal `rejected`; nothing else changes |
-| 4 cancel | Requester | pending reversal | Reversal `cancelled`; nothing else changes |
 | 4 approve | Counterparty | concurrent double approve or concurrent new payment | Compare-and-swap claim fails, 409, no partial writes |
+
+### Edge-case rows (each needs persisted-state assertions and a test)
+
+| Scenario | Actor | Persisted effect |
+|---|---|---|
+| Debtor deletes their own payment transaction while the share is `partial` | Debtor | Row deleted, request FK null (indicator); `paidAmount`, share status and the creditor's rows unchanged; share stays `partial`, remainder still owed |
+| Group archived, or a member leaves or is removed, while a share on a detached expense is `proposed` | Admin or member | Accept and approve keep working from the snapshot; `originGroupId` is redacted for anyone no longer a member (D3); archived-group group-category use falls back to the snapshot default and never 500s; no group data leaks to the departed member; if the snapshot category can no longer be resolved for that user, the default category is used |
+| Owner's original is deleted while a reversal is pending | Owner | Detach only; reversal stays pending and can still be approved or rejected; no reversal state changes |
+| Owner edits a detached expense | Owner | Edits needing `transaction.*` (type, amount, currency) return 409 "The original transaction was deleted; this shared expense can no longer be edited."; title and participant changes follow the OD2 guard and work from the snapshot |
+| Reversal when one settlement transaction is already deleted | Either party | Allowed; reversal never reads or writes transactions; the surviving transaction stays; the deleted side keeps its indicator |
+| User is both debtor and creditor in the same group (two expenses, opposite directions) | Same user | Per-request side from `debtorUserId`/`creditorUserId` per row; deleting one side of one settlement marks only that row; reversal approve authorizes by the request's counterparty, so the same user cannot approve their own request even if they hold both roles elsewhere |
+| Delete a Syncfy-imported transaction | Owner | Transaction deleted; the `ProviderImportedTransaction` link follows the existing rule (`transactionId` is set to null, status unchanged, unique provider id kept) so re-import neither resurrects nor duplicates; the shared expense detaches as usual. Verified in an integration test with a stubbed provider batch |
 
 ### Groups and categories (operation 5)
 
@@ -153,7 +172,9 @@ Reuses the settlement request/approval pattern (`approveSettlement` compare-and-
 - Deletion in different orders (original first, settlement transactions first, debtor-first, creditor-first, both) with the same final state.
 - Other-user 403 or 404 on every endpoint; repeat delete 404.
 - Balances before and after: owner and participant account balances, `owedToMe`, `iOwe`, debts list, reports, notifications.
-- Rollback: a forced failure inside each multi-write service leaves every row unchanged. Concurrency: delete versus approve, double approve, double reversal request.
+- Rollback (forced failure leaves every row unchanged) for: `transactions/services/delete.service.ts`, `shared-expenses/services/delete.service.ts`, `shared-expenses/services/update.service.ts` (unshare, remove participant), `debts/services/update.service.ts` (`approveSettlement`, `settleDebtDirectly`, reversal approve), `groups/services/delete.service.ts` and `categories/services/delete.service.ts`.
+- Concurrency: transaction delete versus concurrent approve; shared-expense delete versus concurrent accept; owner unshare versus concurrent accept; double approve; double reversal request; reversal approve versus concurrent payment (the `paidAmount` CAS). Each asserts one winner, 409 or the existing 400 for the loser, and no partial writes.
+- Redaction: participant C outside the group sees null group and group-derived fields, and no category or group names, on a detached expense; members still see them.
 - API/MCP parity: the same fixture through REST, `/v1` and MCP tools returns the same status and message.
 - Frontend: msw tests for the "Original transaction deleted" and "Linked transaction deleted" indicators, no dead link, server error shown, delete-blocked with Archive offered, reversal request and approve.
 - Persisted DB state asserted directly through Prisma after each action, not only response bodies. Error messages contain no ids.
@@ -164,28 +185,28 @@ Reuses the settlement request/approval pattern (`approveSettlement` compare-and-
 |---|---|---|---|---|
 | #194 | `razs/task-194` | plan commit | M1 | Groups 1 and 5 |
 | #198 | `razs/task-198` | `razs/task-194` | none (columns are in M1) | Group 2 |
-| #199 | `razs/task-199` | plan commit | none | Group 3; soft dependency on #194 only for the `originGroupId` clause |
-| #197 | `razs/task-197` | `razs/task-198` | M2 | Group 4 |
+| #199 | `razs/task-199` | plan commit | none | Group 3; independent |
+| #197 | `razs/task-197` | `razs/task-198` | M2 | Group 4 (blocked on owner decisions) |
 
-Merge order: #194, then #198 and #199 in either order (rebase the later one), then #197. M1 holds all #194 and #198 columns so no two branches edit a migration. Overlaps that cannot be avoided: #194 and #198 both edit `transactions/services/delete.service.ts` and the debts readers/web (#198 stacks, so no conflict); #199 touches `groups`/`categories` delete services and adds one clause that reads M1 columns (added by whichever of #194/#199 merges second); #197 touches `shareGuards.ts`, `debts/services/update.service.ts` and web debts with #194/#198 (stacked).
+Merge order: #194, then #198 and #199 in either order (rebase the later one), then #197. M1 holds all #194 and #198 columns so no two branches edit a migration. #194 also adds the `originGroupId`/`originCategoryId` clause used by #199, so #199 has no dependency on M1 columns and can merge first or second. Overlaps that cannot be avoided: #194 and #198 both edit `transactions/services/delete.service.ts` and the debts readers/web (#198 stacks, so no conflict); #199 touches only `groups`/`categories` delete services (its SharedExpense origin clause lives in #194); #197 touches `shareGuards.ts`, `debts/services/update.service.ts` and web debts with #194/#198 (stacked).
 
 ## Planned migrations
 
-- M1 (#194, also carries #198's columns): `SharedExpense.transactionId` nullable with `onDelete: SetNull`, `originType`, `originCurrency`, `originDate`, `originGroupId`, `originCategoryId`, `originExpenseOffsetCategoryId`, `transactionDeletedAt`; `SettlementRequest.debtorTransactionDeletedAt`, `creditorTransactionDeletedAt`. No backfill, no data reset.
-- M2 (#197): `SettlementReversal` table and `ReversalStatus` enum, partial unique index on pending reversals, `SettlementStatus.reversed`, three `NotificationType` values.
-- None for #199 or the Group 5 guard.
+- M1 (#194, also carries #198's column): `SharedExpense.transactionId` nullable with `onDelete: SetNull`, `originType`, `originCurrency`, `originGroupId`, `originCategoryId`; `SettlementRequest.directSettle`. No backfill, no data reset.
+- M2 (#197): option (a) `SettlementReversal` table, `ReversalStatus` enum, partial unique index; or option (b) four `SettlementRequest` columns; both add `SettlementStatus.reversed` and three `NotificationType` values.
+- None for #199 or the OD2 guard.
 
 ## Open decisions
 
 **Resolved by the owner:** principles A to E, I1 to I6, OD1, OD2, OD3, OD4, OD5 (design above), OD6.
 
-**Engineering decisions:** SetNull plus detach-time snapshot with no account or note data; `*DeletedAt` markers; user-scoped notification deletion; no MCP group delete; ownership checks inside the transaction; reuse existing archive services; reversal reuses the settlement approval pattern.
+**Engineering decisions:** SetNull plus detach-time snapshot with no account or note data; the `transactionId IS NULL` marker and `directSettle`; user-scoped notification deletion; no MCP group delete; ownership checks inside the transaction; reuse existing archive services; reversal reuses the settlement approval pattern.
 
 **Owner decision (would materially change another user's obligations):**
 - Reversal approval reopens the debt: after the debtor and creditor consent, `paidAmount` drops and the debtor owes again. Consent is built in (the requester asked, the counterparty approved), so no one is changed unilaterally. Open question: should approval also create offsetting transactions in each party's own accounts? Recommended no: each user manages their own transactions, because creating a row in the requester's account at the counterparty's click would change the requester's balance without a new action by them.
 - Whether a creditor may withdraw (not reverse) an accepted unpaid share is not offered here; it would remove the debtor's accepted obligation and needs its own decision.
 
-Last-admin removal guard (found in #199): out of scope; a separate Odoo task should be proposed (not created here).
+Last-admin removal guard (found in #199): out of scope; already tracked as Odoo #156.
 
 ## Risks
 
