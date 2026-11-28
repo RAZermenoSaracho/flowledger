@@ -8,7 +8,7 @@ import { detachedOriginReferenceWhere } from "../../shared-expenses/utils/shared
  * Throws a 409 (group text when `scope.groupId` is given, category text otherwise) when a record owned by a user other than `userId` references the group or any of
  * the category ids: a transaction (group, category or offset category), an imported transaction
  * category, a settlement request category on the other party's side, or a detached shared expense
- * whose stored origin points at them. The caller's own
+ * whose stored origin points at them and that is owned by, or shared with, another user. The caller's own
  * references are ignored.
  */
 export async function assertNoOtherUserReferences(
@@ -43,7 +43,16 @@ export async function assertNoOtherUserReferences(
       select: { id: true }
     }),
     tx.sharedExpense.findFirst({
-      where: detachedOriginReferenceWhere({ ownerUserId: userId, groupId, categoryIds }),
+      where: {
+        OR: [
+          detachedOriginReferenceWhere({ ownerUserId: userId, groupId, categoryIds }),
+          {
+            ...detachedOriginReferenceWhere({ ownerUserId: userId, groupId, categoryIds }),
+            ownerUserId: undefined,
+            participants: { some: { userId: { not: userId } } }
+          }
+        ]
+      },
       select: { id: true }
     })
   ]);

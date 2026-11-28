@@ -57,11 +57,13 @@ describe("assertNoOtherUserReferences", () => {
 
     await assertNoOtherUserReferences(tx as never, "u1", { groupId: "g1", categoryIds: ["c1"] });
 
+    const origin = [{ originGroupId: "g1" }, { originCategoryId: { in: ["c1"] } }];
     expect(tx.sharedExpense.findFirst).toHaveBeenCalledWith({
       where: {
-        transactionId: null,
-        ownerUserId: { not: "u1" },
-        OR: [{ originGroupId: "g1" }, { originCategoryId: { in: ["c1"] } }]
+        OR: [
+          { transactionId: null, ownerUserId: { not: "u1" }, OR: origin },
+          { transactionId: null, ownerUserId: undefined, OR: origin, participants: { some: { userId: { not: "u1" } } } }
+        ]
       },
       select: { id: true }
     });
