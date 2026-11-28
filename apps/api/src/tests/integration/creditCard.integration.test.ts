@@ -282,6 +282,41 @@ describe("credit card billing across write paths (real Postgres)", () => {
       expect(after[1].dueDate <= after[0].end).toBe(true);
     }, 60_000);
 
+    it("counts a payment made after the next closing but before the extended due date toward both statements", async () => {
+      const cardId = (
+        await ok(
+          await request(app)
+            .post("/accounts")
+            .set(bearer(jwt))
+            .send({ name: "Extended due", type: "credit_card", currency: "MXN", creditLimit: "50000", ...CYCLE, statementClosingDay: 18, paymentDueValue: 18 })
+        )
+      ).account.id as string;
+      await ok(
+        await request(app)
+          .post("/transactions")
+          .set(bearer(jwt))
+          .send({ name: "October purchase", amount: "1000", type: "expense", date: "2026-10-10T18:00:00Z", accountId: cardId, categoryId })
+      );
+      await ok(await patchPeriod(cardId, "2026-10", { closingDate: "2026-10-19", dueDate: "2026-11-25" }));
+      const paid = await ok(
+        await request(app)
+          .post("/transactions")
+          .set(bearer(jwt))
+          .send({ name: "Card payment", amount: "400", type: "transfer", date: "2026-11-20T18:00:00Z", accountId: debitId, transferToAccountId: cardId })
+      );
+
+      const stored = await prisma.transaction.findUniqueOrThrow({ where: { id: paid.transaction.id } });
+      const novClosingEnd = startOfLocalDay(addDays({ y: 2026, m: 11, d: 18 }, 1), ZONE);
+      expect(stored.date.getTime()).toBeGreaterThanOrEqual(novClosingEnd.getTime());
+      expect(stored.date.toISOString()).toBe("2026-11-20T18:00:00.000Z");
+
+      const periods = (await billing(cardId)).periods as Json[];
+      const oct = periods.find((p) => p.end === "2026-10-19")!;
+      const nov = periods.find((p) => p.end === "2026-11-18")!;
+      expect(oct).toMatchObject({ closingDebt: "1000", credits: "400", remaining: "600", onTimeRemaining: "600", dueDate: "2026-11-25" });
+      expect(nov).toMatchObject({ closingDebt: "1000", credits: "400", remaining: "600" });
+    }, 60_000);
+
     it("rejects a period key after the open period", async () => {
       const cardId = await createCard("Future");
       const res = await patchPeriod(cardId, "2999-01", { closingDate: "2999-01-20" });

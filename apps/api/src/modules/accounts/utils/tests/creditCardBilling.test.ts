@@ -666,6 +666,34 @@ describe("due dates after the next closing", () => {
     expect(period(billing, "2026-11-18")).toMatchObject({ credits: "1000", remaining: "500" });
   });
 
+  describe("exact Mexico City day boundaries between the next closing and the due date", () => {
+    const paidAt = (instant: string) => run([...ledger, { date: new Date(instant), delta: D(1000), role: "credit", creditKind: "transfer" }], "2026-11-27");
+
+    it("counts the first instant after the next closing toward the earlier statement and the next one", () => {
+      const billing = paidAt("2026-11-19T06:00:00Z");
+      expect(period(billing, "2026-10-19")).toMatchObject({ closingDebt: "1000", credits: "1000", remaining: "0", onTimeRemaining: "0", status: "paid" });
+      expect(period(billing, "2026-11-18")).toMatchObject({ closingDebt: "1500", credits: "1000", remaining: "500", onTimeRemaining: "500", status: "partially_paid" });
+    });
+
+    it("counts the last instant inside the next period toward the earlier statement and nets it into the next closing debt", () => {
+      const billing = paidAt("2026-11-19T05:59:59Z");
+      expect(period(billing, "2026-10-19")).toMatchObject({ closingDebt: "1000", credits: "1000", remaining: "0", onTimeRemaining: "0", status: "paid" });
+      expect(period(billing, "2026-11-18")).toMatchObject({ closingDebt: "500", credits: "0", remaining: "500", onTimeRemaining: "500", status: "pending" });
+    });
+
+    it("counts the last instant of the due day as on time", () => {
+      const billing = paidAt("2026-11-26T05:59:59Z");
+      expect(period(billing, "2026-10-19")).toMatchObject({ closingDebt: "1000", credits: "1000", remaining: "0", onTimeRemaining: "0", status: "paid" });
+      expect(period(billing, "2026-11-18")).toMatchObject({ closingDebt: "1500", credits: "1000", remaining: "500", onTimeRemaining: "500", status: "partially_paid" });
+    });
+
+    it("leaves the first instant after the due day out of the earlier statement and marks it overdue", () => {
+      const billing = paidAt("2026-11-26T06:00:00Z");
+      expect(period(billing, "2026-10-19")).toMatchObject({ closingDebt: "1000", credits: "0", remaining: "1000", onTimeRemaining: "1000", status: "overdue" });
+      expect(period(billing, "2026-11-18")).toMatchObject({ closingDebt: "1500", credits: "1000", remaining: "500", onTimeRemaining: "500", status: "partially_paid" });
+    });
+  });
+
   it("keeps the next-closing window when the due date is earlier", () => {
     const early = new Map([[key("2026-10"), { closingDate: ymd("2026-10-19"), dueDate: ymd("2026-11-10") }]]);
     const billing = run([...ledger, credit("2026-11-15", 1000)], "2026-11-27", early);
