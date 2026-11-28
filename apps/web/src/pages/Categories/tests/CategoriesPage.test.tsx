@@ -154,7 +154,7 @@ describe("CategoriesPage", () => {
     let archived = false;
     server.use(
       http.delete(`${API_URL}/categories/cat-1`, () =>
-        HttpResponse.json({ message: "Other members have records in this group. Archive it instead." }, { status: 409 })
+        HttpResponse.json({ message: "Other users have records using this category. Archive it instead." }, { status: 409 })
       ),
       http.post(`${API_URL}/categories/cat-1/archive`, () => {
         archived = true;
@@ -169,7 +169,7 @@ describe("CategoriesPage", () => {
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
 
     await waitFor(() => expect(archived).toBe(true));
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other members have records in this group. Archive it instead."));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records using this category. Archive it instead."));
   });
 
   it("does not delete when the confirmation dialog is dismissed", async () => {

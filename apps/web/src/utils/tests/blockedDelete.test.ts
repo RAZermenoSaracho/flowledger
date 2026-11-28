@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../services/api.client";
 import { deleteOrOfferArchive } from "../blockedDelete";
 
-const MESSAGE = "Other members have records in this group. Archive it instead.";
+const MESSAGE = "Other users have records in this group. Archive it instead.";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -33,6 +33,16 @@ describe("deleteOrOfferArchive", () => {
 
     await deleteOrOfferArchive(() => Promise.reject(new ApiError(MESSAGE, undefined, 409)), archive);
 
+    expect(archive).not.toHaveBeenCalled();
+  });
+
+  it("does not offer Archive for the retry 409", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    const archive = vi.fn();
+    const error = new ApiError("Records changed at the same time. Please retry", undefined, 409);
+
+    await expect(deleteOrOfferArchive(() => Promise.reject(error), archive)).rejects.toBe(error);
+    expect(confirm).not.toHaveBeenCalled();
     expect(archive).not.toHaveBeenCalled();
   });
 

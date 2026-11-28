@@ -11,7 +11,7 @@ Groups are the multi-user collaboration unit in FlowLedger. They replace the old
 - Transactions can be scoped to a group (`Transaction.groupId`). Group transactions appear in group reports.
 - Groups can be archived (soft delete).
 - Group admin: Group admins (members with role `admin`) can update, archive, restore or delete the group and add members and categories.
-- Delete guard: deleting a group or a group category returns 409 ("Other members have records in this group. Archive it instead.") while another user's transaction, imported transaction or settlement request references the group or category. The check and delete run in one Serializable transaction (a concurrent conflict is a 409 retry). Archive is the supported alternative on web, `/v1` and MCP; personal categories and the deleter's own references are unaffected.
+- Delete guard: deleting a group or a group category returns 409 ("Other users have records in this group. Archive it instead." for a group, "Other users have records using this category. Archive it instead." for a category) while another user's transaction, imported transaction or settlement request references the group or category. The check and delete run in one Serializable transaction (a concurrent conflict is a 409 retry). Archive is the supported alternative on web, `/v1` and MCP; personal categories and the deleter's own references are unaffected.
 
 ### Membership rules
 - Only group members can access group categories or create group-scoped transactions.

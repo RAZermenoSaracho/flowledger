@@ -155,7 +155,7 @@ describe("useGroupManagement", () => {
     let archived = false;
     server.use(
       http.delete(`${API_URL}/groups/group-1`, () =>
-        HttpResponse.json({ message: "Other members have records in this group. Archive it instead." }, { status: 409 })
+        HttpResponse.json({ message: "Other users have records in this group. Archive it instead." }, { status: 409 })
       ),
       http.post(`${API_URL}/groups/group-1/archive`, () => {
         archived = true;
@@ -168,7 +168,7 @@ describe("useGroupManagement", () => {
       await result.current.confirmDeleteGroup(makeGroup());
     });
 
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other members have records in this group. Archive it instead."));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records in this group. Archive it instead."));
     expect(archived).toBe(true);
     expect(onLeave).toHaveBeenCalledTimes(1);
   });

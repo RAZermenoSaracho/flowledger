@@ -16,7 +16,7 @@ import {
   periodIndexContaining,
   validateCycleSequence
 } from "../utils/creditCardCycle.js";
-import { mapSerializationConflict } from "../utils/serializationConflict.js";
+import { mapSerializationConflict } from "../../../utils/serializationConflict.js";
 import {
   getBillingPeriod,
   loadCardOverrides
@@ -130,7 +130,7 @@ export async function updateBillingPeriodOverride(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
   } catch (error) {
-    throw mapSerializationConflict(error);
+    throw mapSerializationConflict(error, "Billing dates changed at the same time. Please retry");
   }
 
   const period = await getBillingPeriod(userId, accountId, key, now);

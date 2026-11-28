@@ -1,8 +1,8 @@
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import {
-  OTHER_MEMBERS_RECORDS_MESSAGE,
   assertNoOtherUserReferences,
   runGuardedDelete
 } from "../references.service.js";
@@ -66,7 +66,13 @@ describe("assertNoOtherUserReferences", () => {
   ])("refuses with 409 and the shared message when another user's %s references it", async (_label, found) => {
     await expect(
       assertNoOtherUserReferences(fakeTx(found) as never, "u1", { categoryIds: ["c1"] })
-    ).rejects.toMatchObject({ statusCode: 409, message: OTHER_MEMBERS_RECORDS_MESSAGE });
+    ).rejects.toMatchObject({ statusCode: 409, message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE });
+  });
+
+  it("uses the group message when the scope includes a group", async () => {
+    await expect(
+      assertNoOtherUserReferences(fakeTx({ transaction: { id: "t" } }) as never, "u1", { groupId: "g1", categoryIds: [] })
+    ).rejects.toMatchObject({ statusCode: 409, message: OTHER_USERS_GROUP_RECORDS_MESSAGE });
   });
 });
 

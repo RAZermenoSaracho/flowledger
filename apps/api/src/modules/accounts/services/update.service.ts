@@ -10,7 +10,7 @@ import { badRequest, notFound } from "../../../utils/httpError.js";
 import type { CardBillingAccount } from "../types/creditCardBilling.types.js";
 import { toCycleConfig } from "../utils/creditCardBilling.js";
 import { validateCycleSequence } from "../utils/creditCardCycle.js";
-import { mapSerializationConflict } from "../utils/serializationConflict.js";
+import { mapSerializationConflict } from "../../../utils/serializationConflict.js";
 import { loadCardOverrides } from "./creditCard.read.service.js";
 
 const CARD_FIELDS = [
@@ -98,7 +98,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
       );
     } catch (error) {
-      throw mapSerializationConflict(error);
+      throw mapSerializationConflict(error, "Billing dates changed at the same time. Please retry");
     }
   }
 

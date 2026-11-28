@@ -11,7 +11,9 @@ import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js"
 // Cross-module integration test: needs Docker (see CLAUDE.local.md). Two real users (A admin, B member) and a
 // stranger C prove that deleting a group or group category used by another member's records is refused on REST,
 // /v1 and MCP with one message, and that nothing persisted changes.
-const MESSAGE = "Other members have records in this group. Archive it instead.";
+
+const GROUP_MESSAGE = "Other users have records in this group. Archive it instead.";
+const CATEGORY_MESSAGE = "Other users have records using this category. Archive it instead.";
 
 let app: Express;
 let server: Server;
@@ -104,14 +106,17 @@ describe("group and group category delete guards", () => {
     const v1 = await request(app).delete(`/v1/categories/${categoryId}`).set(bearer(a.writeKey));
     const mcp = await mcpDeleteCategory(a, categoryId);
 
+    expect(group.body.message).toBe(GROUP_MESSAGE);
+    for (const res of [category, v1]) {
+      expect(res.body.message).toBe(CATEGORY_MESSAGE);
+    }
     for (const res of [group, category, v1]) {
       expect(res.status).toBe(409);
-      expect(res.body.message ?? res.body.error).toBe(MESSAGE);
       expect(JSON.stringify(res.body)).not.toContain(groupId);
       expect(JSON.stringify(res.body)).not.toContain(categoryId);
     }
     expect(mcp.isError).toBe(true);
-    expect(mcp.content[0]?.text).toContain(MESSAGE);
+    expect(mcp.content[0]?.text).toContain(CATEGORY_MESSAGE);
     expect(await snapshot(groupId, categoryId)).toEqual(before);
     const stored = await prisma.transaction.findUniqueOrThrow({ where: { id: tx.body.transaction.id } });
     expect(stored).toMatchObject({ userId: b.userId, groupId, categoryId });
@@ -133,6 +138,50 @@ describe("group and group category delete guards", () => {
     expect(await prisma.category.count({ where: { id: categoryId } })).toBe(1);
     expect(await prisma.providerImportedTransaction.count({ where: { categoryId } })).toBe(1);
     expect((await request(app).delete(`/groups/${groupId}`).set(bearer(a.jwt))).status).toBe(409);
+  });
+
+  it("refuses when only another user's settlement request uses the category", async () => {
+    const { categoryId } = await newGroup();
+    const base = await prisma.transaction.create({
+      data: { userId: a.userId, name: "Base", amount: 10, amountInPreferredCurrency: 10, type: "expense", date: new Date() }
+    });
+    const expense = await prisma.sharedExpense.create({
+      data: { transactionId: base.id, ownerUserId: a.userId, title: "Base", totalAmount: 10 }
+    });
+    const participant = await prisma.sharedExpenseParticipant.create({
+      data: { sharedExpenseId: expense.id, userId: b.userId, participantName: "B", shareAmount: 5 }
+    });
+    await prisma.settlementRequest.create({
+      data: {
+        sharedExpenseParticipantId: participant.id, debtorUserId: b.userId, creditorUserId: a.userId,
+        amount: 5, debtorCategoryId: categoryId
+      }
+    });
+
+    const res = await request(app).delete(`/categories/${categoryId}`).set(bearer(a.jwt));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(CATEGORY_MESSAGE);
+    expect(await prisma.category.count({ where: { id: categoryId } })).toBe(1);
+    expect(await prisma.settlementRequest.count({ where: { debtorCategoryId: categoryId } })).toBe(1);
+  });
+
+  it("refuses when another user's transaction references the category only as its expense offset category", async () => {
+    const { categoryId } = await newGroup();
+    const offset = await prisma.transaction.create({
+      data: {
+        userId: b.userId, name: "Offset", amount: 5, amountInPreferredCurrency: 5, type: "income",
+        date: new Date(), expenseOffsetCategoryId: categoryId
+      }
+    });
+
+    const res = await request(app).delete(`/categories/${categoryId}`).set(bearer(a.jwt));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(CATEGORY_MESSAGE);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: offset.id } })).toMatchObject({
+      expenseOffsetCategoryId: categoryId
+    });
   });
 
   it("archives instead on REST and MCP, keeping every record", async () => {
@@ -181,8 +230,48 @@ describe("group and group category delete guards", () => {
     expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
   });
 
-  it("never lets a delete win over a concurrent create of another member's referencing transaction", async () => {
-    for (let i = 0; i < 6; i += 1) {
+  it("answers 409 retry and keeps everything when another member's record commits between the check and the delete", async () => {
+    const { groupId, categoryId } = await newGroup();
+    const original = prisma.$transaction.bind(prisma) as (fn: unknown, opts: unknown) => Promise<unknown>;
+    let created: { id: string } | undefined;
+    const spy = vi.spyOn(prisma, "$transaction").mockImplementationOnce(((fn: (tx: unknown) => Promise<unknown>, opts: unknown) =>
+      original(async (tx: { group: { delete: (args: unknown) => Promise<unknown> } }) => {
+        const wrapped = new Proxy(tx, {
+          get(target, prop, receiver) {
+            if (prop !== "group") return Reflect.get(target, prop, receiver);
+            return new Proxy(target.group, {
+              get(group, method, groupReceiver) {
+                if (method !== "delete") return Reflect.get(group, method, groupReceiver);
+                return async (args: unknown) => {
+                  created = await prisma.transaction.create({
+                    data: {
+                      userId: b.userId, name: "Late", amount: 1, amountInPreferredCurrency: 1, type: "expense",
+                      date: new Date(), groupId, categoryId
+                    }
+                  });
+                  return group.delete(args as never);
+                };
+              }
+            });
+          }
+        });
+        return fn(wrapped);
+      }, opts)) as never);
+
+    const res = await request(app).delete(`/groups/${groupId}`).set(bearer(a.jwt));
+    spy.mockRestore();
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("Records changed at the same time. Please retry");
+    expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
+    expect(await prisma.category.count({ where: { id: categoryId } })).toBe(1);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: created!.id } })).toMatchObject({
+      userId: b.userId, groupId, categoryId
+    });
+  });
+
+  it("smoke: a racing delete and create never lose the other member's record", async () => {
+    for (let i = 0; i < 3; i += 1) {
       const { groupId, categoryId } = await newGroup();
 
       const [del, create] = await Promise.all([
@@ -191,13 +280,8 @@ describe("group and group category delete guards", () => {
       ]);
 
       expect([204, 409]).toContain(del.status);
-      const bTransactions = await prisma.transaction.findMany({ where: { userId: b.userId, name: "Dinner", groupId } });
-      if (del.status === 204) {
-        expect(bTransactions).toHaveLength(0);
-        expect(create.status).not.toBe(201);
-      } else {
-        expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
-        expect(bTransactions).toHaveLength(create.status === 201 ? 1 : 0);
+      if (create.status === 201) {
+        expect(await prisma.transaction.findUniqueOrThrow({ where: { id: create.body.transaction.id } })).toMatchObject({ groupId });
       }
     }
   });

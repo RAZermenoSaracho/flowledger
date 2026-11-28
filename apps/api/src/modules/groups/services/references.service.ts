@@ -1,14 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { conflict } from "../../../utils/httpError.js";
-import { mapSerializationConflict } from "../../accounts/utils/serializationConflict.js";
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
+import { mapSerializationConflict } from "../../../utils/serializationConflict.js";
 import { prisma } from "../../../db/prisma.js";
 
-/** 409 message shared by every surface when a group or group category is still used by other members. */
-export const OTHER_MEMBERS_RECORDS_MESSAGE =
-  "Other members have records in this group. Archive it instead.";
-
 /**
- * Throws a 409 when a record owned by a user other than `userId` references the group or any of
+ * Throws a 409 (group text when `scope.groupId` is given, category text otherwise) when a record owned by a user other than `userId` references the group or any of
  * the category ids: a transaction (group, category or offset category), an imported transaction
  * category, or a settlement request category on the other party's side. The caller's own
  * references are ignored.
@@ -47,7 +44,7 @@ export async function assertNoOtherUserReferences(
   ]);
 
   if (transaction || imported || settlement) {
-    throw conflict(OTHER_MEMBERS_RECORDS_MESSAGE);
+    throw conflict(groupId ? OTHER_USERS_GROUP_RECORDS_MESSAGE : OTHER_USERS_CATEGORY_RECORDS_MESSAGE);
   }
 }
 
