@@ -46,7 +46,7 @@ A shared expense whose original transaction was deleted SHALL stay visible to it
 
 ### Requirement: Deleting a settlement transaction never reverses the settlement
 
-Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear only that user's side of the request link (its null link, with `directSettle` distinguishing direct-settle requests). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversal is a separate explicit operation (#197). Status: approved principle C.
+Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear only that user's side of the request link and set `linkedTransactionDeletedAt` in the same transaction (direct-settle requests and rows created before this change keep it null). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversal is a separate explicit operation (#197). Status: approved principle C.
 
 #### Scenario: Debtor deletes first, creditor second
 - **WHEN** the debtor deletes their settlement transaction and later the creditor deletes theirs

@@ -13,7 +13,7 @@ Scope: principles A, B, D. Depends on: nothing.
 - [ ] 1.3 `transactions/services/delete.service.ts` per design D4; drop `assertNoSettlementActivity` from this path; scope notification deletion by `userId` there and in `transactions/utils/sharedTransactionCleanup.ts`.
 - [ ] 1.4 API fields `originTransactionDeleted`; web indicator, no dead transaction link, notification targets resolve to the debt view; confirmation copy; show server errors on delete; update `delete_transaction` MCP description.
 - [ ] 1.5 Rename the guard message in `shareGuards.ts` (no more "Settle or reverse them first" unless reversal exists; no ids in any message).
-- [ ] 1.6 Add `SettlementRequest.directSettle` (set by `settleDebtDirectly`) to the same migration so #198 needs none. Add the #199 `originGroupId`/`originCategoryId` clause helper here.
+- [ ] 1.6 Add `SettlementRequest.linkedTransactionDeletedAt DateTime?` to the same migration (no backfill) so #198 needs none. Add the #199 `originGroupId`/`originCategoryId` clause helper here.
 - [ ] 1.7 `sharedExpenseOrigin()` is the single read path with group redaction (extend `groupVisibility.redactGroupForNonMembers`); test with participant C outside the group.
 - [ ] 1.8 Edge-case rows in design.md (detached edit 409, archived group or departed member on a proposed share, Syncfy-imported delete, pending reversal).
 
@@ -27,7 +27,7 @@ Staging verification: disposable users only, no production data. Rollback: code 
 
 Scope: principle C. Depends on: #194 (M1 already holds the columns); branch stacked on `razs/task-194`.
 
-- [ ] 2.1 Derive "linked transaction deleted" from a null FK on an approved non-`directSettle` request (column from M1); no delete-service writes. Reword the guard message that promises a reversal (OD6: paid stays paid).
+- [ ] 2.1 Write `linkedTransactionDeletedAt` in `transactions/services/delete.service.ts` in the same transaction as the FK null; expose `debtorTransactionDeleted`/`creditorTransactionDeleted` (marker set and that side's FK null); tests assert pre-existing direct-settle rows show no indicator. Reword the guard message that promises a reversal (OD6: paid stays paid).
 - [ ] 2.2 Expose derived `debtorTransactionDeleted` and `creditorTransactionDeleted`; "Linked transaction deleted" in settlement and debt views and the Related tab; direct-settle requests never show it.
 - [ ] 2.3 Tests for the previously untested path.
 
