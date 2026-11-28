@@ -58,6 +58,13 @@ describe("getGroupAdmin", () => {
     });
   });
 
+  it("reads through a supplied transaction client", async () => {
+    const tx = { groupMember: { findFirst: vi.fn().mockResolvedValue({ id: "member-2" }) } };
+
+    expect(await getGroupAdmin("user-1", "group-1", tx as never)).toMatchObject({ id: "member-2" });
+    expect(prismaMock.groupMember.findFirst).not.toHaveBeenCalled();
+  });
+
   it("throws a 404 (not 403, to avoid leaking existence) when not an admin", async () => {
     prismaMock.groupMember.findFirst.mockResolvedValue(null);
     await expect(getGroupAdmin("user-1", "group-1")).rejects.toThrow(
