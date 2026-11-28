@@ -78,6 +78,16 @@ describe("SettlementRequestCard", () => {
     expect(document.getElementById("settlement-sr-1")).toHaveClass("border-pine");
   });
 
+  it("shows the linked-transaction indicator only for a flagged side", () => {
+    const { unmount } = renderWithProviders(<SettlementRequestCard request={makeRequest({ status: "approved" })} />);
+    expect(screen.queryByText("Linked transaction deleted")).not.toBeInTheDocument();
+    unmount();
+    renderWithProviders(
+      <SettlementRequestCard request={makeRequest({ status: "approved", creditorTransactionDeleted: true })} />
+    );
+    expect(screen.getByText("Linked transaction deleted")).toBeInTheDocument();
+  });
+
   it("renders provided actions", () => {
     renderWithProviders(
       <SettlementRequestCard request={makeRequest()} actions={<button>Approve</button>} />

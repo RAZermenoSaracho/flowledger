@@ -189,6 +189,8 @@ export interface RelatedSettlementRow {
   approvedAt: Date | null;
   counterparty: PublicUser;
   participantId: string;
+  debtorTransactionDeleted: boolean;
+  creditorTransactionDeleted: boolean;
   transaction: { id: string; description: string; date: Date; type: string } | null;
 }
 

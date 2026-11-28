@@ -127,6 +127,26 @@ const debtsOf = async (u: Pick<Actor, "token">) => {
   }));
 };
 
+/** Every settlement request visible in a `/debts`-shaped payload (nested under shares and top-level lists), keyed by id. */
+function settlementsIn(body: Json) {
+  const found = new Map<string, Json>();
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      const node = value as Json;
+      if (typeof node.id === "string" && "debtorTransactionDeleted" in node) found.set(node.id, node);
+      Object.values(node).forEach(walk);
+    }
+  };
+  walk(body);
+  return found;
+}
+
+const flagsOf = (body: Json, requestId: string) => {
+  const row = settlementsIn(body).get(requestId);
+  return row && { debtor: row.debtorTransactionDeleted, creditor: row.creditorTransactionDeleted };
+};
+
 const sharedExpenseRow = (id: string) => prisma.sharedExpense.findUnique({ where: { id } });
 
 describe("financial record independence", () => {
@@ -313,6 +333,110 @@ describe("financial record independence", () => {
         debtorTransactionId: null,
         linkedTransactionDeletedAt: expect.any(Date)
       });
+    });
+  });
+
+  describe("settlement transaction deleted indicator", () => {
+    const debtsBody = async (u: Pick<Actor, "token">) => (await as(u, request(app).get("/debts"))).body as Json;
+    const both = async (s: Scenario) => [flagsOf(await debtsBody(s.a), s.requestId!), flagsOf(await debtsBody(s.b), s.requestId!)];
+    const persisted = async (s: Scenario) => ({
+      share: await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } }),
+      row: await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } })
+    });
+
+    it("shows no indicator on an untouched approved settlement for either party", async () => {
+      const s = await scenario("paid");
+      expect(await both(s)).toEqual([{ debtor: false, creditor: false }, { debtor: false, creditor: false }]);
+    });
+
+    it("marks the debtor side for both parties when the debtor deletes their payment, leaving every balance unchanged", async () => {
+      const s = await scenario("paid");
+      const before = await persisted(s);
+      const creditorBefore = await prisma.transaction.findUniqueOrThrow({ where: { id: before.row.creditorTransactionId! } });
+      const aBalanceBefore = await prisma.account.findUniqueOrThrow({ where: { id: s.a.accountId } });
+
+      expect((await as(s.b, request(app).delete(`/transactions/${before.row.debtorTransactionId}`))).status).toBe(204);
+
+      const after = await persisted(s);
+      expect(after.row).toMatchObject({ status: "approved", debtorTransactionId: null, linkedTransactionDeletedAt: expect.any(Date) });
+      expect(after.row.creditorTransactionId).toBe(before.row.creditorTransactionId);
+      expect(after.share).toMatchObject({ status: "paid" });
+      expect(after.share.paidAmount.toFixed()).toBe(before.share.paidAmount.toFixed());
+      expect(await prisma.transaction.findUniqueOrThrow({ where: { id: before.row.creditorTransactionId! } })).toEqual(creditorBefore);
+      expect(await prisma.account.findUniqueOrThrow({ where: { id: s.a.accountId } })).toEqual(aBalanceBefore);
+      expect(await both(s)).toEqual([{ debtor: true, creditor: false }, { debtor: true, creditor: false }]);
+    });
+
+    it("marks the creditor side for both parties when the creditor deletes their income transaction", async () => {
+      const s = await scenario("paid");
+      const before = await persisted(s);
+      const debtorBefore = await prisma.transaction.findUniqueOrThrow({ where: { id: before.row.debtorTransactionId! } });
+
+      expect((await as(s.a, request(app).delete(`/transactions/${before.row.creditorTransactionId}`))).status).toBe(204);
+
+      const after = await persisted(s);
+      expect(after.row).toMatchObject({ status: "approved", creditorTransactionId: null, linkedTransactionDeletedAt: expect.any(Date) });
+      expect(after.share.paidAmount.toFixed()).toBe(before.share.paidAmount.toFixed());
+      expect(await prisma.transaction.findUniqueOrThrow({ where: { id: before.row.debtorTransactionId! } })).toEqual(debtorBefore);
+      expect(await both(s)).toEqual([{ debtor: false, creditor: true }, { debtor: false, creditor: true }]);
+    });
+
+    it("keeps a partially paid share partial and shows the indicator", async () => {
+      const s = await scenario("partial");
+      const row = (await persisted(s)).row;
+      expect((await as(s.b, request(app).delete(`/transactions/${row.debtorTransactionId}`))).status).toBe(204);
+
+      const after = await persisted(s);
+      expect(after.share).toMatchObject({ status: "partial" });
+      expect(after.share.paidAmount.toFixed()).toBe("10");
+      expect(await both(s)).toEqual([{ debtor: true, creditor: false }, { debtor: true, creditor: false }]);
+    });
+
+    it("shows both sides, in either deletion order, and after the original is deleted too", async () => {
+      for (const order of [["debtor", "creditor"], ["creditor", "debtor"]] as const) {
+        const s = await scenario("paid");
+        const row = (await persisted(s)).row;
+        const ids = { debtor: row.debtorTransactionId!, creditor: row.creditorTransactionId! };
+        const owners = { debtor: s.b, creditor: s.a };
+        for (const side of order) expect((await as(owners[side], request(app).delete(`/transactions/${ids[side]}`))).status).toBe(204);
+        expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+
+        expect(await both(s)).toEqual([{ debtor: true, creditor: true }, { debtor: true, creditor: true }]);
+        expect((await persisted(s)).share).toMatchObject({ status: "paid" });
+      }
+    });
+
+    it("leaves a pending request without any indicator when its original is deleted", async () => {
+      const s = await scenario("pending");
+      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+      const row = (await persisted(s)).row;
+      expect(row).toMatchObject({ status: "pending", linkedTransactionDeletedAt: null, debtorTransactionId: null });
+      expect(await both(s)).toEqual([{ debtor: false, creditor: false }, { debtor: false, creditor: false }]);
+    });
+
+    it("shows no indicator for a direct settlement, which has null transaction ids from the start", async () => {
+      const s = await scenario("pending");
+      expect((await as(s.a, request(app).post(`/debts/${s.participantId}/settle`))).status).toBe(200);
+      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } });
+      expect(row).toMatchObject({ status: "approved", debtorTransactionId: null, creditorTransactionId: null, linkedTransactionDeletedAt: null });
+      for (const user of [s.a, s.b]) {
+        expect(flagsOf(await debtsBody(user), row.id)).toEqual({ debtor: false, creditor: false });
+      }
+      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+      expect(flagsOf(await debtsBody(s.b), row.id)).toEqual({ debtor: false, creditor: false });
+    });
+
+    it("returns 404 to an unrelated user and exposes the flags on the creditor's Related settlements tab", async () => {
+      const s = await scenario("paid");
+      const row = (await persisted(s)).row;
+      expect((await as(s.c, request(app).delete(`/transactions/${row.debtorTransactionId}`))).status).toBe(404);
+      expect((await as(s.b, request(app).delete(`/transactions/${row.debtorTransactionId}`))).status).toBe(204);
+
+      const origin = await as(s.a, request(app).get(`/transactions/${s.transactionId}`));
+      expect(origin.body.transaction.relatedSettlements).toEqual([
+        expect.objectContaining({ id: s.requestId, debtorTransactionDeleted: true, creditorTransactionDeleted: false })
+      ]);
+      expect(flagsOf(await debtsBody(s.c), s.requestId!)).toBeUndefined();
     });
   });
 
@@ -624,6 +748,21 @@ describe("financial record independence", () => {
         expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: null, originType: "expense" });
       }
       expect(new Set(results).size).toBe(1);
+    });
+
+    it("exposes the same settlement deletion flags on REST, /v1 and MCP", async () => {
+      const s = await scenario("paid");
+      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } });
+      expect((await as(s.b, request(app).delete(`/transactions/${row.debtorTransactionId}`))).status).toBe(204);
+      const { key, client } = await keys(s.a);
+
+      const rest = (await as(s.a, request(app).get("/debts"))).body as Json;
+      const v1 = (await request(app).get("/v1/debts").set("Authorization", `Bearer ${key}`)).body as Json;
+      const mcp = JSON.parse((await callTool(client, "list_debts", {})).content[0]!.text) as Json;
+
+      for (const body of [rest, v1, mcp]) {
+        expect(flagsOf(body, s.requestId!)).toEqual({ debtor: true, creditor: false });
+      }
     });
 
     it("refuses an unshare of an accepted share with the same 409 message on REST, /v1 and MCP", async () => {

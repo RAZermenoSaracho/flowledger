@@ -66,6 +66,14 @@ export function transactionTypeLabel(debt: Debt) {
     : "expense split";
 }
 
+/** Whether either side's settlement transaction was deleted after the settlement was recorded. */
+export function hasDeletedLinkedTransaction(request: {
+  debtorTransactionDeleted?: boolean;
+  creditorTransactionDeleted?: boolean;
+}) {
+  return Boolean(request.debtorTransactionDeleted || request.creditorTransactionDeleted);
+}
+
 /** Human-readable "counterparty · split type · amount settled" description of a debt for the viewer. */
 export function debtDescription(debt: Debt, viewerUserId?: string) {
   const otherPartyName =
@@ -78,7 +86,7 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
     debt.currency
   )} settled of ${formatMoney(debt.shareAmount, debt.currency)}${
     debt.sharedExpense.originTransactionDeleted ? " · Original transaction deleted" : ""
-  }`;
+  }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? " · Linked transaction deleted" : ""}`;
 }
 
 /** Derives a "settled" / "settlement pending" / raw status label for a debt. */

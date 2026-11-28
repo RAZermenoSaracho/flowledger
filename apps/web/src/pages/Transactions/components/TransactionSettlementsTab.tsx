@@ -31,14 +31,20 @@ export function TransactionSettlementsTab({ transaction }: { transaction: Transa
         {
           key: "transaction",
           header: "Transaction",
-          cell: (row) =>
-            row.transaction ? (
-              <Link className="font-semibold text-pine underline dark:text-emerald-300" to={routes.transaction(row.transaction.id)}>
-                {row.transaction.description}
-              </Link>
-            ) : (
-              "-"
-            )
+          cell: (row) => (
+            <>
+              {row.transaction ? (
+                <Link className="font-semibold text-pine underline dark:text-emerald-300" to={routes.transaction(row.transaction.id)}>
+                  {row.transaction.description}
+                </Link>
+              ) : (
+                "-"
+              )}
+              {row.debtorTransactionDeleted || row.creditorTransactionDeleted ? (
+                <span className="block text-sm text-slate-500 dark:text-slate-400">Linked transaction deleted</span>
+              ) : null}
+            </>
+          )
         }
       ]}
     />

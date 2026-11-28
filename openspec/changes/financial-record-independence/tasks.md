@@ -27,9 +27,9 @@ Staging verification: disposable users only, no production data. Rollback: code 
 
 Scope: principle C. Depends on: #194 (M1 already holds the columns); branch stacked on `razs/task-194`.
 
-- [ ] 2.1 Write `linkedTransactionDeletedAt` in `transactions/services/delete.service.ts` in the same transaction as the FK null; expose `debtorTransactionDeleted`/`creditorTransactionDeleted` (marker set and that side's FK null); tests assert pre-existing direct-settle rows show no indicator. Reword the guard message that promises a reversal (OD6: paid stays paid).
-- [ ] 2.2 Expose derived `debtorTransactionDeleted` and `creditorTransactionDeleted`; "Linked transaction deleted" in settlement and debt views and the Related tab; direct-settle requests never show it.
-- [ ] 2.3 Tests for the previously untested path.
+- [x] 2.1 Write `linkedTransactionDeletedAt` in `transactions/services/delete.service.ts` in the same transaction as the FK null; expose `debtorTransactionDeleted`/`creditorTransactionDeleted` (marker set and that side's FK null); tests assert pre-existing direct-settle rows show no indicator. Reword the guard message that promises a reversal (OD6: paid stays paid).
+- [x] 2.2 Expose derived `debtorTransactionDeleted` and `creditorTransactionDeleted`; "Linked transaction deleted" in settlement and debt views and the Related tab; direct-settle requests never show it.
+- [x] 2.3 Tests for the previously untested path.
 
 Acceptance (staging): deleting either settlement transaction, in either order, leaves status approved and share paid with the matching indicator and the other side untouched; a direct-settle request shows no indicator.
 
