@@ -1,72 +1,52 @@
 ## Context
 
-`startTestDatabase()` starts one `postgres:16-alpine` container per integration/e2e file (44 files; vitest 4 forks, `maxWorkers: 2`). testcontainers 12.2.1 starts a Ryuk reaper (`testcontainers/ryuk:0.14.0`, Docker `AutoRemove=true`) and registers the run's session id (`org.testcontainers.session-id` label) over a TCP socket. When all sockets are closed for 10 s, Ryuk removes everything carrying the session label and exits. docker-test-vm (Vagrant + VirtualBox, 2 GB, 2 vCPU, `~/scripts/docker-test-vm/Vagrantfile`, not under git) has `LiveRestoreEnabled=false` and no other known workloads.
+`startTestDatabase()` starts one `postgres:16-alpine` container per integration/e2e file (44 files; vitest 4 forks, `maxWorkers: 2`) with `new PostgreSqlContainer("postgres:16-alpine").start()` and no other options. testcontainers is 12.2.1. Its reaper (Ryuk `testcontainers/ryuk:0.14.0`, Docker `AutoRemove=true`) is shared by concurrent processes of the same OS user (file lock plus reuse of a running Ryuk) and removes everything labelled with its session id 10 s after the last client socket closes. docker-test-vm: Vagrant + VirtualBox, 2 GB, 2 vCPU, no live-restore.
 
-## Evidence
+## Evidence (this investigation, VM idle at start: 0 containers, 0 volumes)
 
-Proven by repro on the VM (one small file, `DOCKER_HOST` and `TESTCONTAINERS_HOST_OVERRIDE` set):
-- SIGKILL of the whole vitest tree after Postgres was up, SIGKILL as soon as Ryuk appeared, SIGKILL of only the top-level process, and a second run started while the first run's Ryuk was draining: in all four, containers, Ryuk and volumes were gone within about 15 s (0/0).
-- A client connecting to a draining Ryuk is refused (`ECONNREFUSED`), not silently accepted (one probe).
+Configuration:
+- `TESTCONTAINERS_RYUK_DISABLED` is not set in repo files, docs, `CLAUDE.local.md`, `~/.testcontainers.properties` (absent) or the environment. Ryuk is enabled.
+- Ryuk is reachable through `TESTCONTAINERS_HOST_OVERRIDE=192.168.56.20` (its mapped port 8080 is connected from the host in every run below).
+- The Postgres image declares `VOLUME /var/lib/postgresql/data`, so every container gets one anonymous volume. testcontainers `stop()` defaults to `timeout: 0, removeVolumes: true`, and Ryuk removes containers with their volumes. Labels set on each container: `org.testcontainers=true`, `org.testcontainers.lang=node`, `org.testcontainers.session-id=<id>`, `org.testcontainers.version`.
+- `withAutoRemove()` only changes the client's `stop()` default; the Docker flag `HostConfig.AutoRemove` is set only for Ryuk itself (`generic-container.js` line 57).
 
-Proven by reading testcontainers 12.2.1:
-- If connecting to Ryuk fails (4 s retry budget) the container is never created, so a slow host cannot create an unprotected container through a Ryuk timeout; longer Ryuk timeouts would change nothing.
-- After connecting, the client only logs a warning if the Ryuk socket closes; it never reconnects or recreates Ryuk.
-- `stop()` defaults to `timeout: 0` (SIGKILL, exit 137) and `remove` is a separate second call, so an exited-137 container that was not removed means the process died between the two calls or the reaper was absent.
+Measurements, one small file (`accountContributions.integration.test.ts`), polling `containers/json?all=1` and `/volumes` every ~4 s; "+Ns" is time after the signal:
 
-Ruled out: VM stop or daemon restart (VM up since Nov 23 14:20, no live-restore, and the same session had both exited and still-running containers); an orphan process holding the Ryuk socket (none alive now).
+| Scenario | Containers/volumes at signal | Gone after |
+|---|---|---|
+| Normal run (13.7 s) | Postgres removed by the test; Ryuk left | Ryuk gone at +14 s, 0 volumes |
+| SIGINT to vitest tree | Postgres + Ryuk + 1 volume | +14 s, 0/0 |
+| SIGKILL of the vitest tree | Postgres + Ryuk + 1 volume | +14 s, 0/0 |
+| SIGTERM (forced stop) | Postgres + Ryuk + 1 volume | +12 s, 0/0 |
+| Hook-timeout flag | not reproducible: the file pins `beforeAll(..., 180_000)` | n/a |
 
-Not determined: why no reaper covered session 432aff99f51a. Leading hypothesis, inferred: Ryuk or its port proxy died mid-run under memory pressure on the 2 GB VM (`OOMKilled=false` with 137 is how a host-level OOM kill looks), `AutoRemove` removed Ryuk, the client never noticed. Confirming needs the VM kernel log (belongs to #193).
+Earlier session (same VM, previous revision of this change): SIGKILL at other points, and a second run started while a first Ryuk was draining, all ended at 0/0.
 
-## Why the host, not the repo (preference order)
+Not reproducible: the Nov 11 to 23 leak. It needs Ryuk to be gone while the test process is alive, after which testcontainers only logs "Connection to Reaper closed" and never reconnects (`reaper.js`). Candidate triggers on a 2 GB VM: Ryuk OOM-killed or lost to a daemon hiccup mid-run (#193). Unproven; the kernel log of Nov 23 15:34 to 16:02 would confirm.
 
-1. **Docker/test-infrastructure configuration on the VM: sufficient.** No dockerd option garbage-collects containers (`daemon.json` has no TTL), so a timer-driven sweep is the smallest host-side mechanism. It handles every cause of reaper loss at once, including unknown ones, covers volumes through `docker rm -v`, and needs no repo change.
-2. Test-runner config or lifecycle hooks: cannot help. `globalTeardown`, `afterAll` and process exit hooks do not run on SIGKILL or after a crash, which is exactly the failing case; Ryuk is already the out-of-process mechanism and is the thing that went missing.
-3. Test-only repo changes (tmpfs data dir, self-terminating Postgres entrypoint): not needed once level 1 exists, so dropped. They would only bound the damage inside one repo while leaving other leftovers (Created Ryuk, exited containers) untouched.
+## Root cause
 
-## Sweep selection rule
+The harness depends on a single out-of-process reaper and has no independent bound on the container lifetime. When that reaper is lost mid-run (client does not notice), the Postgres container and its anonymous volume have no owner and nothing ever removes them. Ryuk configuration is not at fault.
 
-The script inspects every container (all states). A container is selected only if ALL of the following hold:
+## Decision: fix the lifecycle in the harness
 
-1. It carries the label `org.testcontainers=true`. Anything without this label is never listed, inspected for removal or touched.
-2. It is not a running Ryuk (`org.testcontainers.ryuk=true` and state `running`).
-3. If it is `running`: no container in state `running` carries `org.testcontainers.ryuk=true` with the same `org.testcontainers.session-id` value. (Exited or created containers skip this check; they cannot affect a live run.)
-4. Its `Created` time is older than N, with N = 3 hours.
+1. **Docker `AutoRemove` + bounded lifetime (chosen).** Prototype on the VM with `TESTCONTAINERS_RYUK_DISABLED=true` (so no Ryuk at all): a PostgreSqlContainer subclass setting `this.hostConfig.AutoRemove = true` and entrypoint `["timeout","25","docker-entrypoint.sh","postgres"]`, test process SIGKILLed right after start. Container and volume were gone 25 s after start (0/0 at the next poll), with no reaper and no host job. Production value: N = 1800 s. `timeout` is a busybox applet in the alpine image, so no new dependency.
+2. Why not just rely on Ryuk: it is already enabled and works whenever it is alive; the failure is its absence.
+3. Why not afterAll or signal handlers: they do not run on SIGKILL or a crash.
+4. Why not a recurring host sweep as the fix: it treats the symptom, needs a second system to maintain, and, being time-based, still leaves leftovers for hours. Kept only as an optional fallback.
 
-Action on a selected container: `docker rm -f -v <id>` with `--apply`; without it, print `id state session age image` and exit 0. Volumes: only the anonymous volumes of removed containers, via `-v`; the script never calls `docker volume prune`, `container prune`, `system prune` or touches networks and images.
+Risks of option 1: a single test file running longer than N would lose its database mid-run (N is 1800 s against files that take seconds to minutes; the 180 s start and 60 s stop hooks bound the rest). Postgres started under `timeout` is not PID 1; `stop()` uses SIGKILL, so shutdown behaviour is unchanged. `HostConfig` is a protected field, so the change is a small subclass inside `testDatabase.ts`; if a later testcontainers release exposes the flag publicly, switch to that.
 
-Why an active run cannot match:
-- **Run with a live Ryuk:** its running containers fail rule 3; its transient exited ones fail rule 4 (they exist for milliseconds between `stop` and `remove`).
-- **Run whose Ryuk died:** rule 3 no longer protects its running Postgres, but rule 4 does: one container lives for one test file (leaked ones lived 1 to 3 minutes; hooks are bounded at 180 s start and 60 s stop, tests at seconds), so it is minutes old, never 3 hours. It becomes selectable only after 3 hours, at which point it is by definition not part of an active file.
-- **Unrelated workloads:** they lack the label (set only by testcontainers), so rule 1 excludes them regardless of state or age.
-- **A new run starting during the sweep:** its containers are seconds old (rule 4), and a Ryuk it reuses is running (rule 2).
-- Residual risk, stated: a single test file that runs longer than N with a dead Ryuk would be removed. N is far above any file today; the sweep logs every removal to the journal so this would be visible.
+## Optional host fallback (not required, owner approval before enabling)
 
-Mode: the script lists by default; the systemd timer passes `--apply`. The owner may choose to run the timer list-only first and review the journal before enabling removal.
-
-## Sketch of the artifacts (for the implementer)
-
-- `sweep-testcontainers.sh` (about 25 lines of bash, `docker ps -a --filter label=org.testcontainers=true --format ...`, `docker inspect --format '{{.Created}}'`, `date -d`), run as root by systemd.
-- `testcontainers-sweep.service` and `testcontainers-sweep.timer` (`OnCalendar=hourly`, `Persistent=true`), installed to `/etc/systemd/system`.
-- `Vagrantfile`: add a second provisioner named `sweep` that copies the three files and runs `systemctl enable --now testcontainers-sweep.timer`. It must be a separate provisioner: re-running the existing inline provisioner reinstalls Docker and runs `systemctl restart docker`, which would kill every running container. For the existing VM run `vagrant provision --provision-with sweep` (no halt, no reload, no dockerd restart).
+Outside this repo (`~/scripts/docker-test-vm`), only if the owner still wants a belt-and-braces check after option 1 ships. Selection rule, all must hold: label `org.testcontainers=true`; not a running Ryuk; `Created` older than 3 hours; if running, no running Ryuk with the same `org.testcontainers.session-id`. Removal via `docker rm -f -v <id>` only; never `prune` of any kind; lists by default and removes only with `--apply`; logs each removal. A recurring job (systemd timer) must not be installed or enabled without the owner's explicit approval; running the script manually in list mode is fine. Applying it to the running VM must not restart dockerd (a separate `vagrant provision --provision-with` step).
 
 ## Tracking
 
-Odoo (read-only search of projects and tasks):
-- There is no infrastructure or homelab project. The closest is **RAZS Server (id 62)**, which holds only "Weekly server documentation audit" tasks; **AI Server (id 1)** holds product ideas; **RAZS Project (id 55)** is the development-workflow engine.
-- No task about docker-test-vm, Vagrant, testcontainers cleanup or the VM exists outside Flowledger (id 56): #196 (this), #193 (host Node instability and resource pressure) and #190 (done, .env in worktrees).
-
-Recommendation: keep #196 in Flowledger (56) narrowed to the repo-side work (the `docs/TESTING.md` section and acceptance verification against the FlowLedger suite), and create one companion task in RAZS Server (62) for the VM sweep (files in `~/scripts/docker-test-vm`), linked from #196. Reason: the implementation lives outside the repository, but the symptom, the acceptance run and the docs belong to FlowLedger, and project 56's workflow rules (prefix, tags, stages) are FlowLedger-specific. If the owner prefers one task, move #196 to 62 and drop this OpenSpec change in favor of a runbook plus the docs section.
-
-## Risks
-
-- Removal rule bug: mitigated by list-by-default, the strict label gate, and verification tasks that prove active containers are skipped.
-- The hourly timer adds a little load to a 2 GB VM: one `docker ps` and a few inspects.
-- Stopped leftovers can exist for up to N plus one hour before removal.
+Keep #196 in Flowledger (project 56). Update its description with this root cause and the narrowed scope. No separate VM task is needed unless the owner approves the optional fallback.
 
 ## Open questions (owner)
 
-- Timer removes automatically (`--apply`) or list-only first?
-- N = 3 hours acceptable?
-- One task (move #196 to project 62) or two (keep #196 in 56, companion in 62)?
-- Confirm applying the sweep to the running VM with `vagrant provision --provision-with sweep` is approved when the time comes (no halt/reload).
-- For #193: check the VM kernel log for OOM kills around Nov 23 15:34 to 16:02.
+- N = 30 minutes acceptable for the lifetime cap?
+- Is the optional host fallback wanted at all, and as list-only?
+- #193: check the VM kernel log for OOM kills around Nov 23 15:34 to 16:02 to confirm the trigger.
