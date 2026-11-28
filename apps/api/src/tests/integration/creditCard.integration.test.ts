@@ -310,7 +310,13 @@ describe("credit card billing across write paths (real Postgres)", () => {
       expect(stored.date.getTime()).toBeGreaterThanOrEqual(novClosingEnd.getTime());
       expect(stored.date.toISOString()).toBe("2026-11-20T18:00:00.000Z");
 
-      const periods = (await billing(cardId)).periods as Json[];
+      const periods: Json[] = [];
+      for (let page = 1; ; page++) {
+        const res = await request(app).get(`/accounts/${cardId}/credit-card?page=${page}`).set(bearer(jwt));
+        const batch = (await ok(res)).periods as Json[];
+        periods.push(...batch);
+        if (batch.length === 0 || periods.length >= (res.body.totalPeriods as number)) break;
+      }
       const oct = periods.find((p) => p.end === "2026-10-19")!;
       const nov = periods.find((p) => p.end === "2026-11-18")!;
       expect(oct).toMatchObject({ closingDebt: "1000", credits: "400", remaining: "600", onTimeRemaining: "600", dueDate: "2026-11-25" });
