@@ -60,4 +60,4 @@
 ## 7. Verification
 
 - [x] 7.1 `npm run typecheck`, `npm run lint`, targeted `npm run test` per workspace.
-- [ ] 7.2 Staging checks with a throwaway card (never PLATA CARD): override end and due, reload, move default closing day, reset, try an overlapping value, view at mobile width, confirm reminders and the Transactions period filter use the adjusted dates.
+- [x] 7.2 Staging checks with a throwaway card (never PLATA CARD): override end and due, reload, move default closing day, reset, try an overlapping value, view at mobile width, confirm reminders and the Transactions period filter use the adjusted dates.
