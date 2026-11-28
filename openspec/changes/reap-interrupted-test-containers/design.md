@@ -47,5 +47,7 @@ Keep #196 in Flowledger (project 56). Update its description with this root caus
 
 ## Open questions (owner)
 
+- `timeout -s INT`: SIGINT is a Postgres fast shutdown; the default SIGTERM is a smart shutdown that would wait for a still-living owner's pooled sessions.
+- Known limit: a container left in `created` (start interrupted) never runs its entrypoint; only Ryuk covers it.
 - Decided: N = 60 minutes (the longest measured container lifetime in a full run is far below 20 minutes; the cap only needs to outlast a slow run on a loaded VM). The host sweep is not built.
 - #193: check the VM kernel log for OOM kills around Nov 23 15:34 to 16:02 to confirm the trigger.

@@ -12,7 +12,7 @@ The Postgres container started by `startTestDatabase()` SHALL be created with Do
 - **THEN** `stopTestDatabase()` removes the container and its volume immediately
 
 ### Requirement: Reaper stays enabled
-The repository, its docs and the documented VM setup SHALL NOT set `TESTCONTAINERS_RYUK_DISABLED`, and interrupted runs (SIGINT, SIGTERM, SIGKILL) with a live Ryuk and no other testcontainers client SHALL leave no testcontainers container or volume within 2 minutes. While other clients keep the shared Ryuk busy, the lifetime cap is what removes the container.
+The repository, its docs, persistent configuration and the documented VM setup SHALL NOT set `TESTCONTAINERS_RYUK_DISABLED` (a one-off manual drill may set it for a single command), and interrupted runs (SIGINT, SIGTERM, SIGKILL) with a live Ryuk and no other testcontainers client SHALL leave no testcontainers container or volume within 2 minutes. While other clients keep the shared Ryuk busy, the lifetime cap is what removes the container.
 
 #### Scenario: SIGKILL with Ryuk
 - **WHEN** the vitest process tree of an integration file is SIGKILLed after Postgres is up and no other client uses the Ryuk

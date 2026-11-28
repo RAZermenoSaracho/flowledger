@@ -18,6 +18,8 @@ describe("SelfRemovingPostgreSqlContainer", () => {
     expect(c.hostConfig.AutoRemove).toBe(true);
     expect(c.createOpts.Entrypoint).toEqual([
       "timeout",
+      "-s",
+      "INT",
       String(TEST_DATABASE_MAX_LIFETIME_SECONDS),
       "docker-entrypoint.sh",
       "postgres"

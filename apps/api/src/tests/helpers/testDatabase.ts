@@ -12,7 +12,7 @@ const schemaPath = path.resolve(
   "../../../../../database/prisma/schema.prisma"
 );
 
-/** Hard cap on one test database's lifetime; Postgres exits, and Docker then removes the container and its volume. */
+/** Hard cap on one test database's lifetime: `timeout` then sends SIGINT (Postgres fast shutdown, which does not wait for open sessions), and Docker removes the container and its volume. */
 export const TEST_DATABASE_MAX_LIFETIME_SECONDS = 3600;
 
 /** Postgres container that Docker removes on exit, independent of the Ryuk reaper. */
@@ -22,6 +22,8 @@ export class SelfRemovingPostgreSqlContainer extends PostgreSqlContainer {
     this.hostConfig.AutoRemove = true;
     this.withEntrypoint([
       "timeout",
+      "-s",
+      "INT",
       String(TEST_DATABASE_MAX_LIFETIME_SECONDS),
       "docker-entrypoint.sh",
       "postgres"
