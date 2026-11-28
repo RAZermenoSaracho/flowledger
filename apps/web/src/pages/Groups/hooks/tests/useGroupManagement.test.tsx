@@ -150,6 +150,29 @@ describe("useGroupManagement", () => {
     expect(deleted).toBe(false);
   });
 
+  it("confirmDeleteGroup shows the 409 reason and archives the group when accepted", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let archived = false;
+    server.use(
+      http.delete(`${API_URL}/groups/group-1`, () =>
+        HttpResponse.json({ message: "Other members have records in this group. Archive it instead." }, { status: 409 })
+      ),
+      http.post(`${API_URL}/groups/group-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ group: makeGroup({ isArchived: true }) });
+      })
+    );
+    const { result, onLeave } = renderManagement(makeGroup());
+
+    await act(async () => {
+      await result.current.confirmDeleteGroup(makeGroup());
+    });
+
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other members have records in this group. Archive it instead."));
+    expect(archived).toBe(true);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
   it("does not search with fewer than 3 characters", () => {
     const { result } = renderManagement(makeGroup());
     act(() => result.current.setUserSearch("ja"));

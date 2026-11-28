@@ -148,6 +148,30 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(deleted).toBe(true));
   });
 
+  it("shows the 409 reason and archives the category when accepted", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    mockCategories([makeCategory()]);
+    let archived = false;
+    server.use(
+      http.delete(`${API_URL}/categories/cat-1`, () =>
+        HttpResponse.json({ message: "Other members have records in this group. Archive it instead." }, { status: 409 })
+      ),
+      http.post(`${API_URL}/categories/cat-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ category: makeCategory({ isArchived: true }) });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await waitFor(() => expect(screen.getByText("Groceries")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    await waitFor(() => expect(archived).toBe(true));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other members have records in this group. Archive it instead."));
+  });
+
   it("does not delete when the confirmation dialog is dismissed", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(false);
     mockCategories([makeCategory()]);

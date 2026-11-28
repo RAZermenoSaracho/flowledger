@@ -141,6 +141,28 @@ describe("useGroupCategoryManagement", () => {
     expect(deleted).toBe(false);
   });
 
+  it("confirmDeleteCategory shows the 409 reason and archives the category when accepted", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let archived = false;
+    server.use(
+      http.delete(`${API_URL}/categories/cat-1`, () =>
+        HttpResponse.json({ message: "Other members have records in this group. Archive it instead." }, { status: 409 })
+      ),
+      http.post(`${API_URL}/categories/cat-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ category: makeCategory({ isArchived: true }) });
+      })
+    );
+    const { result } = renderCategoryManagement();
+
+    await act(async () => {
+      await result.current.confirmDeleteCategory(makeCategory());
+    });
+
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other members have records in this group. Archive it instead."));
+    expect(archived).toBe(true);
+  });
+
   it("archiveCategory and restoreCategory both refresh the selected group", async () => {
     server.use(
       http.post(`${API_URL}/categories/cat-1/archive`, () =>
