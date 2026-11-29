@@ -317,6 +317,7 @@ An expense split across multiple participants. Attached 1:1 to a Transaction unt
 | `transactionId` | String? (unique) | FK → Transaction, `onDelete: SetNull`; `null` means the original transaction was deleted |
 | `originType` / `originCurrency` | TransactionType? / String? | Snapshot written when the original transaction is deleted; `null` while attached |
 | `originGroupId` / `originCategoryId` | String? | Snapshot of the original's Group and category (no FK); hidden from viewers outside the Group |
+| `originTransactionDeletedAt` | DateTime? | When the original transaction was deleted, set with the detach; `null` for expenses detached before it existed (UI shows no date) |
 | `ownerUserId` | String | FK → User (who paid) |
 | `title` | String | Display title |
 | `totalAmount` | Decimal(38,18) | Total expense amount |

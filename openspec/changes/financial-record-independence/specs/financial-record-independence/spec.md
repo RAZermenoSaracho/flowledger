@@ -40,6 +40,12 @@ A shared expense whose original transaction was deleted SHALL stay visible to it
 - **WHEN** the owner deleted the original transaction of an accepted share
 - **THEN** the participant sees the same direction, outstanding amount and currency and the indicator
 
+#### Scenario: Deletion time and no dead link
+- **WHEN** the original transaction of a shared expense is deleted
+- **THEN** `SharedExpense.originTransactionDeletedAt` is set to the real deletion time in the same transaction as the detach, and every viewer who can see the expense receives it with `originTransactionDeleted`
+- **AND** the Participants tab shows "Original transaction deleted" with that time instead of a link, and no web surface links to `/transactions/<null>`
+- **AND** an expense detached before the column existed keeps `null` (no backfill) and shows the indicator without a date, never a fabricated one
+
 #### Scenario: Direct-settle request is not marked
 - **WHEN** an approved settlement was created by direct settle and has no transactions
 - **THEN** no "Linked transaction deleted" indicator is shown

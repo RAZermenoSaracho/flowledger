@@ -33,6 +33,8 @@ export type SharedExpense = {
   transactionId: string | null;
   /** True once the original transaction was deleted; the `origin*` snapshot then replaces `transaction`. */
   originTransactionDeleted?: boolean;
+  /** ISO time the original was deleted; `null` for expenses detached before it was recorded. */
+  originTransactionDeletedAt?: string | null;
   originType?: TransactionType | null;
   originCurrency?: string | null;
   /** Hidden (`null`) from viewers outside the Group. */

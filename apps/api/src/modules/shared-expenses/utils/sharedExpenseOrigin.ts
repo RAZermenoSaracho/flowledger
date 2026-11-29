@@ -13,7 +13,8 @@ export function sharedExpenseOrigin(sharedExpense: SharedExpenseOriginInput): Sh
       currency: transaction.executionCurrency ?? null,
       groupId: transaction.groupId ?? null,
       categoryId: transaction.categoryId ?? null,
-      deleted: false
+      deleted: false,
+      deletedAt: null
     };
   }
   return {
@@ -21,7 +22,8 @@ export function sharedExpenseOrigin(sharedExpense: SharedExpenseOriginInput): Sh
     currency: sharedExpense.originCurrency ?? null,
     groupId: sharedExpense.originGroupId ?? null,
     categoryId: sharedExpense.originCategoryId ?? null,
-    deleted: true
+    deleted: true,
+    deletedAt: sharedExpense.originTransactionDeletedAt ?? null
   };
 }
 

@@ -175,10 +175,14 @@ describe("financial record independence", () => {
       expect((await as(s.c, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(404);
       expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
 
+      const deleteStartedAt = Date.now();
       expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
 
       expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(0);
-      expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({
+      const detachedRow = await sharedExpenseRow(s.sharedExpenseId);
+      expect(detachedRow!.originTransactionDeletedAt!.getTime()).toBeGreaterThanOrEqual(deleteStartedAt - 1000);
+      expect(detachedRow!.originTransactionDeletedAt!.getTime()).toBeLessThanOrEqual(Date.now());
+      expect(detachedRow).toMatchObject({
         transactionId: null,
         originType: "expense",
         originCurrency: original.executionCurrency,
@@ -192,7 +196,11 @@ describe("financial record independence", () => {
         const detail = await as(viewer, request(app).get(`/shared-expenses/${s.sharedExpenseId}`));
         expect(detail.status).toBe(200);
         expect(detail.body.sharedExpense).toMatchObject({ originTransactionDeleted: true, transactionId: null, transaction: null });
+        expect(detail.body.sharedExpense.originTransactionDeletedAt).toBe(detachedRow!.originTransactionDeletedAt!.toISOString());
       }
+      const outsiderDetail = await as(s.c, request(app).get(`/shared-expenses/${s.sharedExpenseId}`));
+      expect(outsiderDetail.status).toBe(404);
+      expect(JSON.stringify(outsiderDetail.body)).not.toContain("originTransactionDeletedAt");
       expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(404);
       expect(await prisma.transactionCorrection.count({ where: { transactionId: s.transactionId, action: "delete" } })).toBe(1);
     });
@@ -722,7 +730,7 @@ describe("financial record independence", () => {
     it("deletes the original with the same detach on REST, /v1 and MCP and 404s a foreign id on each", async () => {
       const shape = async (s: Scenario) =>
         JSON.stringify({
-          expense: { ...(await sharedExpenseRow(s.sharedExpenseId)), id: 0, ownerUserId: 0, transactionId: null, createdAt: 0, updatedAt: 0, originCategoryId: 0 },
+          expense: { ...(await sharedExpenseRow(s.sharedExpenseId)), id: 0, ownerUserId: 0, transactionId: null, createdAt: 0, updatedAt: 0, originCategoryId: 0, originTransactionDeletedAt: 0 },
           participant: await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId }, select: { acceptance: true, status: true, paidAmount: true } })
         });
       const results: string[] = [];
@@ -745,7 +753,7 @@ describe("financial record independence", () => {
               : ((await callTool(client, "delete_transaction", { id: s.transactionId })).isError ? 500 : 204);
         expect(ownRes).toBe(204);
         results.push(await shape(s));
-        expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: null, originType: "expense" });
+        expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: null, originType: "expense", originTransactionDeletedAt: expect.any(Date) });
       }
       expect(new Set(results).size).toBe(1);
     });

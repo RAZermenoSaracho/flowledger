@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
+import { formatFilterValue } from "../../../utils/dateTime";
 import { SharedExpenseDetailPage } from "../SharedExpenseDetailPage";
 
 const API_URL = "http://localhost:4000";
@@ -101,6 +102,50 @@ describe("SharedExpenseDetailPage detached", () => {
     expect((await screen.findAllByText(/Original transaction deleted/)).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/MX\$100\.00/)).length).toBeGreaterThan(0);
     expect(screen.queryByText("Open transaction")).not.toBeInTheDocument();
+  });
+});
+
+describe("SharedExpenseDetailPage Participants tab origin", () => {
+  const manageName = "Manage participants on the transaction";
+  const deletedAt = "2026-11-28T15:30:00.000Z";
+
+  it("keeps the manage link to the transaction Sharing tab while the original exists", async () => {
+    mock("user-1");
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("tab", { name: "Participants" }));
+    await user.click(screen.getByRole("button", { name: manageName }));
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/transactions/tx-1?tab=sharing|");
+  });
+
+  it("replaces the link with the indicator and the real deletion time once the original is deleted", async () => {
+    mock("user-1", true, { ...detachedExpense, originTransactionDeletedAt: deletedAt });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("tab", { name: "Participants" }));
+
+    expect(screen.queryByRole("button", { name: manageName })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Original transaction deleted/).length).toBeGreaterThan(0);
+    expect(screen.getByText(formatFilterValue(deletedAt))).toBeInTheDocument();
+  });
+
+  it("shows the indicator without any date when the deletion time was never recorded", async () => {
+    mock("user-1", true, { ...detachedExpense, originTransactionDeletedAt: null });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("tab", { name: "Participants" }));
+
+    expect(screen.queryByRole("button", { name: manageName })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Original transaction deleted/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(formatFilterValue(deletedAt))).not.toBeInTheDocument();
+    expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument();
   });
 });
 
