@@ -204,7 +204,7 @@ export function TransactionDetailPage() {
                   ? " Its shared expense, participants, debts, and settlements are kept and will show \"Original transaction deleted\"."
                   : "";
                 if (window.confirm(`Delete "${transaction.name}" permanently?${sharedCleanup}`)) {
-                  void deleteTransaction.mutateAsync(transaction.id);
+                  deleteTransaction.mutate(transaction.id);
                 }
               }}
             >
