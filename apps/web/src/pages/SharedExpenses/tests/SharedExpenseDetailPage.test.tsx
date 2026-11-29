@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
-import { formatTransactionDate } from "../../../utils/dateTime";
+import { formatFilterValue } from "../../../utils/dateTime";
 import { SharedExpenseDetailPage } from "../SharedExpenseDetailPage";
 
 const API_URL = "http://localhost:4000";
@@ -131,7 +131,7 @@ describe("SharedExpenseDetailPage Participants tab origin", () => {
 
     expect(screen.queryByRole("button", { name: manageName })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Original transaction deleted/).length).toBeGreaterThan(0);
-    expect(screen.getByText(formatTransactionDate({ date: deletedAt }))).toBeInTheDocument();
+    expect(screen.getByText(formatFilterValue(deletedAt))).toBeInTheDocument();
   });
 
   it("shows the indicator without any date when the deletion time was never recorded", async () => {
@@ -144,7 +144,7 @@ describe("SharedExpenseDetailPage Participants tab origin", () => {
 
     expect(screen.queryByRole("button", { name: manageName })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Original transaction deleted/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(formatTransactionDate({ date: deletedAt }))).not.toBeInTheDocument();
+    expect(screen.queryByText(formatFilterValue(deletedAt))).not.toBeInTheDocument();
     expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument();
   });
 });

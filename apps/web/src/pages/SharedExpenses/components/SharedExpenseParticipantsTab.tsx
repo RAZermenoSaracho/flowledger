@@ -1,7 +1,7 @@
 import { RelatedList } from "../../../components/RelatedList";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
-import { formatTransactionDate } from "../../../utils/dateTime";
+import { formatFilterValue } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Participants tab of the Shared Expense Form View: a read-only list; the owner also gets a link to manage participants on the transaction's Sharing tab via `onManage`. Once the original transaction is deleted there is no link, only an "Original transaction deleted" indicator with the recorded deletion time (omitted when unknown). */
@@ -63,7 +63,7 @@ export function SharedExpenseParticipantsTab({
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Original transaction deleted
           {sharedExpense.originTransactionDeletedAt ? (
-            <span className="block">{formatTransactionDate({ date: sharedExpense.originTransactionDeletedAt })}</span>
+            <span className="block">{formatFilterValue(sharedExpense.originTransactionDeletedAt)}</span>
           ) : null}
         </p>
       ) : onManage ? (
