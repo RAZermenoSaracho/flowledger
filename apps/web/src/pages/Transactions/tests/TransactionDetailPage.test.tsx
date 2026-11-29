@@ -956,8 +956,6 @@ describe("TransactionDetailPage (existing transaction)", () => {
 });
 
 describe("TransactionDetailPage (sharing an existing transaction)", () => {
-  beforeEach(() => {
-  });
   afterEach(() => {
     vi.restoreAllMocks();
   });
