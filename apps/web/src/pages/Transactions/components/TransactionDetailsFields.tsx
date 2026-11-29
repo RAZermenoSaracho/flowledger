@@ -11,6 +11,7 @@ import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate, transactionDateNowInputValue } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { TransactionDraft } from "../types/transactions.types";
+import { selectableCategories } from "../utils/transactions";
 import { cardEntryOptions, isCardDraft, reconcileCardEntry, selectCardEntry } from "../utils/creditCardEntry";
 import {
   changeAmount,
@@ -58,7 +59,11 @@ export function TransactionDetailsFields({
   const { values } = draft;
   const isTransfer = values.type === "transfer";
   const selectedGroup = groups.find((group) => group.id === values.groupId);
-  const categoryOptions = values.groupId ? (selectedGroup?.categories ?? []) : categories;
+  const categoryOptions = selectableCategories(
+    values.groupId ? (selectedGroup?.categories ?? []) : categories,
+    values.categoryId,
+    transaction?.category
+  );
 
   const accountCurrency = differingCurrency(values, accounts, values.accountId);
   const destinationCurrency = differingCurrency(values, accounts, destinationAccountId(values));
