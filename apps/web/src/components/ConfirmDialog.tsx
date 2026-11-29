@@ -1,8 +1,8 @@
-import { Button } from "../../../components/Button";
-import { ModalDialog } from "../../../components/ModalDialog";
+import { Button } from "./Button";
+import { ModalDialog } from "./ModalDialog";
 
-/** Confirmation modal for a destructive revoke/disconnect; Escape or Cancel dismisses it. */
-export function ConfirmRevokeDialog({
+/** Confirmation modal for a destructive action; Escape or Cancel dismisses it. */
+export function ConfirmDialog({
   title,
   body,
   confirmLabel,

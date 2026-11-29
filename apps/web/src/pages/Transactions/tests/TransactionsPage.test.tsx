@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
@@ -117,9 +117,8 @@ function mockBaseline({
   );
 }
 
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
+const DELETE_MESSAGE =
+  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
 
 describe("TransactionsPage", () => {
   it("defaults to the Transactions tab, listing transactions", async () => {
@@ -252,12 +251,15 @@ describe("TransactionsPage", () => {
       screen.getByRole("button", { name: "Actions for Groceries" })
     );
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete transaction?" });
+    expect(dialog).toHaveTextContent(DELETE_MESSAGE);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete transaction" }));
 
     await waitFor(() => expect(deleted).toBe(true));
   });
 
   it("does not delete when the confirmation is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     mockBaseline();
     let deleted = false;
     server.use(
@@ -276,6 +278,8 @@ describe("TransactionsPage", () => {
       screen.getByRole("button", { name: "Actions for Groceries" })
     );
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await screen.findByRole("dialog", { name: "Delete transaction?" });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(deleted).toBe(false);
   });

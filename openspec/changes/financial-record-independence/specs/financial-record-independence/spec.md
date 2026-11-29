@@ -157,3 +157,10 @@ The single origin read path SHALL return group and group-derived fields and grou
 #### Scenario: Edit detached expense
 - **WHEN** the owner edits the type or amount of a detached expense
 - **THEN** the response is 409 and nothing changes
+
+### Requirement: Transaction delete confirmation states that shared records are preserved
+The web delete confirmation for a transaction SHALL be titled "Delete transaction?", SHALL state that the transaction will be permanently deleted and that related shared expenses, participants, debts, and settlements will be preserved but may no longer have a link to the original transaction, and SHALL offer the actions "Cancel" and "Delete transaction". It SHALL NOT claim that shared records are removed.
+
+#### Scenario: Delete from the list or the detail page
+- **WHEN** the user chooses Delete on a transaction in the list or on its detail page
+- **THEN** the confirmation dialog shows the title, message and the two actions above, Cancel deletes nothing, and "Delete transaction" deletes the transaction

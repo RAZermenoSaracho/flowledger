@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ConfirmRevokeDialog } from "../ConfirmRevokeDialog";
+import { ConfirmDialog } from "../ConfirmDialog";
 
-const setup = (props: Partial<Parameters<typeof ConfirmRevokeDialog>[0]> = {}) => {
+const setup = (props: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) => {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   render(
-    <ConfirmRevokeDialog
+    <ConfirmDialog
       title={'Revoke "Laptop"?'}
       body="Anything using this key will stop working immediately."
       confirmLabel="Revoke key"
@@ -19,7 +19,7 @@ const setup = (props: Partial<Parameters<typeof ConfirmRevokeDialog>[0]> = {}) =
   return { onConfirm, onCancel };
 };
 
-describe("ConfirmRevokeDialog", () => {
+describe("ConfirmDialog", () => {
   it("names the item, labels the dialog by it, and confirms", async () => {
     const { onConfirm } = setup();
     expect(screen.getByRole("dialog", { name: 'Revoke "Laptop"?' })).toBeInTheDocument();
