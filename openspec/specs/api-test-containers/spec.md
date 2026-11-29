@@ -1,7 +1,7 @@
 # api-test-containers Specification
 
 ## Purpose
-TBD - created by archiving change reap-interrupted-test-containers. Update Purpose after archive.
+Ensure the Postgres containers started by the API test harness remove themselves, with their volumes, even when the owning test process is interrupted or the Ryuk reaper is lost.
 
 ## Requirements
 
