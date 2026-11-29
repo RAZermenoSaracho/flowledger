@@ -161,10 +161,12 @@ curl -s http://192.168.56.20:2375/containers/json    # expect a postgres:16-alpi
 - `src/tests/helpers/loopback.setup.ts` points supertest at the address the server actually bound; on macOS, supertest's hardcoded `127.0.0.1` can reach an unrelated local process instead of the app (wrong 401/404, `socket hang up`).
 - Timeouts on a Docker-backed file: the VM is small, so heavy parallel container startup can be slow. Rerun that one file alone (`npm run test -w apps/api -- <path>`) to diagnose. If it fails again, treat it as a real failure.
 
-**Cleanup.** Testcontainers' Ryuk container removes test containers when the run ends. To check for leftovers:
+**Cleanup.** Testcontainers' Ryuk container removes test containers when the run ends, and Ryuk must stay enabled (never set `TESTCONTAINERS_RYUK_DISABLED` in repository files, docs or persistent configuration; a one-off drill may set it for a single command). Ryuk is shared by concurrent runs of the same user and only reaps after its last client disconnects, so it is not the only line of defense: `startTestDatabase()` also creates Postgres with Docker `AutoRemove` and starts it under `timeout -s INT 3600`, so a container whose owner died or lost its Ryuk exits within 60 minutes (SIGINT is a Postgres fast shutdown, so open sessions do not delay it) and Docker removes it together with its volume. A container left in the `created` state (start interrupted) never runs its entrypoint, so only Ryuk removes it; the listing below shows its state. Nothing in the repository removes any other container. To list leftovers (read-only):
 
 ```bash
-curl -s "http://192.168.56.20:2375/containers/json?all=1"
+curl -s -G "http://192.168.56.20:2375/containers/json" --data-urlencode "all=1" --data-urlencode 'filters={"label":["org.testcontainers=true"]}' \
+  | python3 -c "import sys,json; [print(c['Id'][:12], c['Image'], c['State'], c['Labels'].get('org.testcontainers.session-id','')[:12]) for c in json.load(sys.stdin)]"
+curl -s "http://192.168.56.20:2375/volumes" | python3 -c "import sys,json; [print(v['Name']) for v in json.load(sys.stdin)['Volumes'] or []]"
 ```
 
 When finished, stop only this VM, from its own directory: `cd ~/scripts/docker-test-vm && vagrant halt`. Never halt or touch `razs-services-vm` or any production infrastructure.
