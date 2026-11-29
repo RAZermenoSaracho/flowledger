@@ -5,7 +5,7 @@ import { financialSnapshot } from "../utils/transactionCorrection.js";
 /**
  * Deletes a transaction owned by `userId` (404 otherwise) and nothing else of anyone else's, in one transaction.
  * A linked shared expense survives: its origin snapshot is written and the database detaches it (`SetNull`), keeping
- * every share, payment and settlement. A settlement request that referenced the transaction keeps its status and gets
+ * every share, payment and settlement, and `originTransactionDeletedAt` records when. A settlement request that referenced the transaction keeps its status and gets
  * `linkedTransactionDeletedAt` set once. Runs Serializable so the snapshot is taken from the row being deleted (a concurrent edit is a 409 "Please retry"). Only the deleter's notifications about the transaction are removed, and a
  * final `TransactionCorrection` row outlives the transaction.
  */
@@ -24,7 +24,8 @@ export async function deleteTransaction(userId: string, id: string) {
           originType: existing.type,
           originCurrency: existing.executionCurrency,
           originGroupId: existing.groupId,
-          originCategoryId: existing.categoryId
+          originCategoryId: existing.categoryId,
+          originTransactionDeletedAt: new Date()
         }
       });
     }

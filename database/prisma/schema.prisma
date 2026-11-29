@@ -481,6 +481,7 @@ model SharedExpense {
   originCurrency   String?
   originGroupId    String?
   originCategoryId String?
+  originTransactionDeletedAt DateTime?
   ownerUserId      String
   title            String
   totalAmount      Decimal                    @db.Decimal(38, 18)

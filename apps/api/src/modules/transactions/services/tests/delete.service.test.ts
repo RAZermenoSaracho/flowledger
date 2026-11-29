@@ -118,7 +118,13 @@ describe("deleteTransaction", () => {
 
     expect(tx.sharedExpense.update).toHaveBeenCalledWith({
       where: { id: "se-1" },
-      data: { originType: "expense", originCurrency: "MXN", originGroupId: "group-1", originCategoryId: "cat-1" }
+      data: {
+        originType: "expense",
+        originCurrency: "MXN",
+        originGroupId: "group-1",
+        originCategoryId: "cat-1",
+        originTransactionDeletedAt: expect.any(Date)
+      }
     });
     expect(tx.sharedExpense.update.mock.invocationCallOrder[0]!).toBeLessThan(tx.transaction.delete.mock.invocationCallOrder[0]!);
     expect(tx.transaction.delete).toHaveBeenCalledWith({ where: { id: "txn-1" } });

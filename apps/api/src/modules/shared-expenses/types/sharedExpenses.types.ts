@@ -66,6 +66,7 @@ export type SharedExpenseOriginInput = {
   originCurrency?: string | null;
   originGroupId?: string | null;
   originCategoryId?: string | null;
+  originTransactionDeletedAt?: Date | null;
 };
 
 /** Type, currency, group and category of a shared expense's original transaction; `deleted` when only the snapshot remains. */
@@ -75,4 +76,6 @@ export type SharedExpenseOrigin = {
   groupId: string | null;
   categoryId: string | null;
   deleted: boolean;
+  /** When the original was deleted; `null` while attached and for expenses detached before the timestamp existed. */
+  deletedAt: Date | null;
 };

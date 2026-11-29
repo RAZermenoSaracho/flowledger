@@ -15,6 +15,7 @@ Scope: principles A, B, D. Depends on: nothing.
 - [x] 1.5 Rename the guard message in `shareGuards.ts` (no more "Settle or reverse them first" unless reversal exists; no ids in any message).
 - [x] 1.6 Add `SettlementRequest.linkedTransactionDeletedAt DateTime?` to the same migration (no backfill) so #198 needs none. Add the #199 `originGroupId`/`originCategoryId` clause helper here.
 - [x] 1.7 `sharedExpenseOrigin()` is the single read path with group redaction (extend `groupVisibility.redactGroupForNonMembers`); test with participant C outside the group.
+- [x] 1.9 Add `SharedExpense.originTransactionDeletedAt DateTime?` in a new additive migration (`20261129120000_shared_expense_origin_deleted_at`, no backfill); set it in `delete.service.ts` with the detach; expose it via `sharedExpenseOrigin().deletedAt` and the shared expense payload; Participants tab shows "Original transaction deleted" plus the formatted time (no date when null) instead of the `/transactions/null` link; no web surface builds a transaction URL from a null id.
 - [x] 1.8 Edge-case rows in design.md (detached edit 409, archived group or departed member on a proposed share, Syncfy-imported delete, pending reversal).
 
 Acceptance (staging): with disposable users A and B, deleting A's original transaction in each matrix row returns 204; B's debt, share, paid amount, settlements, transactions and notifications are unchanged; both see "Original transaction deleted"; a pending request can still be approved; B deleting A's id returns 404; a repeat returns 404.
