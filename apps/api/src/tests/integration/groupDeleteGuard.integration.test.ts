@@ -249,6 +249,24 @@ describe("group and group category delete guards", () => {
     expect(await prisma.transaction.count({ where: { groupId, categoryId } })).toBe(1);
   });
 
+  it("keeps an archived group category on the member's transaction through unrelated edits, hides it from others and blocks new use", async () => {
+    const { groupId, categoryId } = await newGroup();
+    const created = await createTransaction(b, groupId, categoryId);
+    const txId = created.body.transaction.id as string;
+    await request(app).post(`/categories/${categoryId}/archive`).set(bearer(a.jwt));
+
+    const read = await request(app).get(`/transactions/${txId}`).set(bearer(b.jwt));
+    expect(read.body.transaction.category).toMatchObject({ id: categoryId, name: "Food", isArchived: true });
+
+    const edit = await request(app).put(`/transactions/${txId}`).set(bearer(b.jwt)).send({ name: "Lunch" });
+    expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: txId } })).toMatchObject({ name: "Lunch", categoryId });
+
+    expect((await request(app).get(`/transactions/${txId}`).set(bearer(c.jwt))).status).toBe(404);
+    expect((await request(app).get(`/transactions/${txId}`).set(bearer(a.jwt))).status).toBe(404);
+    expect((await createTransaction(b, groupId, categoryId)).status).toBe(400);
+  });
+
   it("allows deleting when only the deleter's own records exist, or none", async () => {
     const own = await newGroup();
     const tx = await createTransaction(a, own.groupId, own.categoryId);

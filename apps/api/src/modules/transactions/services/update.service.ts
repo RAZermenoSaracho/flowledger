@@ -100,7 +100,13 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         : undefined,
     groupId: relationInput.groupId
   });
-  await assertGroupRelations(userId, relationInput);
+  await assertGroupRelations(userId, {
+    ...relationInput,
+    categoryId:
+      body.categoryId !== undefined || body.groupId !== undefined
+        ? relationInput.categoryId
+        : undefined
+  });
 
   const mergedType = body.type !== undefined ? body.type : existing.type;
   const cardKindInput = {

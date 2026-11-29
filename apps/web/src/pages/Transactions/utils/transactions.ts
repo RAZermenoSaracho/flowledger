@@ -1,3 +1,4 @@
+import type { Category } from "../../../types/categories.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { transactionDateInputValue } from "../../../utils/dateTime";
 
@@ -37,4 +38,16 @@ export function transactionGroupKey(
     return { key: month, label: month };
   }
   return { key: "", label: "" };
+}
+
+/**
+ * Category choices for a transaction's Category field: active categories plus the selected one even when archived.
+ * `current` (the transaction's own category) supplies the selected one when `options` omits it, as a group's
+ * active-only category list does, so an existing transaction keeps its category but an archived one can't be newly chosen.
+ */
+export function selectableCategories(options: Category[], selectedId: string, current?: Category | null) {
+  const active = options.filter((category) => !category.isArchived || category.id === selectedId);
+  return current && current.id === selectedId && !active.some((category) => category.id === selectedId)
+    ? [...active, current]
+    : active;
 }

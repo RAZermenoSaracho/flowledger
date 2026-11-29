@@ -90,6 +90,18 @@ Deleting a group or a group category SHALL be refused with 409 and the message "
 - **WHEN** an admin archives a group that other members use
 - **THEN** it is archived and other members' records are unchanged
 
+#### Scenario: Archived category stays on existing transactions
+- **WHEN** a category (personal or group) is archived and a transaction already references it
+- **THEN** the transaction's Category field, list row and related views still show its original name, and only users who could already see the transaction see it
+
+#### Scenario: Archived category is not offered for new use
+- **WHEN** a user creates a transaction or picks a different category on an existing one
+- **THEN** archived categories are not selectable, but the transaction's current archived category stays selected until the user changes it
+
+#### Scenario: Editing keeps the archived category
+- **WHEN** a user edits other fields of a transaction whose category is archived
+- **THEN** the save succeeds, the request does not carry `categoryId`, and the stored category is unchanged
+
 ### Requirement: Deleting a shared expense requires that no other user holds an accepted stake
 
 `DELETE /shared-expenses/:id`, owner unshare and owner removal of a participant SHALL, atomically with its guard (Serializable transaction, P2034 mapped to 409), succeed only when every other participant's share is `proposed` or `rejected` with `paidAmount = 0` and no pending or approved settlement request; otherwise the response SHALL be 409 with an actionable message and nothing changes. A participant SHALL be able to reject only a `proposed` share. Participants of a deletable expense SHALL be notified. REST, `/v1` and MCP SHALL behave identically. Status: owner-approved (OD2).
@@ -145,3 +157,10 @@ The single origin read path SHALL return group and group-derived fields and grou
 #### Scenario: Edit detached expense
 - **WHEN** the owner edits the type or amount of a detached expense
 - **THEN** the response is 409 and nothing changes
+
+### Requirement: Transaction delete confirmation states that shared records are preserved
+The web delete confirmation for a transaction SHALL be titled "Delete transaction?", SHALL state that the transaction will be permanently deleted and that related shared expenses, participants, debts, and settlements will be preserved but may no longer have a link to the original transaction, and SHALL offer the actions "Cancel" and "Delete transaction". It SHALL NOT claim that shared records are removed.
+
+#### Scenario: Delete from the list or the detail page
+- **WHEN** the user chooses Delete on a transaction in the list or on its detail page
+- **THEN** the confirmation dialog shows the title, message and the two actions above, Cancel deletes nothing, and "Delete transaction" deletes the transaction

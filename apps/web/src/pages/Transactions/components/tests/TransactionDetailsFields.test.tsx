@@ -46,12 +46,14 @@ function Harness({
   initial,
   isNew = true,
   transaction = null,
-  preferredCurrency
+  preferredCurrency,
+  categoryList = categories
 }: {
   initial: TransactionDraft;
   isNew?: boolean;
   transaction?: Transaction | null;
   preferredCurrency?: string;
+  categoryList?: Category[];
 }) {
   const draft = useFormDraft<TransactionDraft>({
     initial,
@@ -65,7 +67,7 @@ function Harness({
         isNew={isNew}
         transaction={transaction}
         accounts={accounts}
-        categories={categories}
+        categories={categoryList}
         groups={groups}
         currentUserId="me"
         preferredCurrency={preferredCurrency}
@@ -140,6 +142,62 @@ describe("TransactionDetailsFields", () => {
     expect(
       screen.queryByRole("option", { name: "Food" })
     ).not.toBeInTheDocument();
+  });
+
+  describe("archived categories", () => {
+    const archived = { id: "c9", name: "Old stuff", type: "expense", isArchived: true } as Category;
+    const active = { id: "c1", name: "Food", type: "expense", isArchived: false } as Category;
+    const withArchived = [active, archived];
+
+    it("shows an active category on an existing transaction", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ categoryId: "c1" })} isNew={false} categoryList={withArchived} transaction={{ category: active } as Transaction} />
+      );
+      expect(screen.getByLabelText("Category")).toHaveValue("c1");
+    });
+
+    it("keeps an archived category selected on an existing transaction without marking it dirty", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ categoryId: "c9" })} isNew={false} categoryList={withArchived} transaction={{ category: archived } as Transaction} />
+      );
+      expect(screen.getByLabelText("Category")).toHaveValue("c9");
+      expect(screen.getByRole("option", { name: "Old stuff" })).toBeInTheDocument();
+      expect(screen.getByTestId("dirty")).toHaveTextContent("");
+    });
+
+    it("keeps an archived group category the group's active list omits", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness
+          initial={initial({ categoryId: "c9", groupId: "g1" })}
+          isNew={false}
+          categoryList={withArchived}
+          transaction={{ category: archived } as Transaction}
+        />
+      );
+      expect(screen.getByLabelText("Category")).toHaveValue("c9");
+      expect(screen.getByRole("option", { name: "Old stuff" })).toBeInTheDocument();
+    });
+
+    it("does not offer an archived category on a new transaction", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial()} categoryList={withArchived} />);
+      expect(screen.getByRole("option", { name: "Food" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Old stuff" })).not.toBeInTheDocument();
+    });
+
+    it("stops offering the archived category once another is chosen", async () => {
+      mockCurrencies();
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Harness initial={initial({ categoryId: "c9" })} isNew={false} categoryList={withArchived} transaction={{ category: archived } as Transaction} />
+      );
+      await user.selectOptions(screen.getByLabelText("Category"), "c1");
+      expect(screen.getByTestId("dirty")).toHaveTextContent("categoryId");
+      expect(screen.queryByRole("option", { name: "Old stuff" })).not.toBeInTheDocument();
+    });
   });
 
   it("a group on a new draft turns sharing on; on an existing transaction it does not", async () => {

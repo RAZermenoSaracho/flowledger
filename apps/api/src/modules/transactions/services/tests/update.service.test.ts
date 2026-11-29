@@ -1,6 +1,7 @@
 import { HttpError } from "../../../../utils/httpError.js";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assertGroupRelations } from "../transactionValidation.service.js";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../transactionValidation.service.js", () => ({
@@ -220,6 +221,33 @@ describe("updateTransaction", () => {
 
     const data = tx.transaction.update.mock.calls[0]?.[0].data as Record<string, unknown>;
     expect(data).not.toHaveProperty("date");
+  });
+
+  describe("category re-validation", () => {
+    const runUpdate = async (body: Record<string, unknown>) => {
+      prismaMock.transaction.findFirst.mockResolvedValue(
+        existingTransaction({ groupId: "g1", categoryId: "archived-cat" }) as never
+      );
+      const tx = mockTx();
+      (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+        typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+      );
+      vi.mocked(assertGroupRelations).mockClear();
+      await updateTransaction("user-1", "txn-1", body);
+      return vi.mocked(assertGroupRelations).mock.calls[0]?.[1];
+    };
+
+    it("does not re-validate a stored (possibly archived) category on an unrelated edit", async () => {
+      expect(await runUpdate({ name: "Renamed" })).toMatchObject({ groupId: "g1", categoryId: undefined });
+    });
+
+    it("validates the category when it is changed", async () => {
+      expect(await runUpdate({ categoryId: "cat-2" })).toMatchObject({ categoryId: "cat-2" });
+    });
+
+    it("validates the stored category against a newly chosen group", async () => {
+      expect(await runUpdate({ groupId: "g2" })).toMatchObject({ groupId: "g2", categoryId: "archived-cat" });
+    });
   });
 
   it("recomputes full currency fields via the live rate when executionCurrency changes", async () => {

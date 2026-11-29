@@ -66,6 +66,7 @@ Scope: operations 2 and 3. Depends on: nothing beyond Group 1; delivered on `raz
 
 - [x] 5.1 Extend `hasSettlementActivity`/`assertNoSettlementActivity` in `shareGuards.ts` with an acceptance check (no new helper), each path in one Serializable transaction with P2034 mapped to 409; `DELETE /shared-expenses/:id` returns 409 unless all other shares are proposed or rejected with no payment or request; owner unshare and owner removal of a participant use the same guard; participants of a deletable expense are notified; same on REST, `/v1` and MCP; participant reject of an accepted share keeps returning the existing 400.
 - [x] 5.2 Tests (including delete versus concurrent accept, unshare versus concurrent accept): every share state in the matrix, other-user 404, rollback, no ids in messages.
+- [x] 5.3 Replace the obsolete cascade wording in the web transaction delete confirmation (list and detail) with the accurate preserved-records dialog; focused tests per entry point.
 
 ## Verification
 
