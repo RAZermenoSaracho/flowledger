@@ -26,7 +26,7 @@ None. In-app notifications are unchanged and independent.
 - `database/prisma`: new model, new nullable column, migration.
 - `apps/api`: new `push` module, dispatcher started from `server.ts`, env schema.
 - `apps/web`: service worker, registration, Profile preferences section, badge hook.
-- `packages/shared`: push schemas and a notification-target helper shared by API and service worker payloads.
+- `packages/shared`: push schemas
 - Dependency: `web-push` (apps/api).
 
 ## Non-goals

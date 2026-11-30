@@ -20,3 +20,4 @@ export * from "./schemas/reports.js";
 export * from "./schemas/sharedExpenses.js";
 export * from "./schemas/transactions.js";
 export * from "./types/index.js";
+export * from "./schemas/push.js";

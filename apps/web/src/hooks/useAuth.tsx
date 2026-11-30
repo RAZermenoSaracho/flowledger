@@ -8,6 +8,8 @@ import {
   type ReactNode
 } from "react";
 import * as authClient from "../services/auth.client";
+import { syncAppBadge } from "../utils/appBadge";
+import { revokeThisDevicePush } from "../utils/pushRevoke";
 import type { User } from "../types/users.types";
 
 type AuthContextValue = {
@@ -98,7 +100,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(response.user);
       },
       logout: async () => {
+        await revokeThisDevicePush();
         await authClient.logout();
+        void syncAppBadge(0);
         queryClient.clear();
         setUser(null);
       }

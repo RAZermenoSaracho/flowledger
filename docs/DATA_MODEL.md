@@ -400,6 +400,21 @@ In-app notification for a user.
 | `readAt` | DateTime? | Null = unread |
 | `metadata` | Json? | Typed JSON with context (IDs, counts) |
 | `dedupeKey` | String? | Idempotency key for generated notifications; unique per user via `(userId, dedupeKey)` (nulls are not deduplicated) |
+| `pushedAt` | DateTime? | Set when browser push delivery was claimed; unread rows created in the last 10 minutes with `pushedAt = null` are pending |
+
+---
+
+### PushSubscription
+
+One browser/device Web Push subscription (see `openspec/changes/browser-push-notifications`). Deleted with its user.
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | String | FK → User (cascade) |
+| `endpoint` | String | Unique; re-bound to the latest subscribing user |
+| `p256dh` / `auth` | String | Encryption keys from the browser subscription |
+| `userAgent` | String? | Informational device label |
+| `lastSuccessAt` | DateTime? | Last accepted push |
 
 ---
 
