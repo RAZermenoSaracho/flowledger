@@ -204,6 +204,22 @@ describe("TransactionDetailsFields", () => {
         expect(screen.getByTestId("dirty")).toHaveTextContent("");
       });
 
+      it("disables the category with a hint while the selected group is archived", () => {
+        mockCurrencies();
+        renderWithProviders(
+          <Harness initial={initial({ groupId: "g9" })} isNew={false} groupList={groupList} transaction={{ group: oldGroup } as Transaction} />
+        );
+        expect(screen.getByLabelText("Category")).toBeDisabled();
+        expect(screen.getByText("Archived group: category can't be changed")).toBeInTheDocument();
+      });
+
+      it("keeps the category editable for an active group", () => {
+        mockCurrencies();
+        renderWithProviders(<Harness initial={initial({ groupId: "g1" })} isNew={false} groupList={groupList} />);
+        expect(screen.getByLabelText("Category")).toBeEnabled();
+        expect(screen.queryByText(/Archived group/)).not.toBeInTheDocument();
+      });
+
       it("stops offering the archived group once another is chosen", async () => {
         mockCurrencies();
         const user = userEvent.setup();

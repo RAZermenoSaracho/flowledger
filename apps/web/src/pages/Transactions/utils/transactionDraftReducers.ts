@@ -96,8 +96,9 @@ export function splitAmongGroup(
 }
 
 /**
- * Changes the group and resets the category, including when the group is cleared, since the previous category was group-scoped. With `sharing` (new drafts) a group also turns
- * sharing on and suggests the equal split among its members.
+ * Changes the group and resets the category, including when the group is cleared, since the
+ * previous category was group-scoped. With `sharing` (new drafts) a group also turns sharing on
+ * and suggests the equal split among its members.
  */
 export function selectGroup(
   draft: TransactionDraft,

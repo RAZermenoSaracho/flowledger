@@ -1,7 +1,7 @@
 import { HttpError } from "../../../../utils/httpError.js";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { assertGroupRelations } from "../transactionValidation.service.js";
+import { assertGroupRelations, assertOwnedRelations } from "../transactionValidation.service.js";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../transactionValidation.service.js", () => ({
@@ -250,6 +250,12 @@ describe("updateTransaction", () => {
       expect(await runUpdate({ groupId: "g1" })).toMatchObject({ groupId: "g1", groupUnchanged: true });
     });
 
+    it("runs the full group check when sharedExpense input is present", async () => {
+      expect(
+        await runUpdate({ name: "x", sharedExpense: { enabled: false } } as never)
+      ).toMatchObject({ groupId: "g1", groupUnchanged: false });
+    });
+
     it("checks the group when it is changed", async () => {
       expect(await runUpdate({ groupId: "g2" })).toMatchObject({ groupId: "g2", groupUnchanged: false });
     });
@@ -274,6 +280,24 @@ describe("updateTransaction", () => {
       it("clears the group-scoped category when no category is supplied", async () => {
         const data = await runRemoval({ groupId: null });
         expect(data).toMatchObject({ groupId: null, categoryId: null });
+      });
+
+      it("also clears the group-scoped expense offset category unless one is supplied", async () => {
+        prismaMock.transaction.findFirst.mockResolvedValue(
+          existingTransaction({ groupId: "g1", categoryId: "group-cat", expenseOffsetCategoryId: "group-offset" }) as never
+        );
+        const tx = mockTx();
+        (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+          typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+        );
+        await updateTransaction("user-1", "txn-1", { groupId: null });
+        expect(tx.transaction.update.mock.calls[0]?.[0].data).toMatchObject({
+          categoryId: null,
+          expenseOffsetCategoryId: null
+        });
+        expect(vi.mocked(assertOwnedRelations).mock.calls.at(-1)?.[1]).toMatchObject({
+          expenseOffsetCategoryId: null
+        });
       });
 
       it("keeps a supplied personal category", async () => {

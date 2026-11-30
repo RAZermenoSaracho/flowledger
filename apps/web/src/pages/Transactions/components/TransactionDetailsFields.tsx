@@ -60,6 +60,7 @@ export function TransactionDetailsFields({
   const isTransfer = values.type === "transfer";
   const selectedGroup = groups.find((group) => group.id === values.groupId);
   const groupOptions = selectableGroups(groups, values.groupId, transaction?.group);
+  const groupArchived = groupOptions.find((group) => group.id === values.groupId)?.isArchived ?? false;
   const categoryOptions = selectableCategories(
     values.groupId ? (selectedGroup?.categories ?? []) : categories,
     values.categoryId,
@@ -315,22 +316,30 @@ export function TransactionDetailsFields({
             </EditableField>
           ) : null}
           {isCardIncome ? null : (
-            <EditableField label="Category" {...field("categoryId")}>
-              <select
-                className={editableControlClassName}
-                value={values.categoryId}
-                onChange={(event) => draft.setField("categoryId", event.target.value)}
-              >
-                <option value="">None</option>
-                {categoryOptions
-                  .filter((category) => category.type === values.type)
-                  .map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-              </select>
-            </EditableField>
+            <div>
+              <EditableField label="Category" {...field("categoryId")}>
+                <select
+                  className={editableControlClassName}
+                  value={values.categoryId}
+                  disabled={groupArchived}
+                  onChange={(event) => draft.setField("categoryId", event.target.value)}
+                >
+                  <option value="">None</option>
+                  {categoryOptions
+                    .filter((category) => category.type === values.type)
+                    .map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                </select>
+              </EditableField>
+              {groupArchived ? (
+                <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
+                  Archived group: category can&apos;t be changed
+                </p>
+              ) : null}
+            </div>
           )}
           <EditableField label="Group" {...field("groupId")}>
             <select
