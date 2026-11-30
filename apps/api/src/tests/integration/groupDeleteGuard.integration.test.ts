@@ -267,6 +267,30 @@ describe("group and group category delete guards", () => {
     expect((await createTransaction(b, groupId, categoryId)).status).toBe(400);
   });
 
+  it("clears the group category when the group is removed, keeps a supplied personal category, and rejects a group category without a group", async () => {
+    const { groupId, categoryId } = await newGroup();
+    const personal = await request(app).post("/categories").set(bearer(b.jwt)).send({ name: "Mine", type: "expense" });
+    const personalId = personal.body.category.id as string;
+
+    const cleared = (await createTransaction(b, groupId, categoryId)).body.transaction.id as string;
+    const clearedRes = await request(app).put(`/transactions/${cleared}`).set(bearer(b.jwt)).send({ groupId: null });
+    expect(clearedRes.status, JSON.stringify(clearedRes.body)).toBe(200);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: cleared } })).toMatchObject({ groupId: null, categoryId: null });
+
+    const swapped = (await createTransaction(b, groupId, categoryId)).body.transaction.id as string;
+    const swappedRes = await request(app)
+      .put(`/transactions/${swapped}`)
+      .set(bearer(b.jwt))
+      .send({ groupId: null, categoryId: personalId });
+    expect(swappedRes.status, JSON.stringify(swappedRes.body)).toBe(200);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: swapped } })).toMatchObject({ groupId: null, categoryId: personalId });
+
+    const rejected = (await createTransaction(b, groupId, categoryId)).body.transaction.id as string;
+    const rejectedRes = await request(app).put(`/transactions/${rejected}`).set(bearer(b.jwt)).send({ groupId: null, categoryId });
+    expect(rejectedRes.status).toBe(400);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: rejected } })).toMatchObject({ groupId, categoryId });
+  });
+
   it("allows deleting when only the deleter's own records exist, or none", async () => {
     const own = await newGroup();
     const tx = await createTransaction(a, own.groupId, own.categoryId);

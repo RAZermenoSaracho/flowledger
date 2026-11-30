@@ -96,7 +96,7 @@ export function splitAmongGroup(
 }
 
 /**
- * Changes the group and resets the category. With `sharing` (new drafts) a group also turns
+ * Changes the group and resets the category, including when the group is cleared, since the previous category was group-scoped. With `sharing` (new drafts) a group also turns
  * sharing on and suggests the equal split among its members.
  */
 export function selectGroup(
@@ -104,10 +104,11 @@ export function selectGroup(
   group: Group | undefined,
   options: { currentUserId: string | undefined; sharing: boolean }
 ): TransactionDraft {
+  const groupId = group?.id ?? "";
   const next = {
     ...draft,
-    groupId: group?.id ?? "",
-    categoryId: group ? "" : draft.categoryId
+    groupId,
+    categoryId: groupId === draft.groupId ? draft.categoryId : ""
   };
   if (!group || !options.sharing || draft.type === "transfer") return next;
   return splitAmongGroup({ ...next, isShared: true }, group, options.currentUserId);

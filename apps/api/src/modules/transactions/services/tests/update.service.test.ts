@@ -248,6 +248,35 @@ describe("updateTransaction", () => {
     it("validates the stored category against a newly chosen group", async () => {
       expect(await runUpdate({ groupId: "g2" })).toMatchObject({ groupId: "g2", categoryId: "archived-cat" });
     });
+
+    describe("removing the group", () => {
+      const runRemoval = async (body: Record<string, unknown>) => {
+        prismaMock.transaction.findFirst.mockResolvedValue(
+          existingTransaction({ groupId: "g1", categoryId: "group-cat" }) as never
+        );
+        const tx = mockTx();
+        (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+          typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+        );
+        await updateTransaction("user-1", "txn-1", body);
+        return tx.transaction.update.mock.calls[0]?.[0].data;
+      };
+
+      it("clears the group-scoped category when no category is supplied", async () => {
+        const data = await runRemoval({ groupId: null });
+        expect(data).toMatchObject({ groupId: null, categoryId: null });
+      });
+
+      it("keeps a supplied personal category", async () => {
+        const data = await runRemoval({ groupId: null, categoryId: "personal-cat" });
+        expect(data).toMatchObject({ groupId: null, categoryId: "personal-cat" });
+      });
+
+      it("does not touch the category when the group is unchanged or being set", async () => {
+        expect(await runRemoval({ name: "x" })).not.toHaveProperty("categoryId");
+        expect(await runRemoval({ groupId: "g2" })).not.toHaveProperty("categoryId");
+      });
+    });
   });
 
   it("recomputes full currency fields via the live rate when executionCurrency changes", async () => {
