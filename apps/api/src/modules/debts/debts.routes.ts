@@ -3,6 +3,7 @@ import {
   batchSettlementRequestSchema,
   directSettlementSchema,
   settlementApprovalSchema,
+  settlementParamsSchema,
   settlementRequestSchema
 } from "@flowledger/shared";
 import { Router } from "express";
@@ -12,6 +13,7 @@ import {
   postBatchSettlementRequests,
   postSettlementRequest
 } from "./controllers/create.controller.js";
+import { deleteSettlementController } from "./controllers/delete.controller.js";
 import { getDebts } from "./controllers/read.controller.js";
 import {
   postApproveSettlement,
@@ -22,7 +24,7 @@ import {
 
 /** Router for `/debts` — listing debts and creating/settling settlement requests. */
 export const debtsRouter = Router();
-/** Router for `/settlements` — approving and rejecting settlement requests. */
+/** Router for `/settlements` — approving, rejecting and deleting settlement requests. */
 export const settlementsRouter = Router();
 
 debtsRouter.get("/", asyncHandler(getDebts));
@@ -58,3 +60,9 @@ settlementsRouter.post(
 );
 
 settlementsRouter.post("/:id/reject", asyncHandler(postRejectSettlement));
+
+settlementsRouter.delete(
+  "/:id",
+  validate(settlementParamsSchema, "params"),
+  asyncHandler(deleteSettlementController)
+);

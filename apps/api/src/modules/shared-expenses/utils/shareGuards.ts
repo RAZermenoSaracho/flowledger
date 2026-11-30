@@ -31,14 +31,6 @@ function holdsAcceptedShare(participant: GuardParticipant) {
 
 const reverseFirst = "this shared expense has accepted or paid shares. Ask the participants to reverse them first.";
 
-/** Throws 409 on `field` when a participant accepted their share, paid, or has a pending/approved settlement; `action` completes "Cannot ...". */
-export function assertNoSettlementActivity(participants: GuardParticipant[], action: string, field: string) {
-  if (participants.some((participant) => holdsAcceptedShare(participant) || hasSettlementActivity(participant))) {
-    const message = `Cannot ${action}: ${reverseFirst}`;
-    throw conflict(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
-  }
-}
-
 /** Throws 400 on `type` when the transaction type changes (expense/income flip or to transfer) while a payment or pending request exists. */
 export function assertTypeChangeAllowed(participants: GuardParticipant[], previousType: string, nextType: string) {
   if (previousType === nextType) return;

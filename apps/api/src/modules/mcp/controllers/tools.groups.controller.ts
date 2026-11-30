@@ -3,6 +3,8 @@ import {
   blockUserSchema,
   respondSharedExpenseToolSchema,
   createGroupCategoryToolSchema,
+  deleteSettlementToolSchema,
+  deleteSharedExpenseToolSchema,
   groupCategorySchema,
   groupSchema,
   optionalIdToolSchema,
@@ -18,11 +20,13 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { capList } from "../../../utils/listCap.js";
 import { createSettlementRequest } from "../../debts/services/create.service.js";
+import { deleteSettlement } from "../../debts/services/delete.service.js";
 import { addGroupCategory, addGroupMember, createGroup } from "../../groups/services/create.service.js";
 import { removeGroupMember } from "../../groups/services/delete.service.js";
 import { getMemberGroup, listGroups } from "../../groups/services/read.service.js";
 import { archiveGroup, restoreGroup, updateGroup } from "../../groups/services/update.service.js";
 import { createSharedExpense } from "../../shared-expenses/services/create.service.js";
+import { deleteSharedExpense } from "../../shared-expenses/services/delete.service.js";
 import {
   getSharedExpenseById,
   assertOwnedSharingTransaction,
@@ -97,7 +101,7 @@ export function registerGroupReadTools(server: McpServer, auth: McpAuth) {
 /**
  * Registers the group write tools. Callers register them only for credentials holding `write`; every handler
  * re-checks via `runWrite`. Group membership and admin rules are enforced by the services. There is deliberately
- * no tool to approve or reject settlements or delete groups or shared expenses, or update shared expenses.
+ * no tool to approve or reject settlements, settle a debt directly, delete groups, or update shared expenses.
  */
 export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   const userId = auth.extra.userId;
@@ -244,6 +248,38 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
         const { debtId, ...rest } = requestSettlementToolSchema.parse(args);
         const settlementRequest = await createSettlementRequest(userId, debtId, settlementRequestSchema.parse(rest));
         return { data: { settlementRequest }, resourceId: settlementRequest.id, status: 201 };
+      })
+  );
+
+  server.registerTool(
+    "delete_settlement",
+    {
+      description:
+        "Delete an applied settlement by id and restore the debt it paid (creditor only; any other id is not found). Affects another user: notifies the debtor. Never creates, changes or deletes any transaction; the settlement's transactions stay as ordinary transactions. Confirm with the user before calling.",
+      inputSchema: deleteSettlementToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.delete_settlement", args.id, async () => {
+        const { id } = deleteSettlementToolSchema.parse(args);
+        const result = await deleteSettlement(userId, id);
+        return { data: { deleted: true, id, ...result }, resourceId: id, status: 200 };
+      })
+  );
+
+  server.registerTool(
+    "delete_shared_expense",
+    {
+      description:
+        "Delete a shared expense by id with its shares, payment history and settlements (owner only; any other id is not found). Affects other users: notifies every participant. Never creates, changes or deletes any transaction, the owner's included. Confirm with the user before calling.",
+      inputSchema: deleteSharedExpenseToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.delete_shared_expense", args.id, async () => {
+        const { id } = deleteSharedExpenseToolSchema.parse(args);
+        await deleteSharedExpense(userId, id);
+        return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );
 }

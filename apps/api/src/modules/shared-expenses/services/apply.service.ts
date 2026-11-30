@@ -13,7 +13,6 @@ import {
   validateSharedExpenseParticipants
 } from "../utils/assertions.js";
 import {
-  assertNoSettlementActivity,
   assertNotSettled,
   assertRemovable,
   assertShareEditable,
@@ -74,10 +73,7 @@ export async function applySharedExpenseToTransaction(
   }
 
   if (input?.enabled === false) {
-    if (existing) {
-      assertNoSettlementActivity(existing.participants, "stop sharing", "sharedExpense");
-      await removeSharedExpense(tx, ownerUserId, existing);
-    }
+    if (existing) await removeSharedExpense(tx, ownerUserId, existing);
     return null;
   }
 
@@ -339,7 +335,12 @@ function changedWhileEditing() {
   return new HttpError(409, "This shared expense changed while you were editing; please reload");
 }
 
-/** Deletes `existing` with the owner's notifications about it and tells each participant it is no longer shared. */
+/**
+ * Deletes `existing` with the owner's notifications about it and tells each participant it is no longer shared. With
+ * `explicitDelete` the participants instead hear that the shared expense was deleted, with counts of what was removed
+ * and no `sharedExpenseId`/`participantId`/`transactionId` metadata, so the notification opens `/debts` without a dead id.
+ * No transaction of any user is changed either way.
+ */
 export async function removeSharedExpense(
   tx: Prisma.TransactionClient,
   ownerUserId: string,
@@ -347,8 +348,9 @@ export async function removeSharedExpense(
     id: string;
     title: string;
     transactionId: string | null;
-    participants: { id: string; userId: string | null; settlementRequests: { id: string }[] }[];
-  }
+    participants: { id: string; userId: string | null; paidAmount?: Prisma.Decimal; settlementRequests: { id: string }[] }[];
+  },
+  options: { explicitDelete?: boolean } = {}
 ) {
   const recipients = existing.participants.flatMap((participant) => (participant.userId ? [participant.userId] : []));
   await deleteSharedTransactionData(tx, ownerUserId, existing);
@@ -358,9 +360,19 @@ export async function removeSharedExpense(
       userId,
       senderUserId: ownerUserId,
       type: "shared_expense_updated" as const,
-      title: "Shared expense removed",
-      message: `${existing.title} is no longer shared.`,
-      metadata: { transactionId: existing.transactionId }
+      title: options.explicitDelete ? "Shared expense deleted" : "Shared expense removed",
+      message: options.explicitDelete ? deletedMessage(existing) : `${existing.title} is no longer shared.`,
+      metadata: options.explicitDelete ? {} : { transactionId: existing.transactionId }
     }))
   );
+}
+
+function deletedMessage(existing: {
+  title: string;
+  participants: { paidAmount?: Prisma.Decimal; settlementRequests: { id: string }[] }[];
+}) {
+  const shares = existing.participants.length;
+  const settlements = existing.participants.reduce((sum, participant) => sum + participant.settlementRequests.length, 0);
+  const paid = existing.participants.filter((participant) => participant.paidAmount?.gt(0)).length;
+  return `${existing.title} was deleted by its owner: ${shares} share(s), ${settlements} settlement record(s) and ${paid} recorded payment(s) were removed. Your transactions are unchanged.`;
 }
