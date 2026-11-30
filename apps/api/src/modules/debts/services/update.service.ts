@@ -53,7 +53,7 @@ export async function settleSharedExpenseIfComplete(sharedExpenseId: string) {
 }
 
 /**
- * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For a debtor with an account it also
+ * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For an app-user debtor it also
  * records an approved settlement for the outstanding amount (null accounts and transactions) so the payment can be deleted later.
  * Pending requests stay pending and no transaction is written; a manual (user-less) debtor has no row because requests require a debtor user.
  */

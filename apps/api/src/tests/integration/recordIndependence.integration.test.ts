@@ -423,9 +423,9 @@ describe("financial record independence", () => {
     });
 
     it("shows no indicator for a direct settlement, which has null transaction ids from the start", async () => {
-      const s = await scenario("pending");
+      const s = await scenario("accepted");
       expect((await as(s.a, request(app).post(`/debts/${s.participantId}/settle`))).status).toBe(200);
-      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } });
+      const row = await prisma.settlementRequest.findFirstOrThrow({ where: { sharedExpenseParticipantId: s.participantId, status: "approved" } });
       expect(row).toMatchObject({ status: "approved", debtorTransactionId: null, creditorTransactionId: null, linkedTransactionDeletedAt: null });
       for (const user of [s.a, s.b]) {
         expect(flagsOf(await debtsBody(user), row.id)).toEqual({ debtor: false, creditor: false });
@@ -451,38 +451,51 @@ describe("financial record independence", () => {
   describe("direct shared-expense delete, unshare and participant removal", () => {
     const share = (s: Scenario, sharedExpense: object) => as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ sharedExpense });
 
-    const OPERATIONS: [string, (s: Scenario) => Promise<request.Response>, number][] = [
+    const ALWAYS_ALLOWED: [string, (s: Scenario) => Promise<request.Response>, number][] = [
       ["delete the shared expense", (s) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`)), 204],
-      ["unshare", (s) => share(s, { enabled: false }), 200],
-      ["remove the participant", (s) => share(s, { enabled: true, participants: [{ manualName: "Cash", share: "10" }] }), 200]
+      ["unshare", (s) => share(s, { enabled: false }), 200]
     ];
+    const removeParticipant = (s: Scenario) => share(s, { enabled: true, participants: [{ manualName: "Cash", share: "10" }] });
 
-    for (const [label, run, okStatus] of OPERATIONS) {
-      it.each(BLOCKED)(`${label} is a 409 without ids and changes nothing when the share is %s`, async (state) => {
+    for (const [label, run, okStatus] of ALWAYS_ALLOWED) {
+      it.each(STATES)(`${label} succeeds, notifies the participant and keeps every transaction when the share is %s`, async (state) => {
         const s = await scenario(state);
-        const before = await othersSnapshot(s);
-
-        const res = await run(s);
-
-        expect(res.status, JSON.stringify(res.body)).toBe(409);
-        expect(message(res)).toContain("reverse them first");
-        noIds(message(res));
-        expect(await othersSnapshot(s)).toBe(before);
-        expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: s.transactionId });
-      });
-
-      it.each(OPEN)(`${label} succeeds and notifies the participant when the share is %s`, async (state) => {
-        const s = await scenario(state);
+        const transactionsBefore = await prisma.transaction.findMany({ where: { userId: { in: [s.a.user.id, s.b.user.id] } }, orderBy: { id: "asc" } });
 
         const res = await run(s);
 
         expect(res.status, JSON.stringify(res.body)).toBe(okStatus);
+        expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
         expect(await prisma.sharedExpenseParticipant.count({ where: { id: s.participantId } })).toBe(0);
-        const notified = await prisma.notification.count({ where: { userId: s.b.user.id, type: "shared_expense_updated" } });
-        expect(notified).toBeGreaterThan(0);
-        expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
+        expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: s.participantId } })).toBe(0);
+        expect(await prisma.notification.count({ where: { userId: s.b.user.id, type: "shared_expense_updated" } })).toBeGreaterThan(0);
+        expect(await prisma.transaction.findMany({ where: { userId: { in: [s.a.user.id, s.b.user.id] } }, orderBy: { id: "asc" } })).toEqual(transactionsBefore);
       });
     }
+
+    it.each(BLOCKED)("remove the participant is a 409 without ids and changes nothing when the share is %s", async (state) => {
+      const s = await scenario(state);
+      const before = await othersSnapshot(s);
+
+      const res = await removeParticipant(s);
+
+      expect(res.status, JSON.stringify(res.body)).toBe(409);
+      expect(message(res)).toContain("reverse them first");
+      noIds(message(res));
+      expect(await othersSnapshot(s)).toBe(before);
+      expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: s.transactionId });
+    });
+
+    it.each(OPEN)("remove the participant succeeds and notifies the participant when the share is %s", async (state) => {
+      const s = await scenario(state);
+
+      const res = await removeParticipant(s);
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await prisma.sharedExpenseParticipant.count({ where: { id: s.participantId } })).toBe(0);
+      expect(await prisma.notification.count({ where: { userId: s.b.user.id, type: "shared_expense_updated" } })).toBeGreaterThan(0);
+      expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
+    });
 
     it("returns 404 to the participant and an unrelated user for every direct operation", async () => {
       const s = await scenario("proposed");
@@ -781,20 +794,23 @@ describe("financial record independence", () => {
       }
     });
 
-    it("refuses an unshare of an accepted share with the same 409 message on REST, /v1 and MCP", async () => {
-      const s = await scenario("accepted");
-      const { key, client } = await keys(s.a);
-      const body = { sharedExpense: { enabled: false } };
-
-      const rest = await as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send(body);
-      const v1 = await request(app).put(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`).send(body);
-      const mcp = await callTool(client, "update_transaction", { id: s.transactionId, ...body });
-
-      expect([rest.status, v1.status]).toEqual([409, 409]);
-      expect(message(v1)).toBe(message(rest));
-      expect(mcp.isError).toBe(true);
-      expect(mcp.content[0]!.text).toContain(message(rest));
-      expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: s.transactionId });
+    it("unshares an accepted share on REST, /v1 and MCP alike, keeping the transaction", async () => {
+      const results: unknown[] = [];
+      for (const surface of ["rest", "v1", "mcp"] as const) {
+        const s = await scenario("accepted");
+        const { key, client } = await keys(s.a);
+        const body = { sharedExpense: { enabled: false } };
+        const status =
+          surface === "rest"
+            ? (await as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send(body)).status
+            : surface === "v1"
+              ? (await request(app).put(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`).send(body)).status
+              : ((await callTool(client, "update_transaction", { id: s.transactionId, ...body })).isError ? 500 : 200);
+        results.push(status);
+        expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
+        expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
+      }
+      expect(results).toEqual([200, 200, 200]);
     });
   });
 });
