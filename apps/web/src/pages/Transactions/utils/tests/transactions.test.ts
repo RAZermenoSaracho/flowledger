@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "../../../../types/categories.types";
-import { parseTransactionAmount, selectableCategories } from "../transactions";
+import type { Group } from "../../../../types/groups.types";
+import { parseTransactionAmount, selectableCategories, selectableGroups } from "../transactions";
 
 describe("parseTransactionAmount", () => {
   it("returns a finite number unchanged", () => {
@@ -44,5 +45,22 @@ describe("selectableCategories", () => {
 
   it("ignores a current category that is not the selected one", () => {
     expect(selectableCategories([cat("a")], "a", cat("b", true)).map((c) => c.id)).toEqual(["a"]);
+  });
+});
+
+describe("selectableGroups", () => {
+  const grp = (id: string, isArchived = false) => ({ id, name: id, isArchived }) as Group;
+
+  it("offers only active groups on a new transaction", () => {
+    expect(selectableGroups([grp("a"), grp("b", true)], "").map((g) => g.id)).toEqual(["a"]);
+  });
+
+  it("keeps the transaction's own archived group selected even when the list omits it", () => {
+    expect(selectableGroups([grp("a")], "b", grp("b", true)).map((g) => g.id)).toEqual(["a", "b"]);
+    expect(selectableGroups([grp("a"), grp("b", true)], "b").map((g) => g.id)).toEqual(["a", "b"]);
+  });
+
+  it("stops offering the archived group once another is selected", () => {
+    expect(selectableGroups([grp("a"), grp("b", true)], "a", grp("b", true)).map((g) => g.id)).toEqual(["a"]);
   });
 });

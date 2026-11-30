@@ -132,11 +132,17 @@ describe("group split", () => {
     expect(draft).toMatchObject({ groupId: "g1", categoryId: "", isShared: false, participants: [] });
   });
 
-  it("clearing the group keeps the category", () => {
+  it("clearing the group clears the group-scoped category", () => {
     expect(selectGroup(base({ categoryId: "c1", groupId: "g1" }), undefined, { currentUserId: "me", sharing: true })).toMatchObject({
       groupId: "",
-      categoryId: "c1"
+      categoryId: ""
     });
+  });
+
+  it("selecting the same group or no group on a personal draft keeps the category", () => {
+    const opts = { currentUserId: "me", sharing: false };
+    expect(selectGroup(base({ categoryId: "c1" }), undefined, opts).categoryId).toBe("c1");
+    expect(selectGroup(base({ categoryId: "c1", groupId: "g1" }), group, opts).categoryId).toBe("c1");
   });
 
   it("changeAmount recomputes an existing group split only when sharing", () => {

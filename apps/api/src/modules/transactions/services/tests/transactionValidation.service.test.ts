@@ -1,3 +1,4 @@
+import { HttpError } from "../../../../utils/httpError.js";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
@@ -77,6 +78,25 @@ describe("assertGroupRelations", () => {
     await expect(
       assertGroupRelations("user-1", { groupId: "group-1" })
     ).rejects.toThrow("Group does not exist or is archived");
+  });
+
+  it("skips only the archived check for an unchanged group", async () => {
+    getGroupMembershipMock.mockResolvedValue({} as never);
+    prismaMock.group.findFirst.mockResolvedValue(null);
+
+    await expect(
+      assertGroupRelations("user-1", { groupId: "group-1", groupUnchanged: true })
+    ).resolves.toBeUndefined();
+    expect(getGroupMembershipMock).toHaveBeenCalledWith("user-1", "group-1");
+    expect(prismaMock.group.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("still rejects a non-member for an unchanged group", async () => {
+    getGroupMembershipMock.mockRejectedValue(new HttpError(400, "Group does not exist for this user"));
+
+    await expect(
+      assertGroupRelations("user-1", { groupId: "group-1", groupUnchanged: true })
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("delegates category validation to assertCategory", async () => {
