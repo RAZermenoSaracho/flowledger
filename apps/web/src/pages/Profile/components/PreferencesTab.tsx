@@ -5,6 +5,7 @@ import { useTheme } from "../../../hooks/useTheme";
 import type { ThemePreference } from "../../../hooks/useTheme";
 import * as usersClient from "../../../services/users.client";
 import { useProfileUser } from "../hooks/useProfileUser";
+import { BrowserNotificationsSection } from "./BrowserNotificationsSection";
 
 /** Appearance (theme) and mobile sidebar drawer side preferences. */
 export function PreferencesTab() {
@@ -36,6 +37,8 @@ export function PreferencesTab() {
           </SelectField>
         </div>
       </section>
+
+      <BrowserNotificationsSection />
 
       <section>
         <h3 className="text-lg font-semibold">Mobile menu</h3>

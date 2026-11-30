@@ -10,6 +10,7 @@ import {
 } from "../../services/notifications.client";
 import { getImportedTransactionsPendingCount } from "../../services/transactions.client";
 import type { Notification } from "../../types/notifications.types";
+import { syncAppBadge } from "../../utils/appBadge";
 import { creditCardNotificationLabel } from "../utils/notificationLabel";
 import { notificationTarget } from "../utils/notificationTarget";
 
@@ -55,6 +56,10 @@ export function NotificationsMenu() {
   });
 
   const unreadCount = unreadCountQuery.data ?? 0;
+
+  useEffect(() => {
+    if (unreadCountQuery.data !== undefined) void syncAppBadge(unreadCountQuery.data);
+  }, [unreadCountQuery.data]);
   const pendingImportedCount = pendingImportedCountQuery.data ?? 0;
   const notifications = notificationsQuery.data ?? [];
   const isActing = markRead.isPending || markAllRead.isPending;

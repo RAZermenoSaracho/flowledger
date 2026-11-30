@@ -1,5 +1,6 @@
 import {
   loginSchema,
+  logoutSchema,
   registerSchema,
   updateUserEmailSchema,
   updateUserPasswordSchema
@@ -42,7 +43,7 @@ authRouter.post(
   asyncHandler(login)
 );
 authRouter.post("/refresh", requireWebOrigin, refreshLimiter, asyncHandler(refresh));
-authRouter.post("/logout", requireWebOrigin, asyncHandler(logout));
+authRouter.post("/logout", requireWebOrigin, validate(logoutSchema), asyncHandler(logout));
 authRouter.use("/google", googleRouter);
 authRouter.get("/me", requireAuth, asyncHandler(getMe));
 authRouter.patch(

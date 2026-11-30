@@ -25,7 +25,7 @@ describe("PreferencesTab", () => {
       )
     );
     render();
-    await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Use right sidebar drawer" })).toBeEnabled());
     expect(screen.getByText("Left sidebar drawer")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Use right sidebar drawer" }));
     await waitFor(() => expect(screen.getByText("Right sidebar drawer")).toBeInTheDocument());
