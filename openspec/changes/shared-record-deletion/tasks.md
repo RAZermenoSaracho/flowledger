@@ -2,8 +2,8 @@ Design APPROVED 2026-11-30; pre-implementation review applied. Implement in this
 
 ## 1. Shared schemas (first)
 
-- [ ] 1.1 `packages/shared`: params schemas for `DELETE /settlements/:id` and `DELETE /shared-expenses/:id`.
-- [ ] 1.2 `packages/shared/src/schemas/mcp.ts`: `deleteSettlementToolSchema`, `deleteSharedExpenseToolSchema`, with tests.
+- [x] 1.1 `packages/shared`: params schemas for `DELETE /settlements/:id` and `DELETE /shared-expenses/:id`.
+- [x] 1.2 `packages/shared/src/schemas/mcp.ts`: `deleteSettlementToolSchema`, `deleteSharedExpenseToolSchema`, with tests.
 
 ## 2. API services (one shared service per operation; each test beside its service)
 
