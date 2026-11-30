@@ -47,13 +47,15 @@ function Harness({
   isNew = true,
   transaction = null,
   preferredCurrency,
-  categoryList = categories
+  categoryList = categories,
+  groupList = groups
 }: {
   initial: TransactionDraft;
   isNew?: boolean;
   transaction?: Transaction | null;
   preferredCurrency?: string;
   categoryList?: Category[];
+  groupList?: Group[];
 }) {
   const draft = useFormDraft<TransactionDraft>({
     initial,
@@ -68,7 +70,7 @@ function Harness({
         transaction={transaction}
         accounts={accounts}
         categories={categoryList}
-        groups={groups}
+        groups={groupList}
         currentUserId="me"
         preferredCurrency={preferredCurrency}
       />
@@ -179,6 +181,54 @@ describe("TransactionDetailsFields", () => {
       );
       expect(screen.getByLabelText("Category")).toHaveValue("c9");
       expect(screen.getByRole("option", { name: "Old stuff" })).toBeInTheDocument();
+    });
+
+    describe("archived groups", () => {
+      const oldGroup = { id: "g9", name: "Old flat", isArchived: true, categories: [], members: [] } as unknown as Group;
+      const groupList = [...groups, oldGroup];
+
+      it("does not offer an archived group on a new transaction but offers active ones", () => {
+        mockCurrencies();
+        renderWithProviders(<Harness initial={initial()} groupList={groupList} />);
+        expect(screen.getByRole("option", { name: "Roommates" })).toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: /Old flat/ })).not.toBeInTheDocument();
+      });
+
+      it("keeps and labels the archived group on an existing transaction without marking it dirty", () => {
+        mockCurrencies();
+        renderWithProviders(
+          <Harness initial={initial({ groupId: "g9" })} isNew={false} groupList={groupList} transaction={{ group: oldGroup } as Transaction} />
+        );
+        expect(screen.getByLabelText("Group")).toHaveValue("g9");
+        expect(screen.getByRole("option", { name: "Old flat (archived)" })).toBeInTheDocument();
+        expect(screen.getByTestId("dirty")).toHaveTextContent("");
+      });
+
+      it("disables the category with a hint while the selected group is archived", () => {
+        mockCurrencies();
+        renderWithProviders(
+          <Harness initial={initial({ groupId: "g9" })} isNew={false} groupList={groupList} transaction={{ group: oldGroup } as Transaction} />
+        );
+        expect(screen.getByLabelText("Category")).toBeDisabled();
+        expect(screen.getByText("Archived group: category can't be changed")).toBeInTheDocument();
+      });
+
+      it("keeps the category editable for an active group", () => {
+        mockCurrencies();
+        renderWithProviders(<Harness initial={initial({ groupId: "g1" })} isNew={false} groupList={groupList} />);
+        expect(screen.getByLabelText("Category")).toBeEnabled();
+        expect(screen.queryByText(/Archived group/)).not.toBeInTheDocument();
+      });
+
+      it("stops offering the archived group once another is chosen", async () => {
+        mockCurrencies();
+        const user = userEvent.setup();
+        renderWithProviders(
+          <Harness initial={initial({ groupId: "g9" })} isNew={false} groupList={groupList} transaction={{ group: oldGroup } as Transaction} />
+        );
+        await user.selectOptions(screen.getByLabelText("Group"), "g1");
+        expect(screen.queryByRole("option", { name: /Old flat/ })).not.toBeInTheDocument();
+      });
     });
 
     it("does not offer an archived category on a new transaction", () => {
