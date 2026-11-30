@@ -4,6 +4,7 @@ import type { ListSelection } from "../../../types/common.types";
 import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { debtDescription, debtTitle, statusLabel } from "../utils/debtDisplay";
+import { DebtSettlementList } from "./DebtSettlementList";
 import { EmptyState } from "../../../components/EmptyState";
 
 /** Table listing debts with row selection and highlight support. */
@@ -106,6 +107,7 @@ export function DebtTable({
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {debtDescription(debt, viewerUserId)}
                       </p>
+                      <DebtSettlementList debt={debt} viewerUserId={viewerUserId} />
                     </td>
                     <td className="block px-3 py-2 align-top font-semibold lg:table-cell lg:py-3 lg:text-right">
                       <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">

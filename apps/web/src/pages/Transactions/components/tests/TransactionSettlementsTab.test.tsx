@@ -55,4 +55,11 @@ describe("TransactionSettlementsTab", () => {
     expect(screen.getByText("Linked transaction deleted")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("tolerates a settlement transaction whose request was deleted: no related data and an empty list", () => {
+    const orphan = { id: "tx-9", name: "Settlement: Dinner", relatedSettlements: [], relatedTransactions: [], settlementOrigin: null } as unknown as Transaction;
+    expect(hasRelatedSettlements(orphan)).toBe(false);
+    renderWithProviders(<TransactionSettlementsTab transaction={orphan} />);
+    expect(screen.getByText("No settlements.")).toBeInTheDocument();
+  });
 });

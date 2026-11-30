@@ -34,6 +34,7 @@ export function PendingRequestsTab({
   approvalSelection,
   accounts,
   isActing,
+  approvalError,
   approvalDraftFor,
   onApprovalDraftChange,
   incomeCategoryOptionsFor,
@@ -54,6 +55,8 @@ export function PendingRequestsTab({
   approvalSelection: ListSelection;
   accounts: Account[];
   isActing: boolean;
+  /** The last failed approval, shown on its request card. */
+  approvalError?: { settlementId: string; message: string } | null;
   approvalDraftFor: (request: SettlementRequest) => SettlementApprovalDraft;
   onApprovalDraftChange: (
     request: SettlementRequest,
@@ -186,6 +189,7 @@ export function PendingRequestsTab({
               expenseOffsetCategories={expenseOffsetCategoryOptionsFor(request)}
               draft={approvalDraftFor(request)}
               isActing={isActing}
+              error={approvalError?.settlementId === request.id ? approvalError.message : null}
               onDraftChange={(field, value) =>
                 onApprovalDraftChange(request, field, value)
               }
