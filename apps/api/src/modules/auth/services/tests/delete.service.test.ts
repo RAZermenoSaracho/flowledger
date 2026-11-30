@@ -14,6 +14,7 @@ describe("revokeRefreshToken", () => {
 
     await revokeRefreshToken("plaintext-token");
 
+    expect(prismaMock.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { userId: "u-1" } });
     expect(prismaMock.refreshToken.findUnique).toHaveBeenCalledWith({
       where: { tokenHash: hashRefreshToken("plaintext-token") },
       select: { id: true, userId: true, previousTokenId: true }

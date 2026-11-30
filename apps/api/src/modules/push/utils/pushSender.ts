@@ -16,6 +16,7 @@ export async function sendPush(target: PushTarget, payload: object): Promise<voi
     JSON.stringify(payload),
     {
       TTL: 3600,
+      timeout: 10_000,
       vapidDetails: {
         subject: env.VAPID_SUBJECT!,
         publicKey: env.VAPID_PUBLIC_KEY!,

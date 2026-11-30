@@ -30,6 +30,7 @@ describe("sendPush", () => {
       { endpoint: "https://push.example/1", keys: { p256dh: "k", auth: "a" } },
       '{"title":"FlowLedger"}',
       expect.objectContaining({
+        timeout: 10_000,
         vapidDetails: { subject: "mailto:ops@example.com", publicKey: "pub", privateKey: "priv" }
       })
     );

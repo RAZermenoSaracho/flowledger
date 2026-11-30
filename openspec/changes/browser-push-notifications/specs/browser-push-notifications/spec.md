@@ -26,6 +26,18 @@ The system SHALL store one `PushSubscription` per device endpoint, created only 
 - **WHEN** a user deletes their own endpoint
 - **THEN** the subscription is removed
 
+#### Scenario: Endpoint must be a known push service
+- **WHEN** a user posts or deletes an endpoint that is not https on an allowed push service host (including IP literals and localhost)
+- **THEN** the request is rejected with a validation error
+
+#### Scenario: Subscription cap
+- **WHEN** a user subscribes an 11th device
+- **THEN** their oldest subscription is deleted in the same transaction
+
+#### Scenario: Session end revokes subscriptions
+- **WHEN** a user's session is revoked through logout
+- **THEN** all of that user's push subscriptions are deleted server-side
+
 #### Scenario: Cannot delete another user's subscription
 - **WHEN** a user deletes an endpoint owned by someone else
 - **THEN** nothing is removed and the response is indistinguishable from an unknown endpoint
@@ -44,6 +56,10 @@ The system SHALL push each eligible unread notification at most once per subscri
 #### Scenario: Expired subscription cleanup
 - **WHEN** the push service answers 404 or 410
 - **THEN** that subscription is deleted
+
+#### Scenario: Delivery is at most once
+- **WHEN** the process stops after a notification is claimed but before it is sent, or the user has no subscription at that moment
+- **THEN** that notification is not pushed later
 
 #### Scenario: Stale notifications are not pushed
 - **WHEN** a notification is older than the delivery window and was never pushed

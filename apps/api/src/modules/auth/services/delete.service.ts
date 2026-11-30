@@ -1,7 +1,8 @@
 import { prisma } from "../../../db/prisma.js";
+import { deleteAllPushSubscriptions } from "../../push/services/delete.service.js";
 import { hashRefreshToken } from "../utils/tokens.js";
 
-/** Revokes the stored refresh token matching `plaintextRefreshToken`, its predecessor, and any token issued from it, so a refresh still in flight can't outlive the logout; a no-op if the token doesn't exist. */
+/** Revokes the stored refresh token matching `plaintextRefreshToken`, its predecessor, and any token issued from it, so a refresh still in flight can't outlive the logout; also deletes all of that user's push subscriptions so a shared device stops getting their alerts; a no-op if the token doesn't exist. */
 export async function revokeRefreshToken(plaintextRefreshToken: string) {
   const record = await prisma.refreshToken.findUnique({
     where: { tokenHash: hashRefreshToken(plaintextRefreshToken) },
@@ -9,6 +10,8 @@ export async function revokeRefreshToken(plaintextRefreshToken: string) {
   });
 
   if (!record) return;
+
+  await deleteAllPushSubscriptions(record.userId);
 
   const ids = record.previousTokenId
     ? [record.id, record.previousTokenId]

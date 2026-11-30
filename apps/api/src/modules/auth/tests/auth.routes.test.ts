@@ -202,6 +202,27 @@ describe("/auth routes", () => {
       expect(findSetCookie(response, sessionPresenceCookieName)).toContain("Max-Age=0");
     });
 
+    it("deletes the logging-out user's push subscriptions but no one else's", async () => {
+      const mine = await registerWithSession(app);
+      const other = await registerWithSession(app);
+      const meId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${mine.token}`)).body.user.id;
+      const otherId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${other.token}`)).body.user.id;
+      const row = (userId: string, endpoint: string) => ({ userId, endpoint, p256dh: "k", auth: "a" });
+      await prisma.pushSubscription.createMany({
+        data: [
+          row(meId, "https://fcm.googleapis.com/fcm/send/logout-1"),
+          row(meId, "https://fcm.googleapis.com/fcm/send/logout-2"),
+          row(otherId, "https://fcm.googleapis.com/fcm/send/logout-3")
+        ]
+      });
+
+      const logout = await request(app).post("/auth/logout").set("Cookie", mine.cookie);
+
+      expect(logout.status).toBe(204);
+      expect(await prisma.pushSubscription.count({ where: { userId: meId } })).toBe(0);
+      expect(await prisma.pushSubscription.count({ where: { userId: otherId } })).toBe(1);
+    });
+
     it("revokes the current token and its predecessor but not another session of the same user", async () => {
       const { email, password, cookie: c0 } = await registerWithSession(app);
       const c1 = refreshCookieFrom(await refreshWith(app, c0));

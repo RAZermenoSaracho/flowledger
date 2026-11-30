@@ -66,8 +66,8 @@ export async function unsubscribeThisDevice(): Promise<string | null> {
   return endpoint;
 }
 
-/** Registers the root-scoped service worker; no-op where service workers are unavailable. */
+/** Registers the root-scoped service worker in production builds only; no-op where service workers are unavailable. */
 export function registerServiceWorker(): void {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  if (!import.meta.env.PROD || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

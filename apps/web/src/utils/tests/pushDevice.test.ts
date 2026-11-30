@@ -94,11 +94,23 @@ describe("service worker based helpers", () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
-  it("registers the root service worker", () => {
+  it("registers the root service worker in production builds", () => {
     installPush(null);
+    vi.stubEnv("PROD", true);
 
     registerServiceWorker();
 
     expect(navigator.serviceWorker.register).toHaveBeenCalledWith("/sw.js");
+    vi.unstubAllEnvs();
+  });
+
+  it("does not register the service worker outside production", () => {
+    installPush(null);
+    vi.stubEnv("PROD", false);
+
+    registerServiceWorker();
+
+    expect(navigator.serviceWorker.register).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });

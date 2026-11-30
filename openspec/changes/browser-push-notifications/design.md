@@ -12,6 +12,9 @@ Notifications are created by `createNotifications` / `createDedupedNotifications
 6. **Service worker is hand-written**, covered by tests that load the real file into a fake worker scope; no workbox. If a focused FlowLedger client exists the SW posts a message instead of showing an OS notification (in-app already shows it) but still updates the badge. On iOS/iPadOS the notification is always shown, because WebKit revokes push permission when a push displays nothing.
 7. **Category default (owner decision).** All notification types, opt-in per device, generic content. Alternative: per-category toggles.
 
+8. **At-most-once delivery.** A notification is claimed (`pushedAt` set) before it is sent, so a crash after the claim, a user with no subscriptions at that moment, or a push-service failure means no push for that notification; it is never retried. Notifications older than 10 minutes are never pushed. In-app notifications remain the source of truth.
+9. **Endpoint allowlist and caps.** Subscription endpoints must be https on a known push service host (FCM, Mozilla, Apple, Windows) so the server cannot be made to call arbitrary hosts; sends time out after 10 s. A user keeps at most 10 subscriptions (oldest dropped on insert). Ending a session (logout) deletes all of that user's subscriptions server-side, which also stops pushes to that user's other devices until they re-enable them; this favors not leaking alerts to a shared device.
+
 ## Compatibility matrix (from knowledge, unverified against current vendor docs)
 
 | Platform | Web Push | App badge | Notes |
