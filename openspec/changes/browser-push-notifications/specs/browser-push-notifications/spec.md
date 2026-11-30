@@ -34,9 +34,9 @@ The system SHALL store one `PushSubscription` per device endpoint, created only 
 - **WHEN** a user subscribes an 11th device
 - **THEN** their oldest subscription is deleted in the same transaction
 
-#### Scenario: Session end revokes subscriptions
-- **WHEN** a user's session is revoked through logout
-- **THEN** all of that user's push subscriptions are deleted server-side
+#### Scenario: Logout removes only this device
+- **WHEN** a user logs out sending this device's push endpoint
+- **THEN** that subscription is deleted for the session's user, the user's other devices stay subscribed, and an endpoint owned by another user is left untouched
 
 #### Scenario: Cannot delete another user's subscription
 - **WHEN** a user deletes an endpoint owned by someone else

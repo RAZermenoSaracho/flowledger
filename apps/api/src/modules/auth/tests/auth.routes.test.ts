@@ -202,25 +202,39 @@ describe("/auth routes", () => {
       expect(findSetCookie(response, sessionPresenceCookieName)).toContain("Max-Age=0");
     });
 
-    it("deletes the logging-out user's push subscriptions but no one else's", async () => {
+    it("deletes only this device's push subscription on logout, never another user's", async () => {
       const mine = await registerWithSession(app);
       const other = await registerWithSession(app);
       const meId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${mine.token}`)).body.user.id;
       const otherId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${other.token}`)).body.user.id;
-      const row = (userId: string, endpoint: string) => ({ userId, endpoint, p256dh: "k", auth: "a" });
+      const base = "https://fcm.googleapis.com/fcm/send/";
+      const row = (userId: string, endpoint: string) => ({ userId, endpoint: base + endpoint, p256dh: "k", auth: "a" });
       await prisma.pushSubscription.createMany({
-        data: [
-          row(meId, "https://fcm.googleapis.com/fcm/send/logout-1"),
-          row(meId, "https://fcm.googleapis.com/fcm/send/logout-2"),
-          row(otherId, "https://fcm.googleapis.com/fcm/send/logout-3")
-        ]
+        data: [row(meId, "laptop"), row(meId, "phone"), row(otherId, "other-user")]
       });
 
-      const logout = await request(app).post("/auth/logout").set("Cookie", mine.cookie);
-
+      const logout = await request(app)
+        .post("/auth/logout")
+        .set("Cookie", mine.cookie)
+        .send({ pushEndpoint: base + "laptop" });
       expect(logout.status).toBe(204);
-      expect(await prisma.pushSubscription.count({ where: { userId: meId } })).toBe(0);
+      const mineLeft = (await prisma.pushSubscription.findMany({ where: { userId: meId } })).map((r) => r.endpoint);
+      expect(mineLeft).toEqual([base + "phone"]);
+
+      const hijack = await request(app)
+        .post("/auth/logout")
+        .set("Cookie", mine.cookie)
+        .send({ pushEndpoint: base + "other-user" });
+      expect(hijack.status).toBe(204);
       expect(await prisma.pushSubscription.count({ where: { userId: otherId } })).toBe(1);
+    });
+
+    it("rejects a logout push endpoint outside the allowlist", async () => {
+      const { cookie } = await registerWithSession(app);
+
+      const response = await request(app).post("/auth/logout").set("Cookie", cookie).send({ pushEndpoint: "https://127.0.0.1/x" });
+
+      expect(response.status).toBe(400);
     });
 
     it("revokes the current token and its predecessor but not another session of the same user", async () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getCurrentPushEndpoint,
   getCurrentSubscription,
   getPushSupport,
   registerServiceWorker,
@@ -92,6 +93,16 @@ describe("service worker based helpers", () => {
 
     expect(await unsubscribeThisDevice()).toBe("https://push.example/old");
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it("reports this device's endpoint, or null when there is none or push is unavailable", async () => {
+    expect(await getCurrentPushEndpoint()).toBeNull();
+
+    installPush({ endpoint: "https://push.example/old" });
+    expect(await getCurrentPushEndpoint()).toBe("https://push.example/old");
+
+    installPush(null);
+    expect(await getCurrentPushEndpoint()).toBeNull();
   });
 
   it("registers the root service worker in production builds", () => {

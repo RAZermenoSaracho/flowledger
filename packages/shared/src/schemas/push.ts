@@ -16,7 +16,8 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   );
 }
 
-const endpointSchema = z
+/** A push subscription endpoint on an allowlisted push service host. */
+export const pushEndpointSchema = z
   .string()
   .url()
   .max(2048)
@@ -24,7 +25,7 @@ const endpointSchema = z
 
 /** Body of `POST /push/subscriptions`: a browser `PushSubscription.toJSON()` plus an optional user agent label. */
 export const pushSubscribeSchema = z.object({
-  endpoint: endpointSchema,
+  endpoint: pushEndpointSchema,
   keys: z.object({
     p256dh: z.string().min(1).max(256),
     auth: z.string().min(1).max(256)
@@ -36,7 +37,7 @@ export type PushSubscribeInput = z.infer<typeof pushSubscribeSchema>;
 
 /** Body of `DELETE /push/subscriptions`. */
 export const pushUnsubscribeSchema = z.object({
-  endpoint: endpointSchema
+  endpoint: pushEndpointSchema
 });
 
 export type PushUnsubscribeInput = z.infer<typeof pushUnsubscribeSchema>;

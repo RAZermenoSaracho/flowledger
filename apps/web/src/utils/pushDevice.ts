@@ -57,6 +57,15 @@ export async function subscribeThisDevice(publicKey: string): Promise<PushSubscr
   );
 }
 
+/** This device's push endpoint, or `null` when it has none or the lookup fails; never throws. */
+export async function getCurrentPushEndpoint(): Promise<string | null> {
+  try {
+    return (await getCurrentSubscription())?.endpoint ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Drops this device's browser-side subscription and returns its endpoint (for the server-side delete), or `null` when none existed. */
 export async function unsubscribeThisDevice(): Promise<string | null> {
   const subscription = await getCurrentSubscription();
