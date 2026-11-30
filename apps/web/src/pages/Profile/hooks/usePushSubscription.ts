@@ -52,7 +52,21 @@ export function usePushSubscription() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== "granted") return;
-      await savePushSubscription(await subscribeThisDevice(publicKey));
+      let subscription: PushSubscription;
+      try {
+        subscription = await subscribeThisDevice(publicKey);
+      } catch (cause) {
+        const reason = cause instanceof Error && cause.message ? ` (${cause.message})` : "";
+        setError(`This browser could not create a push subscription${reason}. Reload the page and try again.`);
+        return;
+      }
+      try {
+        await savePushSubscription(subscription);
+      } catch {
+        await subscription.unsubscribe().catch(() => false);
+        setError("FlowLedger could not save this device. Check your connection and try again.");
+        return;
+      }
       setSubscribed(true);
     } catch {
       setError("Could not turn on browser notifications. Try again.");

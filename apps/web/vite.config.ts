@@ -59,13 +59,14 @@ function appContentSecurityPolicy(apiOrigin: string) {
   ].join("; ");
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const rootEnvDir = path.resolve(__dirname, "../..");
   const env = loadEnv(mode, rootEnvDir, "");
   const apiOrigin = new URL(env.VITE_API_URL || "http://localhost:4000").origin;
 
   return {
     envDir: rootEnvDir,
+    define: { __SW_ENABLED__: JSON.stringify(command === "build") },
     plugins: [react(), missingIconsReturn404()],
     preview: {
       headers: {
