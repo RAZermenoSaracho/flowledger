@@ -2,7 +2,7 @@
 
 ### Requirement: Disable sharing when safe
 
-The owner SHALL be able to disable sharing (`sharedExpense: { enabled: false }`) at any time, including when participants have accepted, paid or settled, because unshare is the same operation as shared-expense delete. The transaction remains, shares, requests and payment history are removed, affected participants are notified, and no transaction of any user is changed. Status: default pending owner decision 1 in `shared-record-deletion`.
+The owner SHALL be able to disable sharing (`sharedExpense: { enabled: false }`) at any time, including when participants have accepted, paid or settled, because unshare is the same operation as shared-expense delete. The transaction remains, shares, requests and payment history are removed, affected participants are notified, and no transaction of any user is changed. Status: owner-approved (2026-11-30), `shared-record-deletion`.
 
 #### Scenario: Disable with no payments
 - **WHEN** the owner disables sharing and saves with no payments or settlements

@@ -38,7 +38,7 @@ Keep the outstanding check (U:171), the request CAS pending to approved (U:182) 
 Settlement transactions remain ordinary transactions. Their `TransactionRelation` row persists, but the related tab derives from requests (`transactions/read.service.ts:343`), so the settlement context disappears from it; the UI must tolerate a relation with no request. Specified and tested.
 
 ### D6. Delete shared expense
-Owner only, atomic, Serializable. `deleteSharedExpense` drops `assertNoSettlementActivity`; the cascade removes participants and requests only; every `Transaction` stays. Participants are notified through the existing `shared_expense_updated`, with participant, payment and settlement counts in the message. Metadata ids point at deleted rows, so `notificationTarget.ts` falls back to `/debts` when the target is gone. `removeSharedExpense` is shared with unshare, so the guard lifts there too (owner decision 1); participant removal keeps it. Net worth `owedToMe`/`iOwe` shifts without any account movement; documented, not UI text.
+Owner only, atomic, Serializable. `deleteSharedExpense` drops `assertNoSettlementActivity`; the cascade removes participants and requests only; every `Transaction` stays. Participants are notified through the existing `shared_expense_updated`, with participant, payment and settlement counts in the message. Metadata ids point at deleted rows, so `notificationTarget.ts` falls back to `/debts` when the target is gone. `removeSharedExpense` is shared with unshare, so the guard lifts there too (owner decision 1, approved); participant removal keeps it. Net worth `owedToMe`/`iOwe` shifts without any account movement; documented, not UI text.
 
 ### D7. Surfaces
 REST `DELETE /settlements/:id`; `/v1` `DELETE /v1/settlements/:id` (audit `settlement.delete`, `write`) and `DELETE /v1/shared-expenses/:id` (audit `sharedExpense.delete`, `write`); MCP `delete_settlement` and `delete_shared_expense`, both `write` scope and `destructiveHint: true`; descriptions say they notify the counterparty and never delete transactions. Params use a shared Zod schema. Ids are scoped by `creditorUserId` / `ownerUserId` in the query, so no existence leak.
@@ -47,14 +47,15 @@ REST `DELETE /settlements/:id`; `/v1` `DELETE /v1/settlements/:id` (audit `settl
 `deleteSettlement` and `deleteSharedExpense` clients and mutations. `ConfirmDialog` (`components/ConfirmDialog.tsx`) on the creditor's approved rows and on the owner's `SharedExpenseDetail` (type-the-title), stating exactly what disappears and what remains. No `canDelete` flag: the web has `creditorUserId`, and the server 409s artifacts with a message. `approvedSettlementRequests` (`debts/services/read.service.ts:79-82`) changes only if the web is verified not to receive the creditor's rows through `debtInclude`; verify first (task 5.1). The pending card must surface the new 400 message.
 
 ### D9. Known coupling
-Approval still creates two Transactions and a relation, and fails if account or category validation fails. #197 does not change this; a separate Odoo intent covers decoupling. Documented in `docs/DOMAIN_LOGIC.md`.
+Approval still creates two Transactions and a relation, and fails if account or category validation fails. #197 does not change this; Odoo #202 covers decoupling. Documented in `docs/DOMAIN_LOGIC.md`.
 
-## Owner decisions (defaults used until the owner answers)
+## Owner decisions (resolved 2026-11-30, design APPROVED)
 
-1. Unshare follows delete, so the guard is lifted for it too (default yes; otherwise an owner can delete an expense with history but not stop sharing it).
-2. Reuse `shared_expense_updated` for settlement deletion (default) versus a new `settlement_deleted` enum value (one additive migration).
-3. Legacy flip artifacts are non-deletable, no cleanup (default).
-4. Direct settle stays REST-only (default).
+1. Unshare follows the delete rule: the guard is lifted for it too (yes).
+2. Reuse `shared_expense_updated`; no new notification type.
+3. Legacy unapplied approved rows are non-deletable with no cleanup and no automatic deletion; any legacy cleanup needs separate owner approval with the exact records listed.
+4. Direct settle stays REST-only.
+5. Automatic transaction creation on approval is unchanged; decoupling is tracked by Odoo #202.
 
 ## Risks
 
@@ -67,3 +68,12 @@ Approval still creates two Transactions and a relation, and fails if account or 
 - Unit (`mockDeep<PrismaClient>`): `isAppliedSettlement` table; direct settle creates the row, leaves pending, writes no Transaction; delete recompute, reopen, CAS 409, floor 409, artifact 409, non-creditor 404; expense delete with paid shares; approve messages (pending after direct settle returns 400 with nothing changed and no Transactions; two partial pendings exceeding the outstanding).
 - Integration (Docker): both users' Transactions and TransactionRelations unchanged after settlement and expense delete (ids and counts); concurrent approve versus direct settle (one 409); concurrent delete versus delete and delete versus approve; `/v1` audit names and `read` key 403; MCP parity and hints; debtor and stranger 404; expense delete with accepted and paid shares; related tab after settlement delete.
 - Web: dialogs, role-based buttons, type-the-title, `notificationTarget` fallback.
+
+## Cross-cutting guarantees
+
+- Approval never exceeds the remaining debt: it fails with a clear error stating the remaining balance and never adjusts the amount.
+- Direct settle never approves pending requests.
+- Settlement and expense deletion never create, modify or delete any Transaction or TransactionRelation; tests compare both users' transactions before and after.
+- One shared service per operation is used by web, REST, `/v1` and MCP; controllers and tools hold no business logic.
+- Concurrent conflicts return 409.
+- Account balances are derived only from Transactions; settlement and shared-expense operations never change them.

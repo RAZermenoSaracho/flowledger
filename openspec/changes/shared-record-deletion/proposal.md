@@ -2,7 +2,7 @@
 
 Odoo #197. A creditor cannot undo a mistaken settlement, and an owner cannot delete a shared expense once anyone accepted or paid it. Direct settle also corrupts history: it flips pending requests to approved without applying them, and leaves no per-payment record, so a direct payment can never be undone.
 
-Status: PROPOSED. Awaiting owner approval; nothing here is implemented, and the owner decisions in design.md must be confirmed first.
+Status: APPROVED by the owner (2026-11-30). Not yet implemented. The owner decisions are resolved in design.md.
 
 Principle: Transactions are the only records of real money movement. `SharedExpense` (the obligation) and `SettlementRequest` (payment history) are coordination records. #197 never creates, modifies or deletes any `Transaction` or `TransactionRelation`.
 
@@ -13,7 +13,7 @@ Principle: Transactions are the only records of real money movement. `SharedExpe
 - **Delete shared expense**: owner only. The REST route exists; add `DELETE /v1/shared-expenses/:id` (audit `sharedExpense.delete`) and MCP `delete_shared_expense`. The accepted-or-paid guard is dropped for delete and (default) for unshare; it stays for participant removal. Participants are notified.
 - **Approval of a settlement** keeps its checks; the 400 text states the remaining balance. No amount is ever modified and no state is added.
 - No migration. The applied-versus-artifact distinction is a predicate, `isAppliedSettlement`; legacy flip artifacts stay visible as history and are not deletable.
-- Existing automatic transaction creation on approval is UNCHANGED. It is a known coupling; decoupling is a separate Odoo intent.
+- Existing automatic transaction creation on approval is UNCHANGED. It is a known coupling; decoupling is tracked by Odoo #202.
 - Spec contradictions are modified or removed (see Capabilities), plus `docs/DOMAIN_LOGIC.md` and `docs/DATA_MODEL.md`.
 
 ## Capabilities
@@ -27,7 +27,7 @@ Principle: Transactions are the only records of real money movement. `SharedExpe
 
 ## Non-goals
 
-- Decoupling approval from transaction creation (separate Odoo intent).
+- Decoupling approval from transaction creation (Odoo #202).
 - Reversing or deleting any Transaction; offsetting entries.
 - Cleaning up legacy flip artifacts or legacy direct settles (no backfill, no SQL).
 - Direct settle on web, `/v1` or MCP.
