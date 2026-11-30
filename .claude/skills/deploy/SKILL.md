@@ -44,3 +44,4 @@ The full external deploy script (including rollback behavior) is not versioned h
 
 - Pushing to `main` triggers a real production deploy — this is a hard-to-reverse, shared-system action. Never push to `main` without the user's explicit go-ahead for that specific push (see the Git Safety Protocol — a prior approval doesn't carry forward to a new push).
 - Work happens on `razs_ai`; getting changes to `main` is a separate, explicit step the user drives.
+- Before any production deploy or migration, back up production: a `pg_dump -Fc` of the production database, the current production commit, the PM2 dump and rollback notes. Staging is disposable and needs no backup before deploys, migrations, QA seeding or cleanup. See the root `CLAUDE.md` backup policy.
