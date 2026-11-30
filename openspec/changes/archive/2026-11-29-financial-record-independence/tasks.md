@@ -51,10 +51,10 @@ Tests: unit for the guard with each reference type; two-user integration on REST
 
 Scope: operation 4, design D10. Depends on: #198 (markers) and #194; branch `razs/task-197` stacked on `razs/task-198`. Migration M2. Decision OD5 resolved; see "Owner decision" in design.md for the one open sub-decision (offsetting entries, recommended none).
 
-- [ ] 4.1 Prisma M2 per the owner's choice of option (a) `SettlementReversal` or (b) `SettlementRequest` columns, plus `SettlementStatus.reversed` and three notification types. Update `docs/DATA_MODEL.md` and `docs/DOMAIN_LOGIC.md`.
-- [ ] 4.2 `debts` services: request (either party of an approved request), approve (counterparty only; Serializable transaction; compare-and-swap on reversal, request and `paidAmount`, `paidAmount` decrement, status recompute, expense status), reject; reuse `approveSettlement` claim helpers; notifications. No transaction is touched.
-- [ ] 4.3 Shared Zod schemas, REST routes, `/v1` routes, MCP tools (`request_settlement_reversal` and respond), parity.
-- [ ] 4.4 Web: request/approve/reject on the debt view; "Settlement reversed" status; hint to adjust one's own transaction.
+- [ ] (Deferred to Odoo #197, not part of #194, #198 or #199) 4.1 Prisma M2 per the owner's choice of option (a) `SettlementReversal` or (b) `SettlementRequest` columns, plus `SettlementStatus.reversed` and three notification types. Update `docs/DATA_MODEL.md` and `docs/DOMAIN_LOGIC.md`.
+- [ ] (Deferred to Odoo #197, not part of #194, #198 or #199) 4.2 `debts` services: request (either party of an approved request), approve (counterparty only; Serializable transaction; compare-and-swap on reversal, request and `paidAmount`, `paidAmount` decrement, status recompute, expense status), reject; reuse `approveSettlement` claim helpers; notifications. No transaction is touched.
+- [ ] (Deferred to Odoo #197, not part of #194, #198 or #199) 4.3 Shared Zod schemas, REST routes, `/v1` routes, MCP tools (`request_settlement_reversal` and respond), parity.
+- [ ] (Deferred to Odoo #197, not part of #194, #198 or #199) 4.4 Web: request/approve/reject on the debt view; "Settlement reversed" status; hint to adjust one's own transaction.
 
 Acceptance (staging): request creates only a pending row; approval restores `paidAmount` and status on both sides consistently with an audit row; requester cannot approve own request (404); unrelated user 404; concurrent double approve gives one success and one 409; after reversal the debt shows as owed again and the original transaction delete still succeeds.
 
@@ -70,4 +70,4 @@ Scope: operations 2 and 3. Depends on: nothing beyond Group 1; delivered on `raz
 
 ## Verification
 
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test`; integration tests with the Docker VM; `npx openspec validate financial-record-independence --strict`.
+- [x] `npm run typecheck`, `npm run lint`, `npm run test`; integration tests with the Docker VM; `npx openspec validate financial-record-independence --strict` (validation re-run at archive time; code checks ran before each merge).
