@@ -49,7 +49,18 @@ describe("getEditableCategory", () => {
 
     await getEditableCategory("user-1", "cat-1");
 
-    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1");
+    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1", prismaMock);
+  });
+
+  it("reads through a supplied transaction client", async () => {
+    const tx = { category: { findFirst: vi.fn().mockResolvedValue({ id: "cat-1", groupId: "group-1" }) } };
+    getGroupAdminMock.mockResolvedValue({} as never);
+
+    await getEditableCategory("user-1", "cat-1", tx as never);
+
+    expect(tx.category.findFirst).toHaveBeenCalled();
+    expect(prismaMock.category.findFirst).not.toHaveBeenCalled();
+    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1", tx);
   });
 
   it("propagates a group-admin authorization failure", async () => {

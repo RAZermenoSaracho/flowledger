@@ -14,6 +14,7 @@ import {
 } from "../../utils/searchDomain";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
+import { deleteOrOfferArchive } from "../../utils/blockedDelete";
 import {
   buildCategorySearchFields,
   CATEGORY_DEFAULT_SEARCH_FIELD,
@@ -120,7 +121,10 @@ export function CategoriesPage() {
       `Delete "${category.name}" permanently? This cannot be undone. Related financial data may also be deleted or disconnected from this category.`
     );
     if (!confirmed) return;
-    await deleteCategory.mutateAsync(category.id);
+    await deleteOrOfferArchive(
+      () => deleteCategory.mutateAsync(category.id),
+      () => archiveCategory.mutateAsync(category.id)
+    );
   }
 
   return (

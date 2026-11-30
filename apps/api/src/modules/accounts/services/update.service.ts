@@ -3,14 +3,13 @@ import {
   refineCreditCardAccount,
   type UpdateAccountInput
 } from "@flowledger/shared";
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
 import type { CardBillingAccount } from "../types/creditCardBilling.types.js";
 import { toCycleConfig } from "../utils/creditCardBilling.js";
 import { validateCycleSequence } from "../utils/creditCardCycle.js";
-import { mapSerializationConflict } from "../utils/serializationConflict.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { loadCardOverrides } from "./creditCard.read.service.js";
 
 const CARD_FIELDS = [
@@ -82,8 +81,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   }
 
   if (existing.type === "credit_card" && !leavesCard && CYCLE_FIELDS.some((field) => body[field] !== undefined)) {
-    try {
-      return await prisma.$transaction(
+    return runSerializable(
         async (tx) => {
           const overrides = (await loadCardOverrides(userId, [existing.id], tx)).get(existing.id)!;
           const config = overrides.size > 0 ? toCycleConfig(merged as CardBillingAccount, overrides) : null;
@@ -95,11 +93,8 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
           }
           return tx.account.update({ where: { id: existing.id }, data: { ...cleared, ...body } });
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+        "Billing dates changed at the same time. Please retry"
       );
-    } catch (error) {
-      throw mapSerializationConflict(error);
-    }
   }
 
   if (leavesCard) {

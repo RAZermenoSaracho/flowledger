@@ -1,5 +1,6 @@
 import { notFound } from "../../../utils/httpError.js";
-import { runSerializable } from "../../shared-expenses/utils/serializableTransaction.js";
+import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
 
 /**
@@ -51,5 +52,5 @@ export async function deleteTransaction(userId: string, id: string) {
     });
 
     await tx.transaction.delete({ where: { id: existing.id } });
-  });
+  }, SHARED_EXPENSE_RETRY_MESSAGE);
 }

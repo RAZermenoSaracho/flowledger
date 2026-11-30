@@ -3,7 +3,8 @@ import { prisma } from "../../../db/prisma.js";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
 import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
-import { runSerializable } from "../utils/serializableTransaction.js";
+import { SHARED_EXPENSE_RETRY_MESSAGE } from "../utils/sharedExpenseOrigin.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { fieldError } from "../utils/shareGuards.js";
 import { legacyParticipantsToSharing } from "../utils/sharingInput.js";
 import { applySharedExpenseToTransaction, sharedExpenseResponseInclude } from "./apply.service.js";
@@ -55,7 +56,7 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
       );
     }
     return updated!;
-  });
+  }, SHARED_EXPENSE_RETRY_MESSAGE);
 }
 
 /**

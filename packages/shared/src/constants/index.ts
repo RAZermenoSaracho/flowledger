@@ -128,3 +128,10 @@ export const HOLDING_VALUATION_SOURCES = ["cash", "manual", "market"] as const;
 
 /** Why a holding has no value: the provider doesn't quote the code, no price data is available, or the conversion into the account currency failed. */
 export const HOLDING_MISSING_REASONS = ["unsupported", "price_unavailable", "rate_unavailable"] as const;
+
+/** 409 text for deleting a group that other users' records still reference; the web offers Archive only for this and the category variant. */
+export const OTHER_USERS_GROUP_RECORDS_MESSAGE =
+  "Other users have records in this group. Archive it instead.";
+/** 409 text for deleting a group category that other users' records still reference. */
+export const OTHER_USERS_CATEGORY_RECORDS_MESSAGE =
+  "Other users have records using this category. Archive it instead.";

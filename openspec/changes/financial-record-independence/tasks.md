@@ -40,8 +40,8 @@ Tests: unit for markers; two-user integration on REST, `/v1`, MCP for debtor-fir
 
 Scope: principle D. Depends on: nothing; no migration. Decision: OD4.
 
-- [ ] 3.1 `groups/services/delete.service.ts` and `categories/services/delete.service.ts`: in one `$transaction`, check ownership and admin, then count other users' references (Transaction, ProviderImportedTransaction, SharedExpense origin ids, SettlementRequest category ids); throw 409 with the Archive message; otherwise delete.
-- [ ] 3.2 Web: Archive primary; Delete shows the reason when blocked. MCP keeps no group delete; `delete_category` description updated.
+- [x] 3.1 `groups/services/delete.service.ts` and `categories/services/delete.service.ts`: in one `$transaction`, check ownership and admin, then count other users' references (Transaction, ProviderImportedTransaction, SharedExpense origin ids, SettlementRequest category ids); throw 409 with the Archive message; otherwise delete.
+- [x] 3.2 Web: Archive primary; Delete shows the reason when blocked. MCP keeps no group delete; `delete_category` description updated.
 
 Acceptance (staging): with a second member holding a transaction in the group, delete group and delete group category return 409 and nothing changes; archive works; own-only group deletes as before; personal category delete unchanged.
 
