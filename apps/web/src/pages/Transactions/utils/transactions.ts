@@ -1,4 +1,4 @@
-import type { Category } from "../../../types/categories.types";
+import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { transactionDateInputValue } from "../../../utils/dateTime";
 
@@ -41,13 +41,21 @@ export function transactionGroupKey(
 }
 
 /**
- * Category choices for a transaction's Category field: active categories plus the selected one even when archived.
- * `current` (the transaction's own category) supplies the selected one when `options` omits it, as a group's
- * active-only category list does, so an existing transaction keeps its category but an archived one can't be newly chosen.
+ * Generic over archivable options (categories, groups); {@link selectableGroups} reuses it.
+ * Choices for a Category or Group field: active entries plus the selected one even when archived.
+ * `current` (the transaction's own category or group) supplies the selected one when `options` omits it, as a group's
+ * active-only category list does, so an existing transaction keeps its association but an archived one can't be newly chosen.
  */
-export function selectableCategories(options: Category[], selectedId: string, current?: Category | null) {
-  const active = options.filter((category) => !category.isArchived || category.id === selectedId);
-  return current && current.id === selectedId && !active.some((category) => category.id === selectedId)
+export function selectableCategories<T extends { id: string; isArchived: boolean }>(
+  options: T[],
+  selectedId: string,
+  current?: T | null
+) {
+  const active = options.filter((option) => !option.isArchived || option.id === selectedId);
+  return current && current.id === selectedId && !active.some((option) => option.id === selectedId)
     ? [...active, current]
     : active;
 }
+
+/** Group choices for a transaction's Group field; same rules as {@link selectableCategories}. */
+export const selectableGroups = selectableCategories<Group>;
