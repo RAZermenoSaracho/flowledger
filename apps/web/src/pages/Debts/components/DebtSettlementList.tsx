@@ -8,6 +8,7 @@ import { useDeleteSettlement } from "../hooks/useDeleteSettlement";
 import {
   hasDeletedLinkedTransaction,
   isAppliedSettlementRequest,
+  isDirectSettlementRequest,
   LINKED_TRANSACTION_DELETED_LABEL
 } from "../utils/debtDisplay";
 
@@ -31,6 +32,9 @@ export function DebtSettlementList({ debt, viewerUserId }: { debt: Debt; viewerU
             {request.approvedAt ? ` on ${formatTransactionDate({ date: request.approvedAt })}` : ""}
             {hasDeletedLinkedTransaction(request) ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}` : ""}
             {isAppliedSettlementRequest(request) ? "" : " · Never applied (history only)"}
+            {isDirectSettlementRequest(request)
+              ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
+              : ""}
           </span>
           {isAppliedSettlementRequest(request) ? (
             <Button

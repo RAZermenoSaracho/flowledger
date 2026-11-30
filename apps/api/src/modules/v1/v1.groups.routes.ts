@@ -7,6 +7,7 @@ import {
   groupMemberSchema,
   groupSchema,
   groupsQueryParamSchema,
+  settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementParamsSchema,
   settlementRequestSchema,
@@ -19,6 +20,7 @@ import { Router } from "express";
 import { requireScope } from "../../middleware/credential.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
+import { getApprovalPreview } from "../debts/controllers/read.controller.js";
 import { postSettlementRequest } from "../debts/controllers/create.controller.js";
 import { deleteSettlementController } from "../debts/controllers/delete.controller.js";
 import { postApproveSettlement, postRejectSettlement } from "../debts/controllers/update.controller.js";
@@ -37,7 +39,7 @@ import { getV1Group, getV1SharedExpenses, postV1SharedExpense } from "./controll
 import { auditV1Write } from "./utils/v1Audit.js";
 
 /**
- * `/v1` routes for groups, shared expenses, settlements and user search (23 of the allowlist), mounted by `v1Router`
+ * `/v1` routes for groups, shared expenses, settlements and user search (24 of the allowlist), mounted by `v1Router`
  * after `requireCredential`. Authorization (membership, group admin, debtor/creditor) is enforced by the services.
  * Group delete, shared-expense update, direct settle and batch routes are deliberately absent.
  */
@@ -124,6 +126,12 @@ v1GroupsRouter.post(
   requireScope("write"),
   validate(settlementRequestSchema),
   asyncHandler(postSettlementRequest)
+);
+v1GroupsRouter.get(
+  "/settlements/:id/approval-preview",
+  requireScope("read"),
+  validate(settlementApprovalPreviewQuerySchema, "query"),
+  asyncHandler(getApprovalPreview)
 );
 v1GroupsRouter.post(
   "/settlements/:id/approve",

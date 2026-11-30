@@ -35,6 +35,7 @@ export function PendingRequestsTab({
   accounts,
   isActing,
   approvalError,
+  batchApprovalFailures = [],
   approvalDraftFor,
   onApprovalDraftChange,
   incomeCategoryOptionsFor,
@@ -57,6 +58,8 @@ export function PendingRequestsTab({
   isActing: boolean;
   /** The last failed approval, shown on its request card. */
   approvalError?: { settlementId: string; message: string } | null;
+  /** Entries of the last batch approval that failed; the rest were approved and the failed ones stay pending. */
+  batchApprovalFailures?: { settlementRequestId: string; message: string }[];
   approvalDraftFor: (request: SettlementRequest) => SettlementApprovalDraft;
   onApprovalDraftChange: (
     request: SettlementRequest,
@@ -140,6 +143,19 @@ export function PendingRequestsTab({
   );
 
   const forMeList = (
+    <>
+      {batchApprovalFailures.length > 0 ? (
+        <div role="alert" className="mb-3 grid gap-1 rounded-md border border-coral p-3 text-sm text-coral dark:text-orange-300">
+          <p className="font-semibold">
+            {batchApprovalFailures.length} approval{batchApprovalFailures.length === 1 ? "" : "s"} failed and stay pending; the others were approved.
+          </p>
+          {batchApprovalFailures.map((failure) => (
+            <p key={failure.settlementRequestId}>
+              {titleOfRequest(pendingForMe, failure.settlementRequestId)}: {failure.message}
+            </p>
+          ))}
+        </div>
+      ) : null}
     <ListView
       key="forMe"
       title="Awaiting my approval"
@@ -200,6 +216,7 @@ export function PendingRequestsTab({
         />
       )}
     />
+    </>
   );
 
   return (
@@ -223,4 +240,8 @@ export function PendingRequestsTab({
       ]}
     />
   );
+}
+
+function titleOfRequest(requests: SettlementRequest[], id: string) {
+  return requests.find((request) => request.id === id)?.sharedExpenseParticipant?.sharedExpense.title ?? "Settlement request";
 }

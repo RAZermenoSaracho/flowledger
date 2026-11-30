@@ -10,6 +10,7 @@ import type { SettlementDraft } from "../types/debts.types";
 import { formatTransactionDate } from "../../../utils/dateTime";
 import {
   availableSettlementAmount,
+  displayPerson,
   isRequestable,
   pendingRequestFor,
   requestCoverage
@@ -270,6 +271,11 @@ export function PersonDebtDetail({
                         </option>
                       ))}
                     </SelectField>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      If {displayPerson(balance)} approves, two real transactions are created automatically: an expense
+                      {draft.amount ? ` of ${formatMoney(draft.amount, debt.currency)}` : ""} in the account you choose, and an
+                      income of the same amount in their account. Nothing is created until they approve.
+                    </p>
                     <div className="flex items-end">
                       <Button
                         type="submit"

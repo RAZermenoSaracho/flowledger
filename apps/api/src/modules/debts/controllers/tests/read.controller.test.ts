@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { mockRequest, mockResponse } from "../../../../tests/helpers/httpMocks.js";
 
 vi.mock("../../services/read.service.js", () => ({
-  listDebts: vi.fn()
+  listDebts: vi.fn(),
+  getSettlementApprovalPreview: vi.fn()
 }));
 
-const { listDebts } = await import("../../services/read.service.js");
-const { getDebts } = await import("../read.controller.js");
+const { getSettlementApprovalPreview, listDebts } = await import("../../services/read.service.js");
+const { getApprovalPreview, getDebts } = await import("../read.controller.js");
 
 describe("getDebts", () => {
   it("returns the caller's debts", async () => {
@@ -17,5 +18,17 @@ describe("getDebts", () => {
 
     expect(listDebts).toHaveBeenCalledWith("user-1");
     expect(res.json).toHaveBeenCalledWith({ iOwe: [], owedToMe: [] });
+  });
+});
+
+describe("getApprovalPreview", () => {
+  it("previews for the caller using the id param and query choices", async () => {
+    vi.mocked(getSettlementApprovalPreview).mockResolvedValue({ blockers: [] } as never);
+    const res = mockResponse();
+
+    await getApprovalPreview(mockRequest({ params: { id: "sr-1" }, query: { accountId: "a" } }), res);
+
+    expect(getSettlementApprovalPreview).toHaveBeenCalledWith("user-1", "sr-1", { accountId: "a" });
+    expect(res.json).toHaveBeenCalledWith({ preview: { blockers: [] } });
   });
 });

@@ -289,6 +289,11 @@ describe("availableSettlementAmount", () => {
 });
 
 describe("isAppliedSettlementRequest", () => {
+  it("trusts the server-computed applied flag over the account ids", () => {
+    expect(isAppliedSettlementRequest({ status: "approved", applied: false, creditorAccountId: "x" })).toBe(false);
+    expect(isAppliedSettlementRequest({ status: "approved", applied: true })).toBe(true);
+  });
+
   it.each([
     ["approved with both accounts", "approved", "d", "c", true],
     ["approved with a creditor account only", "approved", null, "c", true],

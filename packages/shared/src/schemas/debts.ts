@@ -24,6 +24,14 @@ export const settlementApprovalSchema = z.object({
   expenseOffsetCategoryId: z.string().min(1).optional().nullable()
 });
 
+/** Query of `GET /settlements/:id/approval-preview`: the creditor's prospective approval choices; every field is optional so a half-filled form still previews and reports what is missing. */
+export const settlementApprovalPreviewQuerySchema = z.object({
+  accountId: z.string().min(1).optional(),
+  accountAmount: decimalAmountSchema.optional(),
+  categoryId: z.string().min(1).optional(),
+  expenseOffsetCategoryId: z.string().min(1).optional()
+});
+
 export const batchSettlementApprovalSchema = z.object({
   approvals: z
     .array(
@@ -48,4 +56,7 @@ export type BatchSettlementApprovalInput = z.infer<
 >;
 export type BatchSettlementRequestInput = z.infer<
   typeof batchSettlementRequestSchema
+>;
+export type SettlementApprovalPreviewQuery = z.infer<
+  typeof settlementApprovalPreviewQuerySchema
 >;

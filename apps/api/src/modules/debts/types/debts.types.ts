@@ -11,3 +11,17 @@ export type DebtDirection = {
   debtorUserId: string | null;
   creditorUserId: string | null;
 };
+
+/** The creditor's approval choices; every field is optional only for the read-only preview, approval always supplies the required ones. */
+export type SettlementApprovalChoices = {
+  accountId?: string;
+  accountAmount?: string;
+  categoryId?: string;
+  expenseOffsetCategoryId?: string | null;
+};
+
+/** Which party a settlement-plan failure concerns: the viewer-creditor ("you") or the debtor who made the request ("requester"). */
+export type SettlementPlanSide = "you" | "requester";
+
+/** One reason an approval would fail right now, safe to show to the creditor (no counterparty ids or ledger details). */
+export type SettlementBlocker = { side: SettlementPlanSide; message: string };

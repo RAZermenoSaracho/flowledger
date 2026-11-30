@@ -123,7 +123,7 @@ describe("notificationTarget", () => {
     expect(notificationTarget(notification)).toBe("/transactions/tx-1");
   });
 
-  it("falls back to debtorTransactionId, then creditorTransactionId, for the generic case", () => {
+  it("falls back to debtorTransactionId for the generic case and ignores a creditor transaction id", () => {
     const debtor = makeNotification({
       type: unhandledType,
       metadata: { debtorTransactionId: "tx-debtor" }
@@ -134,7 +134,7 @@ describe("notificationTarget", () => {
       type: unhandledType,
       metadata: { creditorTransactionId: "tx-creditor" }
     });
-    expect(notificationTarget(creditor)).toBe("/transactions/tx-creditor");
+    expect(notificationTarget(creditor)).toBeNull();
   });
 
   it("falls back to a group detail link for the generic case", () => {

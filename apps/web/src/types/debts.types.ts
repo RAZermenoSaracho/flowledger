@@ -21,6 +21,10 @@ export type SettlementRequest = {
   /** True when this side's linked transaction was deleted after the settlement was recorded; false for direct settlements. */
   debtorTransactionDeleted?: boolean;
   creditorTransactionDeleted?: boolean;
+  /** Server-computed: an approved request that actually changed the debt's paid amount. Present because the counterparty's account id is not sent. */
+  applied?: boolean;
+  /** Server-computed: approved with neither account, i.e. a direct settle that created no transactions. */
+  direct?: boolean;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;
@@ -71,3 +75,30 @@ export type DebtsResponse = {
   approvedSettlementRequests: SettlementRequest[];
   settledDebts: Debt[];
 };
+
+/** One reason approving a request would fail right now; `requester` blockers are about the debtor's setup and carry no ids. */
+export type ApprovalBlocker = { side: "you" | "requester"; message: string };
+
+/** What `GET /settlements/:id/approval-preview` returns: the creditor's own income transaction in full, the debtor's expense by amount only. */
+export type ApprovalPreview = {
+  settlementRequestId: string;
+  amount: string;
+  currency: string;
+  own: {
+    name: string;
+    amount: string;
+    currency: string;
+    account: { id: string; name: string; currency: string };
+    accountAmount: string | null;
+    category: { id: string; name: string } | null;
+    expenseOffsetCategory: { id: string; name: string } | null;
+  } | null;
+  counterparty: { role: "debtor"; user: PublicUser; amount: string; currency: string };
+  debt: { outstandingBefore: string; outstandingAfter: string; statusAfter: string };
+  blockers: ApprovalBlocker[];
+};
+
+/** One entry of a batch approval: approved, or failed with the server's message. */
+export type BatchApprovalResult =
+  | { status: "approved"; settlementRequestId: string }
+  | { status: "failed"; settlementRequestId: string; statusCode: number; error: string };

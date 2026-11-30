@@ -3,6 +3,7 @@ import {
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
   directSettlementSchema,
+  settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementParamsSchema,
   settlementRequestSchema
@@ -134,5 +135,26 @@ describe("settlementParamsSchema", () => {
   it("requires a non-empty id", () => {
     expect(settlementParamsSchema.safeParse({ id: "s1" }).success).toBe(true);
     expect(settlementParamsSchema.safeParse({ id: "" }).success).toBe(false);
+  });
+});
+
+describe("settlementApprovalPreviewQuerySchema", () => {
+  it("accepts an empty query so a half-filled form can preview", () => {
+    expect(settlementApprovalPreviewQuerySchema.safeParse({}).success).toBe(true);
+  });
+
+  it("accepts the creditor's approval choices", () => {
+    const parsed = settlementApprovalPreviewQuerySchema.safeParse({
+      accountId: "a",
+      accountAmount: "10.5",
+      categoryId: "c",
+      expenseOffsetCategoryId: "o"
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects an empty id and a non-numeric amount", () => {
+    expect(settlementApprovalPreviewQuerySchema.safeParse({ accountId: "" }).success).toBe(false);
+    expect(settlementApprovalPreviewQuerySchema.safeParse({ accountAmount: "abc" }).success).toBe(false);
   });
 });

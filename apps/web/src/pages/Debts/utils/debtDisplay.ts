@@ -84,10 +84,17 @@ export function hasDeletedLinkedTransaction(request: {
  */
 export function isAppliedSettlementRequest(request: {
   status: string;
+  applied?: boolean;
   debtorAccountId?: string | null;
   creditorAccountId?: string | null;
 }) {
+  if (request.applied !== undefined) return request.applied;
   return request.status === "approved" && (Boolean(request.creditorAccountId) || !request.debtorAccountId);
+}
+
+/** Whether a settlement was a direct settle (no transactions were created); read from the server flag because the counterparty's account ids are not sent. */
+export function isDirectSettlementRequest(request: { direct?: boolean }) {
+  return request.direct === true;
 }
 
 /** Human-readable "counterparty · split type · amount settled" description of a debt for the viewer. */

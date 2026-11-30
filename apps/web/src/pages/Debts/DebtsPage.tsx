@@ -205,6 +205,9 @@ export function DebtsPage() {
               }
             : null
         }
+        batchApprovalFailures={(workflow.approveBatchSettlements.data ?? []).flatMap((result) =>
+          result.status === "failed" ? [{ settlementRequestId: result.settlementRequestId, message: result.error }] : []
+        )}
         approvalDraftFor={workflow.approvalDraftFor}
         onApprovalDraftChange={workflow.updateApprovalDraft}
         incomeCategoryOptionsFor={workflow.incomeCategoryOptionsFor}

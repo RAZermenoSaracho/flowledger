@@ -168,6 +168,13 @@ describe("PersonDebtDetail", () => {
     expect(props.onSubmitSettlement).toHaveBeenCalled();
   });
 
+  it("explains inside the request form that approval automatically creates the transactions", () => {
+    const props = baseProps({ balance: makeBalance({ iOweThem: [makeDebt()], theyOweMe: [] }) });
+    renderWithProviders(<PersonDebtDetail {...props} />);
+    expect(screen.getByText(/two real transactions are created automatically/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is created until they approve/)).toBeInTheDocument();
+  });
+
   it("collapses each request form by default", () => {
     const props = baseProps({ balance: makeBalance({ iOweThem: [makeDebt()], theyOweMe: [] }) });
     const { container } = renderWithProviders(<PersonDebtDetail {...props} />);

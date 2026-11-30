@@ -130,12 +130,14 @@ export function useDebtSettlementWorkflow({
     mutationFn: async (
       approvals: { settlementId: string; draft: SettlementApprovalDraft }[]
     ) => {
-      await debtsClient.approveBatchSettlements(
-        approvals.map(({ settlementId, draft }) => ({
-          settlementRequestId: settlementId,
-          ...approvalBody(draft)
-        }))
-      );
+      return (
+        await debtsClient.approveBatchSettlements(
+          approvals.map(({ settlementId, draft }) => ({
+            settlementRequestId: settlementId,
+            ...approvalBody(draft)
+          }))
+        )
+      ).results;
     },
     onSuccess: async (_data, variables) => {
       approvalSelection.setWindow(
@@ -352,6 +354,7 @@ export function useDebtSettlementWorkflow({
     submitBatchSettlement,
     submitBatchApproval,
     approveSettlement,
+    approveBatchSettlements,
     rejectSettlement
   };
 }
