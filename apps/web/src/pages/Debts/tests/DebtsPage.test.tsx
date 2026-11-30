@@ -102,6 +102,20 @@ describe("DebtsPage", () => {
     );
   });
 
+  it("orders the tabs by the settlement lifecycle", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, { withAuth: true });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Share Invitations",
+      "Outstanding Balances",
+      "Settlement Requests",
+      "Settled History",
+      "Shared Expenses"
+    ]);
+  });
+
   it("renders a mobile-hidden tablist and writes ?tab= on selection", async () => {
     mockBaseline();
     const user = userEvent.setup();
@@ -146,7 +160,7 @@ describe("DebtsPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not load debts."));
   });
 
-  it("lists proposed shares on the Awaiting Acceptance tab and flags an unknown invitation id", async () => {
+  it("lists proposed shares on the Share Invitations tab and flags an unknown invitation id", async () => {
     const proposed = makeDebt({
       id: "p9",
       userId: "user-1",
@@ -158,17 +172,17 @@ describe("DebtsPage", () => {
     renderWithProviders(<DebtsPage />, { withAuth: true, route: "/debts?tab=awaiting&sharedExpenseId=nope" });
 
     expect(await screen.findByRole("button", { name: "Reject and block" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Awaiting Acceptance" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Share Invitations/ })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Invitation not found.")).toBeInTheDocument();
   });
 
-  it("switches to the Pending Settlement Requests tab", async () => {
+  it("switches to the Settlement Requests tab", async () => {
     mockBaseline();
     const user = userEvent.setup();
     renderWithProviders(<DebtsPage />, { withAuth: true });
 
     await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
-    await user.click(screen.getByRole("tab", { name: "Pending Settlement Requests" }));
+    await user.click(screen.getByRole("tab", { name: "Settlement Requests" }));
 
     expect(screen.getByRole("heading", { name: "Requests by me" })).toBeInTheDocument();
   });
@@ -214,7 +228,7 @@ describe("DebtsPage", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByRole("tab", { name: "Pending Settlement Requests" })).toHaveAttribute(
+      expect(screen.getByRole("tab", { name: "Settlement Requests" })).toHaveAttribute(
         "aria-selected",
         "true"
       )

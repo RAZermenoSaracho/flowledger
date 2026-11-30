@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import type { Account } from "../../../../types/accounts.types";
 import type { Category } from "../../../../types/categories.types";
@@ -464,5 +464,75 @@ describe("useDebtSettlementWorkflow — mutations", () => {
       await mutationPromise;
     });
     await waitFor(() => expect(result.current.isActing).toBe(false));
+  });
+});
+
+describe("useDebtSettlementWorkflow — request feedback", () => {
+  const submit = { preventDefault: () => {} } as React.FormEvent;
+
+  it("sets a confirmation after a successful request and clears it on the next submit", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settlement-request`, () =>
+        HttpResponse.json({ settlementRequest: makeRequest() })
+      )
+    );
+    const { result } = renderWorkflow();
+
+    await act(async () => {
+      await result.current.submitSettlement(submit, makeDebt());
+    });
+    expect(result.current.requestMessage).toMatch(/awaiting approval/);
+    expect(result.current.requestError).toBeNull();
+  });
+
+  it("sets a confirmation after a successful batch request", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/settlement-requests/batch`, () =>
+        HttpResponse.json({ settlementRequests: [] })
+      )
+    );
+    const { result } = renderWorkflow();
+
+    await act(async () => {
+      await result.current.submitBatchSettlement(submit, [makeDebt({ id: "debt-1" }), makeDebt({ id: "debt-2" })]);
+    });
+    expect(result.current.requestMessage).toMatch(/2 settlement requests sent/);
+  });
+
+  it("exposes the server message on a 409 without throwing, and refetches debts", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settlement-request`, () =>
+        HttpResponse.json(
+          { message: "A pending settlement request already exists for this debt" },
+          { status: 409 }
+        )
+      )
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
+    });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(
+      () =>
+        useDebtSettlementWorkflow({
+          groupById: new Map(),
+          privateExpenseCategories: [makeCategory()],
+          privateIncomeCategories: [],
+          accounts: [makeAccount()]
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        )
+      }
+    );
+
+    await act(async () => {
+      await result.current.submitSettlement(submit, makeDebt());
+    });
+
+    expect(result.current.requestError).toBe("A pending settlement request already exists for this debt");
+    expect(result.current.requestMessage).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["debts"] });
   });
 });

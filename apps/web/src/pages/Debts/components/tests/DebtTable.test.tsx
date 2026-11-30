@@ -97,31 +97,29 @@ describe("DebtTable", () => {
     expect(screen.getByRole("checkbox", { name: "Select Dinner split" })).toBeDisabled();
   });
 
-  it("shows 'Select All' when not all selectable debts are selected, toggling to select them", async () => {
-    const user = userEvent.setup();
-    const props = baseProps();
-    renderWithProviders(<DebtTable {...props} />);
-
-    const selectAllButton = screen.getByRole("button", { name: "Select All" });
-    await user.click(selectAllButton);
-
-    expect(props.selection.setWindow).toHaveBeenCalledWith(["debt-1"], true);
+  it("renders no checkboxes or selection column without a selection", () => {
+    renderWithProviders(<DebtTable {...baseProps({ selection: undefined })} />);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Select" })).not.toBeInTheDocument();
   });
 
-  it("shows 'Clear Selection' and clears when all selectable debts are already selected", async () => {
-    const user = userEvent.setup();
-    const props = baseProps({ selection: makeSelection(["debt-1"]) });
-    renderWithProviders(<DebtTable {...props} />);
-
-    const clearButton = screen.getByRole("button", { name: "Clear Selection" });
-    await user.click(clearButton);
-
-    expect(props.selection.setWindow).toHaveBeenCalledWith(["debt-1"], false);
+  it("has no table-level select toggle", () => {
+    renderWithProviders(<DebtTable {...baseProps()} />);
+    expect(screen.queryByRole("button", { name: /select all|clear selection/i })).not.toBeInTheDocument();
   });
 
-  it("disables 'Select All' when there are no selectable debts", () => {
-    renderWithProviders(<DebtTable {...baseProps({ selectableDebts: [] })} />);
-    expect(screen.getByRole("button", { name: "Select All" })).toBeDisabled();
+  it("links a creditor row with a pending request to the approvals sub-tab", () => {
+    const debt = makeDebt({
+      pendingSettlementAmount: "20",
+      settlementRequests: [{ id: "req-1", status: "pending", amount: "20" } as Debt["settlementRequests"][number]]
+    });
+    renderWithProviders(
+      <DebtTable {...baseProps({ debts: [debt], selection: undefined, viewerUserId: "user-1" })} />
+    );
+    expect(screen.getByRole("link", { name: "Awaiting your approval" })).toHaveAttribute(
+      "href",
+      "/debts?tab=pending&pending=forMe&settlementId=req-1"
+    );
   });
 
   it("highlights the row matching highlightedDebtId", () => {
