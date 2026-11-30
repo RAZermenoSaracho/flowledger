@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("web-push", () => ({ default: { sendNotification: vi.fn() } }));
+vi.mock("web-push", () => ({ sendNotification: vi.fn() }));
 
-const webpush = (await import("web-push")).default;
+const webpush = await import("web-push");
 const { env } = await import("../../../../config/env.js");
 const { isPushEnabled, sendPush } = await import("../pushSender.js");
 
