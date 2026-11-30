@@ -1,17 +1,19 @@
+import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import type { DebtDirection, DebtDirectionInput } from "../types/debts.types.js";
 
 /** Derives the debtor/creditor pair for a debt from its underlying transaction type. */
 export function getDebtDirection(debt: DebtDirectionInput): DebtDirection | null {
   const participantUserId = debt.userId;
+  const { type } = sharedExpenseOrigin(debt.sharedExpense);
 
-  if (debt.sharedExpense.transaction.type === "expense") {
+  if (type === "expense") {
     return {
       debtorUserId: participantUserId,
       creditorUserId: debt.sharedExpense.ownerUserId
     };
   }
 
-  if (debt.sharedExpense.transaction.type === "income") {
+  if (type === "income") {
     return {
       debtorUserId: debt.sharedExpense.ownerUserId,
       creditorUserId: participantUserId

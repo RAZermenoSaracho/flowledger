@@ -6,6 +6,7 @@ import { Tabs } from "../../components/Tabs";
 import { ListView } from "../../components/ListView";
 import { groupByFields } from "../../utils/groupByFields";
 import { SearchBar, type SearchBarQuery } from "../../components/SearchBar";
+import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { ImportedTransactionsTab } from "./components/ImportedTransactionsTab";
 import { TransactionRow } from "./components/TransactionRow";
 import { useImportedTransactionsWorkflow } from "./hooks/useImportedTransactionsWorkflow";
@@ -132,14 +133,7 @@ export function TransactionsPage() {
     }
   });
 
-  async function confirmDeleteTransaction(transaction: Transaction) {
-    const confirmed = window.confirm(
-      `Delete "${transaction.name}" permanently? This will also remove any attached shared transaction, participants, debts, settlements, and related notifications.`
-    );
-    if (!confirmed) return;
-
-    await deleteTransaction.mutateAsync(transaction.id);
-  }
+  const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
 
   function switchTab(tab: TransactionsTab) {
     const params = new URLSearchParams(searchParams);
@@ -193,7 +187,7 @@ export function TransactionsPage() {
                     transaction={transaction}
                     isDeleting={deleteTransaction.isPending}
                     onEdit={(row) => navigate(routes.transaction(row.id))}
-                    onDelete={(row) => void confirmDeleteTransaction(row)}
+                    onDelete={setTransactionToDelete}
                   />
                 )}
               />
@@ -229,6 +223,17 @@ export function TransactionsPage() {
           }
         ]}
       />
+      {transactionToDelete ? (
+        <DeleteTransactionDialog
+          pending={deleteTransaction.isPending}
+          onCancel={() => setTransactionToDelete(null)}
+          onConfirm={() =>
+            deleteTransaction.mutate(transactionToDelete.id, {
+              onSettled: () => setTransactionToDelete(null)
+            })
+          }
+        />
+      ) : null}
     </div>
   );
 }

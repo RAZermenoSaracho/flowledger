@@ -9,7 +9,7 @@ import type { ApiKey } from "../../../types/apiKeys.types";
 import { formatExpiry, formatLastUsed } from "../utils/apiKeyDisplay";
 import { ApiKeyRevealDialog } from "./ApiKeyRevealDialog";
 import { CreateApiKeyDialog } from "./CreateApiKeyDialog";
-import { ConfirmRevokeDialog } from "./ConfirmRevokeDialog";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 
 /**
  * Create / list / revoke personal API keys. The plaintext secret is held only in
@@ -122,7 +122,7 @@ export function ApiKeysSection() {
         />
       ) : null}
       {revoking ? (
-        <ConfirmRevokeDialog
+        <ConfirmDialog
           title={`Revoke "${revoking.name}"?`}
           body="Anything using this key will stop working immediately."
           confirmLabel="Revoke key"

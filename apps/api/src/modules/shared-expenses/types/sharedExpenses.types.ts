@@ -1,5 +1,5 @@
 import type { SharedExpenseInput } from "@flowledger/shared";
-import type { Prisma, SharedExpenseStatus } from "@prisma/client";
+import type { Prisma, SharedExpenseStatus, TransactionType } from "@prisma/client";
 import type { DataSieveQuery } from "datasieve";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
 
@@ -9,7 +9,7 @@ export type ParticipantInput = NonNullable<SharedExpenseInput["participants"]>[n
 /** Plain domain shape for `SharedExpense`, written for datasieve's generic inference (`DataSieveQuery<SharedExpenseListRecord>`). */
 export interface SharedExpenseListRecord {
   id: string;
-  transactionId: string;
+  transactionId: string | null;
   ownerUserId: string;
   title: string;
   totalAmount: number;
@@ -46,9 +46,36 @@ export type SharingInput =
 /** A participant row with the settlement data the guards need. */
 export type GuardParticipant = {
   id: string;
+  userId?: string | null;
   participantName: string;
   acceptance: string;
   shareAmount: Prisma.Decimal;
   paidAmount: Prisma.Decimal;
   settlementRequests: { status: string; amount: Prisma.Decimal }[];
+};
+
+/** Fields of a shared expense that {@link sharedExpenseOrigin} reads: the attached transaction, else the detach-time snapshot columns. */
+export type SharedExpenseOriginInput = {
+  transaction?: {
+    type: TransactionType;
+    executionCurrency?: string;
+    groupId?: string | null;
+    categoryId?: string | null;
+  } | null;
+  originType?: TransactionType | null;
+  originCurrency?: string | null;
+  originGroupId?: string | null;
+  originCategoryId?: string | null;
+  originTransactionDeletedAt?: Date | null;
+};
+
+/** Type, currency, group and category of a shared expense's original transaction; `deleted` when only the snapshot remains. */
+export type SharedExpenseOrigin = {
+  type: TransactionType | null;
+  currency: string | null;
+  groupId: string | null;
+  categoryId: string | null;
+  deleted: boolean;
+  /** When the original was deleted; `null` while attached and for expenses detached before the timestamp existed. */
+  deletedAt: Date | null;
 };

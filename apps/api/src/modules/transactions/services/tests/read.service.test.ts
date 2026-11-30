@@ -71,6 +71,7 @@ describe("getTransactionById related transactions", () => {
   });
   const expenseOf = (ownerTx: ReturnType<typeof tx>) => ({
     transactionId: ownerTx.id,
+    ownerUserId: "a",
     title: "Dinner",
     totalAmount: 30,
     transaction: ownerTx,
@@ -178,12 +179,74 @@ describe("getTransactionById related transactions", () => {
       currency: "USD",
       date: original.date,
       type: "expense",
-      owner: { id: "a", username: "alice", nickname: null, displayName: null }
+      owner: { id: "a", username: "alice", nickname: null, displayName: null },
+      originTransactionDeleted: false
     });
     const json = JSON.stringify(result);
     expect(json).not.toContain("cred-a");
     expect(json).not.toContain("acc-secret");
     expect(json).not.toContain('"o"');
+  });
+});
+
+describe("getTransactionById settlements of a detached shared expense", () => {
+  const user = (id: string, username: string) => ({ id, username, nickname: null, name: username, identityVisibility: "username_only" });
+  const detached = {
+    transactionId: null,
+    transaction: null,
+    ownerUserId: "a",
+    title: "Dinner",
+    totalAmount: 30,
+    createdAt: new Date("2026-01-01"),
+    originType: "expense",
+    originCurrency: "MXN",
+    originGroupId: null,
+    originCategoryId: null,
+    owner: user("a", "alice")
+  };
+  const settlement = {
+    id: "req-1",
+    status: "approved",
+    amount: 30,
+    createdAt: new Date("2026-01-02"),
+    approvedAt: new Date("2026-01-03"),
+    sharedExpenseParticipantId: "part-1",
+    debtorUserId: "b",
+    creditorUserId: "a",
+    debtor: user("b", "bob"),
+    creditor: user("a", "alice"),
+    debtorTransaction: { id: "deb-b", userId: "b", name: "S", amount: 30, executionCurrency: "MXN", type: "expense", date: new Date("2026-01-03") },
+    creditorTransaction: null,
+    sharedExpenseParticipant: { currency: "MXN", sharedExpense: detached }
+  };
+
+  it("summarizes the snapshot for the participant and flags the deleted original", async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({ id: "deb-b" } as never);
+    prismaMock.settlementRequest.findMany.mockResolvedValue([settlement] as never);
+
+    const result = await getTransactionById("b", "deb-b");
+
+    expect(result.settlementOrigin).toEqual({
+      title: "Dinner",
+      amount: "30",
+      currency: "MXN",
+      date: detached.createdAt,
+      type: "expense",
+      owner: { id: "a", username: "alice", nickname: null, displayName: null },
+      originTransactionDeleted: true
+    });
+  });
+
+  it("gives the owner no origin row or summary once the original is gone", async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({ id: "cred-a" } as never);
+    prismaMock.settlementRequest.findMany.mockResolvedValue([
+      { ...settlement, creditorTransaction: { ...settlement.debtorTransaction, id: "cred-a", userId: "a" } }
+    ] as never);
+
+    const result = await getTransactionById("a", "cred-a");
+
+    expect(result.relatedTransactions).toEqual([]);
+    expect(result.settlementOrigin).toBeNull();
   });
 });
 

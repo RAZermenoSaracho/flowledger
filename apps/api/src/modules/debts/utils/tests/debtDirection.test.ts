@@ -129,3 +129,19 @@ describe("isSettlementDirectionCurrent", () => {
     ).toBe(false);
   });
 });
+
+describe("getDebtDirection on a detached shared expense", () => {
+  it("derives the direction from the origin snapshot", () => {
+    const detached = (originType: "expense" | "income") => ({
+      userId: "participant-1",
+      sharedExpense: { ownerUserId: "owner-1", transaction: null, originType }
+    });
+
+    expect(getDebtDirection(detached("expense"))).toEqual({ debtorUserId: "participant-1", creditorUserId: "owner-1" });
+    expect(getDebtDirection(detached("income"))).toEqual({ debtorUserId: "owner-1", creditorUserId: "participant-1" });
+  });
+
+  it("has no direction when the snapshot is missing", () => {
+    expect(getDebtDirection({ userId: "p", sharedExpense: { ownerUserId: "o", transaction: null } })).toBeNull();
+  });
+});

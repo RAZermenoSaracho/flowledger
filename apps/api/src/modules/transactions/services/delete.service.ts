@@ -1,61 +1,44 @@
-import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
+import { runSerializable } from "../../shared-expenses/utils/serializableTransaction.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
-import { assertNoSettlementActivity } from "../../shared-expenses/utils/shareGuards.js";
 
-/** Deletes a transaction owned by `userId`, appending a final `TransactionCorrection` row that outlives it, cascading notifications tied to it and any linked shared expense/participants; throws 400 while the shared expense has payments or pending/approved settlements. */
+/**
+ * Deletes a transaction owned by `userId` (404 otherwise) and nothing else of anyone else's, in one transaction.
+ * A linked shared expense survives: its origin snapshot is written and the database detaches it (`SetNull`),
+ * keeping every share, payment and settlement, and `originTransactionDeletedAt` records when. A settlement
+ * request that referenced the transaction keeps its status and gets `linkedTransactionDeletedAt` set once.
+ * Runs Serializable so the snapshot is taken from the row being deleted (a concurrent edit is a 409 "Please
+ * retry"). Only the deleter's notifications about the transaction are removed, and a final
+ * `TransactionCorrection` row outlives the transaction.
+ */
 export async function deleteTransaction(userId: string, id: string) {
-  await prisma.$transaction(async (tx) => {
+  await runSerializable(async (tx) => {
     const existing = await tx.transaction.findFirst({
       where: { id, userId },
-      include: {
-        sharedExpense: {
-          include: {
-            participants: {
-              include: { settlementRequests: true }
-            }
-          }
-        }
-      }
+      include: { sharedExpense: { select: { id: true } } }
     });
     if (!existing) throw notFound("Transaction");
 
     if (existing.sharedExpense) {
-      assertNoSettlementActivity(existing.sharedExpense.participants, "delete the transaction", "sharedExpense");
+      await tx.sharedExpense.update({
+        where: { id: existing.sharedExpense.id },
+        data: {
+          originType: existing.type,
+          originCurrency: existing.executionCurrency,
+          originGroupId: existing.groupId,
+          originCategoryId: existing.categoryId,
+          originTransactionDeletedAt: new Date()
+        }
+      });
     }
 
-    const sharedExpenseId = existing.sharedExpense?.id;
-    const participantIds = existing.sharedExpense?.participants.map((participant) => participant.id) ?? [];
-    const settlementRequestIds =
-      existing.sharedExpense?.participants.flatMap((participant) =>
-        participant.settlementRequests.map((request) => request.id)
-      ) ?? [];
+    await tx.settlementRequest.updateMany({
+      where: { OR: [{ debtorTransactionId: id }, { creditorTransactionId: id }], linkedTransactionDeletedAt: null },
+      data: { linkedTransactionDeletedAt: new Date() }
+    });
 
     await tx.notification.deleteMany({
-      where: {
-        OR: [
-          { metadata: { path: ["transactionId"], equals: existing.id } },
-          ...(sharedExpenseId
-            ? [
-                {
-                  metadata: {
-                    path: ["sharedExpenseId"],
-                    equals: sharedExpenseId
-                  }
-                }
-              ]
-            : []),
-          ...participantIds.map((participantId) => ({
-            metadata: { path: ["participantId"], equals: participantId }
-          })),
-          ...settlementRequestIds.map((settlementRequestId) => ({
-            metadata: {
-              path: ["settlementRequestId"],
-              equals: settlementRequestId
-            }
-          }))
-        ]
-      }
+      where: { userId, metadata: { path: ["transactionId"], equals: existing.id } }
     });
 
     await tx.transactionCorrection.create({

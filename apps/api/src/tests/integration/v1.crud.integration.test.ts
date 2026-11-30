@@ -308,22 +308,19 @@ describe("/v1 CRUD integration", () => {
         sharedExpenseParticipantId: participant.id, debtorUserId: b.userId, creditorUserId: a.userId, amount: 5 } });
       return { tx, expense, participant, settlement };
     }
-    it("cascades shared expense, participant, settlement request and their notifications", async () => {
+    it("detaches the shared expense and keeps participant, settlement request and other users' notifications", async () => {
       const { tx, expense, participant, settlement } = await sharedFixture();
       const notifications = await Promise.all([
         { transactionId: tx.id }, { sharedExpenseId: expense.id },
         { participantId: participant.id }, { settlementRequestId: settlement.id }
       ].map((metadata) => prisma.notification.create({ data: {
         userId: b.userId, type: "settlement_requested", title: "Shared", message: "Shared", metadata } })));
-      await write(a, "delete", `/v1/transactions/${tx.id}`, {}, 400);
-      expect(await prisma.transaction.findUnique({ where: { id: tx.id } })).not.toBeNull();
-      await prisma.settlementRequest.update({ where: { id: settlement.id }, data: { status: "rejected" } });
       await write(a, "delete", `/v1/transactions/${tx.id}`, {}, 204);
       expect(await prisma.transaction.findUnique({ where: { id: tx.id } })).toBeNull();
-      expect(await prisma.sharedExpense.findUnique({ where: { id: expense.id } })).toBeNull();
-      expect(await prisma.sharedExpenseParticipant.findUnique({ where: { id: participant.id } })).toBeNull();
-      expect(await prisma.settlementRequest.findUnique({ where: { id: settlement.id } })).toBeNull();
-      expect(await prisma.notification.count({ where: { id: { in: notifications.map((row) => row.id) } } })).toBe(0);
+      expect(await prisma.sharedExpense.findUnique({ where: { id: expense.id } })).toMatchObject({ transactionId: null, originType: "expense" });
+      expect(await prisma.sharedExpenseParticipant.findUnique({ where: { id: participant.id } })).not.toBeNull();
+      expect(await prisma.settlementRequest.findUnique({ where: { id: settlement.id } })).toMatchObject({ status: "pending" });
+      expect(await prisma.notification.count({ where: { id: { in: notifications.map((row) => row.id) } } })).toBe(notifications.length);
     });
     it.each(["debtorTransactionId", "creditorTransactionId"] as const)("clears %s on payment deletion and keeps the approved request", async (field) => {
       const { tx, expense, participant, settlement } = await sharedFixture();

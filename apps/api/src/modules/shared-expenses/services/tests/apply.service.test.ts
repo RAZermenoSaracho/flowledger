@@ -170,7 +170,7 @@ describe("applySharedExpenseToTransaction - amount precision", () => {
 
 describe("applySharedExpenseToTransaction - disable", () => {
   it("removes the shared expense and notifies app-user participants", async () => {
-    existingSharedExpense([row()]);
+    existingSharedExpense([row({ acceptance: "proposed" })]);
 
     const result = await applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false });
 
@@ -180,15 +180,16 @@ describe("applySharedExpenseToTransaction - disable", () => {
   });
 
   it.each([
+    ["an accepted share", {}],
     ["a payment", { paidAmount: D(5) }],
     ["a pending request", { settlementRequests: [{ status: "pending", amount: D(5) }] }],
     ["an approved request", { settlementRequests: [{ status: "approved", amount: D(5) }] }]
-  ])("is blocked by %s", async (_label, overrides) => {
+  ])("is blocked with 409 by %s", async (_label, overrides) => {
     existingSharedExpense([row(overrides)]);
 
     await expect(
       applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false })
-    ).rejects.toMatchObject({ statusCode: 400 });
+    ).rejects.toMatchObject({ statusCode: 409 });
     expect(deleteDataMock).not.toHaveBeenCalled();
   });
 
@@ -289,7 +290,7 @@ describe("applySharedExpenseToTransaction - diff and guards", () => {
   it("adds a participant (proposed, invited) and removes an unpaid one in one save", async () => {
     tx.user.findMany.mockResolvedValue([{ id: "user-3", username: "newbie" }] as never);
     tx.sharedExpenseParticipant.create.mockResolvedValue({ id: "p9", userId: "user-3", shareAmount: D(30) } as never);
-    existingSharedExpense([row()]);
+    existingSharedExpense([row({ acceptance: "proposed" })]);
 
     await edit([{ userId: "user-3", share: "30" }]);
 
@@ -321,12 +322,13 @@ describe("applySharedExpenseToTransaction - diff and guards", () => {
   });
 
   it.each([
-    ["has paid", { paidAmount: D(5) }],
-    ["has a pending request", { settlementRequests: [{ status: "pending", amount: D(5) }] }]
-  ])("blocks removing a participant who %s", async (_label, overrides) => {
+    ["accepted their share", {}, 409],
+    ["has paid", { acceptance: "proposed", paidAmount: D(5) }, 400],
+    ["has a pending request", { acceptance: "proposed", settlementRequests: [{ status: "pending", amount: D(5) }] }, 400]
+  ])("blocks removing a participant who %s", async (_label, overrides, statusCode) => {
     existingSharedExpense([row(overrides), row({ id: "p2", userId: null, participantName: "Cash" })]);
 
-    await expect(edit([{ id: "p2", manualName: "Cash", share: "40" }])).rejects.toMatchObject({ statusCode: 400 });
+    await expect(edit([{ id: "p2", manualName: "Cash", share: "40" }])).rejects.toMatchObject({ statusCode });
     expect(tx.sharedExpenseParticipant.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -459,7 +461,7 @@ describe("applySharedExpenseToTransaction - allocation lines", () => {
     await expect(edit([{ id: "p1", userId: "user-2", share: "41" }, { id: "p2", manualName: "Cash", share: "10" }])).rejects.toThrow(
       "fully settled"
     );
-    await expect(edit([{ id: "p2", manualName: "Cash", share: "10" }])).rejects.toThrow("fully settled");
+    await expect(edit([{ id: "p2", manualName: "Cash", share: "10" }])).rejects.toThrow("reverse them first");
     expect(tx.sharedExpenseParticipant.deleteMany).not.toHaveBeenCalled();
   });
 

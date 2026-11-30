@@ -5,7 +5,7 @@ import { RecordCard } from "../../../components/RecordCard";
 import * as oauthClient from "../../../services/oauth.client";
 import type { OAuthGrant } from "../../../types/oauth.types";
 import { formatExpiry, formatLastUsed } from "../utils/apiKeyDisplay";
-import { ConfirmRevokeDialog } from "./ConfirmRevokeDialog";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 
 /** Lists AI clients connected through OAuth and lets the user disconnect (revoke) them. */
 export function ConnectedAppsSection() {
@@ -61,7 +61,7 @@ export function ConnectedAppsSection() {
         {notice}
       </p>
       {revoking ? (
-        <ConfirmRevokeDialog
+        <ConfirmDialog
           title={`Disconnect "${revoking.clientName}"?`}
           body="This app will lose access to your account immediately."
           confirmLabel="Disconnect"
