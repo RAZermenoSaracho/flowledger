@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { MobileSidebarSide } from "@flowledger/shared";
 import { routes } from "../constants/routes";
 import { useAuth } from "../hooks/useAuth";
+import { usePushMessages } from "../hooks/usePushMessages";
 import { AppHeader } from "./components/AppHeader";
 import { AppSidebar } from "./components/AppSidebar";
 import { MobileBottomNav } from "./components/MobileBottomNav";
@@ -14,6 +15,7 @@ export function AppLayout() {
   const auth = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  usePushMessages();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const mobileSidebarSide: MobileSidebarSide =

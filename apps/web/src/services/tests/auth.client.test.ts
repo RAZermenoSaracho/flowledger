@@ -60,6 +60,22 @@ describe("googleOAuthUrl", () => {
   });
 });
 
+describe("logout with a push endpoint", () => {
+  it("sends this device's push endpoint in the request body", async () => {
+    let body: unknown;
+    server.use(
+      http.post(`${API}/auth/logout`, async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    await logout("https://fcm.googleapis.com/fcm/send/a");
+
+    expect(body).toEqual({ pushEndpoint: "https://fcm.googleapis.com/fcm/send/a" });
+  });
+});
+
 describe("logout", () => {
   it("clears the token on success", async () => {
     tokenStore.set("tok");

@@ -34,9 +34,12 @@ export async function refreshSession() {
   }
 }
 
-/** Revokes the refresh token server-side, then clears the local access token. Throws on failure and leaves the token in place, so the session is still usable and the caller can retry. */
-export async function logout() {
-  await apiRequest("/auth/logout", { method: "POST" });
+/** Revokes the refresh token server-side (and, when `pushEndpoint` is given, this device's push subscription), then clears the local access token. Throws on failure and leaves the token in place, so the session is still usable and the caller can retry. */
+export async function logout(pushEndpoint?: string | null) {
+  await apiRequest("/auth/logout", {
+    method: "POST",
+    body: pushEndpoint ? { pushEndpoint } : undefined
+  });
   clearToken();
 }
 

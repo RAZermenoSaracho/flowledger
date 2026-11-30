@@ -34,6 +34,16 @@ export const SHARED_EXPENSE_STATUSES = [
 ] as const;
 export const PARTICIPANT_STATUSES = ["pending", "partial", "paid"] as const;
 export const SETTLEMENT_STATUSES = ["pending", "approved", "rejected"] as const;
+/** Push service hostnames accepted as subscription endpoints; a `*.` prefix matches any subdomain. Keeps the server from POSTing to attacker-chosen hosts (SSRF). */
+export const PUSH_ENDPOINT_HOSTS = [
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "*.push.apple.com",
+  "web.push.apple.com",
+  "*.notify.windows.com"
+] as const;
+/** Maximum push subscriptions (devices) kept per user; the oldest are dropped beyond it. */
+export const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10;
 export const NOTIFICATION_TYPES = [
   "group_member_added",
   "shared_expense_added",
