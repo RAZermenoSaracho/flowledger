@@ -11,7 +11,7 @@ function mockTx() {
 describe("deleteSharedTransactionData", () => {
   it("does nothing when sharedExpense is null", async () => {
     const tx = mockTx();
-    await deleteSharedTransactionData(tx as never, null);
+    await deleteSharedTransactionData(tx as never, "user-1", null);
 
     expect(tx.notification.deleteMany).not.toHaveBeenCalled();
     expect(tx.sharedExpense.delete).not.toHaveBeenCalled();
@@ -19,12 +19,12 @@ describe("deleteSharedTransactionData", () => {
 
   it("does nothing when sharedExpense is undefined", async () => {
     const tx = mockTx();
-    await deleteSharedTransactionData(tx as never, undefined);
+    await deleteSharedTransactionData(tx as never, "user-1", undefined);
 
     expect(tx.notification.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("deletes notifications referencing the shared expense, its participants, and their settlement requests, then deletes the shared expense", async () => {
+  it("deletes notifications referencing the shared expense, its participants, and their settlement requests for the given user only, then deletes the shared expense", async () => {
     const tx = mockTx();
     const sharedExpense = {
       id: "se-1",
@@ -34,10 +34,11 @@ describe("deleteSharedTransactionData", () => {
       ]
     };
 
-    await deleteSharedTransactionData(tx as never, sharedExpense);
+    await deleteSharedTransactionData(tx as never, "user-1", sharedExpense);
 
     expect(tx.notification.deleteMany).toHaveBeenCalledWith({
       where: {
+        userId: "user-1",
         OR: [
           { metadata: { path: ["sharedExpenseId"], equals: "se-1" } },
           { metadata: { path: ["participantId"], equals: "participant-1" } },
@@ -53,7 +54,7 @@ describe("deleteSharedTransactionData", () => {
 
   it("still deletes the shared expense when it has no participants", async () => {
     const tx = mockTx();
-    await deleteSharedTransactionData(tx as never, {
+    await deleteSharedTransactionData(tx as never, "user-1", {
       id: "se-2",
       participants: []
     });

@@ -29,9 +29,13 @@ export async function getGroupMembership(
   return member;
 }
 
-/** Throws (404, to avoid leaking group existence) unless `userId` is an admin member of `groupId`. */
-export async function getGroupAdmin(userId: string, groupId: string) {
-  const member = await prisma.groupMember.findFirst({
+/** Throws (404, to avoid leaking group existence) unless `userId` is an admin member of `groupId`; pass `db` to run inside a transaction. */
+export async function getGroupAdmin(
+  userId: string,
+  groupId: string,
+  db: Prisma.TransactionClient = prisma
+) {
+  const member = await db.groupMember.findFirst({
     where: { groupId, userId, role: "admin" }
   });
 

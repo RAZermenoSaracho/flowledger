@@ -18,6 +18,9 @@ export type SettlementRequest = {
   creditorCategoryId?: string | null;
   debtorTransactionId?: string | null;
   creditorTransactionId?: string | null;
+  /** True when this side's linked transaction was deleted after the settlement was recorded; false for direct settlements. */
+  debtorTransactionDeleted?: boolean;
+  creditorTransactionDeleted?: boolean;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;

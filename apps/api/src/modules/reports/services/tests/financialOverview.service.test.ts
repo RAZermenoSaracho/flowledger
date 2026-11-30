@@ -63,7 +63,7 @@ function debt(
     shareAmount: dec(amount),
     paidAmount: dec(0),
     settlementRequests: [],
-    sharedExpense: { ownerUserId: "user-1", transaction: { type: direction, name: "Dinner" } },
+    sharedExpense: { ownerUserId: "user-1", title: "Dinner", transaction: { type: direction, name: "Dinner" } },
     ...extra
   };
 }

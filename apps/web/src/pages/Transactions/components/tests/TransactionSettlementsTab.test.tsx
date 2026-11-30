@@ -43,5 +43,16 @@ describe("TransactionSettlementsTab", () => {
     expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Payback" })).toHaveAttribute("href", "/transactions/tx-2");
+    expect(screen.queryByText("Linked transaction deleted")).not.toBeInTheDocument();
+  });
+
+  it("shows the indicator without a dead link when the viewer's settlement transaction was deleted", () => {
+    renderWithProviders(
+      <TransactionSettlementsTab
+        transaction={tx([settlement({ transaction: null, creditorTransactionDeleted: true })])}
+      />
+    );
+    expect(screen.getByText("Linked transaction deleted")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

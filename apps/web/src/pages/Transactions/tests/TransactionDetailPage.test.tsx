@@ -263,12 +263,14 @@ async function loaded() {
   );
 }
 
+const DELETE_MESSAGE =
+  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
+
 describe("TransactionDetailPage (existing transaction)", () => {
   const originalTz = process.env.TZ;
 
   beforeEach(() => {
     process.env.TZ = "America/Mexico_City";
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -465,13 +467,38 @@ describe("TransactionDetailPage (existing transaction)", () => {
     await loaded();
     await user.click(screen.getByRole("button", { name: "Record actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete transaction?" });
+    expect(dialog).toHaveTextContent(DELETE_MESSAGE);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete transaction" }));
 
     await waitFor(() => expect(deleted).toBe(true));
     expect(await screen.findByText("Transactions list")).toBeInTheDocument();
   });
 
+  it("shows the server's message when the delete is refused and stays on the page", async () => {
+    mockBaseline();
+    server.use(
+      http.delete(`${API_URL}/transactions/tx-1`, () =>
+        HttpResponse.json({ message: "Cannot delete right now" }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await loaded();
+    await user.click(screen.getByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete transaction?" });
+    expect(dialog).toHaveTextContent(DELETE_MESSAGE);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete transaction" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot delete right now");
+    expect(screen.queryByText("Transactions list")).not.toBeInTheDocument();
+  });
+
   it("does not delete when the confirmation is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     mockBaseline();
     let deleted = false;
     server.use(
@@ -486,6 +513,8 @@ describe("TransactionDetailPage (existing transaction)", () => {
     await loaded();
     await user.click(screen.getByRole("button", { name: "Record actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await screen.findByRole("dialog", { name: "Delete transaction?" });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(deleted).toBe(false);
   });
@@ -927,9 +956,6 @@ describe("TransactionDetailPage (existing transaction)", () => {
 });
 
 describe("TransactionDetailPage (sharing an existing transaction)", () => {
-  beforeEach(() => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-  });
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -1173,7 +1199,6 @@ describe("TransactionDetailPage (new draft)", () => {
 
   beforeEach(() => {
     process.env.TZ = "America/Mexico_City";
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   afterEach(() => {

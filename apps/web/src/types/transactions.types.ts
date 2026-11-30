@@ -68,6 +68,8 @@ export type RelatedSettlement = {
   approvedAt: string | null;
   counterparty: PublicUser;
   participantId: string;
+  debtorTransactionDeleted?: boolean;
+  creditorTransactionDeleted?: boolean;
   transaction: { id: string; description: string; date: string; type: string } | null;
 };
 
@@ -79,6 +81,7 @@ export type SettlementOrigin = {
   date: string;
   type: string;
   owner: PublicUser;
+  originTransactionDeleted?: boolean;
 };
 
 /** Review status of a provider-imported transaction. */

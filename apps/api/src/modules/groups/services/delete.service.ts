@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
+import { assertNoOtherUserReferences, runGuardedDelete } from "./references.service.js";
 import { getGroupAdmin, getGroupMembership } from "./read.service.js";
 
 /** Removes a departing member's `CategoryUser` access to all of the group's categories. */
@@ -17,10 +18,20 @@ export async function revokeGroupCategoriesFromUser(
   });
 }
 
-/** Deletes a group; requires `userId` to be a group admin. */
+/** Deletes a group; requires `userId` to be a group admin and refuses with 409 while other members' records reference the group or its categories. */
 export async function deleteGroup(userId: string, groupId: string) {
-  await getGroupAdmin(userId, groupId);
-  await prisma.group.delete({ where: { id: groupId } });
+  await runGuardedDelete(async (tx) => {
+    await getGroupAdmin(userId, groupId, tx);
+    const categories = await tx.category.findMany({
+      where: { groupId },
+      select: { id: true }
+    });
+    await assertNoOtherUserReferences(tx, userId, {
+      groupId,
+      categoryIds: categories.map((category) => category.id)
+    });
+    await tx.group.delete({ where: { id: groupId } });
+  });
 }
 
 /** Removes a member from a group and revokes their category access; a member may remove themself, otherwise `userId` must be a group admin. */

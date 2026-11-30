@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { badRequest } from "../../../utils/httpError.js";
+import { badRequest, conflict } from "../../../utils/httpError.js";
 import type { GuardParticipant } from "../types/sharedExpenses.types.js";
 
 /** Builds a 400 whose `details.issues.fieldErrors[field]` carries `message`, the shape the web forms read. */
@@ -24,14 +24,18 @@ export function hasSettlementActivity(participant: GuardParticipant) {
   );
 }
 
-/** Throws 400 on `field` when any participant has a payment or pending/approved settlement; `action` completes "Cannot ...". */
+/** Whether an app user (not a manual participant) has accepted their share, which makes it an obligation only a reversal can end. */
+function holdsAcceptedShare(participant: GuardParticipant) {
+  return Boolean(participant.userId) && participant.acceptance === "accepted";
+}
+
+const reverseFirst = "this shared expense has accepted or paid shares. Ask the participants to reverse them first.";
+
+/** Throws 409 on `field` when a participant accepted their share, paid, or has a pending/approved settlement; `action` completes "Cannot ...". */
 export function assertNoSettlementActivity(participants: GuardParticipant[], action: string, field: string) {
-  const blocking = participants.find(hasSettlementActivity);
-  if (blocking) {
-    throw fieldError(
-      field,
-      `Cannot ${action}: ${blocking.participantName} has payments or settlement requests. Settle or reverse them first.`
-    );
+  if (participants.some((participant) => holdsAcceptedShare(participant) || hasSettlementActivity(participant))) {
+    const message = `Cannot ${action}: ${reverseFirst}`;
+    throw conflict(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
   }
 }
 
@@ -93,8 +97,12 @@ export function assertShareEditable(participant: GuardParticipant, nextShare: Pr
   }
 }
 
-/** Throws 400 on `field` unless the participant is not settled, has `paidAmount = 0` and no pending request. */
+/** Throws 409 on `field` when an app user accepted the share; otherwise 400 unless the participant is not settled, has `paidAmount = 0` and no pending request. */
 export function assertRemovable(participant: GuardParticipant, field: string) {
+  if (holdsAcceptedShare(participant)) {
+    const message = `Cannot remove ${participant.participantName}: ${reverseFirst}`;
+    throw conflict(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
+  }
   assertNotSettled(participant, field);
   if (participant.paidAmount.gt(0) || pendingRequestAmount(participant).gt(0)) {
     throw fieldError(

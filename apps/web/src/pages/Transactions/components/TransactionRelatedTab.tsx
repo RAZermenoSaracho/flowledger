@@ -49,7 +49,11 @@ export function TransactionRelatedTab({ transaction }: { transaction: Transactio
           rowKey={() => "origin"}
           emptyText="No shared expense."
           columns={[
-            { key: "name", header: "Expense", cell: (row) => row.title },
+            {
+              key: "name",
+              header: "Expense",
+              cell: (row) => (row.originTransactionDeleted ? `${row.title} (original transaction deleted)` : row.title)
+            },
             { key: "owner", header: "Owner", cell: (row) => formatPublicUser(row.owner) },
             { key: "amount", header: "Total", align: "right", cell: (row) => formatMoney(row.amount, row.currency) },
             { key: "date", header: "Date", cell: (row) => formatTransactionDate(row) }

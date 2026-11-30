@@ -141,7 +141,7 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   debtResults.forEach((result, index) => {
     const debt = counted[index]!;
     if (result.status === "rejected") {
-      excluded.push(`${debt.user ? userLabel(debt.user) : debt.participantName}: ${debt.sharedExpense.transaction.name}`);
+      excluded.push(`${debt.user ? userLabel(debt.user) : debt.participantName}: ${debt.sharedExpense.title}`);
     } else if (debt.creditorUserId === userId) owedToMe = owedToMe.plus(result.value);
     else iOwe = iOwe.plus(result.value);
   });

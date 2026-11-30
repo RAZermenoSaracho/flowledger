@@ -1,3 +1,4 @@
+import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import type { PossibleDuplicate } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import {
@@ -24,6 +25,7 @@ import {
   importedTransactionInclude,
   resolveImportedTransactionIds
 } from "../utils/importedTransactionQuery.js";
+import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletion.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
 
@@ -371,6 +373,7 @@ async function loadRelatedTransactions(
     if (expense.transactionId === id) {
       const viewerIsCreditor = request.creditorUserId === userId;
       const own = viewerIsCreditor ? request.creditorTransaction : request.debtorTransaction;
+      const { debtorTransactionDeleted, creditorTransactionDeleted } = withSettlementDeletionFlags(request);
       settlements.set(request.id, {
         id: request.id,
         status: request.status,
@@ -380,12 +383,14 @@ async function loadRelatedTransactions(
         approvedAt: request.approvedAt,
         counterparty: toPublicUser(viewerIsCreditor ? request.debtor : request.creditor),
         participantId: request.sharedExpenseParticipantId,
+        debtorTransactionDeleted,
+        creditorTransactionDeleted,
         transaction:
           own && own.userId === userId && own.id !== id
             ? { id: own.id, description: own.name, date: own.date, type: own.type }
             : null
       });
-    } else if (expense.transaction.userId === userId) {
+    } else if (expense.transaction && expense.transaction.userId === userId) {
       const tx = expense.transaction;
       origins.set(tx.id, {
         id: tx.id,
@@ -396,14 +401,16 @@ async function loadRelatedTransactions(
         type: tx.type,
         relation: "origin"
       });
-    } else {
+    } else if (expense.ownerUserId !== userId) {
+      const origin = sharedExpenseOrigin(expense);
       settlementOrigin = {
         title: expense.title,
         amount: expense.totalAmount.toFixed(),
-        currency: expense.transaction.executionCurrency,
-        date: expense.transaction.date,
-        type: expense.transaction.type,
-        owner: toPublicUser(expense.owner)
+        currency: origin.currency ?? request.sharedExpenseParticipant.currency,
+        date: expense.transaction?.date ?? expense.createdAt,
+        type: origin.type ?? "expense",
+        owner: toPublicUser(expense.owner),
+        originTransactionDeleted: origin.deleted
       };
     }
   }

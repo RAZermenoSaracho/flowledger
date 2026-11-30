@@ -165,7 +165,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_category",
     {
       description:
-        "Permanently delete one of the user's categories by id (the same operation as the web app; prefer set_category_archived to hide it). Irreversible: its transactions are kept but become uncategorized. Group categories require group admin. You MUST obtain explicit user confirmation before calling.",
+        "Permanently delete one of the user's categories by id (the same operation as the web app; prefer set_category_archived to hide it). Irreversible: its transactions are kept but become uncategorized. Group categories require group admin, and a group category used by other members' records cannot be deleted (409): archive it with set_category_archived instead. You MUST obtain explicit user confirmation before calling.",
       inputSchema: transactionIdToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
@@ -181,7 +181,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_transaction",
     {
       description:
-        "Permanently delete one of the user's transactions by id. Irreversible: also deletes its related notifications and its linked shared expense, participants and settlement requests. Confirm with the user before calling.",
+        "Permanently delete one of the user's transactions by id. Irreversible: removes only this transaction and the caller's own notifications about it. A linked shared expense stays visible to its participants, marked as having lost its original transaction, and settlements stay paid. Confirm with the user before calling.",
       inputSchema: transactionIdToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },

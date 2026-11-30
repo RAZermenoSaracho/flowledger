@@ -4,6 +4,7 @@ import { SelectField } from "../../../components/FormField";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { SettlementRequest } from "../../../types/debts.types";
+import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import type { SettlementApprovalDraft } from "../types/debts.types";
 import { AccountAmountField } from "./AccountAmountField";
 
@@ -29,8 +30,9 @@ export function ApprovalActions({
   onApprove: (event: FormEvent) => void;
   onReject: () => void;
 }) {
-  const originalType =
-    request.sharedExpenseParticipant?.sharedExpense.transaction?.type;
+  const originalType = request.sharedExpenseParticipant
+    ? sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense).type
+    : undefined;
 
   return (
     <form className="grid w-full max-w-md gap-3" onSubmit={onApprove}>

@@ -189,6 +189,8 @@ export interface RelatedSettlementRow {
   approvedAt: Date | null;
   counterparty: PublicUser;
   participantId: string;
+  debtorTransactionDeleted: boolean;
+  creditorTransactionDeleted: boolean;
   transaction: { id: string; description: string; date: Date; type: string } | null;
 }
 
@@ -200,6 +202,7 @@ export interface SettlementOriginSummary {
   date: Date;
   type: string;
   owner: PublicUser;
+  originTransactionDeleted: boolean;
 }
 
 /** Merged (request over stored) financial state handed to `resolveAppliedAmounts`; stated amounts are decimal strings. */

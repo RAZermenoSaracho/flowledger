@@ -35,10 +35,34 @@ describe("assertNoSettlementActivity", () => {
     ).not.toThrow();
   });
 
-  it("throws a field-addressed 400 naming the participant", () => {
+  it("throws a field-addressed 409 without ids when a participant paid", () => {
     expect(() =>
       assertNoSettlementActivity([participant({ paidAmount: D(1) })], "stop sharing", "sharedExpense")
-    ).toThrow(expect.objectContaining({ statusCode: 400, message: expect.stringContaining("@friend") }));
+    ).toThrow(
+      expect.objectContaining({
+        statusCode: 409,
+        message: "Cannot stop sharing: this shared expense has accepted or paid shares. Ask the participants to reverse them first.",
+        details: expect.objectContaining({ issues: expect.objectContaining({ fieldErrors: { sharedExpense: [expect.any(String)] } }) })
+      })
+    );
+  });
+
+  it("blocks an app user who accepted an unpaid share", () => {
+    expect(() =>
+      assertNoSettlementActivity([participant({ userId: "user-b", acceptance: "accepted" })], "delete the shared expense", "sharedExpense")
+    ).toThrow(expect.objectContaining({ statusCode: 409 }));
+  });
+
+  it.each(["proposed", "rejected"])("allows an app user whose share is %s with no activity", (acceptance) => {
+    expect(() =>
+      assertNoSettlementActivity([participant({ userId: "user-b", acceptance })], "delete the shared expense", "sharedExpense")
+    ).not.toThrow();
+  });
+
+  it("allows a manual participant, who is always accepted but owes no app user", () => {
+    expect(() =>
+      assertNoSettlementActivity([participant({ userId: null, acceptance: "accepted" })], "delete the shared expense", "sharedExpense")
+    ).not.toThrow();
   });
 });
 
@@ -107,6 +131,18 @@ describe("assertRemovable", () => {
     expect(() => assertRemovable(participant(), "f")).not.toThrow();
     expect(() => assertRemovable(participant({ paidAmount: D(1) }), "f")).toThrow();
     expect(() => assertRemovable(participant({ settlementRequests: [{ status: "pending", amount: D(1) }] }), "f")).toThrow();
+  });
+});
+
+describe("assertRemovable (acceptance)", () => {
+  it("blocks removing an app user who accepted with a 409 and no ids", () => {
+    expect(() => assertRemovable(participant({ userId: "user-b" }), "f")).toThrow(
+      expect.objectContaining({ statusCode: 409, message: expect.stringContaining("reverse them first") })
+    );
+  });
+
+  it.each(["proposed", "rejected"])("allows removing an app user whose share is %s", (acceptance) => {
+    expect(() => assertRemovable(participant({ userId: "user-b", acceptance }), "f")).not.toThrow();
   });
 });
 

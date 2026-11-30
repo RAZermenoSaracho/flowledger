@@ -68,6 +68,10 @@ describe("transaction save", () => {
   });
 
   describe("buildUpdateBody", () => {
+    it("never sends categoryId when only another field changed", () => {
+      expect(buildUpdateBody(draft({ name: "Renamed" }), ["name"], stored)).not.toHaveProperty("categoryId");
+    });
+
     it("sends only changed fields and leaves date out when untouched", () => {
       expect(buildUpdateBody(draft({ notes: "hi" }), ["notes"], stored)).toEqual({ notes: "hi" });
     });

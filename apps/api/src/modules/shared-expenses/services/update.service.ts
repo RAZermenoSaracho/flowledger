@@ -1,8 +1,10 @@
 import type { UpdateSharedExpenseInput } from "@flowledger/shared";
 import { prisma } from "../../../db/prisma.js";
-import { HttpError, notFound } from "../../../utils/httpError.js";
+import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
 import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
+import { SHARED_EXPENSE_RETRY_MESSAGE } from "../utils/sharedExpenseOrigin.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { fieldError } from "../utils/shareGuards.js";
 import { legacyParticipantsToSharing } from "../utils/sharingInput.js";
 import { applySharedExpenseToTransaction, sharedExpenseResponseInclude } from "./apply.service.js";
@@ -11,7 +13,8 @@ import { getSharedExpenseById } from "./read.service.js";
 /**
  * Updates a shared expense owned by `userId` through {@link applySharedExpenseToTransaction}: participants are diffed
  * (never deleted and recreated), client `paidAmount`/`status` are ignored and every settlement guard applies. The
- * shared expense cannot be moved to another transaction.
+ * shared expense cannot be moved to another transaction. Once the original transaction was deleted, only `title` and
+ * `status` can change; any other edit is a 409. Guard and write run in one Serializable transaction (a lost race is a 409).
  */
 export async function updateSharedExpense(userId: string, sharedExpenseId: string, input: UpdateSharedExpenseInput) {
   const existing = await prisma.sharedExpense.findFirst({
@@ -23,8 +26,22 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
     throw fieldError("transactionId", "A shared expense cannot be moved to another transaction");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await applySharedExpenseToTransaction(tx, userId, existing.transaction, existing.transaction.type, {
+  const { transaction } = existing;
+  if (!transaction) {
+    if (input.participants) {
+      throw conflict("The original transaction was deleted; this shared expense can no longer be edited.");
+    }
+    return publicizeUsers(
+      await prisma.sharedExpense.update({
+        where: { id: existing.id },
+        data: { title: input.title, status: input.status },
+        include: sharedExpenseResponseInclude
+      })
+    );
+  }
+
+  return runSerializable(async (tx) => {
+    const updated = await applySharedExpenseToTransaction(tx, userId, transaction, transaction.type, {
       enabled: true,
       title: input.title,
       participants: input.participants ? legacyParticipantsToSharing(input.participants) : undefined
@@ -39,7 +56,7 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
       );
     }
     return updated!;
-  });
+  }, SHARED_EXPENSE_RETRY_MESSAGE);
 }
 
 /**

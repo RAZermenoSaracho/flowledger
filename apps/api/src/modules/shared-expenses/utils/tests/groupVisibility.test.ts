@@ -31,4 +31,49 @@ describe("redactGroupForNonMembers", () => {
     await redactGroupForNonMembers("viewer", [shared("owner", null)]);
     expect(prismaMock.groupMember.findMany).not.toHaveBeenCalled();
   });
+
+  describe("detached shared expenses", () => {
+    const detached = (ownerUserId: string, originGroupId: string | null) => ({
+      ownerUserId,
+      transactionId: null,
+      transaction: null,
+      originGroupId,
+      originCategoryId: "cat-1"
+    });
+
+    it("hides the snapshot group and category from a non-member outside the Group", async () => {
+      prismaMock.groupMember.findMany.mockResolvedValue([]);
+      const value = [detached("owner", "g1")];
+
+      await redactGroupForNonMembers("participant-c", value);
+
+      expect(value[0]).toMatchObject({ originGroupId: null, originCategoryId: null, originTransactionDeleted: true });
+    });
+
+    it("keeps the snapshot for Group members and for the owner", async () => {
+      prismaMock.groupMember.findMany.mockResolvedValue([{ groupId: "g1" }] as never);
+      const value = [detached("owner", "g1"), detached("viewer", "g2")];
+
+      await redactGroupForNonMembers("viewer", value);
+
+      expect(value.map((v) => [v.originGroupId, v.originCategoryId])).toEqual([["g1", "cat-1"], ["g2", "cat-1"]]);
+    });
+
+    it("keeps a personal-category snapshot when there is no Group", async () => {
+      const value = [detached("owner", null)];
+
+      await redactGroupForNonMembers("viewer", value);
+
+      expect(value[0]?.originCategoryId).toBe("cat-1");
+      expect(prismaMock.groupMember.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  it("stamps originTransactionDeleted false on an attached shared expense", async () => {
+    const value = [{ ownerUserId: "owner", transactionId: "t1", transaction: { groupId: null } }];
+
+    await redactGroupForNonMembers("viewer", value);
+
+    expect(value[0]).toMatchObject({ originTransactionDeleted: false });
+  });
 });

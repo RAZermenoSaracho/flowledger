@@ -2,8 +2,6 @@ import type {
   BillingPeriod,
   UpdateBillingPeriodInput
 } from "@flowledger/shared";
-import { Prisma } from "@prisma/client";
-import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
 import type {
   LocalDate,
@@ -16,7 +14,7 @@ import {
   periodIndexContaining,
   validateCycleSequence
 } from "../utils/creditCardCycle.js";
-import { mapSerializationConflict } from "../utils/serializationConflict.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import {
   getBillingPeriod,
   loadCardOverrides
@@ -50,8 +48,7 @@ export async function updateBillingPeriodOverride(
 ): Promise<BillingPeriod> {
   const monthIndex = monthIndexOfKey(key);
 
-  try {
-    await prisma.$transaction(
+  await runSerializable(
       async (tx) => {
         const account = await tx.account.findFirst({
           where: { id: accountId, userId, type: "credit_card" }
@@ -127,11 +124,8 @@ export async function updateBillingPeriodOverride(
           update: data
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      "Billing dates changed at the same time. Please retry"
     );
-  } catch (error) {
-    throw mapSerializationConflict(error);
-  }
 
   const period = await getBillingPeriod(userId, accountId, key, now);
   if (!period)

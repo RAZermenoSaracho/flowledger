@@ -7,6 +7,8 @@ import { deleteTransaction } from "../delete.service.js";
 function mockTx(found: unknown) {
   const tx = {
     notification: { deleteMany: vi.fn() },
+    sharedExpense: { update: vi.fn() },
+    settlementRequest: { updateMany: vi.fn() },
     transactionCorrection: { create: vi.fn() },
     transaction: { findFirst: vi.fn().mockResolvedValue(found), delete: vi.fn() }
   };
@@ -17,6 +19,19 @@ function mockTx(found: unknown) {
 }
 
 describe("deleteTransaction", () => {
+  it("runs in a Serializable transaction and maps a serialization failure to 409", async () => {
+    mockTx({ id: "txn-1", sharedExpense: null });
+    await deleteTransaction("user-1", "txn-1");
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+    await expect(deleteTransaction("user-1", "txn-1")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
   it("throws a 404 when not owned by the user", async () => {
     const tx = mockTx(null);
 
@@ -77,48 +92,70 @@ describe("deleteTransaction", () => {
     expect(tx.transaction.delete).not.toHaveBeenCalled();
   });
 
-  it("deletes a plain transaction with no shared expense", async () => {
+  it("deletes a plain transaction and only the deleter's notifications about it", async () => {
     const tx = mockTx({ id: "txn-1", sharedExpense: null });
 
     await deleteTransaction("user-1", "txn-1");
 
     expect(tx.transaction.delete).toHaveBeenCalledWith({ where: { id: "txn-1" } });
-    const deleteManyArgs = tx.notification.deleteMany.mock.calls[0]?.[0] as { where: { OR: unknown[] } };
-    expect(deleteManyArgs.where.OR).toHaveLength(1);
+    expect(tx.notification.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", metadata: { path: ["transactionId"], equals: "txn-1" } }
+    });
+    expect(tx.sharedExpense.update).not.toHaveBeenCalled();
   });
 
-  it("also cleans up notifications for the linked shared expense, participants, and settlement requests", async () => {
+  it("writes the origin snapshot on the linked shared expense instead of deleting it or touching shares", async () => {
     const tx = mockTx({
       id: "txn-1",
-      sharedExpense: {
-        id: "se-1",
-        participants: [
-          { id: "p1", participantName: "@a", paidAmount: new Prisma.Decimal("0"), settlementRequests: [{ id: "sr-1", status: "rejected", amount: new Prisma.Decimal("1") }] },
-          { id: "p2", participantName: "@b", paidAmount: new Prisma.Decimal("0"), settlementRequests: [] }
-        ]
-      }
+      type: "expense",
+      executionCurrency: "MXN",
+      groupId: "group-1",
+      categoryId: "cat-1",
+      sharedExpense: { id: "se-1" }
     });
 
     await deleteTransaction("user-1", "txn-1");
 
-    const deleteManyArgs = tx.notification.deleteMany.mock.calls[0]?.[0] as { where: { OR: unknown[] } };
-    // transactionId + sharedExpenseId + 2 participants + 1 settlement request
-    expect(deleteManyArgs.where.OR).toHaveLength(5);
+    expect(tx.sharedExpense.update).toHaveBeenCalledWith({
+      where: { id: "se-1" },
+      data: {
+        originType: "expense",
+        originCurrency: "MXN",
+        originGroupId: "group-1",
+        originCategoryId: "cat-1",
+        originTransactionDeletedAt: expect.any(Date)
+      }
+    });
+    expect(tx.sharedExpense.update.mock.invocationCallOrder[0]!).toBeLessThan(tx.transaction.delete.mock.invocationCallOrder[0]!);
+    expect(tx.transaction.delete).toHaveBeenCalledWith({ where: { id: "txn-1" } });
+  });
+
+  it("marks a settlement request that referenced the transaction once, keeping an earlier marker", async () => {
+    const tx = mockTx({ id: "txn-1", sharedExpense: null });
+
+    await deleteTransaction("user-1", "txn-1");
+
+    expect(tx.settlementRequest.updateMany).toHaveBeenCalledWith({
+      where: { OR: [{ debtorTransactionId: "txn-1" }, { creditorTransactionId: "txn-1" }], linkedTransactionDeletedAt: null },
+      data: { linkedTransactionDeletedAt: expect.any(Date) }
+    });
   });
 
   it.each([
-    ["a payment", { paidAmount: new Prisma.Decimal("5"), settlementRequests: [] }],
-    ["a pending settlement", { paidAmount: new Prisma.Decimal("0"), settlementRequests: [{ status: "pending", amount: new Prisma.Decimal("5") }] }],
-    ["an approved settlement", { paidAmount: new Prisma.Decimal("0"), settlementRequests: [{ status: "approved", amount: new Prisma.Decimal("5") }] }]
-  ])("is blocked with 400 by %s, checked on rows reloaded inside the transaction, and deletes nothing", async (_label, overrides) => {
-    const tx = mockTx({
-      id: "txn-1",
-      sharedExpense: { id: "se-1", participants: [{ id: "p1", participantName: "@friend", ...overrides }] }
-    });
+    ["the snapshot write", (tx: ReturnType<typeof mockTx>) => tx.sharedExpense.update],
+    ["the settlement marker", (tx: ReturnType<typeof mockTx>) => tx.settlementRequest.updateMany]
+  ])("deletes nothing when %s fails", async (_label, pick) => {
+    const tx = mockTx({ id: "txn-1", sharedExpense: { id: "se-1" } });
+    pick(tx).mockRejectedValue(new Error("write failed"));
 
-    await expect(deleteTransaction("user-1", "txn-1")).rejects.toMatchObject({ statusCode: 400 });
-    expect(tx.transaction.findFirst).toHaveBeenCalledTimes(1);
-    expect(prismaMock.transaction.findFirst).not.toHaveBeenCalled();
+    await expect(deleteTransaction("user-1", "txn-1")).rejects.toThrow("write failed");
     expect(tx.transaction.delete).not.toHaveBeenCalled();
+  });
+
+  it("is never blocked by payments or settlements on the shared expense", async () => {
+    const tx = mockTx({ id: "txn-1", sharedExpense: { id: "se-1" } });
+
+    await expect(deleteTransaction("user-1", "txn-1")).resolves.toBeUndefined();
+    expect(tx.transaction.delete).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,6 +5,7 @@ import {
   debtDescription,
   debtTitle,
   displayPerson,
+  hasDeletedLinkedTransaction,
   otherParty,
   participantName,
   partyName,
@@ -172,6 +173,30 @@ describe("debtDescription", () => {
     expect(debtDescription(makeDebt(), "user-1")).toBe(
       "Sam (@sam) · expense split · $40.00 settled of $100.00"
     );
+  });
+});
+
+describe("debtDescription on a detached shared expense", () => {
+  it("uses the snapshot type and flags the deleted original", () => {
+    const debt = makeDebt();
+    debt.sharedExpense = { ...debt.sharedExpense, transaction: null, originType: "income", originTransactionDeleted: true };
+
+    expect(transactionTypeLabel(debt)).toBe("income split");
+    expect(debtDescription(debt, "user-2")).toMatch(/ · Original transaction deleted$/);
+  });
+});
+
+describe("debtDescription with a deleted settlement transaction", () => {
+  const request = { id: "sr-1", status: "approved" } as Debt["settlementRequests"][number];
+
+  it("flags either deleted side and never an unflagged settlement", () => {
+    const plain = makeDebt({ settlementRequests: [{ ...request, debtorTransactionDeleted: false, creditorTransactionDeleted: false }] });
+    expect(debtDescription(plain, "user-2")).not.toMatch(/Linked transaction deleted/);
+    expect(hasDeletedLinkedTransaction({})).toBe(false);
+    for (const flag of ["debtorTransactionDeleted", "creditorTransactionDeleted"] as const) {
+      const debt = makeDebt({ settlementRequests: [{ ...request, [flag]: true }] });
+      expect(debtDescription(debt, "user-2")).toMatch(/ · Linked transaction deleted$/);
+    }
   });
 });
 

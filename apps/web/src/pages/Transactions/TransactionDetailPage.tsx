@@ -16,6 +16,7 @@ import {
 import type { Transaction } from "../../types/transactions.types";
 import { formatMoney } from "../../utils/currency";
 import { formatTransactionDate, transactionDateNowInputValue } from "../../utils/dateTime";
+import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { CrossCurrencyRecord } from "./components/CrossCurrencyRecord";
 import { TransactionDetailsFields } from "./components/TransactionDetailsFields";
 import { hasRelatedRecords, TransactionRelatedTab } from "./components/TransactionRelatedTab";
@@ -73,6 +74,7 @@ export function TransactionDetailPage() {
     queryKey: ["groups"],
     queryFn: async () => (await listGroups()).groups
   });
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const deleteTransaction = useMutation({
     mutationFn: (transactionId: string) => deleteTransactionRequest(transactionId),
     onSuccess: async () => {
@@ -182,51 +184,60 @@ export function TransactionDetailPage() {
   ];
 
   return (
-    <Card>
-      <FormView
-        title={transaction ? transaction.name : "New transaction"}
-        subtitle={
-          transaction
-            ? `${formatMoney(transaction.amount, transaction.executionCurrency)} · ${formatTransactionDate(transaction)}`
-            : undefined
-        }
-        draft={draft}
-        tabs={tabs}
-        backLink={backLink}
-        isNew={isNew}
-        actions={
-          transaction ? (
-            <ActionMenuItem
-              variant="danger"
-              disabled={deleteTransaction.isPending}
-              onClick={() => {
-                const sharedCleanup = transaction.sharedExpense
-                  ? " This transaction has a shared expense, so participants, debts, settlements, and related notifications will also be removed."
-                  : "";
-                if (window.confirm(`Delete "${transaction.name}" permanently?${sharedCleanup}`)) {
-                  void deleteTransaction.mutateAsync(transaction.id);
-                }
-              }}
-            >
-              Delete
-            </ActionMenuItem>
-          ) : undefined
-        }
-        headerExtra={
-          transaction ? (
-            <>
-              <CrossCurrencyRecord transaction={transaction} />
-              {needsClassification(transaction) ? (
-                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
-                  {transaction.type === "transfer"
-                    ? "Pending classification: add from and to accounts."
-                    : "Pending classification: add a category and account."}
-                </p>
-              ) : null}
-            </>
-          ) : null
-        }
-      />
-    </Card>
+    <>
+      <Card>
+        <FormView
+          title={transaction ? transaction.name : "New transaction"}
+          subtitle={
+            transaction
+              ? `${formatMoney(transaction.amount, transaction.executionCurrency)} · ${formatTransactionDate(transaction)}`
+              : undefined
+          }
+          draft={draft}
+          tabs={tabs}
+          backLink={backLink}
+          isNew={isNew}
+          actions={
+            transaction ? (
+              <ActionMenuItem
+                variant="danger"
+                disabled={deleteTransaction.isPending}
+                onClick={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </ActionMenuItem>
+            ) : undefined
+          }
+          headerExtra={
+            transaction ? (
+              <>
+                {deleteTransaction.error ? (
+                  <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-700 dark:bg-red-950/30 dark:text-red-200">
+                    {deleteTransaction.error.message}
+                  </p>
+                ) : null}
+                <CrossCurrencyRecord transaction={transaction} />
+                {needsClassification(transaction) ? (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
+                    {transaction.type === "transfer"
+                      ? "Pending classification: add from and to accounts."
+                      : "Pending classification: add a category and account."}
+                  </p>
+                ) : null}
+              </>
+            ) : null
+          }
+        />
+      </Card>
+      {confirmingDelete && transaction ? (
+        <DeleteTransactionDialog
+          pending={deleteTransaction.isPending}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() =>
+            deleteTransaction.mutate(transaction.id, { onSettled: () => setConfirmingDelete(false) })
+          }
+        />
+      ) : null}
+    </>
   );
 }

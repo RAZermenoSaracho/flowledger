@@ -6,6 +6,13 @@ vi.mock("../read.service.js", () => ({
   getGroupMembership: vi.fn()
 }));
 
+vi.mock("../references.service.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../references.service.js")>()),
+  assertNoOtherUserReferences: vi.fn()
+}));
+
+const { assertNoOtherUserReferences } = await import("../references.service.js");
+const assertMock = vi.mocked(assertNoOtherUserReferences);
 const { getGroupAdmin, getGroupMembership } = await import("../read.service.js");
 const getGroupAdminMock = vi.mocked(getGroupAdmin);
 const getGroupMembershipMock = vi.mocked(getGroupMembership);
@@ -26,15 +33,49 @@ describe("revokeGroupCategoriesFromUser", () => {
 });
 
 describe("deleteGroup", () => {
-  it("requires admin, then deletes the group", async () => {
+  function runInTx(tx: unknown) {
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)(
+      (arg: unknown) => (arg as (tx: unknown) => unknown)(tx)
+    );
+  }
+
+  it("requires admin and a clean reference check inside one Serializable transaction, then deletes", async () => {
     getGroupAdminMock.mockResolvedValue({} as never);
-    prismaMock.group.delete.mockResolvedValue({} as never);
+    assertMock.mockResolvedValue(undefined);
+    const tx = {
+      category: { findMany: vi.fn().mockResolvedValue([{ id: "cat-1" }]) },
+      group: { delete: vi.fn() }
+    };
+    runInTx(tx);
 
     await deleteGroup("user-1", "group-1");
 
-    expect(prismaMock.group.delete).toHaveBeenCalledWith({
-      where: { id: "group-1" }
+    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1", tx);
+    expect(assertMock).toHaveBeenCalledWith(tx, "user-1", { groupId: "group-1", categoryIds: ["cat-1"] });
+    expect(tx.group.delete).toHaveBeenCalledWith({ where: { id: "group-1" } });
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: "Serializable"
     });
+  });
+
+  it("does not delete when other members' records block it", async () => {
+    getGroupAdminMock.mockResolvedValue({} as never);
+    assertMock.mockRejectedValue(new Error("blocked"));
+    const tx = { category: { findMany: vi.fn().mockResolvedValue([]) }, group: { delete: vi.fn() } };
+    runInTx(tx);
+
+    await expect(deleteGroup("user-1", "group-1")).rejects.toThrow("blocked");
+    expect(tx.group.delete).not.toHaveBeenCalled();
+  });
+
+  it("does not check references or delete for a non-admin", async () => {
+    getGroupAdminMock.mockRejectedValue(new Error("Group not found"));
+    const tx = { category: { findMany: vi.fn() }, group: { delete: vi.fn() } };
+    runInTx(tx);
+
+    await expect(deleteGroup("user-2", "group-1")).rejects.toThrow("Group not found");
+    expect(assertMock).not.toHaveBeenCalled();
+    expect(tx.group.delete).not.toHaveBeenCalled();
   });
 });
 
