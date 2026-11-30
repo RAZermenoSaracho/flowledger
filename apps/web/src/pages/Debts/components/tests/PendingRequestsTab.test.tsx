@@ -151,7 +151,22 @@ describe("PendingRequestsTab", () => {
     expect(
       screen.getByRole("checkbox", { name: "Select Dinner split" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and create transactions" })).toBeInTheDocument();
+  });
+
+  it("lists failed batch approvals while saying the others were approved", () => {
+    renderWithProviders(
+      <PendingRequestsTab
+        {...baseProps({
+          pendingForMe: [makeRequest()],
+          visiblePendingForMe: [makeRequest()],
+          batchApprovalFailures: [{ settlementRequestId: "sr-1", message: "The requester's source account is no longer available." }]
+        })}
+      />,
+      { route: "/?pending=forMe" }
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("1 approval failed and stay pending; the others were approved.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Dinner split: The requester's source account is no longer available.");
   });
 
   it("shows 'visible of total' for the selected list when a search filters rows", async () => {

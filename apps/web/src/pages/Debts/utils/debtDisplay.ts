@@ -84,10 +84,29 @@ export function hasDeletedLinkedTransaction(request: {
  */
 export function isAppliedSettlementRequest(request: {
   status: string;
+  applied?: boolean;
   debtorAccountId?: string | null;
   creditorAccountId?: string | null;
 }) {
+  if (request.applied !== undefined) return request.applied;
   return request.status === "approved" && (Boolean(request.creditorAccountId) || !request.debtorAccountId);
+}
+
+/** Whether an applied settlement came from a direct settle (it has no creditor account because approval always sets one, and no transactions exist for it). */
+export function isDirectSettlementRequest(request: {
+  status: string;
+  applied?: boolean;
+  debtorAccountId?: string | null;
+  creditorAccountId?: string | null;
+  creditorTransactionId?: string | null;
+  debtorTransactionId?: string | null;
+}) {
+  return (
+    isAppliedSettlementRequest(request) &&
+    !request.creditorAccountId &&
+    !request.creditorTransactionId &&
+    !request.debtorTransactionId
+  );
 }
 
 /** Human-readable "counterparty · split type · amount settled" description of a debt for the viewer. */

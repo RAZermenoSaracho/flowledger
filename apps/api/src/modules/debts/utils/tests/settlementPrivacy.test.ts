@@ -15,7 +15,8 @@ const request = {
   creditorAccountId: "ca",
   creditorCategoryId: "cc",
   creditorTransactionId: "ct",
-  debtorTransactionDeleted: false
+  debtorTransactionDeleted: false,
+  status: "approved"
 };
 
 describe("withSettlementPrivacy", () => {
@@ -50,6 +51,13 @@ describe("withSettlementPrivacy", () => {
     expect(result.nested.requests[0]).not.toHaveProperty("debtorTransactionId");
     expect(result.settlementRequests[0]!.amount).toBeInstanceOf(Prisma.Decimal);
     expect(result.settlementRequests[0]!.debtorTransactionDeleted).toBe(false);
+  });
+
+  it("derives applied from the full row before stripping, so a legacy artifact stays distinguishable for the creditor", () => {
+    expect(withSettlementPrivacy(request, "creditor")).toMatchObject({ applied: true });
+    const artifact = { ...request, creditorAccountId: null };
+    expect(withSettlementPrivacy(artifact, "creditor")).toMatchObject({ applied: false });
+    expect(withSettlementPrivacy({ ...request, status: "pending" }, "creditor")).toMatchObject({ applied: false });
   });
 
   it("does not mutate its input", () => {

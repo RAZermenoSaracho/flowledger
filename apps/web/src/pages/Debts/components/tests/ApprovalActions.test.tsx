@@ -1,6 +1,8 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
+import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import type { Account } from "../../../../types/accounts.types";
 import type { Category } from "../../../../types/categories.types";
@@ -66,7 +68,64 @@ function baseProps(overrides: Partial<Parameters<typeof ApprovalActions>[0]> = {
   };
 }
 
+const API = "http://localhost:4000";
+
+function previewBody(overrides: Record<string, unknown> = {}) {
+  return {
+    preview: {
+      settlementRequestId: "sr-1",
+      amount: "50",
+      currency: "USD",
+      own: {
+        name: "Settlement: Dinner",
+        amount: "50",
+        currency: "USD",
+        account: { id: "acc-1", name: "Checking", currency: "USD" },
+        accountAmount: "50",
+        category: { id: "cat-1", name: "Reimbursements" },
+        expenseOffsetCategory: null
+      },
+      counterparty: { role: "debtor", user: { id: "user-2", username: "bob", nickname: null, displayName: null }, amount: "50", currency: "USD" },
+      debt: { outstandingBefore: "100", outstandingAfter: "50", statusAfter: "partial" },
+      blockers: [],
+      ...overrides
+    }
+  };
+}
+const filledDraft = { accountAmount: "", accountId: "acc-1", categoryId: "cat-1", expenseOffsetCategoryId: "" };
+
 describe("ApprovalActions", () => {
+  it("states that approval automatically creates two real transactions", () => {
+    renderWithProviders(<ApprovalActions {...baseProps()} />);
+    expect(screen.getByText(/creates two real transactions automatically/i)).toBeInTheDocument();
+  });
+
+  it("previews the creditor's own income and only the requester's expense amount", async () => {
+    server.use(http.get(`${API}/settlements/sr-1/approval-preview`, () => HttpResponse.json(previewBody())));
+    renderWithProviders(<ApprovalActions {...baseProps({ draft: filledDraft })} />);
+
+    expect(await screen.findByText(/Your income: \$50\.00 into Checking/)).toBeInTheDocument();
+    expect(screen.getByText(/expense: \$50\.00 from their own account/)).toBeInTheDocument();
+    expect(screen.getByText(/their account details are private/)).toBeInTheDocument();
+  });
+
+  it("shows blockers as alerts and disables approval while any exist", async () => {
+    server.use(
+      http.get(`${API}/settlements/sr-1/approval-preview`, () =>
+        HttpResponse.json(previewBody({ own: null, blockers: [{ side: "requester", message: "The requester's source account is no longer available. Reject this request and ask them to submit a new one." }] }))
+      )
+    );
+    renderWithProviders(<ApprovalActions {...baseProps({ draft: filledDraft })} />);
+
+    expect(await screen.findByText(/source account is no longer available/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and create transactions" })).toBeDisabled();
+  });
+
+  it("does not request a preview until an account and category are chosen", () => {
+    renderWithProviders(<ApprovalActions {...baseProps()} />);
+    expect(screen.queryByLabelText("Transactions created on approval")).not.toBeInTheDocument();
+  });
+
   it("renders account/category selects with 'Select account'/'Select category' placeholders", () => {
     renderWithProviders(<ApprovalActions {...baseProps()} />);
     expect(screen.getByLabelText("Deposit account")).toBeInTheDocument();
@@ -106,18 +165,18 @@ describe("ApprovalActions", () => {
 
   it("disables Approve until both account and category are set", () => {
     renderWithProviders(<ApprovalActions {...baseProps()} />);
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve and create transactions" })).toBeDisabled();
   });
 
   it("enables Approve once account and category are set, calling onApprove on submit", async () => {
     const user = userEvent.setup();
-    const props = baseProps({
-      draft: { accountAmount: "", accountId: "acc-1", categoryId: "cat-1", expenseOffsetCategoryId: "" }
-    });
+    server.use(http.get(`${API}/settlements/sr-1/approval-preview`, () => HttpResponse.json(previewBody())));
+    const props = baseProps({ draft: filledDraft });
     renderWithProviders(<ApprovalActions {...props} />);
+    await screen.findByLabelText("Transactions created on approval");
 
-    expect(screen.getByRole("button", { name: "Approve" })).not.toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(screen.getByRole("button", { name: "Approve and create transactions" })).not.toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Approve and create transactions" }));
 
     expect(props.onApprove).toHaveBeenCalled();
   });
@@ -134,7 +193,7 @@ describe("ApprovalActions", () => {
 
   it("disables both actions while isActing", () => {
     renderWithProviders(<ApprovalActions {...baseProps({ isActing: true })} />);
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve and create transactions" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   });
 

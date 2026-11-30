@@ -1,3 +1,5 @@
+import { isAppliedSettlement } from "./settlementApplied.js";
+
 const DEBTOR_FIELDS = ["debtorAccountId", "debtorAccountAmount", "debtorCategoryId", "debtorTransactionId"] as const;
 const CREDITOR_FIELDS = ["creditorAccountId", "creditorCategoryId", "creditorTransactionId"] as const;
 
@@ -15,7 +17,7 @@ function isSettlementRequestRow(value: Record<string, unknown>) {
  * Deep-copies `value`, removing from every settlement request in it the ledger references (account, category,
  * transaction ids and the debtor's account amount) that belong to the other party. A party keeps its own side;
  * a viewer who is neither party keeps neither. Recurses only through arrays and plain objects, so `Decimal` and `Date` pass through.
- * The `*TransactionDeleted` flags are derived by callers before this runs and stay.
+ * The `*TransactionDeleted` flags are derived by callers before this runs and stay. `applied` (see `isAppliedSettlement`) is computed from the full row first, since clients can no longer derive it once the counterparty's account id is gone.
  */
 export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
   if (Array.isArray(value)) return value.map((item) => withSettlementPrivacy(item, viewerUserId)) as T;
@@ -25,6 +27,13 @@ export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
   for (const [key, child] of Object.entries(value)) copy[key] = withSettlementPrivacy(child, viewerUserId);
 
   if (isSettlementRequestRow(copy)) {
+    if (typeof copy.status === "string") {
+      copy.applied = isAppliedSettlement({
+        status: copy.status,
+        debtorAccountId: (copy.debtorAccountId as string | null | undefined) ?? null,
+        creditorAccountId: (copy.creditorAccountId as string | null | undefined) ?? null
+      });
+    }
     if (copy.debtorUserId !== viewerUserId) for (const field of DEBTOR_FIELDS) delete copy[field];
     if (copy.creditorUserId !== viewerUserId) for (const field of CREDITOR_FIELDS) delete copy[field];
   }

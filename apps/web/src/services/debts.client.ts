@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.client";
-import type { Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
+import type { ApprovalPreview, BatchApprovalResult, Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
 
 /** Fetches the user's debts, computed balances, and settlement requests. */
 export function listDebts() {
@@ -72,10 +72,21 @@ export function approveBatchSettlements(
     expenseOffsetCategoryId?: string | null;
   }[]
 ) {
-  return apiRequest("/settlements/approve/batch", {
+  return apiRequest<{ results: BatchApprovalResult[] }>("/settlements/approve/batch", {
     method: "POST",
     body: { approvals }
   });
+}
+
+/** Previews the two transactions approving a pending request would create (creditor only; read-only). */
+export function getApprovalPreview(
+  settlementId: string,
+  choices: { accountId?: string; accountAmount?: string; categoryId?: string; expenseOffsetCategoryId?: string }
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(choices)) if (value) query.set(key, value);
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return apiRequest<{ preview: ApprovalPreview }>(`/settlements/${encodeURIComponent(settlementId)}/approval-preview${suffix}`);
 }
 
 /** Rejects a pending settlement request. */
