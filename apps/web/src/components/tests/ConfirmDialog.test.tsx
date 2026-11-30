@@ -39,4 +39,28 @@ describe("ConfirmDialog", () => {
     fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps confirm disabled until the required text is typed exactly", async () => {
+    const { onConfirm } = setup({ requireText: "Dinner" });
+    const user = userEvent.setup();
+    const confirm = screen.getByRole("button", { name: "Revoke key" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/Type Dinner to confirm/), "dinner");
+    expect(confirm).toBeDisabled();
+
+    await user.clear(screen.getByLabelText(/Type Dinner to confirm/));
+    await user.type(screen.getByLabelText(/Type Dinner to confirm/), "Dinner");
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("shows no input without requireText and gives each instance its own title id", () => {
+    setup();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    const first = screen.getByRole("dialog").getAttribute("aria-labelledby");
+    expect(first).toBeTruthy();
+    expect(first).not.toBe("confirm-revoke-title");
+  });
 });

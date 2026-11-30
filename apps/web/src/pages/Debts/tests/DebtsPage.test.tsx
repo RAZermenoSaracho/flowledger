@@ -254,4 +254,15 @@ describe("DebtsPage", () => {
       )
     );
   });
+
+  it("tolerates a notification that points at a deleted expense or debt", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?sharedExpenseId=gone&debtId=gone"
+    });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+  });
 });

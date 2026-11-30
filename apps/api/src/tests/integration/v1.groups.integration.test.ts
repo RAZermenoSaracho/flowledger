@@ -231,8 +231,9 @@ describe("/v1 group, shared-expense and settlement routes", () => {
     expect(list.body.blocks).toHaveLength(1);
     expect((await call(c, "get", "/v1/users/blocks", undefined, 200)).body.blocks).toEqual([]);
     await call(a, "delete", `/v1/users/blocks/${c.userId}`, {}, 204, "user.unblock");
-    for (const method of ["put", "delete"] as const) await call(a, method, `/v1/shared-expenses/${id}`, {}, 404);
-    await request(app).delete(`/shared-expenses/${id}`).set(bearer(a.jwt)).expect(204);
+    await call(a, "put", `/v1/shared-expenses/${id}`, {}, 404);
+    await call(c, "delete", `/v1/shared-expenses/${id}`, undefined, 404, "sharedExpense.delete");
+    await call(a, "delete", `/v1/shared-expenses/${id}`, undefined, 204, "sharedExpense.delete");
     await request(app).delete(`/transactions/${tx.id}`).set(bearer(a.jwt)).expect(204);
     await prisma.notification.deleteMany({ where: { userId: c.userId } });
   });
@@ -431,7 +432,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       for (const [method, path] of [
         ["delete", `/v1/groups/${groupId}`],
         ["get", "/v1/users/username-availability?username=test"],
-        ["put", `/v1/shared-expenses/${sharedExpenseId}`], ["delete", `/v1/shared-expenses/${sharedExpenseId}`],
+        ["put", `/v1/shared-expenses/${sharedExpenseId}`],
         ["post", "/v1/debts/x/settle"], ["post", "/v1/debts/settlement-requests/batch"], ["post", "/v1/settlements/approve/batch"]
       ] as const) {
         const res = await request(app)[method](path).set(bearer(a.writeKey)).send({ userId: c.userId });

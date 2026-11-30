@@ -241,3 +241,61 @@ describe("SharedExpenseDetailPage", () => {
     );
   });
 });
+
+describe("SharedExpenseDetailPage delete", () => {
+  it("lets the owner delete after typing the title, naming what disappears and what remains, then returns to the list", async () => {
+    mock("user-1");
+    let deleted = false;
+    server.use(
+      http.delete(`${API_URL}/shared-expenses/se-1`, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/debts/shared-expenses/:id" element={<SharedExpenseDetailPage />} />
+        <Route path="/debts" element={<p>debts list</p>} />
+      </Routes>,
+      { route: "/debts/shared-expenses/se-1", withAuth: true }
+    );
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete shared expense" }));
+
+    expect(screen.getByText(/Every transaction stays as it is/)).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "Delete shared expense" });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText(/Type Dinner split to confirm/), "Dinner split");
+    await user.click(confirm);
+
+    await waitFor(() => expect(deleted).toBe(true));
+    expect(await screen.findByText("debts list")).toBeInTheDocument();
+  });
+
+  it("shows the server error on the page when the delete fails", async () => {
+    mock("user-1");
+    server.use(http.delete(`${API_URL}/shared-expenses/se-1`, () => HttpResponse.json({ message: "The shared expense changed at the same time. Please retry" }, { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete shared expense" }));
+    await user.type(screen.getByLabelText(/Type Dinner split to confirm/), "Dinner split");
+    await user.click(screen.getByRole("button", { name: "Delete shared expense" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed at the same time");
+  });
+
+  it("offers no delete to a participant", async () => {
+    mock("user-2");
+    renderPage();
+
+    await screen.findAllByText(/You owe Jane/);
+    expect(screen.queryByRole("button", { name: /actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete shared expense")).not.toBeInTheDocument();
+  });
+});

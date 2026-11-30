@@ -77,6 +77,12 @@ export const updateHoldingsToolSchema = z
 /** Input of the MCP `delete_transaction` tool: the target transaction `id` only. */
 export const transactionIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
+/** Input of the MCP `delete_settlement` tool: the settlement request `id` only. */
+export const deleteSettlementToolSchema = z.object({ id: z.string().min(1) }).strict();
+
+/** Input of the MCP `delete_shared_expense` tool: the shared expense `id` only. */
+export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1) }).strict();
+
 /** Input of the MCP `accept_shared_expense`/`reject_shared_expense` tools: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
 export const respondSharedExpenseToolSchema = z
   .object({ id: z.string().min(1), participantId: z.string().min(1).optional() })

@@ -1,7 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
-  assertNoSettlementActivity,
   assertNotSettled,
   assertRemovable,
   assertShareEditable,
@@ -25,44 +24,6 @@ describe("pendingRequestAmount", () => {
         ]
       })
     ).toEqual(new Prisma.Decimal("7.5"));
-  });
-});
-
-describe("assertNoSettlementActivity", () => {
-  it("passes with no payments and only rejected requests", () => {
-    expect(() =>
-      assertNoSettlementActivity([participant({ settlementRequests: [{ status: "rejected", amount: D(5) }] })], "stop sharing", "sharedExpense")
-    ).not.toThrow();
-  });
-
-  it("throws a field-addressed 409 without ids when a participant paid", () => {
-    expect(() =>
-      assertNoSettlementActivity([participant({ paidAmount: D(1) })], "stop sharing", "sharedExpense")
-    ).toThrow(
-      expect.objectContaining({
-        statusCode: 409,
-        message: "Cannot stop sharing: this shared expense has accepted or paid shares. Ask the participants to reverse them first.",
-        details: expect.objectContaining({ issues: expect.objectContaining({ fieldErrors: { sharedExpense: [expect.any(String)] } }) })
-      })
-    );
-  });
-
-  it("blocks an app user who accepted an unpaid share", () => {
-    expect(() =>
-      assertNoSettlementActivity([participant({ userId: "user-b", acceptance: "accepted" })], "delete the shared expense", "sharedExpense")
-    ).toThrow(expect.objectContaining({ statusCode: 409 }));
-  });
-
-  it.each(["proposed", "rejected"])("allows an app user whose share is %s with no activity", (acceptance) => {
-    expect(() =>
-      assertNoSettlementActivity([participant({ userId: "user-b", acceptance })], "delete the shared expense", "sharedExpense")
-    ).not.toThrow();
-  });
-
-  it("allows a manual participant, who is always accepted but owes no app user", () => {
-    expect(() =>
-      assertNoSettlementActivity([participant({ userId: null, acceptance: "accepted" })], "delete the shared expense", "sharedExpense")
-    ).not.toThrow();
   });
 });
 

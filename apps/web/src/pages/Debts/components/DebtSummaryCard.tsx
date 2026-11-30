@@ -1,5 +1,6 @@
 import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
+import { DebtSettlementList } from "./DebtSettlementList";
 import { debtDescription, debtTitle, statusLabel } from "../utils/debtDisplay";
 
 /** Summary card for a single debt, showing description, status, and amount. */
@@ -37,6 +38,7 @@ export function DebtSummaryCard({
           </p>
         </div>
       </div>
+      <DebtSettlementList debt={debt} viewerUserId={viewerUserId} />
     </div>
   );
 }
