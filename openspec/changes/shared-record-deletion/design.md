@@ -14,7 +14,7 @@ Coupling inventory:
 `Transaction` is the only record of real money movement. #197 operations touch `SharedExpense`, `SettlementRequest` and notifications only. Tests assert both users' `Transaction` and `TransactionRelation` rows are unchanged.
 
 ### D2. Direct settle
-Same transaction as the `paidAmount` CAS: `settlementRequest.create` with status `approved`, amount = outstanding, `approvedAt`, debtor and creditor from `getDebtDirection`, and null account, category and transaction ids. Remove the pending-flip (U:80-86). Pending requests stay pending; if they now exceed the outstanding, approval fails per D4. The debtor is notified as today. REST-only.
+Same transaction as the `paidAmount` CAS: `settlementRequest.create` with status `approved`, amount = outstanding, `approvedAt`, debtor and creditor from `getDebtDirection`, and null account, category and transaction ids. Remove the pending-flip (U:80-86). Pending requests stay pending; if they now exceed the outstanding, approval fails per D4. The debtor is notified as today, including the existing `settlement_payment_registration_needed` notification (kept). REST-only.
 
 ### D3. Applied predicate (no migration, no `source` column)
 `debts/utils/settlementApplied.ts` exports `isAppliedSettlement(request)`: status `approved` AND (`creditorAccountId` NOT NULL OR (`debtorAccountId` NULL AND `creditorAccountId` NULL)).
@@ -29,22 +29,26 @@ Keep the outstanding check (U:171), the request CAS pending to approved (U:182) 
 
 ### D5. Delete settlement
 `debts/services/delete.service.ts`, one `runSerializable` transaction, request-then-participant order (matches approve):
-1. `settlementRequest.deleteMany({ where: { id, status: "approved", creditorUserId: userId } })` plus the `isAppliedSettlement` conditions. Count 0: 404 when no row matches the id, status or creditor (a debtor or stranger always gets 404); 409 "was never applied" for a flip artifact.
-2. Floor check: amount <= `paidAmount`, else 409.
-3. `paidAmount` CAS decrement, recompute the participant status with `participantStatus` (`debtCalculations.ts`).
-4. Inline `sharedExpense.updateMany({ where: { id, status: "settled" }, data: { status: "open" } })` inside the same transaction (do not reuse `settleSharedExpenseIfComplete`, which runs outside the transaction).
-5. Notify the debtor with `shared_expense_updated` and `participantId` metadata; no new enum value. No `Transaction` or `TransactionRelation` write.
+1. `settlementRequest.findFirst({ where: { id, creditorUserId: userId } })`; none: 404 (debtor and strangers always get 404).
+2. If the row is not `approved` or not applied, 409 with a clear message (for example "this settlement was never applied"). Applied is the Prisma `OR`: `creditorAccountId` not null, or (`debtorAccountId` null AND `creditorAccountId` null).
+3. Read amount, participant id and expense id; floor check amount <= `paidAmount`, else 409.
+4. `settlementRequest.deleteMany` with the same where (id, creditor, approved, applied `OR`); count must be 1, else 409 (concurrent delete).
+5. `paidAmount` CAS decrement and recompute the participant status with `participantStatus` (`debtCalculations.ts`).
+6. Inline `sharedExpense.updateMany({ where: { id, status: "settled" }, data: { status: "open" } })` in the same transaction (do not reuse `settleSharedExpenseIfComplete`, which runs outside it).
+7. Notify the debtor with `shared_expense_updated`; metadata keeps `sharedExpenseId` and `participantId` (the expense still exists). No new enum value. No `Transaction` or `TransactionRelation` write.
+
+A legacy approved row whose transactions were deleted (ids null, `linkedTransactionDeletedAt` set, `creditorAccountId` set) is applied and IS deletable.
 
 Settlement transactions remain ordinary transactions. Their `TransactionRelation` row persists, but the related tab derives from requests (`transactions/read.service.ts:343`), so the settlement context disappears from it; the UI must tolerate a relation with no request. Specified and tested.
 
 ### D6. Delete shared expense
-Owner only, atomic, Serializable. `deleteSharedExpense` drops `assertNoSettlementActivity`; the cascade removes participants and requests only; every `Transaction` stays. Participants are notified through the existing `shared_expense_updated`, with participant, payment and settlement counts in the message. Metadata ids point at deleted rows, so `notificationTarget.ts` falls back to `/debts` when the target is gone. `removeSharedExpense` is shared with unshare, so the guard lifts there too (owner decision 1, approved); participant removal keeps it. Net worth `owedToMe`/`iOwe` shifts without any account movement; documented, not UI text.
+Owner only, atomic, Serializable. `deleteSharedExpense` drops `assertNoSettlementActivity`; the cascade removes participants and requests only; every `Transaction` stays. Participants are notified through the existing `shared_expense_updated`, with counts in the message. The expense-delete notification metadata omits `sharedExpenseId`, `participantId` and `transactionId`, so the pure `notificationTarget.ts` routes it to `/debts` (no change to it). Participants' older notifications for the deleted expense remain; the Debts page tolerates unknown `sharedExpenseId`/`debtId` query params. `removeSharedExpense` (`apply.service.ts`) is shared by delete, unshare (:79) and transfer-flip (:72): it gets a message parameter so counts appear only for an explicit delete (unshare and flip text unchanged), and its `existing` select widens to include participants' `paidAmount` for the counts. Only the unshare guard (:78) is lifted (owner decision 1, approved); `assertRemovable` stays for participant removal. Net worth `owedToMe`/`iOwe` shifts without any account movement; documented, not UI text.
 
 ### D7. Surfaces
-REST `DELETE /settlements/:id`; `/v1` `DELETE /v1/settlements/:id` (audit `settlement.delete`, `write`) and `DELETE /v1/shared-expenses/:id` (audit `sharedExpense.delete`, `write`); MCP `delete_settlement` and `delete_shared_expense`, both `write` scope and `destructiveHint: true`; descriptions say they notify the counterparty and never delete transactions. Params use a shared Zod schema. Ids are scoped by `creditorUserId` / `ownerUserId` in the query, so no existence leak.
+REST `DELETE /settlements/:id`; `/v1` `DELETE /v1/settlements/:id` (audit `settlement.delete`, `write`) and `DELETE /v1/shared-expenses/:id` (audit `sharedExpense.delete`, `write`); MCP `delete_settlement` and `delete_shared_expense`, both `write` scope and `destructiveHint: true`; descriptions say they notify the counterparty and never delete transactions. Params use shared Zod schemas; MCP input schemas `deleteSettlementToolSchema` and `deleteSharedExpenseToolSchema` live in `packages/shared/src/schemas/mcp.ts`. Ids are scoped by `creditorUserId` / `ownerUserId` in the query, so no existence leak.
 
 ### D8. Web
-`deleteSettlement` and `deleteSharedExpense` clients and mutations. `ConfirmDialog` (`components/ConfirmDialog.tsx`) on the creditor's approved rows and on the owner's `SharedExpenseDetail` (type-the-title), stating exactly what disappears and what remains. No `canDelete` flag: the web has `creditorUserId`, and the server 409s artifacts with a message. `approvedSettlementRequests` (`debts/services/read.service.ts:79-82`) changes only if the web is verified not to receive the creditor's rows through `debtInclude`; verify first (task 5.1). The pending card must surface the new 400 message.
+`deleteSettlement` and `deleteSharedExpense` clients and mutations. `approvedSettlementRequests` is NOT changed: the delete button goes on the debt's `settlementRequests` rows (`debtInclude`), shown to the creditor; `debtDisplay.ts` must render approved rows with null ids and no deleted flag without a "register payment" prompt. `ConfirmDialog` (`components/ConfirmDialog.tsx`) has no type-the-title input and hardcodes `titleId="confirm-revoke-title"`: it gains ONE optional `requireText` prop (Confirm disabled until the input matches) and derives `titleId` per instance. The delete UI on `SharedExpenseDetailPage` is new. The Debts page tolerates unknown `sharedExpenseId`/`debtId` query params. The pending card surfaces the approval remaining-balance message. No `canDelete` flag.
 
 ### D9. Known coupling
 Approval still creates two Transactions and a relation, and fails if account or category validation fails. #197 does not change this; Odoo #202 covers decoupling. Documented in `docs/DOMAIN_LOGIC.md`.
@@ -67,7 +71,7 @@ Approval still creates two Transactions and a relation, and fails if account or 
 
 - Unit (`mockDeep<PrismaClient>`): `isAppliedSettlement` table; direct settle creates the row, leaves pending, writes no Transaction; delete recompute, reopen, CAS 409, floor 409, artifact 409, non-creditor 404; expense delete with paid shares; approve messages (pending after direct settle returns 400 with nothing changed and no Transactions; two partial pendings exceeding the outstanding).
 - Integration (Docker): both users' Transactions and TransactionRelations unchanged after settlement and expense delete (ids and counts); concurrent approve versus direct settle (one 409); concurrent delete versus delete and delete versus approve; `/v1` audit names and `read` key 403; MCP parity and hints; debtor and stranger 404; expense delete with accepted and paid shares; related tab after settlement delete.
-- Web: dialogs, role-based buttons, type-the-title, `notificationTarget` fallback.
+- Web: dialogs, role-based buttons, type-the-title, Debts page unknown-param tolerance.
 
 ## Cross-cutting guarantees
 
