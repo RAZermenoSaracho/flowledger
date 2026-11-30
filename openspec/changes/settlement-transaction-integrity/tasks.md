@@ -1,4 +1,4 @@
-APPROVED. #197 merged into this branch; API phases (1-3, 5, docs) implemented. Web phase (4) waits for the #204 merge.
+APPROVED. #197 and #204 merged into this branch; API and web phases implemented. Staging checklist (6.2) still to run by the owner.
 
 ## 1. Shared contracts
 - [x] 1.1 `packages/shared`: preview query schema, preview response type, batch result type, with schema tests.
@@ -15,10 +15,10 @@ APPROVED. #197 merged into this branch; API phases (1-3, 5, docs) implemented. W
 - [x] 3.2 `/v1` `GET /v1/settlements/:id/approval-preview` (`read`); update `docs/PUBLIC_API.md` and the route count.
 
 ## 4. Web
-- [ ] 4.1 `debts.client.ts` preview call and types; `useSettlementApprovalPreview` hook with tests.
-- [ ] 4.2 `ApprovalActions.tsx`: disclosure, preview panel, blockers, confirm label, 409 handling; component tests.
-- [ ] 4.3 Request form: simple explanation of the automatic transactions and amounts (no full preview); batch result display; tests.
-- [ ] 4.4 Direct-settle notice: tell the relevant user to record the transaction in their own ledger without implying balances changed; tests.
+- [x] 4.1 `debts.client.ts` preview call and types; `useSettlementApprovalPreview` hook with tests.
+- [x] 4.2 `ApprovalActions.tsx`: disclosure, preview panel, blockers, confirm label, 409 handling; component tests.
+- [x] 4.3 Request form: simple explanation of the automatic transactions and amounts (no full preview); batch result display; tests.
+- [x] 4.4 Direct-settle notice: tell the relevant user to record the transaction in their own ledger without implying balances changed; tests.
 
 ## 5. Cross-cutting tests (Docker integration)
 - [x] 5.1 Concurrent approve vs approve, approve vs direct settle: one winner, two Transactions, 409 for the loser.
@@ -26,7 +26,7 @@ APPROVED. #197 merged into this branch; API phases (1-3, 5, docs) implemented. W
 - [x] 5.3 Preview privacy and ownership (debtor and stranger 404, no counterparty fields) and preview/approve parity.
 - [x] 5.4 REST vs `/v1` parity, audit name, read-key scope for preview, write-key for approve.
 - [x] 5.5 Direct settle creates no Transactions and keeps `settlement_payment_registration_needed`.
-- [ ] 5.6 `npm run typecheck`, `npm run lint`, `npm run test`.
+- [x] 5.6 `npm run typecheck`, `npm run lint`, `npm run test`.
 
 ## 6. Docs and staging
 - [x] 6.1 `docs/DOMAIN_LOGIC.md` (approval flow, request-based vs direct settle), `docs/PUBLIC_API.md`.

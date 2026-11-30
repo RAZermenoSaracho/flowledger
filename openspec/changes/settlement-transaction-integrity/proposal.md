@@ -1,4 +1,4 @@
-Status: APPROVED by the owner (2026-11-30, Odoo #202 chatter 2673). API phases implemented; web phase pending the #204 merge.
+Status: APPROVED by the owner (2026-11-30, Odoo #202 chatter 2673). API and web phases implemented.
 
 ## Owner decisions (approved)
 
