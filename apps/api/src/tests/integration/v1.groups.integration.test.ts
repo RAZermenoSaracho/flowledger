@@ -326,7 +326,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).toMatchObject({ status: "approved" });
       expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: debtId } })).paidAmount)).toBe(40);
 
-      await call(a, "post", `/v1/settlements/${requestId}/approve`, approval, 404, "settlement.approve");
+      await call(a, "post", `/v1/settlements/${requestId}/approve`, approval, 409, "settlement.approve");
       await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 404, "settlement.reject");
     });
 

@@ -1,3 +1,15 @@
+Status: APPROVED by the owner (2026-11-30, Odoo #202 chatter 2673). API phases implemented; web phase pending the #204 merge.
+
+## Owner decisions (approved)
+
+1. A repeated approval answers 409 with a clear message and never duplicates Transactions.
+2. Batch approval: independent per-entry atomic approvals, continue after failures, per-entry results.
+3. No MCP approve tool.
+4. Direct settlements keep their behavior (no automatic Transactions), but the relevant user is clearly told in the UI to record the transaction in their own ledger, without implying balances changed. No redesign.
+5. Settlement API responses stop exposing the other user's private account, category and transaction ids, preserving each party's own access.
+6. Debtor side: a simple explanation of the automatically generated Transactions and their amounts before submitting a request; no full preview. The creditor approval preview stays.
+7. Automatic creation of both Transactions on approval is mandatory.
+
 ## Why
 
 Odoo #202. Approving a settlement request automatically creates the debtor expense `Transaction` and the creditor income `Transaction`. That behavior is OWNER-APPROVED AND STAYS. What is wrong is that it is invisible, not fully atomic, and under-specified at the edges:
@@ -19,7 +31,7 @@ Principle (unchanged): `Transaction` rows are the only money movements. `Settlem
 - **Duplicate safety**: keep the existing guards (request CAS, `paidAmount` CAS, `@unique` transaction ids) and make them observable: a retry of an already approved request returns 409 "already approved", never 404 or a second pair.
 - **Batch approval** reports a per-entry outcome; each entry stays its own atomic unit.
 - **Privacy**: settlement request responses stop carrying the counterparty's account, category and transaction ids and the debtor's account amount.
-- **Direct settle** is documented as a deliberate non-Transaction path; no behavior change.
+- **Direct settle** stays a non-Transaction path; its debtor notification and the UI now say that no transaction was created, balances did not change and the user should record the payment in their own ledger.
 
 No schema change, no migration, no backfill, no new dependency, no data reset.
 
@@ -43,3 +55,13 @@ No schema change, no migration, no backfill, no new dependency, no data reset.
 ## Impact
 
 `apps/api` debts (update/read/create services, one new `settlementPlan` service, controller, routes, `v1.groups.routes.ts`), `packages/shared` (preview query schema, response types), `apps/web` Debts (`ApprovalActions.tsx`, request form, `useDebtSettlementWorkflow.ts`, `debts.client.ts`, `types/debts.types.ts`), `docs/DOMAIN_LOGIC.md`, `docs/PUBLIC_API.md`. Sequencing against #197 and #204 is in design D10.
+
+## Acceptance criteria (tests)
+
+- Approval creates both Transactions (correct owners, links, `paidAmount`, status, settled expense).
+- A duplicate approval returns 409 with no duplicates; concurrent approvals create one pair.
+- Validation failures (creditor account, archived debtor account or category) roll back everything and leave the request pending.
+- Batch approval reports per-entry outcomes with consistent state (partial failures).
+- Counterparty account, category and transaction ids are absent from settlement payloads for both parties on REST and `/v1`.
+- The preview is correct, matches what approval creates, never exposes the debtor's account, category or applied amount, and is 404 for non-creditors; `/v1` preview needs only a read key.
+- #197 deletion workflows still pass; direct settle creates no Transactions.

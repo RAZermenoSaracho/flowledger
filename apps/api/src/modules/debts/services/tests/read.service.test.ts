@@ -9,7 +9,16 @@ vi.mock("../../../currencies/services/read.service.js", () => ({
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
 
-const { listDebts } = await import("../read.service.js");
+vi.mock("../settlementValidation.service.js", () => ({
+  assertSettlementAccount: vi.fn(),
+  assertSettlementCategory: vi.fn(),
+  resolveSettlementExpenseOffsetCategoryId: vi.fn()
+}));
+const { assertSettlementAccount, assertSettlementCategory, resolveSettlementExpenseOffsetCategoryId } = await import(
+  "../settlementValidation.service.js"
+);
+
+const { getSettlementApprovalPreview, listDebts } = await import("../read.service.js");
 
 const owner = { id: "owner-1", name: "Owner", email: "owner@example.com" };
 const participant = { id: "participant-1", name: "Friend", email: "friend@example.com" };
@@ -216,5 +225,142 @@ describe("listDebts", () => {
     const approved = result.approvedSettlementRequests[0] as unknown as { sharedExpenseParticipant: { settlementRequests: Flagged[] } };
     const approvedNested = approved.sharedExpenseParticipant.settlementRequests;
     expect(approvedNested[0]).toMatchObject({ debtorTransactionDeleted: true });
+  });
+});
+
+describe("listDebts settlement privacy", () => {
+  it("hides the debtor's ledger references from the creditor and the creditor's from the debtor", async () => {
+    const request = {
+      id: "sr-1",
+      status: "pending",
+      sharedExpenseParticipantId: "debt-1",
+      debtorUserId: participant.id,
+      creditorUserId: owner.id,
+      amount: new Prisma.Decimal("10"),
+      debtorAccountId: "da",
+      debtorAccountAmount: new Prisma.Decimal("200"),
+      debtorCategoryId: "dc",
+      debtorTransactionId: "dt",
+      creditorAccountId: "ca",
+      creditorCategoryId: "cc",
+      creditorTransactionId: "ct",
+      linkedTransactionDeletedAt: null,
+      debtor: participant,
+      creditor: owner,
+      sharedExpenseParticipant: debtRow()
+    };
+    setupBaseMocks();
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([debtRow({ settlementRequests: [request] })] as never);
+    prismaMock.settlementRequest.findMany.mockResolvedValue([request] as never);
+
+    const asCreditor = await listDebts(owner.id);
+    const asDebtor = await listDebts(participant.id);
+
+    for (const field of ["debtorAccountId", "debtorAccountAmount", "debtorCategoryId", "debtorTransactionId"]) {
+      expect(asCreditor.pendingSettlementRequests[0]).not.toHaveProperty(field);
+      expect(asCreditor.owedToMe[0]!.settlementRequests[0]).not.toHaveProperty(field);
+      expect(asDebtor.pendingSettlementRequests[0]).toHaveProperty(field);
+    }
+    for (const field of ["creditorAccountId", "creditorCategoryId", "creditorTransactionId"]) {
+      expect(asDebtor.pendingSettlementRequests[0]).not.toHaveProperty(field);
+      expect(asCreditor.pendingSettlementRequests[0]).toHaveProperty(field);
+    }
+  });
+});
+
+describe("getSettlementApprovalPreview", () => {
+  const debtor = { id: "user-1", username: "debtor", nickname: null, name: "Debtor", identityVisibility: "username_only" };
+  function pending(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "sr-1",
+      debtorUserId: "user-1",
+      creditorUserId: "owner-1",
+      amount: new Prisma.Decimal("50"),
+      debtorAccountId: "debtor-acc",
+      debtorAccountAmount: new Prisma.Decimal("850"),
+      debtorCategoryId: "debtor-cat",
+      note: null,
+      paymentInfo: null,
+      debtor,
+      creditor: { ...debtor, id: "owner-1", username: "owner" },
+      sharedExpenseParticipant: {
+        ...debtRow({ userId: "user-1", sharedExpense: { ownerUserId: "owner-1", owner, title: "Dinner", transaction: { type: "expense", groupId: null, categoryId: "cat-orig" } } })
+      },
+      ...overrides
+    };
+  }
+  function arrange() {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(pending() as never);
+    vi.mocked(assertSettlementAccount)
+      .mockResolvedValueOnce({ id: "debtor-acc", name: "SECRET DEBTOR ACCOUNT", currency: "MXN" } as never)
+      .mockResolvedValueOnce({ id: "c-acc", name: "Checking", currency: "USD" } as never);
+    vi.mocked(assertSettlementCategory).mockResolvedValue(undefined as never);
+    vi.mocked(resolveSettlementExpenseOffsetCategoryId).mockResolvedValue("cat-orig");
+    prismaMock.category.findMany.mockResolvedValue([
+      { id: "c-cat", name: "Income" },
+      { id: "cat-orig", name: "Food" }
+    ] as never);
+  }
+
+  it("returns the creditor's income transaction in full and the debtor's expense as amount and currency only", async () => {
+    arrange();
+
+    const preview = await getSettlementApprovalPreview("owner-1", "sr-1", { accountId: "c-acc", categoryId: "c-cat" });
+
+    expect(preview.blockers).toEqual([]);
+    expect(preview.own).toMatchObject({
+      type: "income",
+      account: { name: "Checking", currency: "USD" },
+      category: { name: "Income" },
+      expenseOffsetCategory: { name: "Food" },
+      dateRule: "at_approval"
+    });
+    expect(preview.counterparty).toMatchObject({ role: "debtor", type: "expense", currency: "USD" });
+    expect(preview.debt.outstandingAfter.toFixed()).toBe("50");
+    const serialized = JSON.stringify(preview);
+    for (const secret of ["SECRET DEBTOR ACCOUNT", "debtor-acc", "debtor-cat", "850", "MXN"]) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+
+  it("writes nothing", async () => {
+    arrange();
+    await getSettlementApprovalPreview("owner-1", "sr-1", { accountId: "c-acc", categoryId: "c-cat" });
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+    expect(prismaMock.settlementRequest.update).not.toHaveBeenCalled();
+    expect(prismaMock.settlementRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("lists a missing choice as a blocker on the creditor's side and returns no own transaction", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(pending() as never);
+
+    const preview = await getSettlementApprovalPreview("owner-1", "sr-1", {});
+
+    expect(preview.own).toBeNull();
+    expect(preview.blockers).toEqual([{ side: "you", message: expect.stringContaining("account") }]);
+    expect(preview.counterparty.amount.toFixed()).toBe("50");
+  });
+
+  it("attributes a debtor-side failure to the requester without leaking ids", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(pending() as never);
+    vi.mocked(assertSettlementAccount).mockRejectedValueOnce(Object.assign(new Error("x"), { statusCode: 400 }));
+    const { HttpError } = await import("../../../../utils/httpError.js");
+    vi.mocked(assertSettlementAccount).mockReset();
+    vi.mocked(assertSettlementAccount).mockRejectedValueOnce(new HttpError(400, "Account does not exist or is archived"));
+
+    const preview = await getSettlementApprovalPreview("owner-1", "sr-1", { accountId: "c-acc", categoryId: "c-cat" });
+
+    expect(preview.blockers[0]).toMatchObject({ side: "requester" });
+    expect(JSON.stringify(preview)).not.toContain("debtor-acc");
+  });
+
+  it("answers 404 for anyone who is not the creditor of a pending request", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(null);
+    await expect(getSettlementApprovalPreview("user-1", "sr-1", {})).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("answers 409 for an already approved request", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "sr-1" } as never);
+    await expect(getSettlementApprovalPreview("owner-1", "sr-1", {})).rejects.toMatchObject({ statusCode: 409 });
   });
 });

@@ -82,11 +82,20 @@ Proposed: open approval form -> `GET approval-preview` (debounced on field chang
 
 None. No schema change, no backfill, no data reset. Existing approved requests and linked Transactions are untouched.
 
-## Owner decisions (recommended defaults)
+## Owner decisions (APPROVED 2026-11-30; recommended defaults adopted, 4 and 6 refined)
 
 1. Retry of an already approved request: 409 with a clear message (default) versus 200 replay of the original result.
 2. Batch approval: per-entry results, continue on failure (default) versus all-or-nothing.
 3. Add an MCP `approve_settlement` tool? Default no (the tool list is asserted to exclude it).
-4. Should direct settle also create Transactions? Default no, out of scope; if yes, a separate task.
+4. Direct settle keeps creating no Transactions. APPROVED refinement: the UI (and the debtor notification) clearly tell the relevant user to record the transaction in their own ledger, without implying balances changed.
 5. Strip counterparty ids from settlement payloads in this change (default yes) or defer to a separate security task.
-6. Preview for the debtor on the request form: amounts and disclosure text only (default) versus a full mirrored preview.
+6. Debtor request form: a simple explanation of the automatic Transactions and their amounts, no full preview (approved).
+
+## Implementation notes (API phases)
+
+- `planSettlementApproval` returns the plan only; rate lookups are the separate `resolveSettlementCurrencyFields`, which `approveSettlement` runs on the loaded request before opening the transaction. The preview skips them.
+- Preview field names: `own`, `counterparty`, `debt`, `blockers`; amounts are decimal strings after `serialize`. The `dateRule` is `"at_approval"`.
+- Batch response: `{ results: [{ status: "approved", settlementRequestId, settlementRequest, debt } | { status: "failed", settlementRequestId, statusCode, error }] }`. The web client reads `results` and must handle the new entry shape in the web phase.
+- `withSettlementPrivacy` is a deep projection applied at the end of every debts service that returns settlement requests (list, request, approve, reject, direct settle, delete); `GET /transactions/:id` already scopes related settlements to the caller.
+- Direct-settle atomicity is unchanged (its `settled` update still runs after commit, as in #197); only approval moved it inside the transaction.
+- Isolation: approval stays ReadCommitted with compare-and-set claims. RepeatableRead and Serializable were tried or rejected: they turn the existing "approve while the original transaction is deleted" race into a 409, which the shipped contract forbids. Instead the request load detects a half-applied detach (shared expense still points at a transaction that is gone) and reloads, up to three times.

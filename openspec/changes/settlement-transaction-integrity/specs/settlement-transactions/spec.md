@@ -81,6 +81,13 @@ Settlement requests, `paidAmount` and settlement deletion SHALL NOT change any a
 - **WHEN** a creditor settles a debt directly
 - **THEN** no Transaction is created for either user and the debtor receives `settlement_payment_registration_needed`
 
+### Requirement: Direct settlement tells the user to record the transaction
+The direct-settlement notification to the debtor SHALL state that no transaction was created automatically and that account balances did not change, and ask the user to record the payment in their own ledger.
+
+#### Scenario: Notification text
+- **WHEN** a creditor settles a debt directly
+- **THEN** the debtor's `settlement_payment_registration_needed` notification says no transaction was created and balances did not change
+
 ### Requirement: Surfaces share one approval behavior
 Web, REST and `/v1` approval SHALL call the same service and return the same validation outcomes for the same input.
 

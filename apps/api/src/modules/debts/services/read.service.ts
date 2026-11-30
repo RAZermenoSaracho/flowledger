@@ -1,15 +1,20 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
-import { balanceDebt } from "../utils/debtCalculations.js";
+import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { isDebtRelevantToUser } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
 import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
+import { withSettlementPrivacy } from "../utils/settlementPrivacy.js";
 import { buildPersonBalances } from "../utils/personBalances.js";
-import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
+import { HttpError } from "../../../utils/httpError.js";
+import type { SettlementApprovalChoices, SettlementBlocker } from "../types/debts.types.js";
+import { SettlementPlanError } from "../utils/settlementPlanError.js";
+import { loadApprovableSettlementRequest, planSettlementApproval } from "./settlementPlan.service.js";
 
 async function withPreferredCurrencyOutstandingAmounts<
   TDebt extends { currency: string; outstandingAmount: Prisma.Decimal }
@@ -117,7 +122,7 @@ export async function listDebts(userId: string) {
     (debt) => debt.creditorUserId === userId && debt.outstandingAmount.gt(0)
   );
 
-  return redactGroupForNonMembers(userId, {
+  return withSettlementPrivacy(await redactGroupForNonMembers(userId, {
     iOwe,
     owedToMe,
     awaitingAcceptance: withBalances.filter((debt) => debt.acceptance === "proposed"),
@@ -133,5 +138,74 @@ export async function listDebts(userId: string) {
       })
     ),
     settledDebts: counted.filter((debt) => debt.outstandingAmount.isZero())
-  });
+  }), userId);
+}
+
+/**
+ * Read-only preview of what approving a pending settlement request would create, for its creditor (anyone else gets 404, an already approved request 409).
+ * `own` is the creditor's income transaction in full; `counterparty` is the debtor's expense reduced to role, amount and currency, so
+ * the debtor's account, category and applied amount never reach the creditor. `blockers` lists why approval would fail right now
+ * (empty means it would succeed) and `own` is null while any exist. Uses the same plan as `approveSettlement`; nothing is written.
+ */
+export async function getSettlementApprovalPreview(
+  userId: string,
+  settlementRequestId: string,
+  choices: SettlementApprovalChoices
+) {
+  const request = await loadApprovableSettlementRequest(prisma, userId, settlementRequestId);
+  const debt = request.sharedExpenseParticipant;
+  const outstandingBefore = debtOutstanding(debt);
+  const paidAfter = debt.paidAmount.plus(request.amount);
+  const base = {
+    settlementRequestId: request.id,
+    amount: request.amount,
+    currency: debt.currency,
+    counterparty: {
+      role: "debtor" as const,
+      user: toPublicUser(request.debtor),
+      type: "expense" as const,
+      amount: request.amount,
+      currency: debt.currency,
+      dateRule: "at_approval" as const
+    },
+    debt: {
+      outstandingBefore,
+      outstandingAfter: Prisma.Decimal.max(0, debt.shareAmount.minus(paidAfter)),
+      statusAfter: participantStatus(debt.shareAmount, paidAfter)
+    }
+  };
+
+  const blocked = (blocker: SettlementBlocker) => ({ ...base, own: null, blockers: [blocker] });
+  try {
+    const plan = await planSettlementApproval(prisma, userId, settlementRequestId, choices);
+    const categoryIds = [plan.categoryId, plan.expenseOffsetCategoryId].filter((id): id is string => Boolean(id));
+    const categories = await prisma.category.findMany({
+      where: { id: { in: categoryIds } },
+      select: { id: true, name: true }
+    });
+    const categoryRef = (id: string | null) => {
+      const category = categories.find((item) => item.id === id);
+      return category ? { id: category.id, name: category.name } : null;
+    };
+    return {
+      ...base,
+      own: {
+        type: "income" as const,
+        name: plan.transactionName,
+        amount: request.amount,
+        currency: debt.currency,
+        dateRule: "at_approval" as const,
+        account: { id: plan.creditorAccount.id, name: plan.creditorAccount.name, currency: plan.creditorAccount.currency },
+        accountAmount: plan.creditorApplied.accountAmount,
+        category: categoryRef(plan.categoryId),
+        expenseOffsetCategory: categoryRef(plan.expenseOffsetCategoryId),
+        notes: plan.notes || null
+      },
+      blockers: [] as SettlementBlocker[]
+    };
+  } catch (error) {
+    if (error instanceof SettlementPlanError) return blocked({ side: error.side, message: error.message });
+    if (error instanceof HttpError && error.statusCode === 400) return blocked({ side: "you", message: error.message });
+    throw error;
+  }
 }

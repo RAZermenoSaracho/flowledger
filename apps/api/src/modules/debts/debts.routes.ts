@@ -2,6 +2,7 @@ import {
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
   directSettlementSchema,
+  settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementParamsSchema,
   settlementRequestSchema
@@ -14,7 +15,7 @@ import {
   postSettlementRequest
 } from "./controllers/create.controller.js";
 import { deleteSettlementController } from "./controllers/delete.controller.js";
-import { getDebts } from "./controllers/read.controller.js";
+import { getApprovalPreview, getDebts } from "./controllers/read.controller.js";
 import {
   postApproveSettlement,
   postBatchApproveSettlements,
@@ -45,6 +46,12 @@ debtsRouter.post(
   "/:id/settle",
   validate(directSettlementSchema),
   asyncHandler(postSettle)
+);
+
+settlementsRouter.get(
+  "/:id/approval-preview",
+  validate(settlementApprovalPreviewQuerySchema, "query"),
+  asyncHandler(getApprovalPreview)
 );
 
 settlementsRouter.post(
