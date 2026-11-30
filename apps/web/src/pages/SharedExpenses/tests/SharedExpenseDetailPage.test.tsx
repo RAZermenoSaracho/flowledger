@@ -294,7 +294,7 @@ describe("SharedExpenseDetailPage delete", () => {
     mock("user-2");
     renderPage();
 
-    await screen.findByText(/You owe Jane/);
+    await screen.findAllByText(/You owe Jane/);
     expect(screen.queryByRole("button", { name: /actions/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Delete shared expense")).not.toBeInTheDocument();
   });

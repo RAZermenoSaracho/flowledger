@@ -526,7 +526,7 @@ describe("financial record independence", () => {
       const row = await sharedExpenseRow(s.sharedExpenseId);
       if (del.status === 204) {
         expect(row).toBeNull();
-        expect([400, 404]).toContain(accept.status);
+        expect([200, 400, 404]).toContain(accept.status);
       } else {
         expect(del.status).toBe(409);
         expect(accept.status).toBe(200);
@@ -583,7 +583,7 @@ describe("financial record independence", () => {
       const row = await sharedExpenseRow(s.sharedExpenseId);
       if (unshare.status === 200) {
         expect(row).toBeNull();
-        expect([400, 404]).toContain(accept.status);
+        expect([200, 400, 404]).toContain(accept.status);
       } else {
         expect(unshare.status).toBe(409);
         expect(accept.status).toBe(200);

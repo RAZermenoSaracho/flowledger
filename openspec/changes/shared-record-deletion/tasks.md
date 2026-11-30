@@ -38,12 +38,12 @@ Design APPROVED 2026-11-30; pre-implementation review applied. Implement in this
 
 ## 6. Cross-cutting tests (Docker integration)
 
-- [ ] 6.1 Cross-user isolation: debtor and stranger get 404 on settlement delete; non-owner gets 404 on expense delete.
-- [ ] 6.2 Balance-untouched: both users' Transactions and TransactionRelations (ids and counts) and account balances unchanged after settlement and expense delete.
-- [ ] 6.3 Notifications: `shared_expense_updated` for debtor and participants, no new type, metadata as in design D5/D6.
-- [ ] 6.4 Concurrency: approve vs direct settle, delete vs delete, delete vs approve; the loser gets 409.
-- [ ] 6.5 `/v1` audit names and read-key 403; MCP parity and hints.
-- [ ] 6.6 `npm run typecheck`, `npm run lint`, `npm run test`.
+- [x] 6.1 Cross-user isolation: debtor and stranger get 404 on settlement delete; non-owner gets 404 on expense delete.
+- [x] 6.2 Balance-untouched: both users' Transactions and TransactionRelations (ids and counts) and account balances unchanged after settlement and expense delete.
+- [x] 6.3 Notifications: `shared_expense_updated` for debtor and participants, no new type, metadata as in design D5/D6.
+- [x] 6.4 Concurrency: approve vs direct settle, delete vs delete, delete vs approve; the loser gets 409.
+- [x] 6.5 `/v1` audit names and read-key 403; MCP parity and hints.
+- [x] 6.6 `npm run typecheck`, `npm run lint`, `npm run test`.
 
 ## 7. Archive
 

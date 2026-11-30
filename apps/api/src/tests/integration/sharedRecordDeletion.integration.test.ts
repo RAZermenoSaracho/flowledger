@@ -19,7 +19,6 @@ let server: Server;
 let baseUrl: string;
 let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Actor = Awaited<ReturnType<typeof createAuthedUser>> & { accountId: string; expenseCategoryId: string; incomeCategoryId: string };
 
 const as = (u: Pick<Actor, "token">, req: request.Test) => req.set("Authorization", `Bearer ${u.token}`);
