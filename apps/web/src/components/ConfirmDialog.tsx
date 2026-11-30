@@ -1,12 +1,17 @@
+import { useId, useState } from "react";
 import { Button } from "./Button";
 import { ModalDialog } from "./ModalDialog";
 
-/** Confirmation modal for a destructive action; Escape or Cancel dismisses it. */
+/**
+ * Confirmation modal for a destructive action; Escape or Cancel dismisses it. With `requireText`, Confirm stays
+ * disabled until the user types that exact text into the input, for actions that deserve a deliberate check.
+ */
 export function ConfirmDialog({
   title,
   body,
   confirmLabel,
   pending,
+  requireText,
   onConfirm,
   onCancel
 }: {
@@ -14,14 +19,35 @@ export function ConfirmDialog({
   body: string;
   confirmLabel: string;
   pending?: boolean;
+  requireText?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const titleId = useId();
+  const inputId = useId();
+  const [typed, setTyped] = useState("");
+  const blocked = requireText !== undefined && typed !== requireText;
+
   return (
-    <ModalDialog titleId="confirm-revoke-title" title={title} onCancel={onCancel}>
+    <ModalDialog titleId={titleId} title={title} onCancel={onCancel}>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</p>
+      {requireText !== undefined ? (
+        <div className="mt-3">
+          <label htmlFor={inputId} className="block text-sm">
+            Type <span className="font-semibold">{requireText}</span> to confirm
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            value={typed}
+            autoComplete="off"
+            onChange={(event) => setTyped(event.target.value)}
+            className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          />
+        </div>
+      ) : null}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <Button type="button" variant="danger" className="min-h-11" disabled={pending} onClick={onConfirm}>
+        <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
           {confirmLabel}
         </Button>
         <Button type="button" variant="secondary" className="min-h-11" onClick={onCancel}>

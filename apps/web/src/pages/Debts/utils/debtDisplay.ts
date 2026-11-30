@@ -77,6 +77,19 @@ export function hasDeletedLinkedTransaction(request: {
   return Boolean(request.debtorTransactionDeleted || request.creditorTransactionDeleted);
 }
 
+/**
+ * Whether a settlement request actually changed the debt's paid amount, mirroring the server's applied rule: approved with
+ * a creditor account, or approved with no accounts at all (direct settle). Approved with only a debtor account is a legacy
+ * record that was never applied and cannot be deleted.
+ */
+export function isAppliedSettlementRequest(request: {
+  status: string;
+  debtorAccountId?: string | null;
+  creditorAccountId?: string | null;
+}) {
+  return request.status === "approved" && (Boolean(request.creditorAccountId) || !request.debtorAccountId);
+}
+
 /** Human-readable "counterparty · split type · amount settled" description of a debt for the viewer. */
 export function debtDescription(debt: Debt, viewerUserId?: string) {
   const otherPartyName =

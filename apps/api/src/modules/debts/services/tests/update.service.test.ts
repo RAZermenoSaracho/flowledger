@@ -142,26 +142,37 @@ describe("settleDebtDirectly", () => {
     );
   });
 
-  it("marks the debt paid, approves pending requests, and notifies the debtor", async () => {
+  it("marks the debt paid, records an approved settlement row, leaves pending requests alone and notifies the debtor", async () => {
     prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(
-      debtRow() as never
+      debtRow({ paidAmount: new Prisma.Decimal("30") }) as never
     );
     prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 } as never);
-    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 1 } as never);
     prismaMock.sharedExpenseParticipant.findUniqueOrThrow.mockResolvedValue(
       debtRow({ paidAmount: new Prisma.Decimal("100"), status: "paid" }) as never
     );
-    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 1 } as never);
     prismaMock.sharedExpenseParticipant.count.mockResolvedValue(0);
     prismaMock.sharedExpense.update.mockResolvedValue({} as never);
 
     const result = await settleDebtDirectly("owner-1", "debt-1");
 
-    expect(prismaMock.settlementRequest.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ status: "approved" })
-      })
-    );
+    expect(prismaMock.settlementRequest.create).toHaveBeenCalledTimes(1);
+    const { data } = prismaMock.settlementRequest.create.mock.calls[0]![0] as { data: Record<string, unknown> };
+    expect(data).toMatchObject({
+      sharedExpenseParticipantId: "debt-1",
+      debtorUserId: "user-1",
+      creditorUserId: "owner-1",
+      status: "approved"
+    });
+    expect((data.amount as Prisma.Decimal).toFixed()).toBe("70");
+    expect(data.approvedAt).toBeInstanceOf(Date);
+    expect(data).not.toHaveProperty("debtorAccountId");
+    expect(data).not.toHaveProperty("creditorAccountId");
+    expect(data).not.toHaveProperty("debtorTransactionId");
+    expect(data).not.toHaveProperty("creditorTransactionId");
+    expect(prismaMock.settlementRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.settlementRequest.update).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+    expect(prismaMock.transactionRelation.createMany).not.toHaveBeenCalled();
     expect(createNotificationsMock).toHaveBeenCalledWith(
       prismaMock,
       expect.arrayContaining([
@@ -173,6 +184,18 @@ describe("settleDebtDirectly", () => {
       ])
     );
     expect(result.debt).toBeDefined();
+  });
+
+  it("records no row for a manual debtor, who has no user to own a settlement request", async () => {
+    prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(debtRow({ userId: null }) as never);
+    prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.sharedExpenseParticipant.findUniqueOrThrow.mockResolvedValue(debtRow({ userId: null }) as never);
+    prismaMock.sharedExpenseParticipant.count.mockResolvedValue(1);
+
+    await settleDebtDirectly("owner-1", "debt-1");
+
+    expect(prismaMock.settlementRequest.create).not.toHaveBeenCalled();
+    expect(createNotificationsMock).not.toHaveBeenCalled();
   });
 });
 
@@ -268,7 +291,39 @@ describe("approveSettlement", () => {
 
     await expect(
       approveSettlement("owner-1", "sr-1", { accountId: "a", categoryId: "c" })
-    ).rejects.toThrow("Settlement request exceeds the current outstanding balance");
+    ).rejects.toThrow("exceeds the remaining balance of 100 USD");
+    expect(prismaMock.settlementRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+  });
+
+  it("states a zero balance distinctly when the debt was settled directly, changing nothing", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(
+      pendingSettlementRequest({
+        sharedExpenseParticipant: { ...debtRow({ paidAmount: new Prisma.Decimal("100"), status: "paid" }) }
+      }) as never
+    );
+
+    await expect(
+      approveSettlement("owner-1", "sr-1", { accountId: "a", categoryId: "c" })
+    ).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining("no remaining balance") });
+    expect(prismaMock.settlementRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.sharedExpenseParticipant.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a second partial request that exceeds what the first left, never adjusting the amount", async () => {
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(
+      pendingSettlementRequest({
+        amount: new Prisma.Decimal("60"),
+        sharedExpenseParticipant: { ...debtRow({ paidAmount: new Prisma.Decimal("50"), status: "partial" }) }
+      }) as never
+    );
+
+    await expect(
+      approveSettlement("owner-1", "sr-1", { accountId: "a", categoryId: "c" })
+    ).rejects.toThrow("exceeds the remaining balance of 50 USD");
+    expect(prismaMock.settlementRequest.update).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
   });
 
   it("throws a 409 when the settlement already has transactions", async () => {
@@ -487,7 +542,7 @@ describe("compare-and-set guards", () => {
     prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 0 } as never);
 
     await expect(settleDebtDirectly("owner-1", "debt-1")).rejects.toMatchObject({ statusCode: 409 });
-    expect(prismaMock.settlementRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.settlementRequest.create).not.toHaveBeenCalled();
   });
 
   it("approveSettlement throws 409 when the request was already resolved", async () => {

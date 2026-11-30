@@ -4,6 +4,7 @@ import {
   batchSettlementRequestSchema,
   directSettlementSchema,
   settlementApprovalSchema,
+  settlementParamsSchema,
   settlementRequestSchema
 } from "../debts.js";
 
@@ -126,5 +127,12 @@ describe("settlement accountAmount", () => {
     expect(
       settlementRequestSchema.safeParse({ amount: 5, accountId: "a", categoryId: "c" }).success
     ).toBe(false);
+  });
+});
+
+describe("settlementParamsSchema", () => {
+  it("requires a non-empty id", () => {
+    expect(settlementParamsSchema.safeParse({ id: "s1" }).success).toBe(true);
+    expect(settlementParamsSchema.safeParse({ id: "" }).success).toBe(false);
   });
 });

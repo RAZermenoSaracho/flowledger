@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
@@ -26,6 +27,14 @@ import {
 import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
 
 
+/** 400 text for an approval above the remaining debt: states the remaining balance, with a distinct message once it is 0. */
+function exceedsBalanceMessage(outstanding: Prisma.Decimal, currency: string) {
+  if (outstanding.lte(0)) {
+    return "Settlement request cannot be approved: the debt has no remaining balance (it may have been settled directly)";
+  }
+  return `Settlement request exceeds the remaining balance of ${moneyText(outstanding, currency)}; the debt may have been settled directly`;
+}
+
 /** Marks a shared expense `settled` once none of its participants have an unpaid balance. */
 export async function settleSharedExpenseIfComplete(sharedExpenseId: string) {
   const remainingParticipants = await prisma.sharedExpenseParticipant.count({
@@ -43,7 +52,11 @@ export async function settleSharedExpenseIfComplete(sharedExpenseId: string) {
   }
 }
 
-/** Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow, and auto-approves any pending requests on it. */
+/**
+ * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For an app-user debtor it also
+ * records an approved settlement for the outstanding amount (null accounts and transactions) so the payment can be deleted later.
+ * Pending requests stay pending and no transaction is written; a manual (user-less) debtor has no row because requests require a debtor user.
+ */
 export async function settleDebtDirectly(userId: string, debtId: string) {
   const result = await prisma.$transaction(async (tx) => {
     const debt = await tx.sharedExpenseParticipant.findFirst({
@@ -72,17 +85,21 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
       data: { paidAmount: debt.shareAmount, status: "paid" }
     });
     if (paidClaim.count !== 1) throw new HttpError(409, "The debt changed while settling; please retry");
+    if (direction.debtorUserId) {
+      await tx.settlementRequest.create({
+        data: {
+          sharedExpenseParticipantId: debt.id,
+          debtorUserId: direction.debtorUserId,
+          creditorUserId: userId,
+          amount: outstandingAmount,
+          status: "approved",
+          approvedAt: new Date()
+        }
+      });
+    }
     const updatedDebt = await tx.sharedExpenseParticipant.findUniqueOrThrow({
       where: { id: debt.id },
       include: debtInclude
-    });
-
-    await tx.settlementRequest.updateMany({
-      where: {
-        sharedExpenseParticipantId: debt.id,
-        status: "pending"
-      },
-      data: { status: "approved", approvedAt: new Date() }
     });
 
     const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
@@ -169,10 +186,7 @@ export async function approveSettlement(
     const outstandingAmount = debtOutstanding(debt);
     const amount = settlementRequest.amount;
     if (amount.gt(outstandingAmount)) {
-      throw new HttpError(
-        400,
-        "Settlement request exceeds the current outstanding balance"
-      );
+      throw new HttpError(400, exceedsBalanceMessage(outstandingAmount, debt.currency));
     }
 
     const paidAmount = debt.paidAmount.plus(amount);
@@ -185,7 +199,7 @@ export async function approveSettlement(
     });
     if (requestClaim.count !== 1) throw new HttpError(409, "Settlement request was already resolved");
     if (paidAmount.gt(debt.shareAmount)) {
-      throw new HttpError(400, "Settlement request exceeds the current outstanding balance");
+      throw new HttpError(400, exceedsBalanceMessage(outstandingAmount, debt.currency));
     }
     const paidClaim = await tx.sharedExpenseParticipant.updateMany({
       where: { id: debt.id, paidAmount: debt.paidAmount },

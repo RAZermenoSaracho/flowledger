@@ -137,4 +137,16 @@ describe("ApprovalActions", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   });
+
+  it("shows the server's approval error on the card", () => {
+    renderWithProviders(
+      <ApprovalActions {...baseProps({ error: "Settlement request exceeds the remaining balance of 10 USD" })} />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("remaining balance of 10 USD");
+  });
+
+  it("shows no alert without an error", () => {
+    renderWithProviders(<ApprovalActions {...baseProps()} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

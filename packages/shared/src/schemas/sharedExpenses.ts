@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { PARTICIPANT_STATUSES, SHARED_EXPENSE_STATUSES } from "../constants/index.js";
-import { nonNegativeDecimalAmountSchema, positiveDecimalAmountSchema } from "./common.js";
+import { idSchema, nonNegativeDecimalAmountSchema, positiveDecimalAmountSchema } from "./common.js";
+
+/** Route params of `DELETE /shared-expenses/:id`: the shared expense id. */
+export const sharedExpenseParamsSchema = z.object({ id: idSchema });
 
 export const sharedExpenseParticipantSchema = z.object({
   id: z.string().min(1).optional(),

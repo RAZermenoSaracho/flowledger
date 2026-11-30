@@ -85,3 +85,8 @@ export function rejectSettlement(settlementId: string) {
     { method: "POST" }
   );
 }
+
+/** Deletes an applied settlement (creditor only) and returns the restored debt; the settlement's transactions are never touched. */
+export function deleteSettlement(settlementId: string) {
+  return apiRequest<{ debt: Debt }>(`/settlements/${encodeURIComponent(settlementId)}`, { method: "DELETE" });
+}
