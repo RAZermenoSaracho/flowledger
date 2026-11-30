@@ -79,6 +79,16 @@ describe("assertGroupRelations", () => {
     ).rejects.toThrow("Group does not exist or is archived");
   });
 
+  it("skips the membership and archived check for an unchanged group", async () => {
+    prismaMock.group.findFirst.mockResolvedValue(null);
+
+    await expect(
+      assertGroupRelations("user-1", { groupId: "group-1", groupUnchanged: true })
+    ).resolves.toBeUndefined();
+    expect(getGroupMembershipMock).not.toHaveBeenCalled();
+    expect(prismaMock.group.findFirst).not.toHaveBeenCalled();
+  });
+
   it("delegates category validation to assertCategory", async () => {
     getGroupMembershipMock.mockResolvedValue({} as never);
     prismaMock.group.findFirst.mockResolvedValue({ id: "group-1" } as never);

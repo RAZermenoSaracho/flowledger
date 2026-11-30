@@ -69,16 +69,17 @@ export async function assertOwnedRelations(
   }
 }
 
-/** Throws if `groupId` (when set) isn't a group the user belongs to, or its category/expense-offset-category relations aren't valid for that group. */
+/** Throws if `groupId` (when set) isn't an active group the user belongs to, or its category/expense-offset-category relations aren't valid for that group. `groupUnchanged` skips the membership/archived check so a transaction keeps its historical (possibly archived) group. */
 export async function assertGroupRelations(
   userId: string,
   input: {
     groupId?: string | null;
     categoryId?: string | null;
     expenseOffsetCategoryId?: string | null;
+    groupUnchanged?: boolean;
   }
 ) {
-  if (input.groupId) {
+  if (input.groupId && !input.groupUnchanged) {
     await getGroupMembership(userId, input.groupId);
     const group = await prisma.group.findFirst({
       where: { id: input.groupId, isArchived: false }

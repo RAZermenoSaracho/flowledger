@@ -106,6 +106,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   });
   await assertGroupRelations(userId, {
     ...relationInput,
+    groupUnchanged: relationInput.groupId === existing.groupId,
     categoryId:
       body.categoryId !== undefined || body.groupId !== undefined
         ? relationInput.categoryId

@@ -11,7 +11,7 @@ import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate, transactionDateNowInputValue } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { TransactionDraft } from "../types/transactions.types";
-import { selectableCategories } from "../utils/transactions";
+import { selectableCategories, selectableGroups } from "../utils/transactions";
 import { cardEntryOptions, isCardDraft, reconcileCardEntry, selectCardEntry } from "../utils/creditCardEntry";
 import {
   changeAmount,
@@ -59,6 +59,7 @@ export function TransactionDetailsFields({
   const { values } = draft;
   const isTransfer = values.type === "transfer";
   const selectedGroup = groups.find((group) => group.id === values.groupId);
+  const groupOptions = selectableGroups(groups, values.groupId, transaction?.group);
   const categoryOptions = selectableCategories(
     values.groupId ? (selectedGroup?.categories ?? []) : categories,
     values.categoryId,
@@ -346,9 +347,9 @@ export function TransactionDetailsFields({
               }
             >
               <option value="">None</option>
-              {groups.map((group) => (
+              {groupOptions.map((group) => (
                 <option key={group.id} value={group.id}>
-                  {group.name}
+                  {group.isArchived ? `${group.name} (archived)` : group.name}
                 </option>
               ))}
             </select>

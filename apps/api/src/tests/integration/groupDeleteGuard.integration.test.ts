@@ -291,6 +291,24 @@ describe("group and group category delete guards", () => {
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: rejected } })).toMatchObject({ groupId, categoryId });
   });
 
+  it("rejects assigning an archived group, but keeps an archived group on the transaction through unrelated edits", async () => {
+    const { groupId, categoryId } = await newGroup();
+    const tx = (await createTransaction(b, groupId, categoryId)).body.transaction.id as string;
+    const other = await newGroup();
+    const moving = (await createTransaction(b, other.groupId, other.categoryId)).body.transaction.id as string;
+    const archive = await request(app).post(`/groups/${groupId}/archive`).set(bearer(a.jwt));
+    expect(archive.status, JSON.stringify(archive.body)).toBeLessThan(300);
+
+    const edit = await request(app).put(`/transactions/${tx}`).set(bearer(b.jwt)).send({ name: "Renamed" });
+    expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: tx } })).toMatchObject({ name: "Renamed", groupId, categoryId });
+
+    expect((await createTransaction(b, groupId, categoryId)).status).toBe(400);
+    const move = await request(app).put(`/transactions/${moving}`).set(bearer(b.jwt)).send({ groupId, categoryId });
+    expect(move.status).toBe(400);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: moving } })).toMatchObject({ groupId: other.groupId });
+  });
+
   it("allows deleting when only the deleter's own records exist, or none", async () => {
     const own = await newGroup();
     const tx = await createTransaction(a, own.groupId, own.categoryId);

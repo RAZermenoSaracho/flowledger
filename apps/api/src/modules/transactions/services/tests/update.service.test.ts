@@ -245,6 +245,15 @@ describe("updateTransaction", () => {
       expect(await runUpdate({ categoryId: "cat-2" })).toMatchObject({ categoryId: "cat-2" });
     });
 
+    it("does not re-check the existing (possibly archived) group on an unrelated edit or when the same group is sent", async () => {
+      expect(await runUpdate({ name: "Renamed" })).toMatchObject({ groupId: "g1", groupUnchanged: true });
+      expect(await runUpdate({ groupId: "g1" })).toMatchObject({ groupId: "g1", groupUnchanged: true });
+    });
+
+    it("checks the group when it is changed", async () => {
+      expect(await runUpdate({ groupId: "g2" })).toMatchObject({ groupId: "g2", groupUnchanged: false });
+    });
+
     it("validates the stored category against a newly chosen group", async () => {
       expect(await runUpdate({ groupId: "g2" })).toMatchObject({ groupId: "g2", categoryId: "archived-cat" });
     });
