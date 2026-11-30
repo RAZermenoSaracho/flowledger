@@ -5,15 +5,20 @@ import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { Debt, PersonBalance } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
-import { isNonZero, sum } from "../../../utils/money";
+import { sum } from "../../../utils/money";
 import type { SettlementDraft } from "../types/debts.types";
-import { availableSettlementAmount } from "../utils/debtDisplay";
+import { formatTransactionDate } from "../../../utils/dateTime";
+import {
+  availableSettlementAmount,
+  isRequestable,
+  pendingRequestFor,
+  requestCoverage
+} from "../utils/debtDisplay";
 import type { ListSelection } from "../../../types/common.types";
 import { AccountAmountField } from "./AccountAmountField";
 import { DebtTable } from "./DebtTable";
-import { EmptyState } from "../../../components/EmptyState";
 
-/** Expanded per-person debt breakdown with settlement request form. */
+/** Per-person debt breakdown with collapsible settlement request forms. */
 export function PersonDebtDetail({
   balance,
   summaryCurrency,
@@ -23,6 +28,8 @@ export function PersonDebtDetail({
   accounts,
   isActing,
   highlightedDebtId,
+  requestMessage,
+  requestError,
   draftFor,
   isSettlementDraftComplete,
   updateDraft,
@@ -38,6 +45,10 @@ export function PersonDebtDetail({
   accounts: Account[];
   isActing: boolean;
   highlightedDebtId?: string | null;
+  /** Confirmation shown after a successful request. */
+  requestMessage?: string | null;
+  /** Server message shown after a failed request. */
+  requestError?: string | null;
   draftFor: (debt: Debt) => SettlementDraft;
   isSettlementDraftComplete: (debt: Debt) => boolean;
   updateDraft: (
@@ -49,10 +60,11 @@ export function PersonDebtDetail({
   onSubmitSettlement: (event: FormEvent, debt: Debt) => Promise<void>;
   onSubmitBatchSettlement: (event: FormEvent) => Promise<void>;
 }) {
-  const selectableIOweThem = balance.iOweThem.filter(
-    (debt) => isNonZero(availableSettlementAmount(debt))
-  );
+  const selectableIOweThem = balance.iOweThem.filter(isRequestable);
   const selectableIdsIOweThem = selectableIOweThem.map((debt) => debt.id);
+  const allSelected =
+    selectableIOweThem.length > 0 &&
+    selectableIOweThem.every((debt) => selection.isSelected(debt.id));
   const batchAmountsByCurrency = new Map<string, string[]>();
   for (const debt of selectedIOweThem) {
     const amounts = batchAmountsByCurrency.get(debt.currency) ?? [];
@@ -98,12 +110,25 @@ export function PersonDebtDetail({
         </div>
       </div>
 
+      {requestMessage ? (
+        <p
+          role="status"
+          className="mt-4 rounded-md bg-mint p-2 text-sm text-pine dark:bg-emerald-950 dark:text-emerald-300"
+        >
+          {requestMessage}
+        </p>
+      ) : null}
+      {requestError ? (
+        <p role="alert" className="mt-4 text-sm text-coral dark:text-red-400">
+          {requestError}
+        </p>
+      ) : null}
+
       <div className="mt-5 grid gap-5">
         <DebtTable
           title="They Owe Me"
           debts={balance.theyOweMe}
           viewerUserId={viewerUserId}
-          selection={selection}
           highlightedDebtId={highlightedDebtId}
           emptyText="This person does not owe you on any open debt records."
         />
@@ -115,12 +140,11 @@ export function PersonDebtDetail({
                 Batch settlement
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                {selectedIOweThem.length} selected ·{" "}
-                {selectedBatchTotal}
+                {selectedIOweThem.length} selected · {selectedBatchTotal}
               </p>
             </div>
             <form
-              className="grid gap-2 sm:grid-cols-3"
+              className="grid gap-2 sm:grid-cols-2"
               onSubmit={onSubmitBatchSettlement}
             >
               <Button
@@ -128,18 +152,11 @@ export function PersonDebtDetail({
                 variant="secondary"
                 className="w-full"
                 disabled={selectableIOweThem.length === 0}
-                onClick={() => selection.setWindow(selectableIdsIOweThem, true)}
+                onClick={() =>
+                  selection.setWindow(selectableIdsIOweThem, !allSelected)
+                }
               >
-                Select All
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                disabled={selectedIOweThem.length === 0}
-                onClick={() => selection.setWindow(selectableIdsIOweThem, false)}
-              >
-                Clear Selection
+                {allSelected ? "Clear selection" : "Select all"}
               </Button>
               <Button
                 type="submit"
@@ -149,7 +166,7 @@ export function PersonDebtDetail({
                 Request Selected
               </Button>
               {batchValidationMessage ? (
-                <p className="text-sm text-coral dark:text-red-400 sm:col-span-3">
+                <p className="text-sm text-coral dark:text-red-400 sm:col-span-2">
                   {batchValidationMessage}
                 </p>
               ) : null}
@@ -169,76 +186,101 @@ export function PersonDebtDetail({
               const availableAmount = availableSettlementAmount(debt);
               const settlementCategoryOptions = categoryOptionsFor(debt);
 
-              return !isNonZero(availableAmount) ? (
-                <EmptyState>
-                  A settlement request is waiting for approval.
-                </EmptyState>
-              ) : (
-                <form
-                  className="grid min-w-0 gap-2"
-                  onSubmit={(event) => onSubmitSettlement(event, debt)}
-                >
-                  <TextInput
-                    label={`Amount (${debt.currency})`}
-                    type="number"
-                    max={availableAmount}
-                    step="any"
-                    value={draft.amount}
-                    onChange={(event) =>
-                      updateDraft(debt, "amount", event.target.value)
-                    }
-                    required
-                  />
-                  <SelectField
-                    label="Account"
-                    value={draft.accountId}
-                    onChange={(event) =>
-                      updateDraft(debt, "accountId", event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Select account</option>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <AccountAmountField
-                    accounts={accounts}
-                    accountId={draft.accountId}
-                    currency={debt.currency}
-                    amount={draft.amount}
-                    value={draft.accountAmount}
-                    onChange={(value) =>
-                      updateDraft(debt, "accountAmount", value)
-                    }
-                  />
-                  <SelectField
-                    label="Category"
-                    value={draft.categoryId}
-                    onChange={(event) =>
-                      updateDraft(debt, "categoryId", event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Select category</option>
-                    {settlementCategoryOptions.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <div className="flex items-end">
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={isActing}
-                    >
-                      Request settlement
-                    </Button>
+              const pendingRequest = pendingRequestFor(debt);
+
+              if (pendingRequest) {
+                const coverage = requestCoverage(debt, pendingRequest);
+                return (
+                  <div className="text-sm">
+                    <p className="font-semibold">
+                      Requested{" "}
+                      {formatMoney(pendingRequest.amount, debt.currency)} on{" "}
+                      {formatTransactionDate({
+                        date: pendingRequest.createdAt
+                      })}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Awaiting approval.{" "}
+                      {coverage.full
+                        ? "Covers the full outstanding balance."
+                        : `Partial: ${formatMoney(coverage.remaining, debt.currency)} still outstanding after approval.`}
+                    </p>
                   </div>
-                </form>
+                );
+              }
+
+              return (
+                <details className="min-w-0">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Request settlement · up to{" "}
+                    {formatMoney(availableAmount, debt.currency)}
+                  </summary>
+                  <form
+                    className="grid min-w-0 gap-2"
+                    onSubmit={(event) => onSubmitSettlement(event, debt)}
+                  >
+                    <TextInput
+                      label={`Amount (${debt.currency})`}
+                      type="number"
+                      max={availableAmount}
+                      step="any"
+                      value={draft.amount}
+                      onChange={(event) =>
+                        updateDraft(debt, "amount", event.target.value)
+                      }
+                      required
+                    />
+                    <SelectField
+                      label="Account"
+                      value={draft.accountId}
+                      onChange={(event) =>
+                        updateDraft(debt, "accountId", event.target.value)
+                      }
+                      required
+                    >
+                      <option value="">Select account</option>
+                      {accounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <AccountAmountField
+                      accounts={accounts}
+                      accountId={draft.accountId}
+                      currency={debt.currency}
+                      amount={draft.amount}
+                      value={draft.accountAmount}
+                      onChange={(value) =>
+                        updateDraft(debt, "accountAmount", value)
+                      }
+                    />
+                    <SelectField
+                      label="Category"
+                      value={draft.categoryId}
+                      onChange={(event) =>
+                        updateDraft(debt, "categoryId", event.target.value)
+                      }
+                      required
+                    >
+                      <option value="">Select category</option>
+                      {settlementCategoryOptions.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <div className="flex items-end">
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={isActing}
+                      >
+                        Request settlement
+                      </Button>
+                    </div>
+                  </form>
+                </details>
               );
             }}
           />

@@ -106,7 +106,7 @@ describe("PendingRequestsTab", () => {
   it("shows each list's empty state in its own tab", async () => {
     const user = userEvent.setup();
     renderWithProviders(<PendingRequestsTab {...baseProps()} />);
-    expect(screen.getByText("No outgoing requests.")).toBeInTheDocument();
+    expect(screen.getByText("No outgoing requests. Request a settlement from an outstanding balance.")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Awaiting my approval" }));
     expect(screen.getByText("No requests to review.")).toBeInTheDocument();
   });

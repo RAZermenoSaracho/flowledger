@@ -21,10 +21,10 @@ import {
 } from "./utils/debtSearchFields";
 
 const debtsTabs: { id: DebtsTab; label: string }[] = [
+  { id: "awaiting", label: "Share Invitations" },
   { id: "balances", label: "Outstanding Balances" },
-  { id: "pending", label: "Pending Settlement Requests" },
+  { id: "pending", label: "Settlement Requests" },
   { id: "settled", label: "Settled History" },
-  { id: "awaiting", label: "Awaiting Acceptance" },
   { id: "sharedExpenses", label: "Shared Expenses" }
 ];
 
@@ -34,7 +34,7 @@ function isDebtsTab(value: string | null): value is DebtsTab {
   return debtsTabs.some((tab) => tab.id === value);
 }
 
-/** Debts page: outstanding balances, pending settlement requests, and settled-history tabs. */
+/** Debts page: tabs ordered by the settlement lifecycle (invitations, balances, requests, history, shared expenses). */
 export function DebtsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -247,6 +247,11 @@ export function DebtsPage() {
     sharedExpenses: <SharedExpensesPage />
   };
 
+  const tabBadges: Partial<Record<DebtsTab, number>> = {
+    awaiting: debts?.awaitingAcceptance?.length,
+    pending: debts?.pendingSettlementRequests.length
+  };
+
   return (
     <div className="grid gap-6">
       <Tabs
@@ -256,7 +261,11 @@ export function DebtsPage() {
         idPrefix="debts-"
         activeId={activeTab}
         onSelect={(id) => setActiveTab(id as DebtsTab)}
-        tabs={debtsTabs.map((tab) => ({ ...tab, content: tabContent[tab.id] }))}
+        tabs={debtsTabs.map((tab) => ({
+          ...tab,
+          badge: tabBadges[tab.id],
+          content: tabContent[tab.id]
+        }))}
       />
     </div>
   );

@@ -5,10 +5,9 @@ import { FormView } from "../../components/FormView";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
-import { isNonZero } from "../../utils/money";
 import { PersonDebtDetail } from "./components/PersonDebtDetail";
 import { useDebtsData } from "./hooks/useDebtsData";
-import { availableSettlementAmount, displayPerson } from "./utils/debtDisplay";
+import { displayPerson, isRequestable } from "./utils/debtDisplay";
 
 /**
  * Independent detail page for a single counterparty's debt balance, reached by
@@ -30,9 +29,7 @@ export function PersonDebtDetailPage() {
   const selectedIOweThem = useMemo(
     () =>
       (balance?.iOweThem ?? []).filter(
-        (debt) =>
-          workflow.debtSelection.isSelected(debt.id) &&
-          isNonZero(availableSettlementAmount(debt))
+        (debt) => workflow.debtSelection.isSelected(debt.id) && isRequestable(debt)
       ),
     [balance?.iOweThem, workflow.debtSelection]
   );
@@ -67,6 +64,8 @@ export function PersonDebtDetailPage() {
             accounts={accounts}
             isActing={workflow.isActing}
             highlightedDebtId={highlightedDebtId}
+            requestMessage={workflow.requestMessage}
+            requestError={workflow.requestError}
             draftFor={workflow.draftFor}
             isSettlementDraftComplete={workflow.isSettlementDraftComplete}
             updateDraft={workflow.updateDraft}

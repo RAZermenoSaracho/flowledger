@@ -127,7 +127,7 @@ export function PendingRequestsTab({
       rowKey={(request) => request.id}
       emptyText={
         pendingFromMe.length === 0
-          ? "No outgoing requests."
+          ? "No outgoing requests. Request a settlement from an outstanding balance."
           : "No requests match your search."
       }
       renderItem={(request) => (
