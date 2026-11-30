@@ -45,9 +45,20 @@ export async function getCurrentSubscription(): Promise<PushSubscription | null>
   return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
-/** Creates (or reuses) this device's push subscription; the caller must already hold notification permission. */
+/** Rejects with a readable error if the service worker is not active within `ms`, instead of hanging on `serviceWorker.ready`. */
+function activeRegistration(ms = 10_000): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("The service worker did not become active.")), ms)
+    )
+  ]);
+}
+
+/** Creates (or reuses) this device's push subscription, registering the service worker first if the page has none; the caller must already hold notification permission. */
 export async function subscribeThisDevice(publicKey: string): Promise<PushSubscription> {
-  const registration = await navigator.serviceWorker.ready;
+  if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("/sw.js");
+  const registration = await activeRegistration();
   return (
     (await registration.pushManager.getSubscription()) ??
     registration.pushManager.subscribe({
@@ -75,8 +86,12 @@ export async function unsubscribeThisDevice(): Promise<string | null> {
   return endpoint;
 }
 
-/** Registers the root-scoped service worker in production builds only; no-op where service workers are unavailable. */
+/**
+ * Registers the root-scoped service worker in built bundles only (`__SW_ENABLED__` is set by `vite build`, not by the dev
+ * server); no-op where service workers are unavailable. It deliberately ignores `import.meta.env.PROD`, which follows
+ * `NODE_ENV` and is false in a build made with `NODE_ENV=development` in the shared `.env`.
+ */
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  if (typeof __SW_ENABLED__ === "undefined" || !__SW_ENABLED__ || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

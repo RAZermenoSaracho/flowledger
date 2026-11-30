@@ -126,6 +126,23 @@ describe("BrowserNotificationsSection", () => {
     await waitFor(() => expect(toggle).toBeEnabled());
     await userEvent.click(toggle);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/could not turn on/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not create a push subscription \(boom\)/i);
+    expect(toggle).not.toBeChecked();
+  });
+
+  it("reports a failed server save and drops the browser subscription", async () => {
+    config({ enabled: true, publicKey: "pk" });
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    vi.mocked(device.subscribeThisDevice).mockResolvedValue({ ...fakeSubscription, unsubscribe } as never);
+    server.use(http.post(`${API_URL}/push/subscriptions`, () => HttpResponse.json({ message: "no" }, { status: 400 })));
+    renderWithProviders(<BrowserNotificationsSection />);
+
+    const toggle = await screen.findByRole("switch");
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await userEvent.click(toggle);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not save this device/i);
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(toggle).not.toBeChecked();
   });
 });

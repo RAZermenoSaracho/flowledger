@@ -87,6 +87,27 @@ describe("service worker based helpers", () => {
     );
   });
 
+  it("registers the service worker when the page has none before subscribing", async () => {
+    const pushManager = installPush(null);
+    (navigator.serviceWorker.getRegistration as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+
+    await subscribeThisDevice("_-8");
+
+    expect(navigator.serviceWorker.register).toHaveBeenCalledWith("/sw.js");
+    expect(pushManager.subscribe).toHaveBeenCalled();
+  });
+
+  it("fails instead of hanging when the service worker never activates", async () => {
+    vi.useFakeTimers();
+    installPush(null);
+    Object.defineProperty(navigator.serviceWorker, "ready", { configurable: true, value: new Promise(() => {}) });
+
+    const result = expect(subscribeThisDevice("_-8")).rejects.toThrow("did not become active");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await result;
+    vi.useRealTimers();
+  });
+
   it("unsubscribes this device and returns its endpoint", async () => {
     const unsubscribe = vi.fn().mockResolvedValue(true);
     installPush({ endpoint: "https://push.example/old", unsubscribe });
@@ -107,21 +128,21 @@ describe("service worker based helpers", () => {
 
   it("registers the root service worker in production builds", () => {
     installPush(null);
-    vi.stubEnv("PROD", true);
+    vi.stubGlobal("__SW_ENABLED__", true);
 
     registerServiceWorker();
 
     expect(navigator.serviceWorker.register).toHaveBeenCalledWith("/sw.js");
-    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
-  it("does not register the service worker outside production", () => {
+  it("does not register the service worker outside built bundles", () => {
     installPush(null);
-    vi.stubEnv("PROD", false);
+    vi.stubGlobal("__SW_ENABLED__", false);
 
     registerServiceWorker();
 
     expect(navigator.serviceWorker.register).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 });
