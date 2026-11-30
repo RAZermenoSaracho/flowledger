@@ -202,20 +202,27 @@ describe("settleDebtDirectly", () => {
 });
 
 describe("rejectSettlement", () => {
-  it("throws a 404 when there's no matching pending request", async () => {
+  it("throws a 404 when there's no matching request at all", async () => {
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 0 } as never);
     prismaMock.settlementRequest.findFirst.mockResolvedValue(null);
 
-    await expect(rejectSettlement("owner-1", "sr-1")).rejects.toThrow(
-      "Settlement request not found"
-    );
+    await expect(rejectSettlement("owner-1", "sr-1")).rejects.toThrow("Settlement request not found");
   });
 
-  it("rejects the request and notifies the debtor", async () => {
+  it("throws a 409 when the request was already resolved (for example approved concurrently)", async () => {
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 0 } as never);
     prismaMock.settlementRequest.findFirst.mockResolvedValue({ id: "sr-1" } as never);
-    prismaMock.settlementRequest.update.mockResolvedValue({
+
+    await expect(rejectSettlement("owner-1", "sr-1")).rejects.toMatchObject({ statusCode: 409 });
+    expect(createNotificationsMock).not.toHaveBeenCalled();
+  });
+
+  it("claims only a pending request owned by the creditor, then notifies the debtor without ledger ids", async () => {
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.settlementRequest.findUniqueOrThrow.mockResolvedValue({
       id: "sr-1",
       debtorUserId: "user-1",
-      creditor: { name: "Owner" },
+      creditor: { id: "owner-1", name: "Owner" },
       amount: new Prisma.Decimal("50"),
       sharedExpenseParticipantId: "debt-1",
       sharedExpenseParticipant: {
@@ -227,12 +234,13 @@ describe("rejectSettlement", () => {
 
     await rejectSettlement("owner-1", "sr-1");
 
-    expect(createNotificationsMock).toHaveBeenCalledWith(
-      prismaMock,
-      expect.arrayContaining([
-        expect.objectContaining({ userId: "user-1", type: "settlement_rejected" })
-      ])
-    );
+    expect(prismaMock.settlementRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: "sr-1", creditorUserId: "owner-1", status: "pending" },
+      data: { status: "rejected" }
+    });
+    const [, notifications] = createNotificationsMock.mock.calls[0]!;
+    expect(notifications).toEqual([expect.objectContaining({ userId: "user-1", type: "settlement_rejected" })]);
+    expect(JSON.stringify(notifications)).not.toMatch(/TransactionId|AccountId|CategoryId/);
   });
 });
 
@@ -391,6 +399,9 @@ describe("approveSettlement", () => {
       expect.objectContaining({ data: { status: "settled" } })
     );
     expect(createNotificationsMock).toHaveBeenCalledTimes(1);
+    const [, [approved]] = createNotificationsMock.mock.calls[0]!;
+    expect(approved).toMatchObject({ userId: "user-1", type: "settlement_approved", metadata: { debtorTransactionId: "debtor-txn" } });
+    expect(JSON.stringify(approved!.metadata)).not.toMatch(/creditor(Transaction|Account|Category)|creditor-txn|creditor-acc/);
     expect(result.debt.outstandingAmount).toEqual(new Prisma.Decimal("50"));
   });
 

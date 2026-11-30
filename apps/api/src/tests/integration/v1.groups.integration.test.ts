@@ -327,7 +327,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: debtId } })).paidAmount)).toBe(40);
 
       await call(a, "post", `/v1/settlements/${requestId}/approve`, approval, 409, "settlement.approve");
-      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 404, "settlement.reject");
+      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 409, "settlement.reject");
     });
 
     it("lets the creditor reject a pending request without creating transactions", async () => {
@@ -343,7 +343,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       const res = await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 200, "settlement.reject");
       expect(res.body.settlementRequest.status).toBe("rejected");
       expect(await prisma.transaction.count()).toBe(before[5].length);
-      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 404, "settlement.reject");
+      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 409, "settlement.reject");
     });
   });
 

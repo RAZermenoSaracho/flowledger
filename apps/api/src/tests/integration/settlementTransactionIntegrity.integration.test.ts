@@ -199,6 +199,42 @@ describe("settlement transaction integrity", () => {
       expect(await settlementTransactions(s)).toHaveLength(0);
     });
 
+    it("sends the debtor only its own transaction id in the approval notification", async () => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+      expect((await approve(s, requestId)).status).toBe(200);
+
+      const note = await prisma.notification.findFirstOrThrow({ where: { userId: s.b.user.id, type: "settlement_approved" } });
+      const metadata = note.metadata as Record<string, unknown>;
+      const expense = await prisma.transaction.findFirstOrThrow({ where: { userId: s.b.user.id, type: "expense", name: { startsWith: "Settlement:" } } });
+      expect(metadata.debtorTransactionId).toBe(expense.id);
+      expect(JSON.stringify(metadata)).not.toMatch(/creditor(Transaction|Account|Category)/);
+    });
+
+    it.each([0, 1, 2])("leaves a consistent state when reject races approve, round %i", async () => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+
+      const [approved, rejected] = await Promise.all([
+        approve(s, requestId),
+        as(s.a, request(app).post(`/settlements/${requestId}/reject`))
+      ]);
+
+      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } });
+      const txs = await settlementTransactions(s);
+      if (row.status === "approved") {
+        expect([approved.status, rejected.status]).toEqual([200, 409]);
+        expect(txs).toHaveLength(2);
+        expect((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).paidAmount.toFixed()).toBe("40");
+      } else {
+        expect(row.status).toBe("rejected");
+        expect(rejected.status).toBe(200);
+        expect([404, 409]).toContain(approved.status);
+        expect(txs).toHaveLength(0);
+        expect((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).paidAmount.toFixed()).toBe("0");
+      }
+    });
+
     it("keeps non-creditors out with 404", async () => {
       const s = await scenario();
       const requestId = await requestSettlement(s, "40");

@@ -52,7 +52,7 @@ async function asSide<T>(side: "you" | "requester", message: string | null, run:
  * anything else missing, rejected, or not the caller's is a 404.
  */
 export async function loadApprovableSettlementRequest(client: Client, userId: string, settlementRequestId: string) {
-  // Prisma loads the shared expense and its transaction in separate queries, so a concurrent delete of the
+  // This covers only a concurrent delete of the original transaction. Prisma loads the shared expense and its transaction in separate queries, so a concurrent delete of the
   // original can be seen half-applied (transactionId set, transaction gone); a reload sees the detached snapshot. Three tries cover the single delete.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const request = await client.settlementRequest.findFirst({

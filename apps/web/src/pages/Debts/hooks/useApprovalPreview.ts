@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getApprovalPreview } from "../../../services/debts.client";
 import type { SettlementApprovalDraft } from "../types/debts.types";
@@ -29,6 +29,7 @@ export function useApprovalPreview(settlementId: string, draft: SettlementApprov
           expenseOffsetCategoryId: debounced.expenseOffsetCategoryId
         })
       ).preview,
+    placeholderData: keepPreviousData,
     enabled: Boolean(debounced.accountId && debounced.categoryId),
     staleTime: 0
   });

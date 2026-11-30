@@ -48,7 +48,7 @@ describe("DebtSettlementList", () => {
   it("tells the creditor a direct settlement created no transactions and changed no balance", () => {
     renderWithProviders(
       <DebtSettlementList
-        debt={debt([request({ id: "direct", debtorAccountId: null, creditorAccountId: null }), request({ id: "normal" })])}
+        debt={debt([request({ id: "direct", direct: true, debtorAccountId: null, creditorAccountId: null }), request({ id: "normal" })])}
         viewerUserId="user-1"
       />
     );
@@ -56,6 +56,16 @@ describe("DebtSettlementList", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]).toHaveTextContent(/no transactions were created and no balance changed/);
     expect(notes[0]).toHaveTextContent(/Record the payment as a transaction in your own ledger/);
+  });
+
+  it("does not call an applied settlement direct just because its own transactions were deleted or ids are hidden", () => {
+    renderWithProviders(
+      <DebtSettlementList
+        debt={debt([request({ direct: false, debtorAccountId: null, creditorAccountId: "acc-c", creditorTransactionId: null, creditorTransactionDeleted: true, applied: true })])}
+        viewerUserId="user-1"
+      />
+    );
+    expect(screen.queryByText(/Settled directly/)).not.toBeInTheDocument();
   });
 
   it("offers Delete on an applied settlement to the creditor and sends the delete after confirming", async () => {

@@ -92,21 +92,9 @@ export function isAppliedSettlementRequest(request: {
   return request.status === "approved" && (Boolean(request.creditorAccountId) || !request.debtorAccountId);
 }
 
-/** Whether an applied settlement came from a direct settle (it has no creditor account because approval always sets one, and no transactions exist for it). */
-export function isDirectSettlementRequest(request: {
-  status: string;
-  applied?: boolean;
-  debtorAccountId?: string | null;
-  creditorAccountId?: string | null;
-  creditorTransactionId?: string | null;
-  debtorTransactionId?: string | null;
-}) {
-  return (
-    isAppliedSettlementRequest(request) &&
-    !request.creditorAccountId &&
-    !request.creditorTransactionId &&
-    !request.debtorTransactionId
-  );
+/** Whether a settlement was a direct settle (no transactions were created); read from the server flag because the counterparty's account ids are not sent. */
+export function isDirectSettlementRequest(request: { direct?: boolean }) {
+  return request.direct === true;
 }
 
 /** Human-readable "counterparty · split type · amount settled" description of a debt for the viewer. */

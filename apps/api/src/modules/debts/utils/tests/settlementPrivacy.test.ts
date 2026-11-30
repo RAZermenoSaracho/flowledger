@@ -60,6 +60,15 @@ describe("withSettlementPrivacy", () => {
     expect(withSettlementPrivacy({ ...request, status: "pending" }, "creditor")).toMatchObject({ applied: false });
   });
 
+  it("flags direct only for an approved row with neither account, never a legacy artifact or a real approval", () => {
+    const direct = { ...request, debtorAccountId: null, creditorAccountId: null };
+    expect(withSettlementPrivacy(direct, "creditor")).toMatchObject({ direct: true });
+    expect(withSettlementPrivacy(direct, "debtor")).toMatchObject({ direct: true });
+    expect(withSettlementPrivacy({ ...request, creditorAccountId: null }, "creditor")).toMatchObject({ direct: false });
+    expect(withSettlementPrivacy({ ...request, debtorTransactionId: null, creditorTransactionId: null }, "debtor")).toMatchObject({ direct: false });
+    expect(withSettlementPrivacy({ ...direct, status: "pending" }, "creditor")).toMatchObject({ direct: false });
+  });
+
   it("does not mutate its input", () => {
     withSettlementPrivacy(request, "creditor");
     expect(request.debtorAccountId).toBe("da");

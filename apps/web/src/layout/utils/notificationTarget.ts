@@ -94,8 +94,7 @@ export function notificationTarget(notification: Notification) {
 
   const transactionId =
     metadataString(metadata, "transactionId") ||
-    metadataString(metadata, "debtorTransactionId") ||
-    metadataString(metadata, "creditorTransactionId");
+    metadataString(metadata, "debtorTransactionId");
   if (transactionId) return `${routes.transactions}/${transactionId}`;
 
   const groupId = metadataString(metadata, "groupId");

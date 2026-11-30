@@ -17,7 +17,7 @@ function isSettlementRequestRow(value: Record<string, unknown>) {
  * Deep-copies `value`, removing from every settlement request in it the ledger references (account, category,
  * transaction ids and the debtor's account amount) that belong to the other party. A party keeps its own side;
  * a viewer who is neither party keeps neither. Recurses only through arrays and plain objects, so `Decimal` and `Date` pass through.
- * The `*TransactionDeleted` flags are derived by callers before this runs and stay. `applied` (see `isAppliedSettlement`) is computed from the full row first, since clients can no longer derive it once the counterparty's account id is gone.
+ * The `*TransactionDeleted` flags are derived by callers before this runs and stay. `applied` (see `isAppliedSettlement`) and `direct` (approved with neither account, i.e. a direct settle; a legacy artifact with only a debtor account is not direct) are computed from the full row first, since clients can no longer derive it once the counterparty's account id is gone.
  */
 export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
   if (Array.isArray(value)) return value.map((item) => withSettlementPrivacy(item, viewerUserId)) as T;
@@ -33,6 +33,10 @@ export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
         debtorAccountId: (copy.debtorAccountId as string | null | undefined) ?? null,
         creditorAccountId: (copy.creditorAccountId as string | null | undefined) ?? null
       });
+      copy.direct =
+        copy.status === "approved" &&
+        ((copy.debtorAccountId as string | null | undefined) ?? null) === null &&
+        ((copy.creditorAccountId as string | null | undefined) ?? null) === null;
     }
     if (copy.debtorUserId !== viewerUserId) for (const field of DEBTOR_FIELDS) delete copy[field];
     if (copy.creditorUserId !== viewerUserId) for (const field of CREDITOR_FIELDS) delete copy[field];

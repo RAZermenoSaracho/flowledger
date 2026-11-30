@@ -233,7 +233,6 @@ export async function approveSettlement(
           sharedExpenseId: debt.sharedExpenseId,
           participantId: debt.id,
           debtorTransactionId: debtorTransaction.id,
-          creditorTransactionId: creditorTransaction.id,
           ...(origin.groupId ? { groupId: origin.groupId } : {})
         }
       }
@@ -307,33 +306,22 @@ export async function rejectSettlement(
   userId: string,
   settlementRequestId: string
 ) {
-  const settlementRequest = await prisma.settlementRequest.findFirst({
-    where: {
-      id: settlementRequestId,
-      creditorUserId: userId,
-      status: "pending"
-    }
+  const claim = await prisma.settlementRequest.updateMany({
+    where: { id: settlementRequestId, creditorUserId: userId, status: "pending" },
+    data: { status: "rejected" }
   });
-  if (!settlementRequest) throw notFound("Settlement request");
+  if (claim.count !== 1) {
+    const resolved = await prisma.settlementRequest.findFirst({
+      where: { id: settlementRequestId, creditorUserId: userId },
+      select: { id: true }
+    });
+    if (resolved) throw conflict("This settlement request was already resolved");
+    throw notFound("Settlement request");
+  }
 
-  const rejectedRequest = await prisma.settlementRequest.update({
-    where: { id: settlementRequest.id },
-    data: { status: "rejected" },
-    include: {
-      debtor: { select: publicUserSelect },
-      creditor: { select: publicUserSelect },
-      sharedExpenseParticipant: {
-        include: {
-          sharedExpense: {
-            include: {
-              owner: { select: publicUserSelect },
-              transaction: { select: publicTransactionSelect }
-            }
-          },
-          user: { select: publicUserSelect }
-        }
-      }
-    }
+  const rejectedRequest = await prisma.settlementRequest.findUniqueOrThrow({
+    where: { id: settlementRequestId },
+    include: approvedRequestInclude
   });
 
   const rejectedGroupId = sharedExpenseOrigin(rejectedRequest.sharedExpenseParticipant.sharedExpense).groupId;

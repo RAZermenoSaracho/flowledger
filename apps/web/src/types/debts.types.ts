@@ -23,6 +23,8 @@ export type SettlementRequest = {
   creditorTransactionDeleted?: boolean;
   /** Server-computed: an approved request that actually changed the debt's paid amount. Present because the counterparty's account id is not sent. */
   applied?: boolean;
+  /** Server-computed: approved with neither account, i.e. a direct settle that created no transactions. */
+  direct?: boolean;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;
