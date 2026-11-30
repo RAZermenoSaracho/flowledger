@@ -258,7 +258,10 @@ describe("logoutSchema", () => {
     expect(logoutSchema.safeParse({ pushEndpoint: "https://fcm.googleapis.com/fcm/send/a" }).success).toBe(true);
   });
 
-  it("rejects an endpoint outside the push service allowlist", () => {
-    expect(logoutSchema.safeParse({ pushEndpoint: "https://127.0.0.1/x" }).success).toBe(false);
+  it("ignores an endpoint outside the push service allowlist instead of failing", () => {
+    const result = logoutSchema.safeParse({ pushEndpoint: "https://127.0.0.1/x" });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.pushEndpoint).toBeUndefined();
   });
 });

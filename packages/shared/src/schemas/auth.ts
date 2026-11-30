@@ -103,7 +103,7 @@ export type UpdateUserSidebarSideInput = z.infer<
 >;
 export type UserSearchQuery = z.infer<typeof userSearchQuerySchema>;
 
-/** Optional body of `POST /auth/logout`: the signing-out device's push endpoint, so only that device's subscription is removed. */
-export const logoutSchema = z.object({ pushEndpoint: pushEndpointSchema.optional() });
+/** Optional body of `POST /auth/logout`: the signing-out device's push endpoint, so only that device's subscription is removed. An invalid or non-allowlisted value is ignored so logout never fails because of it. */
+export const logoutSchema = z.object({ pushEndpoint: pushEndpointSchema.optional().catch(undefined) });
 
 export type LogoutInput = z.infer<typeof logoutSchema>;

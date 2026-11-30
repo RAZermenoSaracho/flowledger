@@ -229,12 +229,18 @@ describe("/auth routes", () => {
       expect(await prisma.pushSubscription.count({ where: { userId: otherId } })).toBe(1);
     });
 
-    it("rejects a logout push endpoint outside the allowlist", async () => {
-      const { cookie } = await registerWithSession(app);
+    it("still logs out and deletes nothing when the push endpoint is outside the allowlist", async () => {
+      const { token, cookie } = await registerWithSession(app);
+      const meId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`)).body.user.id;
+      await prisma.pushSubscription.create({
+        data: { userId: meId, endpoint: "https://fcm.googleapis.com/fcm/send/kept", p256dh: "k", auth: "a" }
+      });
 
       const response = await request(app).post("/auth/logout").set("Cookie", cookie).send({ pushEndpoint: "https://127.0.0.1/x" });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(204);
+      expect((await refreshWith(app, cookie)).status).toBe(401);
+      expect(await prisma.pushSubscription.count({ where: { userId: meId } })).toBe(1);
     });
 
     it("revokes the current token and its predecessor but not another session of the same user", async () => {
