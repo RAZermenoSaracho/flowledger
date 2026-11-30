@@ -12,7 +12,7 @@ vi.mock("../../../transactions/utils/sharedTransactionCleanup.js", () => ({
 
 const { createDedupedNotifications } = await import("../../../notifications/services/create.service.js");
 const { deleteSharedTransactionData } = await import("../../../transactions/utils/sharedTransactionCleanup.js");
-const { applySharedExpenseToTransaction } = await import("../apply.service.js");
+const { applySharedExpenseToTransaction, removeSharedExpense } = await import("../apply.service.js");
 const notifyMock = vi.mocked(createDedupedNotifications);
 const deleteDataMock = vi.mocked(deleteSharedTransactionData);
 
@@ -184,13 +184,15 @@ describe("applySharedExpenseToTransaction - disable", () => {
     ["a payment", { paidAmount: D(5) }],
     ["a pending request", { settlementRequests: [{ status: "pending", amount: D(5) }] }],
     ["an approved request", { settlementRequests: [{ status: "approved", amount: D(5) }] }]
-  ])("is blocked with 409 by %s", async (_label, overrides) => {
+  ])("is no longer blocked by %s and keeps the unshare wording", async (_label, overrides) => {
     existingSharedExpense([row(overrides)]);
 
-    await expect(
-      applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false })
-    ).rejects.toMatchObject({ statusCode: 409 });
-    expect(deleteDataMock).not.toHaveBeenCalled();
+    await applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false });
+
+    expect(deleteDataMock).toHaveBeenCalled();
+    expect(sent()).toMatchObject([
+      { userId: "user-2", title: "Shared expense removed", message: "Dinner split is no longer shared.", metadata: { transactionId: "txn-1" } }
+    ]);
   });
 
   it("removes sharing when the transaction becomes a transfer", async () => {
@@ -496,5 +498,46 @@ describe("applySharedExpenseToTransaction - allocation lines", () => {
       id: "p2",
       settlementRequests: { none: { status: "pending" } }
     });
+  });
+});
+
+describe("removeSharedExpense", () => {
+  const existing = {
+    id: "se-1",
+    title: "Dinner split",
+    transactionId: "txn-1",
+    participants: [
+      { id: "p1", userId: "user-2", paidAmount: D(40), settlementRequests: [{ id: "sr1" }, { id: "sr2" }] },
+      { id: "p2", userId: null, paidAmount: D(0), settlementRequests: [] },
+      { id: "p3", userId: "user-3", paidAmount: D(0), settlementRequests: [] }
+    ]
+  };
+
+  it("on an explicit delete notifies every app-user participant with counts and no entity ids in the metadata", async () => {
+    await removeSharedExpense(tx, "owner-1", existing, { explicitDelete: true });
+
+    expect(deleteDataMock).toHaveBeenCalledWith(tx, "owner-1", existing);
+    expect(sent()).toHaveLength(2);
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        userId: "user-2",
+        senderUserId: "owner-1",
+        type: "shared_expense_updated",
+        message: expect.stringContaining("3 share(s), 2 settlement record(s) and 1 recorded payment(s)"),
+        metadata: {}
+      }),
+      expect.objectContaining({ userId: "user-3", metadata: {} })
+    ]);
+    for (const notification of sent()) {
+      expect(notification.metadata).not.toHaveProperty("sharedExpenseId");
+      expect(notification.metadata).not.toHaveProperty("participantId");
+      expect(notification.metadata).not.toHaveProperty("transactionId");
+    }
+  });
+
+  it("without explicitDelete keeps the unshare text and transaction metadata", async () => {
+    await removeSharedExpense(tx, "owner-1", existing);
+
+    expect(sent()[0]).toMatchObject({ message: "Dinner split is no longer shared.", metadata: { transactionId: "txn-1" } });
   });
 });

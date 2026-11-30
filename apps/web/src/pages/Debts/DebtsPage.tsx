@@ -197,6 +197,14 @@ export function DebtsPage() {
         approvalSelection={workflow.approvalSelection}
         accounts={accounts}
         isActing={workflow.isActing}
+        approvalError={
+          workflow.approveSettlement.error && workflow.approveSettlement.variables
+            ? {
+                settlementId: workflow.approveSettlement.variables.settlementId,
+                message: workflow.approveSettlement.error.message
+              }
+            : null
+        }
         approvalDraftFor={workflow.approvalDraftFor}
         onApprovalDraftChange={workflow.updateApprovalDraft}
         incomeCategoryOptionsFor={workflow.incomeCategoryOptionsFor}

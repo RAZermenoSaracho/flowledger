@@ -43,32 +43,24 @@ describe("deleteSharedExpense", () => {
     );
   });
 
-  it.each(["proposed", "rejected"])("deletes and notifies when every share is %s, in a Serializable transaction", async (acceptance) => {
+  it.each([
+    ["a proposed share", { acceptance: "proposed" }],
+    ["an accepted share", { acceptance: "accepted" }],
+    ["a payment", { acceptance: "accepted", paidAmount: D(5) }],
+    ["a pending settlement", { acceptance: "accepted", settlementRequests: [{ status: "pending", amount: D(5) }] }],
+    ["an approved settlement", { acceptance: "accepted", paidAmount: D(5), settlementRequests: [{ status: "approved", amount: D(5) }] }]
+  ])("deletes with %s in a Serializable transaction and never touches transactions", async (_label, overrides) => {
     const options = runTransactions();
-    const existing = { id: "se-1", participants: [participant({ acceptance })] };
+    const existing = { id: "se-1", participants: [participant(overrides)] };
     prismaMock.sharedExpense.findFirst.mockResolvedValue(existing as never);
 
     await deleteSharedExpense("user-1", "se-1");
 
-    expect(removeSharedExpense).toHaveBeenCalledWith(prismaMock, "user-1", existing);
+    expect(removeSharedExpense).toHaveBeenCalledWith(prismaMock, "user-1", existing, { explicitDelete: true });
     expect(options[0]).toEqual({ isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  });
-
-  it.each([
-    ["an accepted share", { acceptance: "accepted" }],
-    ["a payment", { paidAmount: D(5) }],
-    ["a pending settlement", { settlementRequests: [{ status: "pending", amount: D(5) }] }],
-    ["an approved settlement", { settlementRequests: [{ status: "approved", amount: D(5) }] }]
-  ])("is blocked with 409 by %s and changes nothing", async (_label, overrides) => {
-    runTransactions();
-    vi.mocked(removeSharedExpense).mockClear();
-    prismaMock.sharedExpense.findFirst.mockResolvedValue({ id: "se-1", participants: [participant(overrides)] } as never);
-
-    await expect(deleteSharedExpense("user-1", "se-1")).rejects.toMatchObject({
-      statusCode: 409,
-      message: expect.not.stringMatching(/se-1|p1|user-b/)
-    });
-    expect(removeSharedExpense).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.delete).not.toHaveBeenCalled();
+    expect(prismaMock.transactionRelation.deleteMany).not.toHaveBeenCalled();
   });
 
   it("maps a serialization failure to 409", async () => {

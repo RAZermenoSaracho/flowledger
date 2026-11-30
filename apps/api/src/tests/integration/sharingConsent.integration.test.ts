@@ -163,7 +163,7 @@ describe("sharing conversion and consent", () => {
     expect(response.body.message ?? response.body.error).toContain("already shared");
   });
 
-  it("blocks every share-destroying entry point once a payment exists, lets the original transaction be deleted, and preserves payments on a legacy PUT", async () => {
+  it("blocks participant removal and settlement-sensitive edits once a payment exists, lets the original transaction be deleted, and preserves payments on a legacy PUT", async () => {
     const owner = await createAuthedUser(app);
     const friend = await createAuthedUser(app);
     const transactionId = await unsharedExpense(owner);
@@ -173,16 +173,14 @@ describe("sharing conversion and consent", () => {
     const settled = await as(owner, request(app).post(`/debts/${id}/settle`)).send({});
     expect(settled.status).toBe(200);
 
-    const disable = await share(owner, transactionId, { enabled: false });
     const removeParticipant = await share(owner, transactionId, { enabled: true, participants: [{ manualName: "Other", share: "10" }] });
     const lowerPaid = await share(owner, transactionId, { enabled: true, participants: [{ id, userId: friend.user.id, share: "30" }] });
     const flip = await as(owner, request(app).put(`/transactions/${transactionId}`)).send({ type: "income" });
-    const deleteExpense = await as(owner, request(app).delete(`/shared-expenses/${sharedExpenseId}`));
     const legacy = await as(owner, request(app).put(`/shared-expenses/${sharedExpenseId}`)).send({
       participants: [{ userId: friend.user.id, participantName: "x", shareAmount: "40", paidAmount: "0", status: "pending" }]
     });
 
-    for (const response of [disable, removeParticipant, deleteExpense]) expect(response.status).toBe(409);
+    expect(removeParticipant.status).toBe(409);
     for (const response of [lowerPaid, flip]) expect(response.status).toBe(400);
     expect(legacy.status).toBe(200);
     expect(await participantRow(transactionId, friend.user.id)).toMatchObject({ id, status: "paid", acceptance: "accepted" });
@@ -191,6 +189,27 @@ describe("sharing conversion and consent", () => {
     const deleteTransaction = await as(owner, request(app).delete(`/transactions/${transactionId}`));
     expect(deleteTransaction.status).toBe(204);
     expect(await prisma.sharedExpenseParticipant.findUnique({ where: { id } })).toMatchObject({ status: "paid" });
+  });
+
+  it("lets the owner disable sharing or delete the shared expense even when a payment exists, keeping every transaction", async () => {
+    for (const how of ["unshare", "delete"] as const) {
+      const owner = await createAuthedUser(app);
+      const friend = await createAuthedUser(app);
+      const transactionId = await unsharedExpense(owner);
+      await share(owner, transactionId, { enabled: true, participants: [{ userId: friend.user.id, share: "40" }] });
+      const { id, sharedExpenseId } = await participantRow(transactionId, friend.user.id);
+      await as(friend, request(app).post(`/shared-expenses/${sharedExpenseId}/accept`));
+      expect((await as(owner, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(200);
+
+      const res =
+        how === "unshare"
+          ? await share(owner, transactionId, { enabled: false })
+          : await as(owner, request(app).delete(`/shared-expenses/${sharedExpenseId}`));
+
+      expect(res.status, JSON.stringify(res.body)).toBe(how === "unshare" ? 200 : 204);
+      expect(await prisma.sharedExpense.findUnique({ where: { id: sharedExpenseId } })).toBeNull();
+      expect(await prisma.transaction.count({ where: { id: transactionId } })).toBe(1);
+    }
   });
 
   it("disables sharing when no payment exists, keeping the transaction", async () => {

@@ -367,6 +367,8 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `approvedAt` | DateTime? | When approved |
 | `linkedTransactionDeletedAt` | DateTime? | Set once when either settlement transaction is deleted; the status and the share stay unchanged |
 
+**Row semantics.** An approved row is *applied* (`isAppliedSettlement` in `debts/utils/settlementApplied.ts`) when `creditorAccountId` is set (approval sets it together with the `paidAmount` change, even if its transactions were later deleted) or when both account ids are null (a direct settle row: approved, outstanding amount, null accounts, categories and transaction ids). An approved row with a `debtorAccountId` and no `creditorAccountId` is a legacy artifact of the old direct-settle pending-flip: it never changed `paidAmount`, stays as history and cannot be deleted. Only applied rows are deletable, by the creditor. There is no `source` column.
+
 ---
 
 ### TransactionCorrection

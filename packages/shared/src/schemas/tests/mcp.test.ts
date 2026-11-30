@@ -16,6 +16,8 @@ import {
   updateGroupToolSchema,
   setArchivedToolSchema,
   transactionIdToolSchema,
+  deleteSettlementToolSchema,
+  deleteSharedExpenseToolSchema,
   getCreditCardToolSchema,
   updateAccountToolSchema,
   updateCategoryToolSchema,
@@ -114,6 +116,15 @@ describe("personal CRUD tool schemas", () => {
   it("transactionIdToolSchema requires only an id", () => {
     expect(transactionIdToolSchema.safeParse({ id: "t" }).success).toBe(true);
     expect(transactionIdToolSchema.safeParse({ id: "t", userId: "u" }).success).toBe(false);
+  });
+
+  it("delete tool schemas require only a non-empty id", () => {
+    for (const schema of [deleteSettlementToolSchema, deleteSharedExpenseToolSchema]) {
+      expect(schema.safeParse({ id: "x" }).success).toBe(true);
+      expect(schema.safeParse({ id: "" }).success).toBe(false);
+      expect(schema.safeParse({}).success).toBe(false);
+      expect(schema.safeParse({ id: "x", userId: "u" }).success).toBe(false);
+    }
   });
 
   it("update tool schemas require an id and strip nothing else", () => {

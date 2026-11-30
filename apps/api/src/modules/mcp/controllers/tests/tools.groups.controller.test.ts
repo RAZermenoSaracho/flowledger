@@ -3,6 +3,8 @@ import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
 
 vi.mock("../../../debts/services/create.service.js", () => ({ createSettlementRequest: vi.fn() }));
+vi.mock("../../../debts/services/delete.service.js", () => ({ deleteSettlement: vi.fn() }));
+vi.mock("../../../shared-expenses/services/delete.service.js", () => ({ deleteSharedExpense: vi.fn() }));
 vi.mock("../../../groups/services/create.service.js", () => ({
   addGroupCategory: vi.fn(),
   addGroupMember: vi.fn(),
@@ -28,6 +30,8 @@ vi.mock("../../../users/services/delete.service.js", () => ({ unblockUser: vi.fn
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
 const { createSettlementRequest } = await import("../../../debts/services/create.service.js");
+const { deleteSettlement } = await import("../../../debts/services/delete.service.js");
+const { deleteSharedExpense } = await import("../../../shared-expenses/services/delete.service.js");
 const { addGroupCategory, addGroupMember, createGroup } = await import("../../../groups/services/create.service.js");
 const { listBlocks, searchUsers } = await import("../../../users/services/read.service.js");
 const { removeGroupMember } = await import("../../../groups/services/delete.service.js");
@@ -60,14 +64,20 @@ const run = (name: string, args: Record<string, unknown>, set = tools) => set.ge
 beforeEach(() => vi.clearAllMocks());
 
 describe("group tool registration", () => {
-  it("registers four reads and twelve writes with the spec annotations and no approval or delete tool", () => {
+  it("registers four reads and fourteen writes with the spec annotations and no approval, direct-settle or group-delete tool", () => {
     expect([...tools.keys()]).toEqual([
       "list_groups", "list_shared_expenses", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
-      "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement"
+      "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "delete_settlement", "delete_shared_expense"
     ]);
     expect(tools.get("list_groups")!.config.annotations).toEqual({ readOnlyHint: true });
     expect(tools.get("search_users")!.config.annotations).toEqual({ readOnlyHint: true });
-    expect(tools.get("remove_group_member")!.config.annotations).toMatchObject({ destructiveHint: true });
+    for (const name of ["remove_group_member", "delete_settlement", "delete_shared_expense"]) {
+      expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
+    }
+    for (const name of ["delete_settlement", "delete_shared_expense"]) {
+      expect(tools.get(name)!.config.description).toMatch(/notifies/);
+      expect(tools.get(name)!.config.description).toMatch(/Never creates, changes or deletes any transaction/);
+    }
     expect(tools.get("set_group_archived")!.config.annotations).toEqual({ idempotentHint: true });
     for (const name of ["create_shared_expense", "request_settlement", "remove_group_member", "update_group", "add_group_member", "create_group_category"]) {
       expect(tools.get(name)!.config.description).toMatch(/notif|Affects|access/i);
@@ -142,6 +152,27 @@ describe("group write tools", () => {
     vi.mocked(service).mockResolvedValue({ id: "g1" } as never);
     await run("set_group_archived", { id: "g1", archived });
     expect(service).toHaveBeenCalledWith("u1", "g1");
+  });
+
+  it("delete_settlement and delete_shared_expense call the shared services with the caller and the id", async () => {
+    vi.mocked(deleteSettlement).mockResolvedValue({ debt: { id: "p1" } } as never);
+    vi.mocked(deleteSharedExpense).mockResolvedValue(undefined);
+
+    const settlement = await run("delete_settlement", { id: "sr1" });
+    const expense = await run("delete_shared_expense", { id: "se1" });
+
+    expect(deleteSettlement).toHaveBeenCalledWith("u1", "sr1");
+    expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1");
+    expect(settlement.structuredContent).toMatchObject({ deleted: true, id: "sr1", debt: { id: "p1" } });
+    expect(expense.structuredContent).toMatchObject({ deleted: true, id: "se1" });
+  });
+
+  it("delete tools surface a not-found as a tool error and are absent for read-only credentials", async () => {
+    vi.mocked(deleteSettlement).mockRejectedValue(new HttpError(404, "Settlement request not found"));
+
+    expect((await run("delete_settlement", { id: "x" })).isError).toBe(true);
+    expect(readOnly.has("delete_settlement")).toBe(false);
+    expect(readOnly.has("delete_shared_expense")).toBe(false);
   });
 
   it("remove_group_member defaults to the caller and passes an explicit member through", async () => {

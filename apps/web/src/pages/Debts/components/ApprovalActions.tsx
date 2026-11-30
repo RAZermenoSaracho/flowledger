@@ -16,6 +16,7 @@ export function ApprovalActions({
   expenseOffsetCategories,
   draft,
   isActing,
+  error,
   onDraftChange,
   onApprove,
   onReject
@@ -26,6 +27,8 @@ export function ApprovalActions({
   expenseOffsetCategories: Category[];
   draft: SettlementApprovalDraft;
   isActing: boolean;
+  /** Server message from the last failed approval of this request, such as the remaining balance. */
+  error?: string | null;
   onDraftChange: (field: keyof SettlementApprovalDraft, value: string) => void;
   onApprove: (event: FormEvent) => void;
   onReject: () => void;
@@ -87,6 +90,11 @@ export function ApprovalActions({
           </option>
         ))}
       </SelectField>
+      {error ? (
+        <p role="alert" className="text-sm text-coral dark:text-orange-300">
+          {error}
+        </p>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button
           type="submit"

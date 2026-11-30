@@ -6,6 +6,7 @@ import {
   debtTitle,
   displayPerson,
   hasDeletedLinkedTransaction,
+  isAppliedSettlementRequest,
   otherParty,
   participantName,
   partyName,
@@ -245,5 +246,18 @@ describe("availableSettlementAmount", () => {
         makeDebt({ outstandingAmount: "10", pendingSettlementAmount: "20" })
       )
     ).toBe("0");
+  });
+});
+
+describe("isAppliedSettlementRequest", () => {
+  it.each([
+    ["approved with both accounts", "approved", "d", "c", true],
+    ["approved with a creditor account only", "approved", null, "c", true],
+    ["approved with no accounts (direct settle)", "approved", null, null, true],
+    ["approved with only a debtor account (legacy artifact)", "approved", "d", null, false],
+    ["pending", "pending", null, null, false],
+    ["rejected", "rejected", "d", "c", false]
+  ])("%s", (_label, status, debtorAccountId, creditorAccountId, expected) => {
+    expect(isAppliedSettlementRequest({ status, debtorAccountId, creditorAccountId })).toBe(expected);
   });
 });

@@ -83,6 +83,8 @@ const WRITE_TOOLS = [
   "delete_account",
   "delete_category",
   "delete_notification_model",
+  "delete_settlement",
+  "delete_shared_expense",
   "delete_transaction",
   "get_credit_card",
   "get_exchange_rate",

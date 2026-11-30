@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decimalAmountSchema, positiveDecimalAmountSchema } from "./common.js";
+import { decimalAmountSchema, idSchema, positiveDecimalAmountSchema } from "./common.js";
 
 export const settlementRequestSchema = z.object({
   amount: positiveDecimalAmountSchema,
@@ -9,6 +9,9 @@ export const settlementRequestSchema = z.object({
   note: z.string().trim().max(500).optional().nullable(),
   paymentInfo: z.string().trim().max(500).optional().nullable()
 });
+
+/** Route params of `DELETE /settlements/:id`: the settlement request id. */
+export const settlementParamsSchema = z.object({ id: idSchema });
 
 export const directSettlementSchema = z.object({
   note: z.string().trim().max(500).optional().nullable()

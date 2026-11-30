@@ -8,7 +8,9 @@ import {
   groupSchema,
   groupsQueryParamSchema,
   settlementApprovalSchema,
+  settlementParamsSchema,
   settlementRequestSchema,
+  sharedExpenseParamsSchema,
   sharedExpenseSchema,
   sharedExpensesQueryParamSchema,
   updateGroupSchema
@@ -18,6 +20,7 @@ import { requireScope } from "../../middleware/credential.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { postSettlementRequest } from "../debts/controllers/create.controller.js";
+import { deleteSettlementController } from "../debts/controllers/delete.controller.js";
 import { postApproveSettlement, postRejectSettlement } from "../debts/controllers/update.controller.js";
 import { postGroup, postGroupCategory, postGroupMember } from "../groups/controllers/create.controller.js";
 import { deleteGroupMember } from "../groups/controllers/delete.controller.js";
@@ -26,6 +29,7 @@ import { postGroupArchive, postGroupRestore, putGroup } from "../groups/controll
 import { postBlock } from "../users/controllers/create.controller.js";
 import { deleteBlock } from "../users/controllers/delete.controller.js";
 import { userSearchLimiter } from "../users/utils/userRateLimits.js";
+import { deleteSharedExpenseController } from "../shared-expenses/controllers/delete.controller.js";
 import { postAcceptSharedExpense, postRejectSharedExpense } from "../shared-expenses/controllers/update.controller.js";
 import { getBlocks, getUserSearch } from "../users/controllers/read.controller.js";
 import { getSharedExpense } from "../shared-expenses/controllers/read.controller.js";
@@ -33,9 +37,9 @@ import { getV1Group, getV1SharedExpenses, postV1SharedExpense } from "./controll
 import { auditV1Write } from "./utils/v1Audit.js";
 
 /**
- * `/v1` routes for groups, shared expenses, settlements and user search (21 of the allowlist), mounted by `v1Router`
+ * `/v1` routes for groups, shared expenses, settlements and user search (23 of the allowlist), mounted by `v1Router`
  * after `requireCredential`. Authorization (membership, group admin, debtor/creditor) is enforced by the services.
- * Group delete, shared-expense update/delete, direct settle and batch routes are deliberately absent.
+ * Group delete, shared-expense update, direct settle and batch routes are deliberately absent.
  */
 export const v1GroupsRouter = Router();
 
@@ -133,6 +137,21 @@ v1GroupsRouter.post(
   auditV1Write("settlement.reject"),
   requireScope("write"),
   asyncHandler(postRejectSettlement)
+);
+
+v1GroupsRouter.delete(
+  "/settlements/:id",
+  auditV1Write("settlement.delete"),
+  requireScope("write"),
+  validate(settlementParamsSchema, "params"),
+  asyncHandler(deleteSettlementController)
+);
+v1GroupsRouter.delete(
+  "/shared-expenses/:id",
+  auditV1Write("sharedExpense.delete"),
+  requireScope("write"),
+  validate(sharedExpenseParamsSchema, "params"),
+  asyncHandler(deleteSharedExpenseController)
 );
 
 v1GroupsRouter.get("/users/blocks", requireScope("read"), asyncHandler(getBlocks));
