@@ -46,7 +46,7 @@ export function BalancesTab({
       rowKey={(balance) => balance.key}
       emptyText={
         balances.length === 0
-          ? "No outstanding balances."
+          ? "No outstanding balances. Debts appear here once a shared expense share is accepted."
           : "No balances match your search."
       }
       renderItem={(balance) => {

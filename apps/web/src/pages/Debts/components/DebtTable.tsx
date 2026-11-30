@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
-import { Button } from "../../../components/Button";
+import { Link } from "react-router-dom";
+import { routes } from "../../../constants/routes";
 import type { ListSelection } from "../../../types/common.types";
 import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
-import { debtDescription, debtTitle, statusLabel } from "../utils/debtDisplay";
+import { debtDescription, debtTitle, pendingRequestFor, statusLabel } from "../utils/debtDisplay";
 import { DebtSettlementList } from "./DebtSettlementList";
 import { EmptyState } from "../../../components/EmptyState";
 
-/** Table listing debts with row selection and highlight support. */
+/** Table listing debts with highlight support. Row selection is offered only when `selection` is given, so lists without a bulk action show no checkboxes. */
 export function DebtTable({
   title,
   debts,
@@ -21,37 +22,20 @@ export function DebtTable({
   title: string;
   debts: Debt[];
   viewerUserId?: string;
-  selection: ListSelection;
+  selection?: ListSelection;
   highlightedDebtId?: string | null;
   emptyText: string;
   selectableDebts?: Debt[];
   renderAction?: (debt: Debt) => ReactNode;
 }) {
   const selectableIds = new Set(selectableDebts.map((debt) => debt.id));
-  const allSelected =
-    selectableDebts.length > 0 &&
-    selectableDebts.every((debt) => selection.isSelected(debt.id));
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3">
         <h3 className="text-sm font-semibold uppercase text-slate-500 dark:text-slate-400">
           {title}
         </h3>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-8 px-3 py-1 text-xs"
-          disabled={selectableDebts.length === 0}
-          onClick={() =>
-            selection.setWindow(
-              selectableDebts.map((debt) => debt.id),
-              !allSelected
-            )
-          }
-        >
-          {allSelected ? "Clear Selection" : "Select All"}
-        </Button>
       </div>
       {debts.length === 0 ? (
         <EmptyState>{emptyText}</EmptyState>
@@ -60,7 +44,9 @@ export function DebtTable({
           <table className="block w-full text-left text-sm lg:table">
             <thead className="hidden bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400 lg:table-header-group">
               <tr>
-                <th className="w-10 px-3 py-2 font-semibold">Select</th>
+                {selection ? (
+                  <th className="w-10 px-3 py-2 font-semibold">Select</th>
+                ) : null}
                 <th className="px-3 py-2 font-semibold">Debt</th>
                 <th className="w-32 px-3 py-2 text-right font-semibold">
                   Outstanding
@@ -84,6 +70,7 @@ export function DebtTable({
                         : "border-slate-200 dark:border-slate-800"
                     }`}
                   >
+                    {selection ? (
                     <td className="block px-3 pt-3 align-top lg:table-cell lg:py-3">
                       <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">
                         Select
@@ -102,6 +89,7 @@ export function DebtTable({
                         aria-label={`Select ${debtTitle(debt)}`}
                       />
                     </td>
+                    ) : null}
                     <td className="block px-3 py-3 align-top lg:table-cell">
                       <p className="font-semibold">{debtTitle(debt)}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -120,6 +108,14 @@ export function DebtTable({
                         Status
                       </span>
                       {statusLabel(debt)}
+                      {debt.creditorUserId === viewerUserId && pendingRequestFor(debt) ? (
+                        <Link
+                          className="mt-1 block text-xs font-semibold text-pine underline dark:text-emerald-400"
+                          to={`${routes.debts}?tab=pending&pending=forMe&settlementId=${encodeURIComponent(pendingRequestFor(debt)!.id)}`}
+                        >
+                          Awaiting your approval
+                        </Link>
+                      ) : null}
                     </td>
                     {renderAction ? (
                       <td className="block px-3 pb-3 pt-2 align-top lg:table-cell lg:py-3">

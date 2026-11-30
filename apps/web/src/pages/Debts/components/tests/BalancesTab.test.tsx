@@ -37,9 +37,9 @@ describe("BalancesTab", () => {
     expect(screen.getByText("Could not load debts.")).toBeInTheDocument();
   });
 
-  it("shows 'No outstanding balances.' when the list is empty", () => {
+  it("shows the empty text when the list is empty", () => {
     renderWithProviders(<BalancesTab {...baseProps({ balances: [], visibleBalances: [] })} />);
-    expect(screen.getByText("No outstanding balances.")).toBeInTheDocument();
+    expect(screen.getByText("No outstanding balances. Debts appear here once a shared expense share is accepted.")).toBeInTheDocument();
   });
 
   it("shows 'No balances match your search.' when search narrows to nothing", () => {
