@@ -16,6 +16,7 @@ import {
   getDebtDirection,
   isSettlementDirectionCurrent
 } from "../utils/debtDirection.js";
+import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import {
   assertSettlementAccount,
@@ -118,7 +119,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
   });
 
   await settleSharedExpenseIfComplete(result.debt.sharedExpenseId);
-  return { debt: publicizeUsers(balanceDebt(result.debt)) };
+  return { debt: publicizeUsers(balanceDebt(withDebtSettlementDeletionFlags(result.debt))) };
 }
 
 /** Approves a pending settlement request and creates the matching debtor-expense/creditor-income transaction pair for it. */
@@ -419,7 +420,7 @@ export async function approveSettlement(
   await settleSharedExpenseIfComplete(result.debt.sharedExpenseId);
   return publicizeUsers({
     settlementRequest: result.settlementRequest,
-    debt: balanceDebt(result.debt)
+    debt: balanceDebt(withDebtSettlementDeletionFlags(result.debt))
   });
 }
 

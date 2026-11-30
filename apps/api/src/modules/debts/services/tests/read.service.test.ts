@@ -186,4 +186,35 @@ describe("listDebts", () => {
     expect(result.balances).toHaveLength(1);
     expect(result.balances[0]).toMatchObject({ key: participant.id });
   });
+
+  it("adds the deletion flags to nested, pending and approved settlement requests", async () => {
+    setupBaseMocks();
+    const deleted = {
+      id: "sr-1",
+      debtorTransactionId: null,
+      creditorTransactionId: "c-1",
+      linkedTransactionDeletedAt: new Date("2026-02-01")
+    };
+    const direct = { id: "sr-2", debtorTransactionId: null, creditorTransactionId: null, linkedTransactionDeletedAt: null };
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([
+      debtRow({ settlementRequests: [deleted, direct] })
+    ] as never);
+    prismaMock.settlementRequest.findMany
+      .mockResolvedValueOnce([{ ...deleted, status: "pending", sharedExpenseParticipant: debtRow() }] as never)
+      .mockResolvedValueOnce([{ ...direct, status: "approved", sharedExpenseParticipant: debtRow({ settlementRequests: [deleted] }) }] as never);
+
+    const result = await listDebts("owner-1");
+
+    type Flagged = { id: string; debtorTransactionDeleted: boolean; creditorTransactionDeleted: boolean };
+    const nested = result.owedToMe[0]!.settlementRequests as unknown as Flagged[];
+    expect(nested.map((r) => [r.id, r.debtorTransactionDeleted, r.creditorTransactionDeleted])).toEqual([
+      ["sr-1", true, false],
+      ["sr-2", false, false]
+    ]);
+    expect(result.pendingSettlementRequests[0]).toMatchObject({ debtorTransactionDeleted: true });
+    expect(result.approvedSettlementRequests[0]).toMatchObject({ debtorTransactionDeleted: false });
+    const approved = result.approvedSettlementRequests[0] as unknown as { sharedExpenseParticipant: { settlementRequests: Flagged[] } };
+    const approvedNested = approved.sharedExpenseParticipant.settlementRequests;
+    expect(approvedNested[0]).toMatchObject({ debtorTransactionDeleted: true });
+  });
 });

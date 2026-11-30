@@ -7,6 +7,7 @@ import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { isDebtRelevantToUser } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
+import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { buildPersonBalances } from "../utils/personBalances.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 
@@ -46,14 +47,14 @@ export async function listDebts(userId: string) {
     where: { id: userId },
     select: { preferredCurrency: true }
   });
-  const debts = publicizeUsers(await prisma.sharedExpenseParticipant.findMany({
+  const debts = publicizeUsers((await prisma.sharedExpenseParticipant.findMany({
     where: {
       OR: [{ userId }, { sharedExpense: { ownerUserId: userId } }]
     },
     include: debtInclude,
     orderBy: { createdAt: "desc" }
-  }));
-  const pendingSettlementRequests = publicizeUsers(await prisma.settlementRequest.findMany({
+  })).map(withDebtSettlementDeletionFlags));
+  const pendingSettlementRequests = publicizeUsers((await prisma.settlementRequest.findMany({
     where: {
       status: "pending",
       OR: [{ debtorUserId: userId }, { creditorUserId: userId }]
@@ -74,8 +75,8 @@ export async function listDebts(userId: string) {
       }
     },
     orderBy: { createdAt: "desc" }
-  }));
-  const approvedSettlementRequests = publicizeUsers(await prisma.settlementRequest.findMany({
+  })).map(withSettlementDeletionFlags));
+  const approvedSettlementRequests = publicizeUsers((await prisma.settlementRequest.findMany({
     where: {
       status: "approved",
       debtorUserId: userId
@@ -88,7 +89,10 @@ export async function listDebts(userId: string) {
       }
     },
     orderBy: { approvedAt: "desc" }
-  }));
+  })).map((request) => ({
+    ...withSettlementDeletionFlags(request),
+    sharedExpenseParticipant: withDebtSettlementDeletionFlags(request.sharedExpenseParticipant)
+  })));
 
   const withBalances = await withPreferredCurrencyOutstandingAmounts(
     debts

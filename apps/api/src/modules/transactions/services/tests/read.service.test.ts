@@ -91,6 +91,9 @@ describe("getTransactionById related transactions", () => {
     creditor: user("a", "alice"),
     debtorTransaction: tx("deb-b", "b"),
     creditorTransaction: tx("cred-a", "a"),
+    debtorTransactionId: "deb-b",
+    creditorTransactionId: "cred-a",
+    linkedTransactionDeletedAt: null,
     ...over
   });
 
@@ -147,6 +150,34 @@ describe("getTransactionById related transactions", () => {
       })
     ]);
     expect(JSON.stringify(result.relatedSettlements)).not.toContain("deb-b");
+  });
+
+  it("flags the settlement side whose transaction was deleted and never a direct settlement", async () => {
+    const original = tx("o", "a");
+    prismaMock.transaction.findFirst.mockResolvedValue({ id: "o" } as never);
+    prismaMock.settlementRequest.findMany.mockResolvedValue([
+      request({
+        debtorTransaction: null,
+        debtorTransactionId: null,
+        linkedTransactionDeletedAt: new Date("2026-02-01"),
+        sharedExpenseParticipant: { sharedExpense: expenseOf(original) }
+      }),
+      request({
+        id: "req-direct",
+        debtorTransaction: null,
+        creditorTransaction: null,
+        debtorTransactionId: null,
+        creditorTransactionId: null,
+        sharedExpenseParticipant: { sharedExpense: expenseOf(original) }
+      })
+    ] as never);
+
+    const result = await getTransactionById("a", "o");
+
+    expect(result.relatedSettlements.map((row) => [row.id, row.debtorTransactionDeleted, row.creditorTransactionDeleted])).toEqual([
+      ["req-1", true, false],
+      ["req-direct", false, false]
+    ]);
   });
 
   it("lists the original as a navigable origin row and no settlements when the viewer owns it", async () => {
