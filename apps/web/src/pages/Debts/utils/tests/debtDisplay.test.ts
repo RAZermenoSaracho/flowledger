@@ -211,13 +211,43 @@ describe("statusLabel", () => {
 
   it("labels a debt with a partial pending request", () => {
     expect(
-      statusLabel(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "20" }))
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "20",
+          settlementRequests: [{ id: "r", status: "pending", amount: "20" } as SettlementRequest]
+        })
+      )
     ).toBe("request pending (partial)");
+  });
+
+  it("derives the label from the pending request, not the aggregate pending amount", () => {
+    const request = { id: "r1", status: "pending", amount: "20" } as SettlementRequest;
+    expect(
+      statusLabel(
+        makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60", settlementRequests: [request] })
+      )
+    ).toBe("request pending (partial)");
+    expect(
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "20",
+          settlementRequests: [{ ...request, amount: "60" }]
+        })
+      )
+    ).toBe("request pending (full)");
   });
 
   it("labels a debt whose pending request covers the outstanding amount", () => {
     expect(
-      statusLabel(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60" }))
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "60",
+          settlementRequests: [{ id: "r", status: "pending", amount: "60" } as SettlementRequest]
+        })
+      )
     ).toBe("request pending (full)");
   });
 

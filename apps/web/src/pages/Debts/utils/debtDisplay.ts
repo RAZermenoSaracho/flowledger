@@ -105,18 +105,20 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
   }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}` : ""}`;
 }
 
-/** Derives a "settled" / "request pending (partial|full)" / raw status label for a debt. */
+/** Derives a "settled" / "request pending (partial|full)" / raw status label for a debt, from the same pending request {@link requestCoverage} uses. */
 export function statusLabel(debt: Debt) {
   if (!isPositive(debt.outstandingAmount, debt.currency)) return "settled";
-  if (isPositive(debt.pendingSettlementAmount, debt.currency)) {
-    return compare(debt.pendingSettlementAmount, debt.outstandingAmount, debt.currency) >= 0
-      ? "request pending (full)"
-      : "request pending (partial)";
+  const pending = pendingRequestFor(debt);
+  if (pending) {
+    return requestCoverage(debt, pending).full ? "request pending (full)" : "request pending (partial)";
   }
   return debt.status;
 }
 
-/** The debt's pending settlement request, if any; the server allows at most one per debt. */
+/**
+ * The debt's pending settlement request, if any. Relies on the server invariant that a debt has at most one pending request:
+ * `createSettlementRequest` (`debts/services/create.service.ts`) rejects a second one with 409 inside a Serializable transaction.
+ */
 export function pendingRequestFor(debt: Debt): SettlementRequest | undefined {
   return (debt.settlementRequests ?? []).find((request) => request.status === "pending");
 }
@@ -126,7 +128,10 @@ export function isRequestable(debt: Debt) {
   return !pendingRequestFor(debt) && isNonZero(availableSettlementAmount(debt));
 }
 
-/** How a pending request relates to the debt's outstanding amount: `full` when it covers all of it, else the `remaining` amount after approval. */
+/**
+ * How the debt's single pending request (see {@link pendingRequestFor}) relates to the outstanding amount: `full` when it covers
+ * all of it, else the `remaining` amount after approval.
+ */
 export function requestCoverage(debt: Debt, request: SettlementRequest) {
   const full = compare(request.amount, debt.outstandingAmount, debt.currency) >= 0;
   return {

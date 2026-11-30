@@ -4,7 +4,12 @@ import { routes } from "../../../constants/routes";
 import type { ListSelection } from "../../../types/common.types";
 import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
-import { debtDescription, debtTitle, pendingRequestFor, statusLabel } from "../utils/debtDisplay";
+import {
+  debtDescription,
+  debtTitle,
+  pendingRequestFor,
+  statusLabel
+} from "../utils/debtDisplay";
 import { DebtSettlementList } from "./DebtSettlementList";
 import { EmptyState } from "../../../components/EmptyState";
 
@@ -60,6 +65,7 @@ export function DebtTable({
             <tbody className="grid gap-3 p-3 lg:table-row-group lg:divide-y lg:divide-slate-100 lg:p-0 dark:lg:divide-slate-800">
               {debts.map((debt) => {
                 const isSelectable = selectableIds.has(debt.id);
+                const pending = pendingRequestFor(debt);
                 return (
                   <tr
                     key={debt.id}
@@ -71,31 +77,34 @@ export function DebtTable({
                     }`}
                   >
                     {selection ? (
-                    <td className="block px-3 pt-3 align-top lg:table-cell lg:py-3">
-                      <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">
-                        Select
-                      </span>
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-slate-300 text-pine focus:ring-mint disabled:opacity-50 dark:border-slate-700"
-                        checked={selection.isSelected(debt.id)}
-                        disabled={!isSelectable}
-                        onChange={() =>
-                          selection.toggle(
-                            debt.id,
-                            debts.map((row) => row.id)
-                          )
-                        }
-                        aria-label={`Select ${debtTitle(debt)}`}
-                      />
-                    </td>
+                      <td className="block px-3 pt-3 align-top lg:table-cell lg:py-3">
+                        <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">
+                          Select
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-slate-300 text-pine focus:ring-mint disabled:opacity-50 dark:border-slate-700"
+                          checked={selection.isSelected(debt.id)}
+                          disabled={!isSelectable}
+                          onChange={() =>
+                            selection.toggle(
+                              debt.id,
+                              debts.map((row) => row.id)
+                            )
+                          }
+                          aria-label={`Select ${debtTitle(debt)}`}
+                        />
+                      </td>
                     ) : null}
                     <td className="block px-3 py-3 align-top lg:table-cell">
                       <p className="font-semibold">{debtTitle(debt)}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {debtDescription(debt, viewerUserId)}
                       </p>
-                      <DebtSettlementList debt={debt} viewerUserId={viewerUserId} />
+                      <DebtSettlementList
+                        debt={debt}
+                        viewerUserId={viewerUserId}
+                      />
                     </td>
                     <td className="block px-3 py-2 align-top font-semibold lg:table-cell lg:py-3 lg:text-right">
                       <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">
@@ -108,10 +117,12 @@ export function DebtTable({
                         Status
                       </span>
                       {statusLabel(debt)}
-                      {debt.creditorUserId === viewerUserId && pendingRequestFor(debt) ? (
+                      {viewerUserId &&
+                      pending &&
+                      debt.creditorUserId === viewerUserId ? (
                         <Link
                           className="mt-1 block text-xs font-semibold text-pine underline dark:text-emerald-400"
-                          to={`${routes.debts}?tab=pending&pending=forMe&settlementId=${encodeURIComponent(pendingRequestFor(debt)!.id)}`}
+                          to={`${routes.debts}?tab=pending&pending=forMe&settlementId=${encodeURIComponent(pending.id)}`}
                         >
                           Awaiting your approval
                         </Link>

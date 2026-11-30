@@ -140,8 +140,7 @@ export function PersonDebtDetail({
                 Batch settlement
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                {selectedIOweThem.length} selected ·{" "}
-                {selectedBatchTotal}
+                {selectedIOweThem.length} selected · {selectedBatchTotal}
               </p>
             </div>
             <form
@@ -194,8 +193,11 @@ export function PersonDebtDetail({
                 return (
                   <div className="text-sm">
                     <p className="font-semibold">
-                      Requested {formatMoney(pendingRequest.amount, debt.currency)} on{" "}
-                      {formatTransactionDate({ date: pendingRequest.createdAt })}
+                      Requested{" "}
+                      {formatMoney(pendingRequest.amount, debt.currency)} on{" "}
+                      {formatTransactionDate({
+                        date: pendingRequest.createdAt
+                      })}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Awaiting approval.{" "}
@@ -208,76 +210,77 @@ export function PersonDebtDetail({
               }
 
               return (
-              <details className="min-w-0">
-                <summary className="cursor-pointer text-sm font-semibold">
-                  Request settlement · up to {formatMoney(availableAmount, debt.currency)}
-                </summary>
-                <form
-                  className="grid min-w-0 gap-2"
-                  onSubmit={(event) => onSubmitSettlement(event, debt)}
-                >
-                  <TextInput
-                    label={`Amount (${debt.currency})`}
-                    type="number"
-                    max={availableAmount}
-                    step="any"
-                    value={draft.amount}
-                    onChange={(event) =>
-                      updateDraft(debt, "amount", event.target.value)
-                    }
-                    required
-                  />
-                  <SelectField
-                    label="Account"
-                    value={draft.accountId}
-                    onChange={(event) =>
-                      updateDraft(debt, "accountId", event.target.value)
-                    }
-                    required
+                <details className="min-w-0">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Request settlement · up to{" "}
+                    {formatMoney(availableAmount, debt.currency)}
+                  </summary>
+                  <form
+                    className="grid min-w-0 gap-2"
+                    onSubmit={(event) => onSubmitSettlement(event, debt)}
                   >
-                    <option value="">Select account</option>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <AccountAmountField
-                    accounts={accounts}
-                    accountId={draft.accountId}
-                    currency={debt.currency}
-                    amount={draft.amount}
-                    value={draft.accountAmount}
-                    onChange={(value) =>
-                      updateDraft(debt, "accountAmount", value)
-                    }
-                  />
-                  <SelectField
-                    label="Category"
-                    value={draft.categoryId}
-                    onChange={(event) =>
-                      updateDraft(debt, "categoryId", event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Select category</option>
-                    {settlementCategoryOptions.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <div className="flex items-end">
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={isActing}
+                    <TextInput
+                      label={`Amount (${debt.currency})`}
+                      type="number"
+                      max={availableAmount}
+                      step="any"
+                      value={draft.amount}
+                      onChange={(event) =>
+                        updateDraft(debt, "amount", event.target.value)
+                      }
+                      required
+                    />
+                    <SelectField
+                      label="Account"
+                      value={draft.accountId}
+                      onChange={(event) =>
+                        updateDraft(debt, "accountId", event.target.value)
+                      }
+                      required
                     >
-                      Request settlement
-                    </Button>
-                  </div>
-                </form>
-              </details>
+                      <option value="">Select account</option>
+                      {accounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <AccountAmountField
+                      accounts={accounts}
+                      accountId={draft.accountId}
+                      currency={debt.currency}
+                      amount={draft.amount}
+                      value={draft.accountAmount}
+                      onChange={(value) =>
+                        updateDraft(debt, "accountAmount", value)
+                      }
+                    />
+                    <SelectField
+                      label="Category"
+                      value={draft.categoryId}
+                      onChange={(event) =>
+                        updateDraft(debt, "categoryId", event.target.value)
+                      }
+                      required
+                    >
+                      <option value="">Select category</option>
+                      {settlementCategoryOptions.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <div className="flex items-end">
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={isActing}
+                      >
+                        Request settlement
+                      </Button>
+                    </div>
+                  </form>
+                </details>
               );
             }}
           />
