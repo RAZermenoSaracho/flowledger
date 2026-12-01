@@ -23,6 +23,13 @@ describe("notificationTargetPath", () => {
     }
   });
 
+  it("opens plain /debts for a shared_expense_updated notification without ids", () => {
+    expect(notificationTargetPath("shared_expense_updated", {})).toBe("/debts");
+    expect(notificationTargetPath("shared_expense_updated", { sharedExpenseId: "e1" })).toBe(
+      "/debts?tab=awaiting&sharedExpenseId=e1"
+    );
+  });
+
   it("maps group, debt, settlement, shared-expense, credit-card and import targets", () => {
     expect(notificationTargetPath("group_member_added", { groupId: "g 1" })).toBe("/groups/g%201");
     expect(notificationTargetPath("group_member_added", null)).toBe("/groups");

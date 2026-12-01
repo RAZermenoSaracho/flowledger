@@ -8,7 +8,7 @@ import { balanceDebt, participantStatus } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { appliedSettlementWhere, isAppliedSettlement } from "../utils/settlementApplied.js";
 import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
-import { withSettlementPrivacy } from "../utils/settlementPrivacy.js";
+import { withViewerPrivacy } from "../utils/settlementPrivacy.js";
 
 /**
  * Deletes an applied settlement for its creditor and reverses its effect on the debt: `paidAmount` is decremented, the
@@ -80,5 +80,5 @@ export async function deleteSettlement(userId: string, settlementRequestId: stri
     return tx.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: participant.id }, include: debtInclude });
   }, SHARED_EXPENSE_RETRY_MESSAGE);
 
-  return withSettlementPrivacy(publicizeUsers({ debt: balanceDebt(withDebtSettlementDeletionFlags(debt)) }), userId);
+  return withViewerPrivacy(publicizeUsers({ debt: balanceDebt(withDebtSettlementDeletionFlags(debt)) }), userId);
 }

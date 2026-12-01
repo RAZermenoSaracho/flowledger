@@ -70,6 +70,7 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
     case "shared_expense_updated":
     case "shared_expense_rejected": {
       const sharedExpenseId = str(metadata, "sharedExpenseId");
+      if (type === "shared_expense_updated" && !sharedExpenseId && !str(metadata, "participantId")) return "/debts";
       params.set("tab", "awaiting");
       if (sharedExpenseId) params.set("sharedExpenseId", sharedExpenseId);
       return `/debts?${params}`;

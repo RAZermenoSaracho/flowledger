@@ -1,3 +1,4 @@
+import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
 import { isAppliedSettlement } from "./settlementApplied.js";
 
 const DEBTOR_FIELDS = ["debtorAccountId", "debtorAccountAmount", "debtorCategoryId", "debtorTransactionId"] as const;
@@ -42,4 +43,12 @@ export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
     if (copy.creditorUserId !== viewerUserId) for (const field of CREDITOR_FIELDS) delete copy[field];
   }
   return copy as T;
+}
+
+/**
+ * The single projection for debt and settlement payloads returned to `viewerUserId`: hides the Group and the owner's
+ * category ids from non-members (see `redactGroupForNonMembers`, which mutates, so pass freshly loaded data), then applies {@link withSettlementPrivacy}.
+ */
+export async function withViewerPrivacy<T>(value: T, viewerUserId: string): Promise<T> {
+  return withSettlementPrivacy(await redactGroupForNonMembers(viewerUserId, value), viewerUserId);
 }
