@@ -8,7 +8,7 @@ import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOr
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { getDebtDirection } from "../utils/debtDirection.js";
 import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
-import { withViewerPrivacy } from "../utils/settlementPrivacy.js";
+import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { loadApprovableSettlementRequest, planSettlementApproval, resolveSettlementCurrencyFields } from "./settlementPlan.service.js";
 import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
@@ -133,7 +133,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
   });
 
   await settleSharedExpenseIfComplete(result.debt.sharedExpenseId);
-  return { debt: await withViewerPrivacy(publicizeUsers(balanceDebt(withDebtSettlementDeletionFlags(result.debt))), userId) };
+  return { debt: await projectDebtForViewer(publicizeUsers(balanceDebt(withDebtSettlementDeletionFlags(result.debt))), userId) };
 }
 
 /**
@@ -245,7 +245,7 @@ export async function approveSettlement(
     return { settlementRequest, debt: updatedDebt };
   });
 
-  return withViewerPrivacy(
+  return projectDebtForViewer(
     publicizeUsers({
       settlementRequest: result.settlementRequest,
       debt: balanceDebt(withDebtSettlementDeletionFlags(result.debt))
@@ -345,5 +345,5 @@ export async function rejectSettlement(
     }
   ]);
 
-  return withViewerPrivacy(publicizeUsers(rejectedRequest), userId);
+  return projectDebtForViewer(publicizeUsers(rejectedRequest), userId);
 }

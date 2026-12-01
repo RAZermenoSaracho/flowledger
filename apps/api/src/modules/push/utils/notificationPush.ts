@@ -11,6 +11,10 @@ const BODY_LABELS: Record<NotificationType, string> = {
   settlement_approved: "A settlement was approved",
   settlement_rejected: "A settlement was rejected",
   settlement_payment_registration_needed: "A settlement payment needs registering",
+  settlement_reversal_requested: "A settlement reversal needs your review",
+  settlement_reversal_approved: "A settlement reversal was approved",
+  settlement_reversal_rejected: "A settlement reversal was rejected",
+  settlement_reversal_cancelled: "A settlement reversal was cancelled",
   provider_transactions_pending: "Imported transactions are waiting for review",
   shared_expense_invited: "You have a shared expense invitation",
   shared_expense_updated: "A shared expense was updated",
@@ -64,6 +68,15 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
         if (settlementId) params.set("settlementId", settlementId);
         params.set("tab", "pending");
       }
+      return `/debts?${params}`;
+    }
+    case "settlement_reversal_requested":
+    case "settlement_reversal_approved":
+    case "settlement_reversal_rejected":
+    case "settlement_reversal_cancelled": {
+      const participantId = str(metadata, "participantId");
+      if (participantId) params.set("debtId", participantId);
+      if (type === "settlement_reversal_requested") params.set("tab", "pending");
       return `/debts?${params}`;
     }
     case "shared_expense_invited":

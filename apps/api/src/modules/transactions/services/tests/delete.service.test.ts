@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
-import { deleteTransaction } from "../delete.service.js";
+import { deleteTransaction, deleteTransactionInTx } from "../delete.service.js";
 
 /** Runs `$transaction` callbacks against a tx whose `transaction.findFirst` resolves to `found`. */
 function mockTx(found: unknown) {
@@ -157,5 +157,23 @@ describe("deleteTransaction", () => {
 
     await expect(deleteTransaction("user-1", "txn-1")).resolves.toBeUndefined();
     expect(tx.transaction.delete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deleteTransactionInTx", () => {
+  it("deletes inside the caller's transaction without opening another one and scopes to the owner", async () => {
+    const tx = mockTx({ id: "txn-1", sharedExpense: null });
+    prismaMock.$transaction.mockClear();
+
+    await deleteTransactionInTx(tx as never, "owner-1", "txn-1");
+
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(tx.transaction.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "txn-1", userId: "owner-1" } }));
+    expect(tx.transactionCorrection.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ userId: "owner-1", action: "delete" }) }));
+    expect(tx.transaction.delete).toHaveBeenCalledWith({ where: { id: "txn-1" } });
+  });
+
+  it("throws 404 for a transaction owned by someone else", async () => {
+    await expect(deleteTransactionInTx(mockTx(null) as never, "owner-1", "txn-1")).rejects.toMatchObject({ statusCode: 404 });
   });
 });

@@ -5,9 +5,13 @@ vi.mock("../../services/read.service.js", () => ({
   listDebts: vi.fn(),
   getSettlementApprovalPreview: vi.fn()
 }));
+vi.mock("../../services/reversal.service.js", () => ({
+  listSettlementReversals: vi.fn()
+}));
 
+const { listSettlementReversals } = await import("../../services/reversal.service.js");
 const { getSettlementApprovalPreview, listDebts } = await import("../../services/read.service.js");
-const { getApprovalPreview, getDebts } = await import("../read.controller.js");
+const { getApprovalPreview, getDebts, getSettlementReversals } = await import("../read.controller.js");
 
 describe("getDebts", () => {
   it("returns the caller's debts", async () => {
@@ -30,5 +34,15 @@ describe("getApprovalPreview", () => {
 
     expect(getSettlementApprovalPreview).toHaveBeenCalledWith("user-1", "sr-1", { accountId: "a" });
     expect(res.json).toHaveBeenCalledWith({ preview: { blockers: [] } });
+  });
+});
+
+describe("getSettlementReversals", () => {
+  it("lists the caller's attempts with the validated query", async () => {
+    vi.mocked(listSettlementReversals).mockResolvedValue({ reversals: [] } as never);
+    const res = mockResponse();
+    await getSettlementReversals(mockRequest({ query: { status: "requested", page: "1" } }), res);
+    expect(listSettlementReversals).toHaveBeenCalledWith("user-1", { status: "requested", page: "1" });
+    expect(res.json).toHaveBeenCalledWith({ reversals: [] });
   });
 });

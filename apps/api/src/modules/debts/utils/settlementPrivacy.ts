@@ -1,5 +1,6 @@
 import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
 import { isAppliedSettlement } from "./settlementApplied.js";
+import { withoutHiddenSettlements } from "./settlementVisibility.js";
 
 const DEBTOR_FIELDS = ["debtorAccountId", "debtorAccountAmount", "debtorCategoryId", "debtorTransactionId"] as const;
 const CREDITOR_FIELDS = ["creditorAccountId", "creditorCategoryId", "creditorTransactionId"] as const;
@@ -47,8 +48,10 @@ export function withSettlementPrivacy<T>(value: T, viewerUserId: string): T {
 
 /**
  * The single projection for debt and settlement payloads returned to `viewerUserId`: hides the Group and the owner's
- * category ids from non-members (see `redactGroupForNonMembers`, which mutates, so pass freshly loaded data), then applies {@link withSettlementPrivacy}.
+ * category ids from non-members (see `redactGroupForNonMembers`, which mutates, so pass freshly loaded data), applies
+ * {@link withSettlementPrivacy}, then removes the settlements the viewer hid and every `hiddenBy*At` field. Every service that
+ * returns settlement rows must go through this function, never `withSettlementPrivacy` directly.
  */
-export async function withViewerPrivacy<T>(value: T, viewerUserId: string): Promise<T> {
-  return withSettlementPrivacy(await redactGroupForNonMembers(viewerUserId, value), viewerUserId);
+export async function projectDebtForViewer<T>(value: T, viewerUserId: string): Promise<T> {
+  return withoutHiddenSettlements(withSettlementPrivacy(await redactGroupForNonMembers(viewerUserId, value), viewerUserId), viewerUserId);
 }

@@ -1,6 +1,12 @@
 import {
   addGroupMemberToolSchema,
+  approveSettlementReversalSchema,
+  approveSettlementReversalToolSchema,
   approveSettlementToolSchema,
+  listSettlementReversalsToolSchema,
+  requestSettlementReversalSchema,
+  requestSettlementReversalToolSchema,
+  settlementReversalIdToolSchema,
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
   blockUserSchema,
@@ -38,7 +44,14 @@ import {
   rejectSettlement,
   settleDebtDirectly
 } from "../../debts/services/update.service.js";
-import { deleteSettlement } from "../../debts/services/delete.service.js";
+import { hideSettlement } from "../../debts/services/hide.service.js";
+import {
+  approveSettlementReversal,
+  cancelSettlementReversal,
+  listSettlementReversals,
+  rejectSettlementReversal,
+  requestSettlementReversal
+} from "../../debts/services/reversal.service.js";
 import { addGroupCategory, addGroupMember, createGroup } from "../../groups/services/create.service.js";
 import { removeGroupMember } from "../../groups/services/delete.service.js";
 import { getMemberGroup, listGroups } from "../../groups/services/read.service.js";
@@ -108,6 +121,17 @@ export function registerGroupReadTools(server: McpServer, auth: McpAuth) {
         const { id, ...choices } = previewSettlementApprovalToolSchema.parse(args);
         return { preview: await getSettlementApprovalPreview(userId, id, settlementApprovalPreviewQuerySchema.parse(choices)) };
       })
+  );
+
+  server.registerTool(
+    "list_settlement_reversals",
+    {
+      description:
+        "List the user's settlement reversal attempts (as requester or counterparty), newest first, 50 per page; optional status filter. Shows only the user's own side of each outcome.",
+      inputSchema: listSettlementReversalsToolSchema.shape,
+      annotations: READ_ONLY
+    },
+    (args) => runRead(async () => ({ ...(await listSettlementReversals(userId, listSettlementReversalsToolSchema.parse(args))) }))
   );
 
   server.registerTool("list_blocked_users", {
@@ -382,17 +406,66 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "delete_settlement",
     {
       description:
-        "Delete an applied settlement by id and restore the debt it paid (creditor only; any other id is not found). Affects another user: notifies the debtor. Never creates, changes or deletes any transaction; the settlement's transactions stay as ordinary transactions. Confirm with the user before calling.",
+        "Hide a settlement (approved, rejected or reversed) from the user's own history by id; the counterparty still sees it. Only the caller's view changes: the debt, balances and every transaction stay exactly as they are, nobody is notified and a settled debt stays settled. Idempotent. Refused while the settlement is pending or a reversal of it is pending. To undo a payment use `request_settlement_reversal` instead.",
       inputSchema: deleteSettlementToolSchema.shape,
-      annotations: { destructiveHint: true, idempotentHint: false }
+      annotations: { destructiveHint: true, idempotentHint: true }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_settlement", args.id, async () => {
         const { id } = deleteSettlementToolSchema.parse(args);
-        const result = await deleteSettlement(userId, id);
-        return { data: { deleted: true, id, ...result }, resourceId: id, status: 200 };
+        const result = await hideSettlement(userId, id);
+        return { data: { hidden: true, id, ...result }, resourceId: id, status: 200 };
       })
   );
+
+  server.registerTool(
+    "request_settlement_reversal",
+    {
+      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). Nothing changes until the other person approves; if approved the debt is owed again and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
+      inputSchema: requestSettlementReversalToolSchema.shape
+    },
+    async (args) =>
+      runWrite(auth, "mcp.request_settlement_reversal", args.id, async () => {
+        const { id, ...rest } = requestSettlementReversalToolSchema.parse(args);
+        const result = await requestSettlementReversal(userId, id, requestSettlementReversalSchema.parse(rest));
+        return { data: { ...result }, resourceId: result.reversal.id, status: 201 };
+      })
+  );
+
+  server.registerTool(
+    "approve_settlement_reversal",
+    {
+      description:
+        "Approve a pending settlement reversal request addressed to the user (counterparty only; any other id is not found, including the requester's own). Affects another user and the ledger: the settlement becomes reversed, the debt is owed again, and transactions are removed only when verified untouched and consented. removeMyTransaction chooses whether the user's own settlement transaction is also deleted; when true, ownTransactionUpdatedAt (the transaction's updatedAt the user was shown) is required. Confirm the choice with the user before calling.",
+      inputSchema: approveSettlementReversalToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.approve_settlement_reversal", args.id, async () => {
+        const { id, ...rest } = approveSettlementReversalToolSchema.parse(args);
+        const result = await approveSettlementReversal(userId, id, approveSettlementReversalSchema.parse(rest));
+        return { data: { ...result }, resourceId: id, status: 200 };
+      })
+  );
+
+  for (const [name, action, service, effect] of [
+    ["reject_settlement_reversal", "Reject", rejectSettlementReversal, "the settlement stays as it is and the requester is notified"],
+    ["cancel_settlement_reversal", "Cancel", cancelSettlementReversal, "the settlement stays as it is and the other party is notified"]
+  ] as const) {
+    server.registerTool(
+      name,
+      {
+        description: `${action} an open settlement reversal request by id (${name === "reject_settlement_reversal" ? "counterparty" : "requester"} only; any other id is not found). Affects another user: ${effect}. Confirm with the user before calling.`,
+        inputSchema: settlementReversalIdToolSchema.shape,
+        annotations: { destructiveHint: true, idempotentHint: false }
+      },
+      async (args) =>
+        runWrite(auth, `mcp.${name}`, args.id, async () => {
+          const { id } = settlementReversalIdToolSchema.parse(args);
+          return { data: { ...(await service(userId, id)) }, resourceId: id, status: 200 };
+        })
+    );
+  }
 
   server.registerTool(
     "delete_shared_expense",

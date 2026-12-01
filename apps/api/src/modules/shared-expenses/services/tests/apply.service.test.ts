@@ -6,6 +6,7 @@ import "../../../../tests/helpers/prismaMock.js";
 vi.mock("../../../notifications/services/create.service.js", () => ({
   createDedupedNotifications: vi.fn()
 }));
+vi.mock("../../../debts/services/reversal.service.js", () => ({ voidOpenReversals: vi.fn() }));
 vi.mock("../../../transactions/utils/sharedTransactionCleanup.js", () => ({
   deleteSharedTransactionData: vi.fn()
 }));
@@ -502,6 +503,18 @@ describe("applySharedExpenseToTransaction - allocation lines", () => {
 });
 
 describe("removeSharedExpense", () => {
+  it("voids the open reversal attempts of the expense before its data is deleted", async () => {
+    const { voidOpenReversals } = await import("../../../debts/services/reversal.service.js");
+    const order: string[] = [];
+    vi.mocked(voidOpenReversals).mockImplementation(async () => void order.push("void"));
+    deleteDataMock.mockImplementation((async () => void order.push("delete")) as never);
+
+    await removeSharedExpense(tx, "owner-1", { id: "se-9", title: "T", transactionId: null, participants: [] });
+
+    expect(voidOpenReversals).toHaveBeenCalledWith(tx, "se-9");
+    expect(order).toEqual(["void", "delete"]);
+  });
+
   const existing = {
     id: "se-1",
     title: "Dinner split",

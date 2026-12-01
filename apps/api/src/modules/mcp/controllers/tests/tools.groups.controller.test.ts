@@ -3,6 +3,13 @@ import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
 
 vi.mock("../../../debts/services/create.service.js", () => ({ createSettlementRequest: vi.fn(), createBatchSettlementRequests: vi.fn() }));
+vi.mock("../../../debts/services/reversal.service.js", () => ({
+  approveSettlementReversal: vi.fn(),
+  cancelSettlementReversal: vi.fn(),
+  listSettlementReversals: vi.fn(),
+  rejectSettlementReversal: vi.fn(),
+  requestSettlementReversal: vi.fn()
+}));
 vi.mock("../../../debts/services/read.service.js", () => ({ getSettlementApprovalPreview: vi.fn() }));
 vi.mock("../../../debts/services/update.service.js", () => ({
   approveBatchSettlements: vi.fn(),
@@ -10,7 +17,7 @@ vi.mock("../../../debts/services/update.service.js", () => ({
   rejectSettlement: vi.fn(),
   settleDebtDirectly: vi.fn()
 }));
-vi.mock("../../../debts/services/delete.service.js", () => ({ deleteSettlement: vi.fn() }));
+vi.mock("../../../debts/services/hide.service.js", () => ({ hideSettlement: vi.fn() }));
 vi.mock("../../../shared-expenses/services/delete.service.js", () => ({ deleteSharedExpense: vi.fn() }));
 vi.mock("../../../groups/services/create.service.js", () => ({
   addGroupCategory: vi.fn(),
@@ -37,9 +44,10 @@ vi.mock("../../../users/services/delete.service.js", () => ({ unblockUser: vi.fn
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
 const { createBatchSettlementRequests, createSettlementRequest } = await import("../../../debts/services/create.service.js");
+const { approveSettlementReversal, cancelSettlementReversal, listSettlementReversals, rejectSettlementReversal, requestSettlementReversal } = await import("../../../debts/services/reversal.service.js");
 const { getSettlementApprovalPreview } = await import("../../../debts/services/read.service.js");
 const { approveBatchSettlements, approveSettlement, rejectSettlement, settleDebtDirectly } = await import("../../../debts/services/update.service.js");
-const { deleteSettlement } = await import("../../../debts/services/delete.service.js");
+const { hideSettlement } = await import("../../../debts/services/hide.service.js");
 const { deleteSharedExpense } = await import("../../../shared-expenses/services/delete.service.js");
 const { addGroupCategory, addGroupMember, createGroup } = await import("../../../groups/services/create.service.js");
 const { listBlocks, searchUsers } = await import("../../../users/services/read.service.js");
@@ -73,12 +81,19 @@ const run = (name: string, args: Record<string, unknown>, set = tools) => set.ge
 beforeEach(() => vi.clearAllMocks());
 
 describe("group tool registration", () => {
-  it("registers five reads and twenty writes with the spec annotations and no group-delete tool", () => {
+  it("registers six reads and twenty-four writes with the spec annotations and no group-delete tool", () => {
     expect([...tools.keys()]).toEqual([
-      "list_groups", "list_shared_expenses", "preview_settlement_approval", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
+      "list_groups", "list_shared_expenses", "preview_settlement_approval", "list_settlement_reversals", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
       "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
-      "reject_settlement", "settle_debt_directly", "delete_settlement", "delete_shared_expense"
+      "reject_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
     ]);
+    for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
+      expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
+    }
+    expect(tools.get("request_settlement_reversal")!.config.annotations?.destructiveHint).toBeUndefined();
+    expect(tools.get("list_settlement_reversals")!.config.annotations).toEqual({ readOnlyHint: true });
+    expect(readOnly.has("list_settlement_reversals")).toBe(true);
+    for (const name of ["request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) expect(readOnly.has(name)).toBe(false);
     expect(tools.get("preview_settlement_approval")!.config.annotations).toEqual({ readOnlyHint: true });
     for (const name of ["approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly"]) {
       expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
@@ -97,10 +112,10 @@ describe("group tool registration", () => {
     for (const name of ["remove_group_member", "delete_settlement", "delete_shared_expense"]) {
       expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
     }
-    for (const name of ["delete_settlement", "delete_shared_expense"]) {
-      expect(tools.get(name)!.config.description).toMatch(/notifies/);
-      expect(tools.get(name)!.config.description).toMatch(/Never creates, changes or deletes any transaction/);
-    }
+    expect(tools.get("delete_settlement")!.config.description).toMatch(/Hide a settlement/);
+    expect(tools.get("delete_settlement")!.config.description).toMatch(/nobody is notified/);
+    expect(tools.get("delete_shared_expense")!.config.description).toMatch(/notifies/);
+    expect(tools.get("delete_shared_expense")!.config.description).toMatch(/Never creates, changes or deletes any transaction/);
     expect(tools.get("set_group_archived")!.config.annotations).toEqual({ idempotentHint: true });
     for (const name of ["create_shared_expense", "request_settlement", "remove_group_member", "update_group", "add_group_member", "create_group_category"]) {
       expect(tools.get(name)!.config.description).toMatch(/notif|Affects|access/i);
@@ -198,6 +213,49 @@ describe("settlement tools", () => {
   });
 });
 
+describe("settlement reversal tools", () => {
+  it("call the shared reversal services as the caller and refuse an acting-user key", async () => {
+    vi.mocked(requestSettlementReversal).mockResolvedValue({ reversal: { id: "r1" } } as never);
+    vi.mocked(approveSettlementReversal).mockResolvedValue({ reversal: { id: "r1" } } as never);
+    vi.mocked(rejectSettlementReversal).mockResolvedValue({ reversal: { id: "r1" } } as never);
+    vi.mocked(cancelSettlementReversal).mockResolvedValue({ reversal: { id: "r1" } } as never);
+
+    const requested = await run("request_settlement_reversal", { id: "sr1", removeMyTransaction: true });
+    await run("approve_settlement_reversal", { id: "r1", removeMyTransaction: true, ownTransactionUpdatedAt: "2024-01-01T00:00:00.000Z" });
+    await run("reject_settlement_reversal", { id: "r1" });
+    await run("cancel_settlement_reversal", { id: "r1" });
+
+    expect(requestSettlementReversal).toHaveBeenCalledWith("u1", "sr1", { removeMyTransaction: true });
+    expect(approveSettlementReversal).toHaveBeenCalledWith("u1", "r1", { removeMyTransaction: true, ownTransactionUpdatedAt: "2024-01-01T00:00:00.000Z" });
+    expect(rejectSettlementReversal).toHaveBeenCalledWith("u1", "r1");
+    expect(cancelSettlementReversal).toHaveBeenCalledWith("u1", "r1");
+    expect(requested.structuredContent).toEqual({ reversal: { id: "r1" } });
+    for (const op of ["request", "approve", "reject", "cancel"]) {
+      expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: `mcp.${op}_settlement_reversal` }));
+    }
+  });
+
+  it("rejects an acting-user parameter instead of using it", async () => {
+    expect((await run("request_settlement_reversal", { id: "sr1", removeMyTransaction: false, userId: "evil" })).isError).toBe(true);
+    expect(requestSettlementReversal).not.toHaveBeenCalled();
+  });
+
+  it("requires the explicit consent choice and the shown version when consenting", async () => {
+    expect((await run("request_settlement_reversal", { id: "sr1" })).isError).toBe(true);
+    expect((await run("approve_settlement_reversal", { id: "r1", removeMyTransaction: true })).isError).toBe(true);
+    expect(requestSettlementReversal).not.toHaveBeenCalled();
+    expect(approveSettlementReversal).not.toHaveBeenCalled();
+  });
+
+  it("maps a wrong-party not-found to an error and lists as the caller", async () => {
+    vi.mocked(approveSettlementReversal).mockRejectedValue(new HttpError(404, "Settlement reversal not found"));
+    expect((await run("approve_settlement_reversal", { id: "r1", removeMyTransaction: false })).isError).toBe(true);
+    vi.mocked(listSettlementReversals).mockResolvedValue({ reversals: [], total: 0, page: 1, pageSize: 50 } as never);
+    expect((await run("list_settlement_reversals", { status: "requested" }, readOnly)).structuredContent).toMatchObject({ total: 0 });
+    expect(listSettlementReversals).toHaveBeenCalledWith("u1", { status: "requested" });
+  });
+});
+
 describe("search_users", () => {
   it("searches as the credential user with the default limit and rejects short queries and big limits", async () => {
     vi.mocked(searchUsers).mockResolvedValue([{ id: "u2" }] as never);
@@ -241,21 +299,21 @@ describe("group write tools", () => {
     expect(service).toHaveBeenCalledWith("u1", "g1");
   });
 
-  it("delete_settlement and delete_shared_expense call the shared services with the caller and the id", async () => {
-    vi.mocked(deleteSettlement).mockResolvedValue({ debt: { id: "p1" } } as never);
+  it("delete_settlement (hide) and delete_shared_expense call the shared services with the caller and the id", async () => {
+    vi.mocked(hideSettlement).mockResolvedValue({ debt: { id: "p1" } } as never);
     vi.mocked(deleteSharedExpense).mockResolvedValue(undefined);
 
     const settlement = await run("delete_settlement", { id: "sr1" });
     const expense = await run("delete_shared_expense", { id: "se1" });
 
-    expect(deleteSettlement).toHaveBeenCalledWith("u1", "sr1");
+    expect(hideSettlement).toHaveBeenCalledWith("u1", "sr1");
     expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1");
-    expect(settlement.structuredContent).toMatchObject({ deleted: true, id: "sr1", debt: { id: "p1" } });
+    expect(settlement.structuredContent).toMatchObject({ hidden: true, id: "sr1", debt: { id: "p1" } });
     expect(expense.structuredContent).toMatchObject({ deleted: true, id: "se1" });
   });
 
   it("delete tools surface a not-found as a tool error and are absent for read-only credentials", async () => {
-    vi.mocked(deleteSettlement).mockRejectedValue(new HttpError(404, "Settlement request not found"));
+    vi.mocked(hideSettlement).mockRejectedValue(new HttpError(404, "Settlement request not found"));
 
     expect((await run("delete_settlement", { id: "x" })).isError).toBe(true);
     expect(readOnly.has("delete_settlement")).toBe(false);

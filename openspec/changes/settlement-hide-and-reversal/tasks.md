@@ -2,8 +2,8 @@ Implement in this order; tick each box when done. Each source file gets its test
 
 ## 1. Shared contracts first (`packages/shared`)
 
-- [ ] 1.1 Zod schemas: `requestSettlementReversalSchema` (`{ removeMyTransaction: boolean }`, required), `settlementReversalParamsSchema`, `settlementReversalsQuerySchema`, `approveSettlementReversalSchema` (`ownTransactionUpdatedAt` required with consent), `.max(50)` on `batchSettlementApprovalSchema` and `batchSettlementRequestSchema`; response types; schema tests.
-- [ ] 1.2 `NotificationType` additions (shared and web display types), `SettlementStatus` `reversed` in shared types; MCP tool input schemas in `schemas/mcp.ts` for every tool in section 9; tests.
+- [x] 1.1 Zod schemas: `requestSettlementReversalSchema` (`{ removeMyTransaction: boolean }`, required), `settlementReversalParamsSchema`, `settlementReversalsQuerySchema`, `approveSettlementReversalSchema` (`ownTransactionUpdatedAt` required with consent), `.max(50)` on `batchSettlementApprovalSchema` and `batchSettlementRequestSchema`; response types; schema tests.
+- [x] 1.2 `NotificationType` additions (shared and web display types), `SettlementStatus` `reversed` in shared types; MCP tool input schemas in `schemas/mcp.ts` for every tool in section 9; tests.
 
 ## 2. Parity gaps independent of the schema (shippable first)
 
@@ -16,54 +16,54 @@ Implement in this order; tick each box when done. Each source file gets its test
 
 ## 3. Schema and migration
 
-- [ ] 3.1 `schema.prisma`: `SettlementStatus.reversed`; `NotificationType` four values; enums `SettlementReversalStatus`, `SettlementReversalOutcome`, `SettlementReversalKeepReason`; `SettlementRequest.hiddenByDebtorAt/hiddenByCreditorAt` and `reversals`; model `SettlementReversal` (D4); User relations.
-- [ ] 3.2 `npm run prisma:migrate` generates one additive migration (no hand-written SQL, no backfill, no reset; no new enum value is used in the same migration that adds it); `npm run prisma:generate`; review the generated SQL.
+- [x] 3.1 `schema.prisma`: `SettlementStatus.reversed`; `NotificationType` four values; enums `SettlementReversalStatus`, `SettlementReversalOutcome`, `SettlementReversalKeepReason`; `SettlementRequest.hiddenByDebtorAt/hiddenByCreditorAt` and `reversals`; model `SettlementReversal` (D4); User relations.
+- [x] 3.2 `npm run prisma:migrate` generates one additive migration (no hand-written SQL, no backfill, no reset; no new enum value is used in the same migration that adds it); `npm run prisma:generate`; review the generated SQL.
 
 ## 4. API: hide
 
-- [ ] 4.1 `debts/utils/settlementVisibility.ts` (`withoutHiddenSettlements`, `visibleToWhere`) and `projectDebtForViewer`; table tests, plus a test that no service uses `withSettlementPrivacy` without it.
-- [ ] 4.2 `debts/services/hide.service.ts` replaces `delete.service.ts` per D1 (idempotent, 404 non-party, 409 pending or open reversal, no balance/transaction writes, no notification); update `delete.controller.ts` copy; unit tests (including "nothing but the caller's column changes").
-- [ ] 4.3 Apply the projection in `listDebts` (both the debt include and the `approvedSettlementRequests` query), request, approve and hide responses; `/v1` and MCP read the same service.
+- [x] 4.1 `debts/utils/settlementVisibility.ts` (`withoutHiddenSettlements`, `visibleToWhere`) and `projectDebtForViewer`; table tests, plus a test that no service uses `withSettlementPrivacy` without it.
+- [x] 4.2 `debts/services/hide.service.ts` replaces `delete.service.ts` per D1 (idempotent, 404 non-party, 409 pending or open reversal, no balance/transaction writes, no notification); update `delete.controller.ts` copy; unit tests (including "nothing but the caller's column changes").
+- [x] 4.3 Apply the projection in `listDebts` (both the debt include and the `approvedSettlementRequests` query), request, approve and hide responses; `/v1` and MCP read the same service.
 
 ## 5. API: reversal
 
-- [ ] 5.1 `transactions/services/delete.service.ts`: extract `deleteTransactionInTx`; existing tests stay green plus a direct test.
-- [ ] 5.2 `debts/utils/reversalVerification.ts` / service `verifyReversalTransaction` (D8) and reason ordering; table-driven unit tests for every keep reason (including `modified_after_consent` after a notes-only edit, and the relation check skipped when the counterpart id is null) and for `already_deleted` and `not_applicable`.
-- [ ] 5.3 `debts/services/reversal.service.ts`: `requestSettlementReversal` (D5), `rejectSettlementReversal`, `cancelSettlementReversal` (D6), `approveSettlementReversal` (D7, verify-both-then-delete), `listSettlementReversals` (D11); unit tests for every branch and rollback.
-- [ ] 5.4 `shared-expenses/services/apply.service.ts`: `voidOpenReversals` in `removeSharedExpense`; unit test (delete, unshare and transfer-flip all void open attempts).
-- [ ] 5.5 Notification creators and text (D12), `notificationTarget.ts` on web; tests assert no ids in messages.
-- [ ] 5.6 Projection `reversalPrivacy.ts` (own-side outcome only) and `GET /debts` additions (`reversals`, `reversalRequests`); tests.
-- [ ] 5.7 Share edit guards: add a test that a share whose payment was reversed is editable and removable again (no guard change expected).
+- [x] 5.1 `transactions/services/delete.service.ts`: extract `deleteTransactionInTx`; existing tests stay green plus a direct test.
+- [x] 5.2 `debts/utils/reversalVerification.ts` / service `verifyReversalTransaction` (D8) and reason ordering; table-driven unit tests for every keep reason (including `modified_after_consent` after a notes-only edit, and the relation check skipped when the counterpart id is null) and for `already_deleted` and `not_applicable`.
+- [x] 5.3 `debts/services/reversal.service.ts`: `requestSettlementReversal` (D5), `rejectSettlementReversal`, `cancelSettlementReversal` (D6), `approveSettlementReversal` (D7, verify-both-then-delete), `listSettlementReversals` (D11); unit tests for every branch and rollback.
+- [x] 5.4 `shared-expenses/services/apply.service.ts`: `voidOpenReversals` in `removeSharedExpense`; unit test (delete, unshare and transfer-flip all void open attempts).
+- [x] 5.5 Notification creators and text (D12), `notificationTarget.ts` on web; tests assert no ids in messages.
+- [x] 5.6 Projection `reversalPrivacy.ts` (own-side outcome only) and `GET /debts` additions (`reversals`, `reversalRequests`); tests.
+- [x] 5.7 Share edit guards: add a test that a share whose payment was reversed is editable and removable again (no guard change expected).
 
 ## 6. Routes and tools for reversal
 
-- [ ] 6.1 REST controllers and routes (`settlementsRouter` plus new `settlementReversalsRouter` mounted at `/settlement-reversals` in `server.ts`).
-- [ ] 6.2 `/v1` routes with audits and scopes per D14.
-- [ ] 6.3 MCP tools `request_settlement_reversal`, `approve_settlement_reversal`, `reject_settlement_reversal`, `cancel_settlement_reversal`, `list_settlement_reversals`; `delete_settlement` description rewritten for hide semantics (no longer notifies, never reopens).
+- [x] 6.1 REST controllers and routes (`settlementsRouter` plus new `settlementReversalsRouter` mounted at `/settlement-reversals` in `server.ts`).
+- [x] 6.2 `/v1` routes with audits and scopes per D14.
+- [x] 6.3 MCP tools `request_settlement_reversal`, `approve_settlement_reversal`, `reject_settlement_reversal`, `cancel_settlement_reversal`, `list_settlement_reversals`; `delete_settlement` description rewritten for hide semantics (no longer notifies, never reopens).
 
 ## 7. Web
 
-- [ ] 7.1 `debts.client.ts` calls and `types/debts.types.ts`; hooks `useRequestReversal`, `useReversalDecision`, `useReversalPreview`; `useDeleteSettlement` becomes hide.
-- [ ] 7.2 `DebtSettlementList`: Hide for both parties with new copy, Request reversal action, Reversed badge, attempt timeline; hide copy tests.
-- [ ] 7.3 Request dialog showing the user's own transaction from existing data with a consent checkbox (the shown `updatedAt` is sent with the consent); component tests.
-- [ ] 7.4 Pending reversal card in the awaiting-approval tab (counterparty approve/reject with checkbox and own transaction; requester cancel); result panel for outcomes; component tests and an msw integration test for the whole flow.
-- [ ] 7.5 `useDebtSettlementWorkflow` and notification routing for the four new types.
+- [x] 7.1 `debts.client.ts` calls and `types/debts.types.ts`; hooks `useRequestReversal`, `useReversalDecision`, `useReversalPreview`; `useDeleteSettlement` becomes hide.
+- [x] 7.2 `DebtSettlementList`: Hide for both parties with new copy, Request reversal action, Reversed badge, attempt timeline; hide copy tests.
+- [x] 7.3 Request dialog showing the user's own transaction from existing data with a consent checkbox (the shown `updatedAt` is sent with the consent); component tests.
+- [x] 7.4 Pending reversal card in the awaiting-approval tab (counterparty approve/reject with checkbox and own transaction; requester cancel); result panel for outcomes; component tests and an msw integration test for the whole flow.
+- [x] 7.5 `useDebtSettlementWorkflow` and notification routing for the four new types.
 
 ## 8. Docs
 
-- [ ] 8.1 `docs/DOMAIN_LOGIC.md`, `docs/DATA_MODEL.md` (including that deleting a user removes their reversal audit rows, pre-production policy), `docs/PUBLIC_API.md` (route table, MCP list and counts, exceptions, and a note that audit ops `settlement.delete` and `mcp.delete_settlement` now mean hide); fix the sentences made false by `shared-record-deletion` (settlement delete reopens the debt).
+- [x] 8.1 `docs/DOMAIN_LOGIC.md`, `docs/DATA_MODEL.md` (including that deleting a user removes their reversal audit rows, pre-production policy), `docs/PUBLIC_API.md` (route table, MCP list and counts, exceptions, and a note that audit ops `settlement.delete` and `mcp.delete_settlement` now mean hide); fix the sentences made false by `shared-record-deletion` (settlement delete reopens the debt).
 
 ## 9. Docker integration tests (cross-cutting)
 
-- [ ] 9.1 Hide: both parties; balances, `paidAmount`, transactions and relations unchanged; counterparty still sees the row; no notification; repeat is idempotent; new payment request on the settled debt still refused; stranger 404.
-- [ ] 9.2 Reversal happy paths: with and without consent per side, direct settlement, partial settlement, expense reopened, `paidAmount` restored, new payment request possible afterwards.
-- [ ] 9.3 Keep paths: edited transaction (correction row), notes-only edit after consent (`modified_after_consent`), category changed, shared expense attached, relation missing with both ids set, not consented; the other side still removed; messages actionable. Other side deleted first: this side is still removed when everything else verifies (relation check skipped, counterpart id null).
-- [ ] 9.4 Concurrency per D13 (request/request, approve/approve, approve/cancel, approve/hide, approve vs payment approval, approve vs expense delete, asserting an `approved` attempt never points at a deleted settlement and the loser gets 404 or 409).
-- [ ] 9.5 Isolation and consent: stranger 404 on every route; requester cannot approve own attempt; counterparty cannot cancel; requester consent honoured and cleared only by cancel; counterparty consent required for the counterparty's own transaction; the other user's transaction is never removed without a stored consent.
-- [ ] 9.6 Audit survival: after the owner deletes the expense, the attempt rows remain with `settlementRequestId` null and correct snapshots, open attempts become `voided`, `GET /settlement-reversals` still lists them for both parties; deleting a user cascades only their evidence.
-- [ ] 9.7 Invariant: a reversal request clears both hide flags, so an open attempt never coexists with a hidden row (including a hide attempted right after the request: 409). Hidden row and reversal request becomes visible to the counterparty; reversed rows appear in history; reversed share editable.
-- [ ] 9.8 Parity tests for every new reversal route/tool (read key 403, user B 404, audit names `/v1` and `mcp.*`, tool annotations).
-- [ ] 9.9 `npm run typecheck`, `npm run lint`, `npm run test`.
+- [x] 9.1 Hide: both parties; balances, `paidAmount`, transactions and relations unchanged; counterparty still sees the row; no notification; repeat is idempotent; new payment request on the settled debt still refused; stranger 404.
+- [x] 9.2 Reversal happy paths: with and without consent per side, direct settlement, partial settlement, expense reopened, `paidAmount` restored, new payment request possible afterwards.
+- [x] 9.3 Keep paths: edited transaction (correction row), notes-only edit after consent (`modified_after_consent`), category changed, shared expense attached, relation missing with both ids set, not consented; the other side still removed; messages actionable. Other side deleted first: this side is still removed when everything else verifies (relation check skipped, counterpart id null).
+- [x] 9.4 Concurrency per D13 (request/request, approve/approve, approve/cancel, approve/hide, approve vs payment approval, approve vs expense delete, asserting an `approved` attempt never points at a deleted settlement and the loser gets 404 or 409).
+- [x] 9.5 Isolation and consent: stranger 404 on every route; requester cannot approve own attempt; counterparty cannot cancel; requester consent honoured and cleared only by cancel; counterparty consent required for the counterparty's own transaction; the other user's transaction is never removed without a stored consent.
+- [x] 9.6 Audit survival: after the owner deletes the expense, the attempt rows remain with `settlementRequestId` null and correct snapshots, open attempts become `voided`, `GET /settlement-reversals` still lists them for both parties; deleting a user cascades only their evidence.
+- [x] 9.7 Invariant: a reversal request clears both hide flags, so an open attempt never coexists with a hidden row (including a hide attempted right after the request: 409). Hidden row and reversal request becomes visible to the counterparty; reversed rows appear in history; reversed share editable.
+- [x] 9.8 Parity tests for every new reversal route/tool (read key 403, user B 404, audit names `/v1` and `mcp.*`, tool annotations).
+- [x] 9.9 `npm run typecheck`, `npm run lint`, `npm run test`.
 
 ## 10. Staging and archive
 

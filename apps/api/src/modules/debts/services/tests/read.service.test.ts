@@ -49,9 +49,24 @@ function setupBaseMocks() {
   } as never);
   prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([]);
   prismaMock.settlementRequest.findMany.mockResolvedValue([]);
-}
+  prismaMock.settlementReversal.findMany.mockResolvedValue([]);}
 
 describe("listDebts", () => {
+  it("queries the approved list with the viewer's visibility filter and includes reversed rows", async () => {
+    setupBaseMocks();
+    await listDebts("user-1");
+    const approvedQuery = prismaMock.settlementRequest.findMany.mock.calls.map(([args]) => args).find((args) => JSON.stringify(args?.where).includes("reversed"));
+    expect(approvedQuery?.where).toMatchObject({ status: { in: ["approved", "reversed"] }, debtorUserId: "user-1", NOT: expect.anything() });
+  });
+
+  it("returns reversalRequests for the viewer's open attempts", async () => {
+    setupBaseMocks();
+    await listDebts("user-1");
+    expect(prismaMock.settlementReversal.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: "requested", OR: [{ requestedByUserId: "user-1" }, { counterpartyUserId: "user-1" }] } })
+    );
+  });
+
   it("returns an empty shape when the user has no debts", async () => {
     setupBaseMocks();
 
@@ -174,7 +189,7 @@ describe("listDebts", () => {
       debtRow({ currency: "USD" })
     ] as never);
     prismaMock.settlementRequest.findMany.mockResolvedValue([]);
-    getExchangeRateMock.mockResolvedValue(17);
+    prismaMock.settlementReversal.findMany.mockResolvedValue([]);    getExchangeRateMock.mockResolvedValue(17);
 
     const result = await listDebts("owner-1");
 

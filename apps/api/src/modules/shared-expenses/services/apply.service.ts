@@ -4,6 +4,7 @@ import type { NotificationInput } from "../../notifications/types/notifications.
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { participantStatus } from "../../debts/utils/debtCalculations.js";
 import { deleteSharedTransactionData } from "../../transactions/utils/sharedTransactionCleanup.js";
+import { voidOpenReversals } from "../../debts/services/reversal.service.js";
 import { userLabel, publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { HttpError } from "../../../utils/httpError.js";
 import type { SharingInput } from "../types/sharedExpenses.types.js";
@@ -353,6 +354,7 @@ export async function removeSharedExpense(
   options: { explicitDelete?: boolean } = {}
 ) {
   const recipients = existing.participants.flatMap((participant) => (participant.userId ? [participant.userId] : []));
+  await voidOpenReversals(tx, existing.id);
   await deleteSharedTransactionData(tx, ownerUserId, existing);
   await createDedupedNotifications(
     tx,

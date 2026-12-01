@@ -60,6 +60,7 @@ const READ_TOOLS = [
   "list_notification_model_queue",
   "list_notification_models",
   "list_notifications",
+  "list_settlement_reversals",
   "list_shared_expenses",
   "parse_notification_rules",
   "preview_settlement_approval",
@@ -74,8 +75,10 @@ const WRITE_TOOLS = [
   "accept_shared_expense",
   "add_group_member",
   "approve_settlement",
+  "approve_settlement_reversal",
   "approve_settlements_batch",
   "block_user",
+  "cancel_settlement_reversal",
   "create_account",
   "create_category",
   "create_group",
@@ -112,15 +115,18 @@ const WRITE_TOOLS = [
   "list_notification_model_queue",
   "list_notification_models",
   "list_notifications",
+  "list_settlement_reversals",
   "list_shared_expenses",
   "mark_notifications_read",
   "parse_notification_rules",
   "preview_settlement_approval",
   "publish_notification_model",
   "reject_settlement",
+  "reject_settlement_reversal",
   "reject_shared_expense",
   "remove_group_member",
   "request_settlement",
+  "request_settlement_reversal",
   "request_settlements_batch",
   "search_securities",
   "search_transactions",
@@ -150,11 +156,11 @@ const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerTools", () => {
-  it("registers exactly the twenty-seven read tools for a read credential", () => {
+  it("registers exactly the twenty-eight read tools for a read credential", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the sixty-eight tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the seventy-three tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });
