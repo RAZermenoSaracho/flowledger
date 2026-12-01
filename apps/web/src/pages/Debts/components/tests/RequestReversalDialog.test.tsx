@@ -32,7 +32,7 @@ describe("RequestReversalDialog", () => {
         />
       );
       expect(
-        screen.getByText("Nothing changes until the other person approves")
+        screen.getByText("Nothing changes until the other person approves the reversal.")
       ).toBeInTheDocument();
       expect(
         await screen.findByText(/Your transaction: Dinner payment/)

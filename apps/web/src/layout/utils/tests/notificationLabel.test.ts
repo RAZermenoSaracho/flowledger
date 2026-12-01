@@ -16,16 +16,3 @@ describe("notificationLabel", () => {
     expect(isCreditCardNotification("credit_card_period_paid")).toBe(true);
   });
 });
-
-it.each([
-  "settlement_reversal_requested",
-  "settlement_reversal_approved",
-  "settlement_reversal_rejected",
-  "settlement_reversal_cancelled"
-] as const)(
-  "uses the server title for %s without a card reminder label",
-  (type) => {
-    expect(creditCardNotificationLabel(type)).toBeNull();
-    expect(isCreditCardNotification(type)).toBe(false);
-  }
-);

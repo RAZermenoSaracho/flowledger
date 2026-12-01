@@ -63,7 +63,7 @@ export const settlementReversalParamsSchema = z.object({ id: z.string().min(1) }
 /** Query of `GET /settlement-reversals`. */
 export const settlementReversalsQuerySchema = z.object({
   status: z.enum(SETTLEMENT_REVERSAL_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1)
+  page: z.coerce.number().int().min(1).max(10_000).default(1)
 });
 
 /** Body of `POST /settlement-reversals/:id/approve`: the counterparty's own consent, tied to the version of their transaction they were shown. */

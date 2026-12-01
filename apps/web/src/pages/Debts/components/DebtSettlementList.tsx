@@ -78,6 +78,7 @@ export function DebtSettlementList({
               <Button
                 variant="secondary"
                 disabled={hide.isPending || open}
+                aria-label={`Hide settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
                 onClick={() => setHiding(request)}
               >
                 Hide
@@ -90,6 +91,7 @@ export function DebtSettlementList({
                 isAppliedSettlementRequest(request) ? (
                 <Button
                   variant="secondary"
+                  aria-label={`Request reversal of settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
                   onClick={() => setReversing(request)}
                 >
                   Request reversal
@@ -128,7 +130,7 @@ export function DebtSettlementList({
       {hiding ? (
         <ConfirmDialog
           title="Hide settlement?"
-          body="Remove from your history. The debt stays settled; nothing else changes."
+          body="Removes it from your history only. The other person still sees it, and nothing else changes."
           confirmLabel="Hide"
           pending={hide.isPending}
           onCancel={() => setHiding(null)}

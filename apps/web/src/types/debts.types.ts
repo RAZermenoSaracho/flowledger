@@ -1,8 +1,7 @@
+import type { SettlementStatus } from "@flowledger/shared";
 import type { SharedExpense, SharedExpenseParticipant } from "./sharedExpenses.types";
 import type { PublicUser } from "./users.types";
 
-/** Lifecycle of a settlement, including an approved reversal. */
-export type SettlementStatus = "pending" | "approved" | "rejected" | "reversed";
 
 /** Settlement request record shape. */
 export type SettlementRequest = {

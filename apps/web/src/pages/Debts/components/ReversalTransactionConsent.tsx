@@ -25,7 +25,7 @@ export function ReversalTransactionConsent({
   const transaction = query.data?.transaction;
   if (!transactionId)
     return (
-      <p>
+      <p role="status">
         No linked transaction to remove (direct settlement or already deleted).
       </p>
     );
@@ -34,7 +34,7 @@ export function ReversalTransactionConsent({
     return (
       <p role="alert">{query.error.message} Your transaction will be kept.</p>
     );
-  if (!transaction) return <p>No linked transaction to remove.</p>;
+  if (!transaction) return <p role="status">No linked transaction to remove.</p>;
   return (
     <div className="grid gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700">
       <p>

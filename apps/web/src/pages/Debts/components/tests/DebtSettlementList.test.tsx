@@ -23,11 +23,11 @@ describe("DebtSettlementList", () => {
           ])}
         />
       );
-      expect(screen.getAllByRole("button", { name: "Hide" })).toHaveLength(3);
+      expect(screen.getAllByRole("button", { name: /^Hide settlement of/  })).toHaveLength(3);
       expect(screen.getByText("Rejected")).toBeInTheDocument();
       expect(screen.getByText("Reversed")).toBeInTheDocument();
       expect(
-        screen.getAllByRole("button", { name: "Request reversal" })
+        screen.getAllByRole("button", { name: /^Request reversal of settlement/  })
       ).toHaveLength(1);
     }
   );
@@ -43,11 +43,11 @@ describe("DebtSettlementList", () => {
     renderWithProviders(
       <DebtSettlementList viewerUserId="debtor" debt={debt([settlement()])} />
     );
-    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Hide settlement of/  }));
     const dialog = screen.getByRole("dialog", { name: "Hide settlement?" });
     expect(
       within(dialog).getByText(
-        "Remove from your history. The debt stays settled; nothing else changes."
+        "Removes it from your history only. The other person still sees it, and nothing else changes."
       )
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Hide" }));
@@ -64,10 +64,10 @@ describe("DebtSettlementList", () => {
         debt={debt([settlement({ reversals: [reversal()] })])}
       />
     );
-    expect(screen.getByRole("button", { name: "Hide" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Hide settlement of/  })).toBeDisabled();
     expect(screen.getByText(/A reversal is open/)).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Request reversal" })
+      screen.queryByRole("button", { name: /^Request reversal of settlement/  })
     ).not.toBeInTheDocument();
   });
 
@@ -107,9 +107,9 @@ describe("DebtSettlementList", () => {
         ])}
       />
     );
-    expect(screen.getAllByRole("button", { name: "Hide" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Hide settlement of/  })).toHaveLength(1);
     expect(
-      screen.queryByRole("button", { name: "Request reversal" })
+      screen.queryByRole("button", { name: /^Request reversal of settlement/  })
     ).not.toBeInTheDocument();
     expect(screen.getByText(/Never applied/)).toBeInTheDocument();
   });
@@ -127,13 +127,13 @@ describe("DebtSettlementList", () => {
       <DebtSettlementList viewerUserId="debtor" debt={debt([settlement()])} />
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Request reversal" })
+      screen.getByRole("button", { name: /^Request reversal of settlement/  })
     );
     expect(
-      screen.getByText("Nothing changes until the other person approves")
+      screen.getByText("Nothing changes until the other person approves the reversal.")
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Hide settlement of/  }));
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" })
     );

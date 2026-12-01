@@ -30,7 +30,7 @@ export function RequestReversalDialog({
   return (
     <ModalDialog titleId={titleId} title="Request reversal" onCancel={onClose}>
       <div className="grid gap-3 text-sm">
-        <p>Nothing changes until the other person approves</p>
+        <p>Nothing changes until the other person approves the reversal.</p>
         <ReversalTransactionConsent
           transactionId={transactionId}
           consent={consent}

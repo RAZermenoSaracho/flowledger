@@ -192,5 +192,8 @@ describe("settlement reversal schemas", () => {
     expect(settlementReversalsQuerySchema.parse({})).toEqual({ page: 1 });
     expect(settlementReversalsQuerySchema.parse({ status: "voided", page: "2" })).toEqual({ status: "voided", page: 2 });
     expect(settlementReversalsQuerySchema.safeParse({ status: "nope" }).success).toBe(false);
+    expect(settlementReversalsQuerySchema.safeParse({ page: "10000" }).success).toBe(true);
+    expect(settlementReversalsQuerySchema.safeParse({ page: "10001" }).success).toBe(false);
+    expect(settlementReversalsQuerySchema.safeParse({ page: "0" }).success).toBe(false);
   });
 });
