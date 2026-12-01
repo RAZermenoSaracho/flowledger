@@ -17,6 +17,9 @@ export const directSettlementSchema = z.object({
   note: z.string().trim().max(500).optional().nullable()
 });
 
+/** Maximum entries one batch settlement request or approval may carry, on every interface. */
+export const BATCH_SETTLEMENT_MAX = 50;
+
 export const settlementApprovalSchema = z.object({
   accountAmount: decimalAmountSchema.optional(),
   accountId: z.string().min(1, "Account is required"),
@@ -40,12 +43,14 @@ export const batchSettlementApprovalSchema = z.object({
       })
     )
     .min(1)
+    .max(BATCH_SETTLEMENT_MAX)
 });
 
 export const batchSettlementRequestSchema = z.object({
   requests: z
     .array(settlementRequestSchema.extend({ debtId: z.string().min(1) }))
     .min(1)
+    .max(BATCH_SETTLEMENT_MAX)
 });
 
 export type SettlementRequestInput = z.infer<typeof settlementRequestSchema>;

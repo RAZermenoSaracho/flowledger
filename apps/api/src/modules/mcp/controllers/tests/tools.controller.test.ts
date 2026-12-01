@@ -62,6 +62,7 @@ const READ_TOOLS = [
   "list_notifications",
   "list_shared_expenses",
   "parse_notification_rules",
+  "preview_settlement_approval",
   "search_securities",
   "search_transactions",
   "search_users",
@@ -72,6 +73,8 @@ const READ_TOOLS = [
 const WRITE_TOOLS = [
   "accept_shared_expense",
   "add_group_member",
+  "approve_settlement",
+  "approve_settlements_batch",
   "block_user",
   "create_account",
   "create_category",
@@ -112,16 +115,20 @@ const WRITE_TOOLS = [
   "list_shared_expenses",
   "mark_notifications_read",
   "parse_notification_rules",
+  "preview_settlement_approval",
   "publish_notification_model",
+  "reject_settlement",
   "reject_shared_expense",
   "remove_group_member",
   "request_settlement",
+  "request_settlements_batch",
   "search_securities",
   "search_transactions",
   "search_users",
   "set_account_archived",
   "set_category_archived",
   "set_group_archived",
+  "settle_debt_directly",
   "test_notification_model",
   "unblock_user",
   "unignore_imported_transactions",
@@ -133,6 +140,7 @@ const WRITE_TOOLS = [
   "update_notification_model",
   "update_notification_model_from_source",
   "update_preferences",
+  "update_shared_expense",
   "update_transaction",
   "validate_notification_code"
 ];
@@ -142,11 +150,11 @@ const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerTools", () => {
-  it("registers exactly the twenty-six read tools for a read credential", () => {
+  it("registers exactly the twenty-seven read tools for a read credential", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the sixty-one tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the sixty-eight tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });

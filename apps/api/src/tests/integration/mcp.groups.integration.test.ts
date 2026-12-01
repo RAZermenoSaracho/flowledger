@@ -101,11 +101,11 @@ describe("MCP group tools", () => {
     await stopTestDatabase();
   });
 
-  it("lists the group read tools for read keys and four reads and fourteen writes for write keys, without approval tools", async () => {
+  it("lists the group read tools for read keys and five reads and twenty writes for write keys", async () => {
     const readNames = (await a.read.listTools()).tools.map((t) => t.name);
     const writeTools = (await a.write.listTools()).tools;
-    const groupTools = ["list_groups", "list_shared_expenses", "search_users", "list_blocked_users"];
-    const groupWrites = ["accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived", "remove_group_member", "create_shared_expense", "request_settlement", "add_group_member", "create_group_category", "delete_settlement", "delete_shared_expense"];
+    const groupTools = ["list_groups", "list_shared_expenses", "search_users", "list_blocked_users", "preview_settlement_approval"];
+    const groupWrites = ["accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived", "remove_group_member", "create_shared_expense", "request_settlement", "add_group_member", "create_group_category", "delete_settlement", "delete_shared_expense", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly"];
 
     expect(readNames).toEqual(expect.arrayContaining(groupTools));
     for (const name of groupWrites) {
@@ -113,7 +113,7 @@ describe("MCP group tools", () => {
       expect(writeTools.map((t) => t.name)).toContain(name);
     }
     const all = writeTools.map((t) => t.name).join(" ");
-    expect(all).not.toMatch(/approve_settlement|reject_settlement|settle_debt|delete_group|update_shared_expense/);
+    expect(all).not.toMatch(/delete_group/);
     for (const name of ["remove_group_member", "delete_settlement", "delete_shared_expense"]) {
       expect(writeTools.find((t) => t.name === name)!.annotations).toMatchObject({ destructiveHint: true });
     }
@@ -247,7 +247,7 @@ describe("MCP group tools", () => {
     expect((await call(b.read, "list_debts")).structuredContent).toEqual((await request(app).get("/v1/debts").set(bearer(b.readKey))).body);
   });
 
-  it("lets only the debtor request a settlement, once, leaving approval to REST", async () => {
+  it("lets only the debtor request a settlement, once, ", async () => {
     const args = { debtId, amount: "40", accountId: b.accountId, categoryId: expenseCategoryId };
     const before = await counts();
     expect((await call(a.write, "request_settlement", { ...args, accountId: a.accountId })).isError).toBe(true);

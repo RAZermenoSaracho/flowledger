@@ -158,3 +158,15 @@ describe("settlementApprovalPreviewQuerySchema", () => {
     expect(settlementApprovalPreviewQuerySchema.safeParse({ accountAmount: "abc" }).success).toBe(false);
   });
 });
+
+describe("batch caps", () => {
+  const approval = { settlementRequestId: "s", accountId: "a", categoryId: "c" };
+  const request = { debtId: "d", amount: "1", accountId: "a", categoryId: "c" };
+
+  it("accepts 50 entries and rejects 51", () => {
+    expect(batchSettlementApprovalSchema.safeParse({ approvals: Array(50).fill(approval) }).success).toBe(true);
+    expect(batchSettlementApprovalSchema.safeParse({ approvals: Array(51).fill(approval) }).success).toBe(false);
+    expect(batchSettlementRequestSchema.safeParse({ requests: Array(50).fill(request) }).success).toBe(true);
+    expect(batchSettlementRequestSchema.safeParse({ requests: Array(51).fill(request) }).success).toBe(false);
+  });
+});

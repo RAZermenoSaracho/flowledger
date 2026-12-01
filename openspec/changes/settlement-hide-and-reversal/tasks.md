@@ -7,12 +7,12 @@ Implement in this order; tick each box when done. Each source file gets its test
 
 ## 2. Parity gaps independent of the schema (shippable first)
 
-- [ ] 2.1 (S) `/v1` routes: `POST /v1/debts/settlement-requests/batch`, `POST /v1/settlements/approve/batch`, `POST /v1/debts/:id/settle` (audits `settlement.requestBatch`, `settlement.approveBatch`, `debt.settle`; `write`).
-- [ ] 2.2 (S) MCP tools: `preview_settlement_approval` (read), `approve_settlement`, `reject_settlement`, `approve_settlements_batch`, `request_settlements_batch`, `settle_debt_directly` (write; `destructiveHint` where money or ledger entries change; descriptions state the effect on the counterparty and ledger and tell the assistant to confirm). Overrides the #202 decision of no MCP approve.
-- [ ] 2.3 (M) `PUT /v1/shared-expenses/:id` (audit `sharedExpense.update`) and MCP `update_shared_expense` over `updateSharedExpenseSchema`; per-participant errors preserved.
-- [ ] 2.4 Update `v1.groups.routes.ts` route count/comment, the stale comment at `tools.groups.controller.ts:104` ("no tool to approve or reject settlements..."), tool counts in tests, `docs/PUBLIC_API.md` (remove the "not available" sentence for these).
-- [ ] 2.5 Parity tests for the matrix rows: for each operation a write credential works on `/v1` and MCP, a read credential gets 403 / tool absent, user A's credential gets 404 on user B's resource, and a debtor credential calling approve, reject or batch approve gets 404 (the services scope by `creditorUserId`); batch approve and batch request over 50 entries are rejected on every interface (Docker integration, one parameterized file per module).
-- [ ] 2.6 Verify-only parity tests: `sharedExpense` accepted by transaction create/update on every interface; group categories readable via `/v1` and MCP; related fields on `get_transaction`.
+- [x] 2.1 (S) `/v1` routes: `POST /v1/debts/settlement-requests/batch`, `POST /v1/settlements/approve/batch`, `POST /v1/debts/:id/settle` (audits `settlement.requestBatch`, `settlement.approveBatch`, `debt.settle`; `write`).
+- [x] 2.2 (S) MCP tools: `preview_settlement_approval` (read), `approve_settlement`, `reject_settlement`, `approve_settlements_batch`, `request_settlements_batch`, `settle_debt_directly` (write; `destructiveHint` where money or ledger entries change; descriptions state the effect on the counterparty and ledger and tell the assistant to confirm). Overrides the #202 decision of no MCP approve.
+- [x] 2.3 (M) `PUT /v1/shared-expenses/:id` (audit `sharedExpense.update`) and MCP `update_shared_expense` over `updateSharedExpenseSchema`; per-participant errors preserved.
+- [x] 2.4 Update `v1.groups.routes.ts` route count/comment, the stale comment at `tools.groups.controller.ts:104` ("no tool to approve or reject settlements..."), tool counts in tests, `docs/PUBLIC_API.md` (remove the "not available" sentence for these).
+- [x] 2.5 Parity tests for the matrix rows: for each operation a write credential works on `/v1` and MCP, a read credential gets 403 / tool absent, user A's credential gets 404 on user B's resource, and a debtor credential calling approve, reject or batch approve gets 404 (the services scope by `creditorUserId`); batch approve and batch request over 50 entries are rejected on every interface (Docker integration, one parameterized file per module).
+- [x] 2.6 Verify-only parity tests: `sharedExpense` accepted by transaction create/update on every interface; group categories readable via `/v1` and MCP; related fields on `get_transaction`.
 
 ## 3. Schema and migration
 

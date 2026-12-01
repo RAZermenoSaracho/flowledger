@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
 
-vi.mock("../../../debts/services/create.service.js", () => ({ createSettlementRequest: vi.fn() }));
+vi.mock("../../../debts/services/create.service.js", () => ({ createSettlementRequest: vi.fn(), createBatchSettlementRequests: vi.fn() }));
+vi.mock("../../../debts/services/read.service.js", () => ({ getSettlementApprovalPreview: vi.fn() }));
+vi.mock("../../../debts/services/update.service.js", () => ({
+  approveBatchSettlements: vi.fn(),
+  approveSettlement: vi.fn(),
+  rejectSettlement: vi.fn(),
+  settleDebtDirectly: vi.fn()
+}));
 vi.mock("../../../debts/services/delete.service.js", () => ({ deleteSettlement: vi.fn() }));
 vi.mock("../../../shared-expenses/services/delete.service.js", () => ({ deleteSharedExpense: vi.fn() }));
 vi.mock("../../../groups/services/create.service.js", () => ({
@@ -24,12 +31,14 @@ vi.mock("../../../shared-expenses/services/read.service.js", () => ({
   assertOwnedSharingTransaction: vi.fn(),
   listSharedExpenses: vi.fn()
 }));
-vi.mock("../../../shared-expenses/services/update.service.js", () => ({ respondToSharedExpense: vi.fn() }));
+vi.mock("../../../shared-expenses/services/update.service.js", () => ({ respondToSharedExpense: vi.fn(), updateSharedExpense: vi.fn() }));
 vi.mock("../../../users/services/create.service.js", () => ({ blockUser: vi.fn() }));
 vi.mock("../../../users/services/delete.service.js", () => ({ unblockUser: vi.fn() }));
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
-const { createSettlementRequest } = await import("../../../debts/services/create.service.js");
+const { createBatchSettlementRequests, createSettlementRequest } = await import("../../../debts/services/create.service.js");
+const { getSettlementApprovalPreview } = await import("../../../debts/services/read.service.js");
+const { approveBatchSettlements, approveSettlement, rejectSettlement, settleDebtDirectly } = await import("../../../debts/services/update.service.js");
 const { deleteSettlement } = await import("../../../debts/services/delete.service.js");
 const { deleteSharedExpense } = await import("../../../shared-expenses/services/delete.service.js");
 const { addGroupCategory, addGroupMember, createGroup } = await import("../../../groups/services/create.service.js");
@@ -41,7 +50,7 @@ const { createSharedExpense } = await import("../../../shared-expenses/services/
 const { listSharedExpenses } = await import(
   "../../../shared-expenses/services/read.service.js"
 );
-const { respondToSharedExpense } = await import("../../../shared-expenses/services/update.service.js");
+const { respondToSharedExpense, updateSharedExpense } = await import("../../../shared-expenses/services/update.service.js");
 const { blockUser } = await import("../../../users/services/create.service.js");
 const { unblockUser } = await import("../../../users/services/delete.service.js");
 const { auditLog } = await import("../../../../utils/auditLog.js");
@@ -64,11 +73,25 @@ const run = (name: string, args: Record<string, unknown>, set = tools) => set.ge
 beforeEach(() => vi.clearAllMocks());
 
 describe("group tool registration", () => {
-  it("registers four reads and fourteen writes with the spec annotations and no approval, direct-settle or group-delete tool", () => {
+  it("registers five reads and twenty writes with the spec annotations and no group-delete tool", () => {
     expect([...tools.keys()]).toEqual([
-      "list_groups", "list_shared_expenses", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
-      "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "delete_settlement", "delete_shared_expense"
+      "list_groups", "list_shared_expenses", "preview_settlement_approval", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
+      "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
+      "reject_settlement", "settle_debt_directly", "delete_settlement", "delete_shared_expense"
     ]);
+    expect(tools.get("preview_settlement_approval")!.config.annotations).toEqual({ readOnlyHint: true });
+    for (const name of ["approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly"]) {
+      expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
+      expect(tools.get(name)!.config.description).toMatch(/Affects another user|notif/);
+    }
+    for (const name of ["request_settlements_batch", "update_shared_expense"]) {
+      expect(tools.get(name)!.config.annotations?.destructiveHint).toBeUndefined();
+    }
+    for (const name of ["approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly", "request_settlements_batch", "preview_settlement_approval"]) {
+      expect(Object.keys(tools.get(name)!.config.inputSchema)).not.toContain("userId");
+    }
+    expect(readOnly.has("preview_settlement_approval")).toBe(true);
+    for (const name of ["approve_settlement", "reject_settlement", "settle_debt_directly", "update_shared_expense"]) expect(readOnly.has(name)).toBe(false);
     expect(tools.get("list_groups")!.config.annotations).toEqual({ readOnlyHint: true });
     expect(tools.get("search_users")!.config.annotations).toEqual({ readOnlyHint: true });
     for (const name of ["remove_group_member", "delete_settlement", "delete_shared_expense"]) {
@@ -108,6 +131,70 @@ describe("group read tools", () => {
   it("maps a not-found service error to an error result", async () => {
     vi.mocked(getMemberGroup).mockRejectedValue(new HttpError(404, "Group not found"));
     expect((await run("list_groups", { id: "x" }, readOnly)).isError).toBe(true);
+  });
+});
+
+describe("settlement tools", () => {
+  it("preview_settlement_approval reads through the shared service as the caller", async () => {
+    vi.mocked(getSettlementApprovalPreview).mockResolvedValue({ ready: false } as never);
+
+    const result = await run("preview_settlement_approval", { id: "sr1", accountId: "a1" }, readOnly);
+
+    expect(getSettlementApprovalPreview).toHaveBeenCalledWith("u1", "sr1", { accountId: "a1" });
+    expect(result.structuredContent).toEqual({ preview: { ready: false } });
+  });
+
+  it("approve_settlement, reject_settlement and settle_debt_directly call the shared services as the caller and audit", async () => {
+    vi.mocked(approveSettlement).mockResolvedValue({ settlementRequest: { id: "sr1" } } as never);
+    vi.mocked(rejectSettlement).mockResolvedValue({ id: "sr2" } as never);
+    vi.mocked(settleDebtDirectly).mockResolvedValue({ debt: { id: "d1" } } as never);
+
+    const approved = await run("approve_settlement", { id: "sr1", accountId: "a1", categoryId: "c1", userId: "evil" });
+    const rejected = await run("reject_settlement", { id: "sr2" });
+    const settled = await run("settle_debt_directly", { debtId: "d1" });
+
+    expect(approveSettlement).toHaveBeenCalledWith("u1", "sr1", { accountId: "a1", categoryId: "c1" });
+    expect(rejectSettlement).toHaveBeenCalledWith("u1", "sr2");
+    expect(settleDebtDirectly).toHaveBeenCalledWith("u1", "d1");
+    expect(approved.structuredContent).toEqual({ settlementRequest: { id: "sr1" } });
+    expect(rejected.structuredContent).toEqual({ settlementRequest: { id: "sr2" } });
+    expect(settled.structuredContent).toEqual({ debt: { id: "d1" } });
+    for (const op of ["approve_settlement", "reject_settlement", "settle_debt_directly"]) {
+      expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: `mcp.${op}`, status: 200 }));
+    }
+  });
+
+  it("approve_settlements_batch and request_settlements_batch pass the lists through and reject 51 entries", async () => {
+    vi.mocked(approveBatchSettlements).mockResolvedValue([{ status: "approved" }] as never);
+    vi.mocked(createBatchSettlementRequests).mockResolvedValue([{ id: "sr1" }] as never);
+    const approval = { settlementRequestId: "sr1", accountId: "a1", categoryId: "c1" };
+    const req = { debtId: "d1", amount: "5", accountId: "a1", categoryId: "c1" };
+
+    expect((await run("approve_settlements_batch", { approvals: [approval] })).structuredContent).toEqual({ results: [{ status: "approved" }] });
+    expect((await run("request_settlements_batch", { requests: [req] })).structuredContent).toEqual({ settlementRequests: [{ id: "sr1" }] });
+    expect(approveBatchSettlements).toHaveBeenCalledWith("u1", [approval]);
+    expect(createBatchSettlementRequests).toHaveBeenCalledWith("u1", [expect.objectContaining(req)]);
+
+    expect((await run("approve_settlements_batch", { approvals: Array(51).fill(approval) })).isError).toBe(true);
+    expect((await run("request_settlements_batch", { requests: Array(51).fill(req) })).isError).toBe(true);
+    expect(approveBatchSettlements).toHaveBeenCalledTimes(1);
+    expect(createBatchSettlementRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps a creditor-only not-found to an error result", async () => {
+    vi.mocked(approveSettlement).mockRejectedValue(new HttpError(404, "Settlement request not found"));
+    expect((await run("approve_settlement", { id: "x", accountId: "a", categoryId: "c" })).isError).toBe(true);
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.approve_settlement", status: 404 }));
+  });
+
+  it("update_shared_expense calls the shared service as the caller", async () => {
+    vi.mocked(updateSharedExpense).mockResolvedValue({ id: "se1" } as never);
+
+    const result = await run("update_shared_expense", { id: "se1", title: "New" });
+
+    expect(updateSharedExpense).toHaveBeenCalledWith("u1", "se1", { title: "New" });
+    expect(result.structuredContent).toEqual({ sharedExpense: { id: "se1" } });
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.update_shared_expense", status: 200 }));
   });
 });
 
