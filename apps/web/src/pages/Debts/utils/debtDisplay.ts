@@ -124,7 +124,7 @@ export function statusLabel(debt: Debt) {
 
 /**
  * The debt's pending settlement request, if any. Relies on the server invariant that a debt has at most one pending request:
- * `createSettlementRequest` (`debts/services/create.service.ts`) rejects a second one with 409 inside a Serializable transaction.
+ * `createSettlementRequest` (`debts/services/create.service.ts`) rejects a request above outstanding-minus-pending with 400 and, when the amount fits but one is already pending, with 409, inside a Serializable transaction.
  */
 export function pendingRequestFor(debt: Debt): SettlementRequest | undefined {
   return (debt.settlementRequests ?? []).find((request) => request.status === "pending");

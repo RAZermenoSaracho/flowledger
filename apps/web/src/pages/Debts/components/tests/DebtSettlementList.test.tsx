@@ -45,6 +45,17 @@ describe("DebtSettlementList", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("shows a rejected request as history with no actions to both debtor and creditor", () => {
+    const rejected = request({ id: "rej", status: "rejected", approvedAt: null, updatedAt: "2026-02-03T10:00:00.000Z" });
+    for (const viewer of ["user-2", "user-1"]) {
+      const { unmount } = renderWithProviders(<DebtSettlementList debt={debt([rejected, request()])} viewerUserId={viewer} />);
+      expect(screen.getByText("Rejected")).toBeInTheDocument();
+      expect(screen.getByText(/Settlement request of/)).toHaveTextContent(/\$?40/);
+      if (viewer === "user-2") expect(screen.queryByText(/Settlement of/)).toBeNull();
+      unmount();
+    }
+  });
+
   it("tells the creditor a direct settlement created no transactions and changed no balance", () => {
     renderWithProviders(
       <DebtSettlementList

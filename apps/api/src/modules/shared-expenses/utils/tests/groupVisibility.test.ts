@@ -27,6 +27,29 @@ describe("redactGroupForNonMembers", () => {
     expect(value.map((v) => v.transaction.groupId)).toEqual(["g1", "g2"]);
   });
 
+  it("keeps owner category ids only for a Group expense the viewer can see", async () => {
+    prismaMock.groupMember.findMany.mockResolvedValue([{ groupId: "g1" }] as never);
+    const withCategories = (ownerUserId: string, groupId: string | null) => ({
+      ownerUserId,
+      transaction: { groupId, categoryId: "c1", expenseOffsetCategoryId: "c2" }
+    });
+    const value = [
+      withCategories("owner", "g1"),
+      withCategories("owner", null),
+      withCategories("owner", "g-hidden"),
+      withCategories("viewer", null)
+    ];
+
+    await redactGroupForNonMembers("viewer", value);
+
+    expect(value[0]?.transaction).toMatchObject({ categoryId: "c1", expenseOffsetCategoryId: "c2" });
+    for (const hidden of [value[1], value[2]]) {
+      expect(hidden?.transaction).not.toHaveProperty("categoryId");
+      expect(hidden?.transaction).not.toHaveProperty("expenseOffsetCategoryId");
+    }
+    expect(value[3]?.transaction).toMatchObject({ categoryId: "c1", expenseOffsetCategoryId: "c2" });
+  });
+
   it("does not query when there is no Group data", async () => {
     await redactGroupForNonMembers("viewer", [shared("owner", null)]);
     expect(prismaMock.groupMember.findMany).not.toHaveBeenCalled();
@@ -59,12 +82,12 @@ describe("redactGroupForNonMembers", () => {
       expect(value.map((v) => [v.originGroupId, v.originCategoryId])).toEqual([["g1", "cat-1"], ["g2", "cat-1"]]);
     });
 
-    it("keeps a personal-category snapshot when there is no Group", async () => {
-      const value = [detached("owner", null)];
+    it("hides a personal-category snapshot from a non-owner but not from the owner", async () => {
+      const value = [detached("owner", null), detached("viewer", null)];
 
       await redactGroupForNonMembers("viewer", value);
 
-      expect(value[0]?.originCategoryId).toBe("cat-1");
+      expect(value.map((v) => v.originCategoryId)).toEqual([null, "cat-1"]);
       expect(prismaMock.groupMember.findMany).not.toHaveBeenCalled();
     });
   });

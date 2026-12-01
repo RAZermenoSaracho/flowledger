@@ -163,4 +163,48 @@ describe("/debts and /settlements routes", () => {
     expect(rejectResponse.status).toBe(200);
     expect(rejectResponse.body.settlementRequest.status).toBe("rejected");
   });
+  it("shows a participant the owner's category only for a Group expense they can see", async () => {
+    const owner = await createAuthedUser(app);
+    const participant = await createAuthedUser(app);
+    const outsider = await createAuthedUser(app);
+    const as = (user: { token: string }, req: request.Test) => req.set("Authorization", `Bearer ${user.token}`);
+    const expense = (name: string, categoryId: string, groupId?: string) =>
+      as(owner, request(app).post("/transactions")).send({
+        name,
+        amount: "100",
+        type: "expense",
+        date: "2024-01-15",
+        categoryId,
+        ...(groupId ? { groupId } : {}),
+        sharedExpense: {
+          title: name,
+          participants: [
+            { userId: participant.user.id, participantName: "Friend", shareAmount: "30" },
+            { userId: outsider.user.id, participantName: "Other", shareAmount: "30" }
+          ]
+        }
+      });
+
+    const personal = await as(owner, request(app).post("/categories")).send({ name: "Personal", type: "expense" });
+    const personalId = personal.body.category.id as string;
+    const group = await as(owner, request(app).post("/groups")).send({ name: "Trip" });
+    const groupId = group.body.group.id as string;
+    await as(owner, request(app).post(`/groups/${groupId}/members`)).send({ userId: participant.user.id });
+    const groupCategory = await as(owner, request(app).post(`/groups/${groupId}/categories`)).send({ name: "Trip food", type: "expense" });
+    const groupCategoryId = groupCategory.body.category.id as string;
+
+    expect((await expense("Personal dinner", personalId)).status).toBe(201);
+    expect((await expense("Group dinner", groupCategoryId, groupId)).status).toBe(201);
+
+    const ownerBody = JSON.stringify((await as(owner, request(app).get("/debts"))).body);
+    expect(ownerBody).toContain(personalId);
+
+    const participantBody = JSON.stringify((await as(participant, request(app).get("/debts"))).body);
+    expect(participantBody).not.toContain(personalId);
+    expect(participantBody).toContain(groupCategoryId);
+
+    const outsiderBody = JSON.stringify((await as(outsider, request(app).get("/debts"))).body);
+    expect(outsiderBody).not.toContain(personalId);
+    expect(outsiderBody).not.toContain(groupCategoryId);
+  });
 });
