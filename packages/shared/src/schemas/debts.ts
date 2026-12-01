@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SETTLEMENT_REVERSAL_STATUSES } from "../constants/index.js";
 import { decimalAmountSchema, idSchema, positiveDecimalAmountSchema } from "./common.js";
 
 export const settlementRequestSchema = z.object({
@@ -16,6 +17,9 @@ export const settlementParamsSchema = z.object({ id: idSchema });
 export const directSettlementSchema = z.object({
   note: z.string().trim().max(500).optional().nullable()
 });
+
+/** Maximum entries one batch settlement request or approval may carry, on every interface. */
+export const BATCH_SETTLEMENT_MAX = 50;
 
 export const settlementApprovalSchema = z.object({
   accountAmount: decimalAmountSchema.optional(),
@@ -40,14 +44,42 @@ export const batchSettlementApprovalSchema = z.object({
       })
     )
     .min(1)
+    .max(BATCH_SETTLEMENT_MAX)
 });
 
 export const batchSettlementRequestSchema = z.object({
   requests: z
     .array(settlementRequestSchema.extend({ debtId: z.string().min(1) }))
     .min(1)
+    .max(BATCH_SETTLEMENT_MAX)
 });
 
+/** Body of `POST /settlements/:id/reversal`: whether the requester also wants their own settlement transaction removed (explicit, no default). */
+export const requestSettlementReversalSchema = z.object({ removeMyTransaction: z.boolean() }).strict();
+
+/** Params of the `/settlement-reversals/:id/*` routes. */
+export const settlementReversalParamsSchema = z.object({ id: z.string().min(1) });
+
+/** Query of `GET /settlement-reversals`. */
+export const settlementReversalsQuerySchema = z.object({
+  status: z.enum(SETTLEMENT_REVERSAL_STATUSES).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1)
+});
+
+/** Body of `POST /settlement-reversals/:id/approve`: the counterparty's own consent, tied to the version of their transaction they were shown. */
+export const approveSettlementReversalFieldsSchema = z
+  .object({ removeMyTransaction: z.boolean(), ownTransactionUpdatedAt: z.string().datetime().optional() })
+  .strict();
+
+/** {@link approveSettlementReversalFieldsSchema} plus the rule that consent carries the shown version. */
+export const approveSettlementReversalSchema = approveSettlementReversalFieldsSchema.refine((body) => !body.removeMyTransaction || Boolean(body.ownTransactionUpdatedAt), {
+    path: ["ownTransactionUpdatedAt"],
+    message: "ownTransactionUpdatedAt is required when removeMyTransaction is true"
+  });
+
+export type RequestSettlementReversalInput = z.infer<typeof requestSettlementReversalSchema>;
+export type ApproveSettlementReversalInput = z.infer<typeof approveSettlementReversalSchema>;
+export type SettlementReversalsQuery = z.infer<typeof settlementReversalsQuerySchema>;
 export type SettlementRequestInput = z.infer<typeof settlementRequestSchema>;
 export type DirectSettlementInput = z.infer<typeof directSettlementSchema>;
 export type SettlementApprovalInput = z.infer<typeof settlementApprovalSchema>;

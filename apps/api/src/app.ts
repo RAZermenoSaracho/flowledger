@@ -17,6 +17,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import {
   debtsRouter,
+  settlementReversalsRouter,
   settlementsRouter
 } from "./modules/debts/debts.routes.js";
 import { groupsRouter } from "./modules/groups/groups.routes.js";
@@ -98,6 +99,7 @@ app.use("/providers/webhooks", providerWebhooksRouter);
 app.use("/providers", requireAuth, providersRouter);
 app.use("/debts", requireAuth, debtsRouter);
 app.use("/settlements", requireAuth, settlementsRouter);
+app.use("/settlement-reversals", requireAuth, settlementReversalsRouter);
 app.use("/transactions", requireAuth, transactionsRouter);
 app.use("/shared-expenses", requireAuth, sharedExpensesRouter);
 app.use("/reports", requireAuth, reportsRouter);

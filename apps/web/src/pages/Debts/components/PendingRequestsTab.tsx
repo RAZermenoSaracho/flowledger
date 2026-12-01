@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PendingReversalCard } from "./PendingReversalCard";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../../../components/Button";
@@ -7,7 +9,10 @@ import { Tabs } from "../../../components/Tabs";
 import type { ListSelection } from "../../../types/common.types";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
-import type { SettlementRequest } from "../../../types/debts.types";
+import type {
+  ProjectedReversal,
+  SettlementRequest
+} from "../../../types/debts.types";
 import type { SettlementApprovalDraft } from "../types/debts.types";
 import {
   SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD,
@@ -24,6 +29,8 @@ import { SettlementRequestCard } from "./SettlementRequestCard";
  * parent workflow, so they survive switching; a list's search is cleared when its tab is shown again.
  */
 export function PendingRequestsTab({
+  reversalRequests = [],
+  reversalSettlements = [],
   pendingFromMe,
   pendingForMe,
   visiblePendingFromMe,
@@ -46,6 +53,8 @@ export function PendingRequestsTab({
   isLoading,
   error
 }: {
+  reversalRequests?: ProjectedReversal[];
+  reversalSettlements?: SettlementRequest[];
   pendingFromMe: SettlementRequest[];
   pendingForMe: SettlementRequest[];
   visiblePendingFromMe: SettlementRequest[];
@@ -75,13 +84,22 @@ export function PendingRequestsTab({
   error?: string | null;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [reversalResult, setReversalResult] = useState<string | null>(null);
+  const reversalsByMe = reversalRequests.filter(
+    (reversal) => reversal.iRequested
+  );
+  const reversalsForMe = reversalRequests.filter(
+    (reversal) => !reversal.iRequested
+  );
   const pendingParam = searchParams.get("pending");
   const activeId =
     pendingParam === "byMe" || pendingParam === "forMe"
       ? pendingParam
-      : pendingForMe.some((request) => request.id === highlightedSettlementId)
+      : reversalsForMe.length > 0
         ? "forMe"
-        : "byMe";
+        : pendingForMe.some((request) => request.id === highlightedSettlementId)
+          ? "forMe"
+          : "byMe";
 
   function selectTab(id: string) {
     setSearchParams(
@@ -108,140 +126,182 @@ export function PendingRequestsTab({
       return Boolean(draft.accountId && draft.categoryId);
     });
 
+  function reversalCard(reversal: ProjectedReversal) {
+    return (
+      <PendingReversalCard
+        key={reversal.id}
+        reversal={reversal}
+        request={reversalSettlements.find(
+          (request) => request.id === reversal.settlementRequestId
+        )}
+        onApproved={setReversalResult}
+      />
+    );
+  }
+
   const byMeList = (
-    <ListView
-      // Both lists sit at the same position inside `Tabs`; distinct keys force a remount so the
-      // remounted SearchBar re-emits its empty query and the parent filter matches the empty box.
-      key="byMe"
-      title="Requests by me"
-      subtitle="Review outgoing requests."
-      toolbar={
-        <SearchBar
-          fields={settlementRequestSearchFields}
-          defaultSearchField={SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD}
-          placeholder="Search requests by me"
-          onQueryChange={onPendingFromMeQueryChange}
-        />
-      }
-      items={visiblePendingFromMe}
-      isLoading={isLoading}
-      error={error}
-      total={pendingFromMe.length}
-      rowKey={(request) => request.id}
-      emptyText={
-        pendingFromMe.length === 0
-          ? "No outgoing requests. Request a settlement from an outstanding balance."
-          : "No requests match your search."
-      }
-      renderItem={(request) => (
-        <SettlementRequestCard
-          request={request}
-          isHighlighted={highlightedSettlementId === request.id}
-        />
-      )}
-    />
+    <div className="grid gap-3">
+      {reversalsByMe.map(reversalCard)}
+      <ListView
+        // Both lists sit at the same position inside `Tabs`; distinct keys force a remount so the
+        // remounted SearchBar re-emits its empty query and the parent filter matches the empty box.
+        key="byMe"
+        title="Requests by me"
+        subtitle="Review outgoing requests."
+        toolbar={
+          <SearchBar
+            fields={settlementRequestSearchFields}
+            defaultSearchField={SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD}
+            placeholder="Search requests by me"
+            onQueryChange={onPendingFromMeQueryChange}
+          />
+        }
+        items={visiblePendingFromMe}
+        isLoading={isLoading}
+        error={error}
+        total={pendingFromMe.length}
+        rowKey={(request) => request.id}
+        emptyText={
+          pendingFromMe.length === 0
+            ? "No outgoing requests. Request a settlement from an outstanding balance."
+            : "No requests match your search."
+        }
+        renderItem={(request) => (
+          <SettlementRequestCard
+            request={request}
+            isHighlighted={highlightedSettlementId === request.id}
+          />
+        )}
+      />
+    </div>
   );
 
   const forMeList = (
-    <>
+    <div className="grid gap-3">
+      {reversalsForMe.map(reversalCard)}
       {batchApprovalFailures.length > 0 ? (
-        <div role="alert" className="mb-3 grid gap-1 rounded-md border border-coral p-3 text-sm text-coral dark:text-orange-300">
+        <div
+          role="alert"
+          className="mb-3 grid gap-1 rounded-md border border-coral p-3 text-sm text-coral dark:text-orange-300"
+        >
           <p className="font-semibold">
-            {batchApprovalFailures.length} approval{batchApprovalFailures.length === 1 ? "" : "s"} failed and stay pending; the others were approved.
+            {batchApprovalFailures.length} approval
+            {batchApprovalFailures.length === 1 ? "" : "s"} failed and stay
+            pending; the others were approved.
           </p>
           {batchApprovalFailures.map((failure) => (
             <p key={failure.settlementRequestId}>
-              {titleOfRequest(pendingForMe, failure.settlementRequestId)}: {failure.message}
+              {titleOfRequest(pendingForMe, failure.settlementRequestId)}:{" "}
+              {failure.message}
             </p>
           ))}
         </div>
       ) : null}
-    <ListView
-      key="forMe"
-      title="Awaiting my approval"
-      subtitle="Approvals waiting on you."
-      toolbar={
-        <SearchBar
-          fields={settlementRequestSearchFields}
-          defaultSearchField={SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD}
-          placeholder="Search approvals"
-          onQueryChange={onPendingForMeQueryChange}
-        />
-      }
-      items={visiblePendingForMe}
-      isLoading={isLoading}
-      error={error}
-      total={pendingForMe.length}
-      rowKey={(request) => request.id}
-      emptyText={
-        pendingForMe.length === 0
-          ? "No requests to review."
-          : "No requests match your search."
-      }
-      selection={pendingForMe.length > 0 ? approvalSelection : undefined}
-      itemLabel={(request) =>
-        `Select ${request.sharedExpenseParticipant?.sharedExpense.title ?? "settlement request"}`
-      }
-      bulkActions={
-        <Button
-          type="button"
-          disabled={isActing || !canSubmitBatchApproval}
-          onClick={() => onSubmitBatchApproval(batchApprovalRequests)}
-        >
-          {selectedApprovalRequests.length > 0
-            ? "Settle selected"
-            : "Settle all"}
-        </Button>
-      }
-      renderItem={(request) => (
-        <SettlementRequestCard
-          request={request}
-          isHighlighted={highlightedSettlementId === request.id}
-          actions={
-            <ApprovalActions
-              request={request}
-              accounts={accounts}
-              incomeCategories={incomeCategoryOptionsFor(request)}
-              expenseOffsetCategories={expenseOffsetCategoryOptionsFor(request)}
-              draft={approvalDraftFor(request)}
-              isActing={isActing}
-              error={approvalError?.settlementId === request.id ? approvalError.message : null}
-              onDraftChange={(field, value) =>
-                onApprovalDraftChange(request, field, value)
-              }
-              onApprove={(event) => onApproveSettlement(event, request)}
-              onReject={() => onRejectSettlement(request.id)}
-            />
-          }
-        />
-      )}
-    />
-    </>
+      <ListView
+        key="forMe"
+        title="Awaiting my approval"
+        subtitle="Approvals waiting on you."
+        toolbar={
+          <SearchBar
+            fields={settlementRequestSearchFields}
+            defaultSearchField={SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD}
+            placeholder="Search approvals"
+            onQueryChange={onPendingForMeQueryChange}
+          />
+        }
+        items={visiblePendingForMe}
+        isLoading={isLoading}
+        error={error}
+        total={pendingForMe.length}
+        rowKey={(request) => request.id}
+        emptyText={
+          pendingForMe.length === 0
+            ? "No requests to review."
+            : "No requests match your search."
+        }
+        selection={pendingForMe.length > 0 ? approvalSelection : undefined}
+        itemLabel={(request) =>
+          `Select ${request.sharedExpenseParticipant?.sharedExpense.title ?? "settlement request"}`
+        }
+        bulkActions={
+          <Button
+            type="button"
+            disabled={isActing || !canSubmitBatchApproval}
+            onClick={() => onSubmitBatchApproval(batchApprovalRequests)}
+          >
+            {selectedApprovalRequests.length > 0
+              ? "Settle selected"
+              : "Settle all"}
+          </Button>
+        }
+        renderItem={(request) => (
+          <SettlementRequestCard
+            request={request}
+            isHighlighted={highlightedSettlementId === request.id}
+            actions={
+              <ApprovalActions
+                request={request}
+                accounts={accounts}
+                incomeCategories={incomeCategoryOptionsFor(request)}
+                expenseOffsetCategories={expenseOffsetCategoryOptionsFor(
+                  request
+                )}
+                draft={approvalDraftFor(request)}
+                isActing={isActing}
+                error={
+                  approvalError?.settlementId === request.id
+                    ? approvalError.message
+                    : null
+                }
+                onDraftChange={(field, value) =>
+                  onApprovalDraftChange(request, field, value)
+                }
+                onApprove={(event) => onApproveSettlement(event, request)}
+                onReject={() => onRejectSettlement(request.id)}
+              />
+            }
+          />
+        )}
+      />
+    </div>
   );
 
   return (
-    <Tabs
-      idPrefix="pending-"
-      activeId={activeId}
-      onSelect={selectTab}
-      tabs={[
-        {
-          id: "byMe",
-          label: "Requests by me",
-          badge: pendingFromMe.length,
-          content: byMeList
-        },
-        {
-          id: "forMe",
-          label: "Awaiting my approval",
-          badge: pendingForMe.length,
-          content: forMeList
-        }
-      ]}
-    />
+    <>
+      {reversalResult ? (
+        <div
+          role="status"
+          className="mb-3 rounded-md border border-slate-200 p-4 dark:border-slate-700"
+        >
+          {reversalResult}
+        </div>
+      ) : null}
+      <Tabs
+        idPrefix="pending-"
+        activeId={activeId}
+        onSelect={selectTab}
+        tabs={[
+          {
+            id: "byMe",
+            label: "Requests by me",
+            badge: pendingFromMe.length + reversalsByMe.length,
+            content: byMeList
+          },
+          {
+            id: "forMe",
+            label: "Awaiting my approval",
+            badge: pendingForMe.length + reversalsForMe.length,
+            content: forMeList
+          }
+        ]}
+      />
+    </>
   );
 }
 
 function titleOfRequest(requests: SettlementRequest[], id: string) {
-  return requests.find((request) => request.id === id)?.sharedExpenseParticipant?.sharedExpense.title ?? "Settlement request";
+  return (
+    requests.find((request) => request.id === id)?.sharedExpenseParticipant
+      ?.sharedExpense.title ?? "Settlement request"
+  );
 }

@@ -185,3 +185,26 @@ describe("notificationTarget", () => {
     expect(notificationTarget(makeNotification({ type: "credit_card_period_paid", metadata: {} }))).toBe("/accounts");
   });
 });
+
+describe("reversal notification targets", () => {
+  it("opens pending reversals from a requested notification", () => {
+    const target = notificationTarget(
+      makeNotification({
+        type: "settlement_reversal_requested",
+        metadata: { participantId: "debt", reversalId: "rev" }
+      })
+    );
+    expect(target).toContain("tab=pending");
+    expect(target).toContain("debtId=debt");
+  });
+
+  it.each([
+    "settlement_reversal_approved",
+    "settlement_reversal_rejected",
+    "settlement_reversal_cancelled"
+  ] as const)("routes %s to debts", (type) => {
+    expect(
+      notificationTarget(makeNotification({ type, metadata: {} }))
+    ).toMatch(/^\/debts/);
+  });
+});

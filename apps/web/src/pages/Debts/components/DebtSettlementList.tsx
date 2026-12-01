@@ -4,7 +4,9 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type { Debt, SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate } from "../../../utils/dateTime";
-import { useDeleteSettlement } from "../hooks/useDeleteSettlement";
+import { formatPublicUser } from "../../../utils/publicUser";
+import { useHideSettlement } from "../hooks/useHideSettlement";
+import { RequestReversalDialog } from "./RequestReversalDialog";
 import {
   hasDeletedLinkedTransaction,
   isAppliedSettlementRequest,
@@ -12,10 +14,7 @@ import {
   LINKED_TRANSACTION_DELETED_LABEL
 } from "../utils/debtDisplay";
 
-/**
- * Resolved settlement rows of a debt. Rejected requests are history for both parties; approved rows are shown only to the creditor. Applied rows get a Delete action that restores the debt and
- * leaves every transaction untouched; approved rows that were never applied stay visible as history without one.
- */
+/** Resolved history for both parties, with private hiding and mutually approved reversal actions. */
 export function DebtSettlementList({
   debt,
   viewerUserId
@@ -23,81 +22,120 @@ export function DebtSettlementList({
   debt: Debt;
   viewerUserId?: string;
 }) {
-  const deleteMutation = useDeleteSettlement();
-  const [deleting, setDeleting] = useState<SettlementRequest | null>(null);
-  const isCreditor = debt.creditorUserId === viewerUserId;
+  const hide = useHideSettlement();
+  const [hiding, setHiding] = useState<SettlementRequest | null>(null);
+  const [reversing, setReversing] = useState<SettlementRequest | null>(null);
   const resolved = (debt.settlementRequests ?? []).filter(
-    (request) =>
-      request.status === "rejected" ||
-      (isCreditor && request.status === "approved")
+    (request) => request.status !== "pending"
   );
-
   if (!viewerUserId || resolved.length === 0) return null;
-
   return (
-    <div className="mt-2 grid gap-1">
-      {resolved.map((request) =>
-        request.status === "rejected" ? (
+    <div className="mt-2 grid gap-2">
+      {resolved.map((request) => {
+        const open = request.reversals?.some(
+          (attempt) => attempt.status === "requested"
+        );
+        return (
           <div
             key={request.id}
-            className="text-xs text-slate-500 dark:text-slate-400"
+            className="grid gap-2 text-xs text-slate-500 dark:text-slate-400"
           >
-            <span className="mr-2 rounded bg-rose-100 px-1.5 py-0.5 font-medium text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-              Rejected
-            </span>
-            Settlement request of {formatMoney(request.amount, debt.currency)}{" "}
-            on {formatTransactionDate({ date: request.updatedAt })}
-          </div>
-        ) : (
-          <div
-            key={request.id}
-            className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"
-          >
-            <span>
-              Settlement of {formatMoney(request.amount, debt.currency)}
-              {request.approvedAt
-                ? ` on ${formatTransactionDate({ date: request.approvedAt })}`
-                : ""}
-              {hasDeletedLinkedTransaction(request)
-                ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}`
-                : ""}
-              {isAppliedSettlementRequest(request)
-                ? ""
-                : " · Never applied (history only)"}
-              {isDirectSettlementRequest(request)
-                ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
-                : ""}
-            </span>
-            {isAppliedSettlementRequest(request) ? (
+            <div>
+              {request.status === "rejected" ? (
+                <>
+                  <span className="mr-2 rounded bg-rose-100 px-2 py-1 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                    Rejected
+                  </span>
+                  Settlement request of{" "}
+                  {formatMoney(request.amount, debt.currency)} on{" "}
+                  {formatTransactionDate({ date: request.updatedAt })}
+                </>
+              ) : (
+                <>
+                  {request.status === "reversed" ? (
+                    <span className="mr-2 rounded bg-slate-200 px-2 py-1 dark:bg-slate-700">
+                      Reversed
+                    </span>
+                  ) : null}
+                  Settlement of {formatMoney(request.amount, debt.currency)}
+                  {request.approvedAt
+                    ? ` on ${formatTransactionDate({ date: request.approvedAt })}`
+                    : ""}
+                  {hasDeletedLinkedTransaction(request)
+                    ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}`
+                    : ""}
+                  {request.status === "approved" &&
+                  !isAppliedSettlementRequest(request)
+                    ? " · Never applied (history only)"
+                    : ""}
+                  {isDirectSettlementRequest(request)
+                    ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
+                    : ""}
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                type="button"
                 variant="secondary"
-                className="min-h-8 px-3 py-1 text-xs"
-                disabled={deleteMutation.isPending}
-                onClick={() => setDeleting(request)}
+                disabled={hide.isPending || open}
+                aria-label={`Hide settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
+                onClick={() => setHiding(request)}
               >
-                Delete settlement
+                Hide
               </Button>
-            ) : null}
+              {open ? (
+                <span>
+                  A reversal is open. Hide is available after it closes.
+                </span>
+              ) : request.status === "approved" &&
+                isAppliedSettlementRequest(request) ? (
+                <Button
+                  variant="secondary"
+                  aria-label={`Request reversal of settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
+                  onClick={() => setReversing(request)}
+                >
+                  Request reversal
+                </Button>
+              ) : null}
+            </div>
+            {request.reversals?.map((attempt) => (
+              <div key={attempt.id}>
+                <p>
+                  {formatPublicUser(attempt.requestedBy)} requested a reversal
+                  on {formatTransactionDate({ date: attempt.createdAt })}
+                </p>
+                {attempt.status !== "requested" ? (
+                  <p>
+                    {attempt.status === "voided"
+                      ? "closed because the shared expense was deleted"
+                      : `${attempt.status} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
+                    {attempt.resolvedAt
+                      ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
+                      : ""}
+                  </p>
+                ) : null}
+              </div>
+            ))}
           </div>
-        )
-      )}
-      {deleteMutation.error ? (
-        <p role="alert" className="text-xs text-coral dark:text-orange-300">
-          {deleteMutation.error.message}
-        </p>
+        );
+      })}
+      {hide.error ? <p role="alert">{hide.error.message}</p> : null}
+      {reversing ? (
+        <RequestReversalDialog
+          request={reversing}
+          viewerUserId={viewerUserId}
+          onClose={() => setReversing(null)}
+        />
       ) : null}
-      {deleting ? (
+      {hiding ? (
         <ConfirmDialog
-          title="Delete settlement?"
-          body={`This removes the ${formatMoney(deleting.amount, debt.currency)} settlement and restores the amount as owed. Your transactions and the debtor's transactions are not changed, and the debtor is notified.`}
-          confirmLabel="Delete settlement"
-          pending={deleteMutation.isPending}
-          onCancel={() => setDeleting(null)}
+          title="Hide settlement?"
+          body="Removes it from your history only. The other person still sees it, and nothing else changes."
+          confirmLabel="Hide"
+          pending={hide.isPending}
+          onCancel={() => setHiding(null)}
           onConfirm={() =>
-            deleteMutation.mutate(deleting.id, {
-              onSettled: () => setDeleting(null)
-            })
+            hide.mutate(hiding.id, { onSuccess: () => setHiding(null) })
           }
         />
       ) : null}

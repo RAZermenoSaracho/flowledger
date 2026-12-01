@@ -9,7 +9,7 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see CLAUDE.local.md): deleting a settlement or a shared expense, and direct
+// Cross-module integration test (needs Docker, see CLAUDE.local.md): deleting a shared expense and direct
 // settle, never create, change or delete a Transaction or TransactionRelation of either user, on REST, /v1 and MCP.
 vi.mock("../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 240_000 });
@@ -118,117 +118,8 @@ describe("shared record deletion", () => {
     await stopTestDatabase();
   });
 
-  describe("delete settlement", () => {
-    it("restores the debt, reopens the expense, notifies the debtor and leaves both users' transactions, relations and balances byte-identical", async () => {
-      const { s, requestId } = await paidScenario();
-      const before = await moneySnapshot(s);
-      expect(JSON.parse(before).relations.length).toBe(2);
-
-      const res = await as(s.a, request(app).delete(`/settlements/${requestId}`));
-
-      expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(res.body.debt).toMatchObject({ id: s.participantId, status: "pending", outstandingAmount: "40" });
-      expect(await moneySnapshot(s)).toBe(before);
-      expect(await prisma.settlementRequest.count({ where: { id: requestId } })).toBe(0);
-      expect(await participantRow(s)).toMatchObject({ status: "pending" });
-      expect((await participantRow(s)).paidAmount.toFixed()).toBe("0");
-      expect((await expenseRow(s))!.status).toBe("open");
-      const notification = await prisma.notification.findFirstOrThrow({
-        where: { userId: s.b.user.id, type: "shared_expense_updated", title: "Settlement deleted" }
-      });
-      expect(notification.metadata).toEqual({ sharedExpenseId: s.sharedExpenseId, participantId: s.participantId });
-      expect(notification.message).toContain("40");
-      expect(await prisma.notification.count({ where: { userId: s.a.user.id, title: "Settlement deleted" } })).toBe(0);
-    });
-
-    it("drops the settlement from the related tab while both transactions remain readable", async () => {
-      const { s, requestId } = await paidScenario();
-      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } });
-      const before = (await as(s.a, request(app).get(`/transactions/${s.transactionId}`))).body.transaction;
-      expect(before.relatedSettlements).toHaveLength(1);
-
-      expect((await as(s.a, request(app).delete(`/settlements/${requestId}`))).status).toBe(200);
-
-      const origin = (await as(s.a, request(app).get(`/transactions/${s.transactionId}`))).body.transaction;
-      expect(origin.relatedSettlements).toEqual([]);
-      for (const [user, id] of [[s.a, row.creditorTransactionId], [s.b, row.debtorTransactionId]] as const) {
-        const own = await as(user, request(app).get(`/transactions/${id}`));
-        expect(own.status).toBe(200);
-        expect(own.body.transaction.relatedSettlements ?? []).toEqual([]);
-        expect(own.body.transaction.relatedTransactions ?? []).toEqual([]);
-      }
-    });
-
-    it("returns 404 to the debtor and an unrelated user and changes nothing, then 404 on a repeat", async () => {
-      const { s, requestId } = await paidScenario();
-      const before = await moneySnapshot(s);
-
-      for (const user of [s.b, s.c]) {
-        expect((await as(user, request(app).delete(`/settlements/${requestId}`))).status).toBe(404);
-      }
-      expect(await prisma.settlementRequest.count({ where: { id: requestId } })).toBe(1);
-      expect((await participantRow(s)).status).toBe("paid");
-
-      expect((await as(s.a, request(app).delete(`/settlements/${requestId}`))).status).toBe(200);
-      expect((await as(s.a, request(app).delete(`/settlements/${requestId}`))).status).toBe(404);
-      expect(await moneySnapshot(s)).toBe(before);
-    });
-
-    it("refuses a legacy approved row that was never applied with 409 and keeps it as history", async () => {
-      const s = await scenario();
-      const artifact = await prisma.settlementRequest.create({
-        data: {
-          sharedExpenseParticipantId: s.participantId,
-          debtorUserId: s.b.user.id,
-          creditorUserId: s.a.user.id,
-          amount: 10,
-          status: "approved",
-          approvedAt: new Date(),
-          debtorAccountId: s.b.accountId,
-          debtorCategoryId: s.b.expenseCategoryId
-        }
-      });
-      const before = await moneySnapshot(s);
-
-      const res = await as(s.a, request(app).delete(`/settlements/${artifact.id}`));
-
-      expect(res.status).toBe(409);
-      expect(String(res.body.message)).toContain("never applied");
-      expect(await prisma.settlementRequest.count({ where: { id: artifact.id } })).toBe(1);
-      expect(await moneySnapshot(s)).toBe(before);
-    });
-
-    it("deletes an applied row whose transactions were both deleted afterwards", async () => {
-      const { s, requestId } = await paidScenario();
-      const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } });
-      expect((await as(s.b, request(app).delete(`/transactions/${row.debtorTransactionId}`))).status).toBe(204);
-      expect((await as(s.a, request(app).delete(`/transactions/${row.creditorTransactionId}`))).status).toBe(204);
-      const afterTransactionDeletes = await moneySnapshot(s);
-      const deleted = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } });
-      expect(deleted).toMatchObject({ debtorTransactionId: null, creditorTransactionId: null, creditorAccountId: s.a.accountId });
-      expect(deleted.linkedTransactionDeletedAt).not.toBeNull();
-
-      const res = await as(s.a, request(app).delete(`/settlements/${requestId}`));
-
-      expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect((await participantRow(s)).status).toBe("pending");
-      expect(await moneySnapshot(s)).toBe(afterTransactionDeletes);
-    });
-
-    it("refuses with 409 when the amount exceeds what is recorded as paid", async () => {
-      const { s, requestId } = await paidScenario();
-      await prisma.sharedExpenseParticipant.update({ where: { id: s.participantId }, data: { paidAmount: 10 } });
-
-      const res = await as(s.a, request(app).delete(`/settlements/${requestId}`));
-
-      expect(res.status).toBe(409);
-      expect((await participantRow(s)).paidAmount.toFixed()).toBe("10");
-      expect(await prisma.settlementRequest.count({ where: { id: requestId } })).toBe(1);
-    });
-  });
-
   describe("direct settle", () => {
-    it("records an approved row, leaves pending requests pending, writes no transaction, and can be undone", async () => {
+    it("records an approved row, leaves pending requests pending, writes no transaction, and hiding it changes nothing", async () => {
       const s = await scenario();
       const pendingId = await requestSettlement(s, "40");
       const before = await moneySnapshot(s);
@@ -260,8 +151,7 @@ describe("shared record deletion", () => {
       expect(await moneySnapshot(s)).toBe(before);
 
       expect((await as(s.a, request(app).delete(`/settlements/${direct.id}`))).status).toBe(200);
-      expect((await participantRow(s)).status).toBe("pending");
-      expect((await expenseRow(s))!.status).toBe("open");
+      expect((await participantRow(s)).status).toBe("paid");
       expect(await moneySnapshot(s)).toBe(before);
     });
 
@@ -363,36 +253,6 @@ describe("shared record deletion", () => {
       expect((await participantRow(s)).paidAmount.toFixed()).toBe("40");
       expect(await prisma.transaction.count({ where: { name: { startsWith: "Settlement:" }, userId: { in: [s.a.user.id, s.b.user.id] } } })).toBe(0);
     });
-
-    it("returns 409 to a delete that loses to a concurrent delete of the same settlement", async () => {
-      const { s, requestId } = await paidScenario();
-      let other = 0;
-      const spy = interleave("settlementRequest", async () => {
-        other = (await as(s.a, request(app).delete(`/settlements/${requestId}`))).status;
-      });
-
-      const first = await as(s.a, request(app).delete(`/settlements/${requestId}`));
-      spy.mockRestore();
-
-      expect(other).toBe(200);
-      expect(first.status, JSON.stringify(first.body)).toBe(409);
-      expect((await participantRow(s)).paidAmount.toFixed()).toBe("0");
-    });
-
-    it.each([0, 1, 2])("keeps paidAmount equal to the applied settlements when a delete races an approval, round %i", async () => {
-      const s = await scenario();
-      const firstId = await requestSettlement(s, "10");
-      expect((await approve(s, firstId)).status).toBe(200);
-      const secondId = await requestSettlement(s, "20");
-
-      const [deleted, approved] = await Promise.all([as(s.a, request(app).delete(`/settlements/${firstId}`)), approve(s, secondId)]);
-
-      expect([deleted.status, approved.status].some((status) => status === 200)).toBe(true);
-      for (const status of [deleted.status, approved.status]) expect([200, 409]).toContain(status);
-      const applied = await prisma.settlementRequest.findMany({ where: { sharedExpenseParticipantId: s.participantId, status: "approved" } });
-      const sum = applied.reduce((total, row) => total + Number(row.amount), 0);
-      expect(Number((await participantRow(s)).paidAmount)).toBe(sum);
-    });
   });
 
   describe("/v1 and MCP", () => {
@@ -405,17 +265,14 @@ describe("shared record deletion", () => {
     const callTool = async (client: Client, name: string, args: Record<string, unknown>) =>
       (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
 
-    it("deletes a settlement through /v1 with the audit name and 404s the debtor, a stranger and a read key's write", async () => {
+    it("hides a settlement through /v1 with the audit name and 404s the debtor, a stranger and a read key's write", async () => {
       const { s, requestId } = await paidScenario();
       const before = await moneySnapshot(s);
       const owner = await keys(s.a);
       const readOnly = await keys(s.a, false);
-      const debtor = await keys(s.b);
       const stranger = await keys(s.c);
 
-      for (const foreign of [debtor, stranger]) {
-        expect((await request(app).delete(`/v1/settlements/${requestId}`).set("Authorization", `Bearer ${foreign.key}`)).status).toBe(404);
-      }
+      expect((await request(app).delete(`/v1/settlements/${requestId}`).set("Authorization", `Bearer ${stranger.key}`)).status).toBe(404);
       vi.mocked(auditLog).mockClear();
       expect((await request(app).delete(`/v1/settlements/${requestId}`).set("Authorization", `Bearer ${readOnly.key}`)).status).toBe(403);
       expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "settlement.delete", status: 403 }));
@@ -427,6 +284,10 @@ describe("shared record deletion", () => {
       expect(auditLog).toHaveBeenCalledTimes(1);
       expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ userId: s.a.user.id, op: "settlement.delete", status: 200 }));
       expect(await moneySnapshot(s)).toBe(before);
+      expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).toMatchObject({ hiddenByDebtorAt: null, hiddenByCreditorAt: expect.any(Date) });
+      const seenBy = async (key: string) => JSON.stringify((await request(app).get("/v1/debts").set("Authorization", `Bearer ${key}`)).body);
+      expect(await seenBy(owner.key)).not.toContain(requestId);
+      expect(await seenBy((await keys(s.b, false)).key)).toContain(requestId);
     });
 
     it("deletes a shared expense through /v1 with the audit name, owner only", async () => {
@@ -461,13 +322,14 @@ describe("shared record deletion", () => {
         expect((await readOnly.client.listTools()).tools.some((tool) => tool.name === name)).toBe(false);
       }
 
-      expect((await callTool(debtor.client, "delete_settlement", { id: requestId })).isError).toBe(true);
+      expect((await callTool((await keys(s.c)).client, "delete_settlement", { id: requestId })).isError).toBe(true);
       expect((await callTool(debtor.client, "delete_shared_expense", { id: s.sharedExpenseId })).isError).toBe(true);
       expect(await prisma.settlementRequest.count({ where: { id: requestId } })).toBe(1);
 
       const settlement = await callTool(owner.client, "delete_settlement", { id: requestId });
       expect(settlement.isError, JSON.stringify(settlement)).toBeFalsy();
-      expect((await participantRow(s)).status).toBe("pending");
+      expect((await participantRow(s)).status).toBe("paid");
+      expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).toMatchObject({ hiddenByCreditorAt: expect.any(Date), hiddenByDebtorAt: null });
       const expense = await callTool(owner.client, "delete_shared_expense", { id: s.sharedExpenseId });
       expect(expense.isError, JSON.stringify(expense)).toBeFalsy();
       expect(await expenseRow(s)).toBeNull();

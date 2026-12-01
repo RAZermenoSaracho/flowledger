@@ -1,3 +1,4 @@
+import { reversal, settlement, ownTransaction } from "../components/tests/reversalFixtures";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -72,6 +73,7 @@ function makeDebtsResponse(overrides: Partial<DebtsResponse> = {}): DebtsRespons
     pendingSettlementRequests: [],
     approvedSettlementRequests: [],
     settledDebts: [],
+    reversalRequests: [],
     ...overrides
   };
 }
@@ -279,4 +281,59 @@ describe("DebtsPage", () => {
     await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
     expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
   });
+});
+
+it("opens an incoming reversal from a pending deep link and retains its approval result after refetch", async () => {
+  let resolved = false;
+  let body: unknown;
+  mockBaseline();
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(
+        makeDebtsResponse({
+          reversalRequests: resolved ? [] : [reversal()],
+          approvedSettlementRequests: [settlement()]
+        })
+      )
+    ),
+    http.get(`${API_URL}/transactions/tx-own`, () =>
+      HttpResponse.json({ transaction: ownTransaction })
+    ),
+    http.post(
+      `${API_URL}/settlement-reversals/rev-1/approve`,
+      async ({ request }) => {
+        body = await request.json();
+        resolved = true;
+        return HttpResponse.json({
+          reversal: {},
+          debt: {},
+          message: "Your transaction was removed."
+        });
+      }
+    )
+  );
+  renderWithProviders(<DebtsPage />, {
+    withAuth: true,
+    route: "/debts?tab=pending&debtId=debt"
+  });
+  const checkbox = await screen.findByRole("checkbox", {
+    name: "Also remove my transaction (the one created by this settlement)"
+  });
+  await userEvent.click(checkbox);
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() =>
+    expect(body).toEqual({
+      removeMyTransaction: true,
+      ownTransactionUpdatedAt: ownTransaction.updatedAt
+    })
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByText(/Ana.*requested a reversal/)
+    ).not.toBeInTheDocument()
+  );
+  expect(screen.getByText("Your transaction was removed.")).toHaveAttribute(
+    "role",
+    "status"
+  );
 });

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { notFound } from "../../../utils/httpError.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
@@ -13,44 +14,50 @@ import { financialSnapshot } from "../utils/transactionCorrection.js";
  * `TransactionCorrection` row outlives the transaction.
  */
 export async function deleteTransaction(userId: string, id: string) {
-  await runSerializable(async (tx) => {
-    const existing = await tx.transaction.findFirst({
-      where: { id, userId },
-      include: { sharedExpense: { select: { id: true } } }
-    });
-    if (!existing) throw notFound("Transaction");
+  await runSerializable((tx) => deleteTransactionInTx(tx, userId, id), SHARED_EXPENSE_RETRY_MESSAGE);
+}
 
-    if (existing.sharedExpense) {
-      await tx.sharedExpense.update({
-        where: { id: existing.sharedExpense.id },
-        data: {
-          originType: existing.type,
-          originCurrency: existing.executionCurrency,
-          originGroupId: existing.groupId,
-          originCategoryId: existing.categoryId,
-          originTransactionDeletedAt: new Date()
-        }
-      });
-    }
+/**
+ * The body of {@link deleteTransaction} for callers that already hold a Serializable transaction (the settlement
+ * reversal approval removes consented transactions inside its own). Same semantics, scoped to `userId` (404 otherwise).
+ */
+export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId: string, id: string) {
+  const existing = await tx.transaction.findFirst({
+    where: { id, userId },
+    include: { sharedExpense: { select: { id: true } } }
+  });
+  if (!existing) throw notFound("Transaction");
 
-    await tx.settlementRequest.updateMany({
-      where: { OR: [{ debtorTransactionId: id }, { creditorTransactionId: id }], linkedTransactionDeletedAt: null },
-      data: { linkedTransactionDeletedAt: new Date() }
-    });
-
-    await tx.notification.deleteMany({
-      where: { userId, metadata: { path: ["transactionId"], equals: existing.id } }
-    });
-
-    await tx.transactionCorrection.create({
+  if (existing.sharedExpense) {
+    await tx.sharedExpense.update({
+      where: { id: existing.sharedExpense.id },
       data: {
-        transactionId: existing.id,
-        userId,
-        action: "delete",
-        previous: financialSnapshot(existing)
+        originType: existing.type,
+        originCurrency: existing.executionCurrency,
+        originGroupId: existing.groupId,
+        originCategoryId: existing.categoryId,
+        originTransactionDeletedAt: new Date()
       }
     });
+  }
 
-    await tx.transaction.delete({ where: { id: existing.id } });
-  }, SHARED_EXPENSE_RETRY_MESSAGE);
+  await tx.settlementRequest.updateMany({
+    where: { OR: [{ debtorTransactionId: id }, { creditorTransactionId: id }], linkedTransactionDeletedAt: null },
+    data: { linkedTransactionDeletedAt: new Date() }
+  });
+
+  await tx.notification.deleteMany({
+    where: { userId, metadata: { path: ["transactionId"], equals: existing.id } }
+  });
+
+  await tx.transactionCorrection.create({
+    data: {
+      transactionId: existing.id,
+      userId,
+      action: "delete",
+      previous: financialSnapshot(existing)
+    }
+  });
+
+  await tx.transaction.delete({ where: { id: existing.id } });
 }

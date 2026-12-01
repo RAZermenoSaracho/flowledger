@@ -1,3 +1,6 @@
+import { http, HttpResponse } from "msw";
+import { server } from "../../../../tests/mocks/server";
+import { reversal, settlement } from "./reversalFixtures";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -432,4 +435,32 @@ describe("PendingRequestsTab", () => {
       expect(lastQuery.where).toBeDefined();
     });
   });
+});
+
+it("shows reversal cards at tab=pending and keeps the approval result after the card disappears", async () => {
+  server.use(
+    http.post("http://localhost:4000/settlement-reversals/rev-1/approve", () =>
+      HttpResponse.json({
+        reversal: {},
+        debt: {},
+        message: "Your transaction was kept; delete or adjust it yourself."
+      })
+    )
+  );
+  const props = baseProps({
+    reversalRequests: [reversal()],
+    reversalSettlements: [settlement({ creditorTransactionId: null })]
+  });
+  const { rerender } = renderWithProviders(<PendingRequestsTab {...props} />, {
+    route: "/debts?tab=pending"
+  });
+  expect(screen.getByText(/Ana.*requested a reversal/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  expect((await screen.findAllByRole("status"))[0]).toHaveTextContent(
+    "Your transaction was kept"
+  );
+  rerender(<PendingRequestsTab {...props} reversalRequests={[]} />);
+  expect(
+    screen.getByText("Your transaction was kept; delete or adjust it yourself.")
+  ).toHaveAttribute("role", "status");
 });

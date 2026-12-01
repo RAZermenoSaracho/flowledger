@@ -54,6 +54,18 @@ export function notificationTarget(notification: Notification) {
   }
 
   if (
+    notification.type === "settlement_reversal_requested" ||
+    notification.type === "settlement_reversal_approved" ||
+    notification.type === "settlement_reversal_rejected" ||
+    notification.type === "settlement_reversal_cancelled"
+  ) {
+    const participantId = metadataString(metadata, "participantId");
+    if (participantId) params.set("debtId", participantId);
+    if (notification.type === "settlement_reversal_requested") params.set("tab", "pending");
+    return `${routes.debts}?${params.toString()}`;
+  }
+
+  if (
     notification.type === "shared_expense_invited" ||
     notification.type === "shared_expense_updated" ||
     notification.type === "shared_expense_rejected"

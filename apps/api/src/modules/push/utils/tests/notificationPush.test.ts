@@ -13,6 +13,13 @@ describe("pushBodyForType", () => {
 });
 
 describe("notificationTargetPath", () => {
+  it("opens Debts on the participant, and the pending tab for a new reversal request", () => {
+    const metadata = { participantId: "p1" };
+    expect(notificationTargetPath("settlement_reversal_requested", metadata)).toBe("/debts?debtId=p1&tab=pending");
+    expect(notificationTargetPath("settlement_reversal_approved", metadata)).toBe("/debts?debtId=p1");
+    expect(notificationTargetPath("settlement_reversal_rejected", null)).toBe("/debts?");
+  });
+
   it("returns a single-slash relative path for every type with and without metadata", () => {
     for (const type of NOTIFICATION_TYPES) {
       for (const metadata of [null, {}]) {

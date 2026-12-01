@@ -2,6 +2,7 @@ import type { SettlementStatus } from "@flowledger/shared";
 import type { SharedExpense, SharedExpenseParticipant } from "./sharedExpenses.types";
 import type { PublicUser } from "./users.types";
 
+
 /** Settlement request record shape. */
 export type SettlementRequest = {
   id: string;
@@ -10,6 +11,7 @@ export type SettlementRequest = {
   creditorUserId: string;
   amount: string;
   status: SettlementStatus;
+  reversals?: ProjectedReversal[];
   note?: string | null;
   paymentInfo?: string | null;
   debtorAccountId?: string | null;
@@ -74,6 +76,7 @@ export type DebtsResponse = {
   pendingSettlementRequests: SettlementRequest[];
   approvedSettlementRequests: SettlementRequest[];
   settledDebts: Debt[];
+  reversalRequests: ProjectedReversal[];
 };
 
 /** One reason approving a request would fail right now; `requester` blockers are about the debtor's setup and carry no ids. */
@@ -102,3 +105,42 @@ export type ApprovalPreview = {
 export type BatchApprovalResult =
   | { status: "approved"; settlementRequestId: string }
   | { status: "failed"; settlementRequestId: string; statusCode: number; error: string };
+
+/** A reversal attempt projected with only the viewer's transaction consent and outcome. */
+export type ProjectedReversal = {
+  id: string;
+  settlementRequestId: string | null;
+  status: "requested" | "approved" | "rejected" | "cancelled" | "voided";
+  requestedByUserId: string;
+  counterpartyUserId: string;
+  requestedBy: PublicUser;
+  counterparty: PublicUser;
+  requesterIsDebtor: boolean;
+  amount: string;
+  currency: string;
+  sharedExpenseId: string;
+  sharedExpenseTitle: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedByUserId: string | null;
+  myRole: "debtor" | "creditor";
+  iRequested: boolean;
+  ownRemovesTransaction: boolean;
+  ownOutcome: "removed" | "kept" | "already_deleted" | "not_applicable" | null;
+  ownKeepReason:
+    | "not_consented"
+    | "link_mismatch"
+    | "corrected"
+    | "category_changed"
+    | "shared_expense_attached"
+    | "modified_after_consent"
+    | "relation_missing"
+    | null;
+  ownRemovedTransactionId: string | null;
+};
+
+/** Explicit consent tied to the transaction version shown to the approving user. */
+export type ReversalConsent = {
+  removeMyTransaction: boolean;
+  ownTransactionUpdatedAt?: string;
+};

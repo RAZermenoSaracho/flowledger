@@ -1,4 +1,4 @@
-import type { BatchSettlementApprovalInput } from "@flowledger/shared";
+import type { ApproveSettlementReversalInput, BatchSettlementApprovalInput } from "@flowledger/shared";
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
 import {
@@ -7,6 +7,11 @@ import {
   rejectSettlement,
   settleDebtDirectly
 } from "../services/update.service.js";
+import {
+  approveSettlementReversal,
+  cancelSettlementReversal,
+  rejectSettlementReversal
+} from "../services/reversal.service.js";
 
 /** Settles a debt directly, without a separate approval step from the counterparty. */
 export async function postSettle(req: Request, res: Response) {
@@ -38,4 +43,20 @@ export async function postBatchApproveSettlements(
 export async function postRejectSettlement(req: Request, res: Response) {
   const rejectedRequest = await rejectSettlement(req.user!.id, req.params.id!);
   res.json({ settlementRequest: serialize(rejectedRequest) });
+}
+
+/** The counterparty approves the open reversal attempt `req.params.id`, with their own transaction consent. */
+export async function postApproveSettlementReversal(req: Request, res: Response) {
+  const result = await approveSettlementReversal(req.user!.id, req.params.id!, req.body as ApproveSettlementReversalInput);
+  res.json(serialize(result));
+}
+
+/** The counterparty rejects the open reversal attempt `req.params.id`. */
+export async function postRejectSettlementReversal(req: Request, res: Response) {
+  res.json(serialize(await rejectSettlementReversal(req.user!.id, req.params.id!)));
+}
+
+/** The requester cancels their own open reversal attempt `req.params.id`. */
+export async function postCancelSettlementReversal(req: Request, res: Response) {
+  res.json(serialize(await cancelSettlementReversal(req.user!.id, req.params.id!)));
 }

@@ -12,6 +12,9 @@ import type {
   PARTICIPANT_STATUSES,
   NOTIFICATION_TYPES,
   PLAN_TYPES,
+  SETTLEMENT_REVERSAL_KEEP_REASONS,
+  SETTLEMENT_REVERSAL_OUTCOMES,
+  SETTLEMENT_REVERSAL_STATUSES,
   SETTLEMENT_STATUSES,
   SHARED_EXPENSE_STATUSES,
   TRANSACTION_TYPES
@@ -30,6 +33,9 @@ export type SecurityQuoteFailureReason = (typeof SECURITY_QUOTE_FAILURE_REASONS)
 export type SharedExpenseStatus = (typeof SHARED_EXPENSE_STATUSES)[number];
 export type ParticipantStatus = (typeof PARTICIPANT_STATUSES)[number];
 export type SettlementStatus = (typeof SETTLEMENT_STATUSES)[number];
+export type SettlementReversalStatus = (typeof SETTLEMENT_REVERSAL_STATUSES)[number];
+export type SettlementReversalOutcome = (typeof SETTLEMENT_REVERSAL_OUTCOMES)[number];
+export type SettlementReversalKeepReason = (typeof SETTLEMENT_REVERSAL_KEEP_REASONS)[number];
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export type PlanType = (typeof PLAN_TYPES)[number];
 export type MobileSidebarSide = (typeof MOBILE_SIDEBAR_SIDES)[number];

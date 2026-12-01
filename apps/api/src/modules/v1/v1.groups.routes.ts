@@ -1,4 +1,8 @@
 import {
+  approveSettlementReversalSchema,
+  batchSettlementApprovalSchema,
+  batchSettlementRequestSchema,
+  directSettlementSchema,
   respondSharedExpenseSchema,
   apiUserSearchQuerySchema,
   blockUserSchema,
@@ -9,21 +13,33 @@ import {
   groupsQueryParamSchema,
   settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
+  requestSettlementReversalSchema,
   settlementParamsSchema,
+  settlementReversalParamsSchema,
+  settlementReversalsQuerySchema,
   settlementRequestSchema,
   sharedExpenseParamsSchema,
   sharedExpenseSchema,
   sharedExpensesQueryParamSchema,
-  updateGroupSchema
+  updateGroupSchema,
+  updateSharedExpenseSchema
 } from "@flowledger/shared";
 import { Router } from "express";
 import { requireScope } from "../../middleware/credential.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
-import { getApprovalPreview } from "../debts/controllers/read.controller.js";
-import { postSettlementRequest } from "../debts/controllers/create.controller.js";
+import { getApprovalPreview, getSettlementReversals } from "../debts/controllers/read.controller.js";
+import { postBatchSettlementRequests, postSettlementRequest, postSettlementReversal } from "../debts/controllers/create.controller.js";
 import { deleteSettlementController } from "../debts/controllers/delete.controller.js";
-import { postApproveSettlement, postRejectSettlement } from "../debts/controllers/update.controller.js";
+import {
+  postApproveSettlement,
+  postApproveSettlementReversal,
+  postBatchApproveSettlements,
+  postCancelSettlementReversal,
+  postRejectSettlement,
+  postRejectSettlementReversal,
+  postSettle
+} from "../debts/controllers/update.controller.js";
 import { postGroup, postGroupCategory, postGroupMember } from "../groups/controllers/create.controller.js";
 import { deleteGroupMember } from "../groups/controllers/delete.controller.js";
 import { getGroups } from "../groups/controllers/read.controller.js";
@@ -32,16 +48,16 @@ import { postBlock } from "../users/controllers/create.controller.js";
 import { deleteBlock } from "../users/controllers/delete.controller.js";
 import { userSearchLimiter } from "../users/utils/userRateLimits.js";
 import { deleteSharedExpenseController } from "../shared-expenses/controllers/delete.controller.js";
-import { postAcceptSharedExpense, postRejectSharedExpense } from "../shared-expenses/controllers/update.controller.js";
+import { postAcceptSharedExpense, postRejectSharedExpense, putSharedExpense } from "../shared-expenses/controllers/update.controller.js";
 import { getBlocks, getUserSearch } from "../users/controllers/read.controller.js";
 import { getSharedExpense } from "../shared-expenses/controllers/read.controller.js";
 import { getV1Group, getV1SharedExpenses, postV1SharedExpense } from "./controllers/v1.groups.controller.js";
 import { auditV1Write } from "./utils/v1Audit.js";
 
 /**
- * `/v1` routes for groups, shared expenses, settlements and user search (24 of the allowlist), mounted by `v1Router`
- * after `requireCredential`. Authorization (membership, group admin, debtor/creditor) is enforced by the services.
- * Group delete, shared-expense update, direct settle and batch routes are deliberately absent.
+ * `/v1` routes for groups, shared expenses, settlements and user search, mounted by `v1Router` after
+ * `requireCredential`. Authorization (membership, group admin, debtor/creditor) is enforced by the services.
+ * `DELETE /settlements/:id` hides the settlement for the caller (audited `settlement.delete`). Group delete is deliberately absent.
  */
 export const v1GroupsRouter = Router();
 
@@ -120,6 +136,13 @@ v1GroupsRouter.post(
   validate(sharedExpenseSchema),
   asyncHandler(postV1SharedExpense)
 );
+v1GroupsRouter.put(
+  "/shared-expenses/:id",
+  auditV1Write("sharedExpense.update"),
+  requireScope("write"),
+  validate(updateSharedExpenseSchema),
+  asyncHandler(putSharedExpense)
+);
 v1GroupsRouter.post(
   "/debts/:id/settlement-request",
   auditV1Write("settlement.request"),
@@ -134,6 +157,27 @@ v1GroupsRouter.get(
   asyncHandler(getApprovalPreview)
 );
 v1GroupsRouter.post(
+  "/debts/settlement-requests/batch",
+  auditV1Write("settlement.requestBatch"),
+  requireScope("write"),
+  validate(batchSettlementRequestSchema),
+  asyncHandler(postBatchSettlementRequests)
+);
+v1GroupsRouter.post(
+  "/debts/:id/settle",
+  auditV1Write("debt.settle"),
+  requireScope("write"),
+  validate(directSettlementSchema),
+  asyncHandler(postSettle)
+);
+v1GroupsRouter.post(
+  "/settlements/approve/batch",
+  auditV1Write("settlement.approveBatch"),
+  requireScope("write"),
+  validate(batchSettlementApprovalSchema),
+  asyncHandler(postBatchApproveSettlements)
+);
+v1GroupsRouter.post(
   "/settlements/:id/approve",
   auditV1Write("settlement.approve"),
   requireScope("write"),
@@ -145,6 +189,43 @@ v1GroupsRouter.post(
   auditV1Write("settlement.reject"),
   requireScope("write"),
   asyncHandler(postRejectSettlement)
+);
+
+v1GroupsRouter.get(
+  "/settlement-reversals",
+  requireScope("read"),
+  validate(settlementReversalsQuerySchema, "query"),
+  asyncHandler(getSettlementReversals)
+);
+v1GroupsRouter.post(
+  "/settlements/:id/reversal",
+  auditV1Write("settlementReversal.request"),
+  requireScope("write"),
+  validate(settlementParamsSchema, "params"),
+  validate(requestSettlementReversalSchema),
+  asyncHandler(postSettlementReversal)
+);
+v1GroupsRouter.post(
+  "/settlement-reversals/:id/approve",
+  auditV1Write("settlementReversal.approve"),
+  requireScope("write"),
+  validate(settlementReversalParamsSchema, "params"),
+  validate(approveSettlementReversalSchema),
+  asyncHandler(postApproveSettlementReversal)
+);
+v1GroupsRouter.post(
+  "/settlement-reversals/:id/reject",
+  auditV1Write("settlementReversal.reject"),
+  requireScope("write"),
+  validate(settlementReversalParamsSchema, "params"),
+  asyncHandler(postRejectSettlementReversal)
+);
+v1GroupsRouter.post(
+  "/settlement-reversals/:id/cancel",
+  auditV1Write("settlementReversal.cancel"),
+  requireScope("write"),
+  validate(settlementReversalParamsSchema, "params"),
+  asyncHandler(postCancelSettlementReversal)
 );
 
 v1GroupsRouter.delete(

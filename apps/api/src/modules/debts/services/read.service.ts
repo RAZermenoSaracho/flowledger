@@ -6,9 +6,11 @@ import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCa
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { isDebtRelevantToUser } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
-import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
 import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
-import { withSettlementPrivacy } from "../utils/settlementPrivacy.js";
+import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
+import { collectSettlementIds, withReversals } from "../utils/reversalAttach.js";
+import { projectReversalForViewer, reversalInclude } from "../utils/reversalPrivacy.js";
+import { visibleToWhere } from "../utils/settlementVisibility.js";
 import { buildPersonBalances } from "../utils/personBalances.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { HttpError } from "../../../utils/httpError.js";
@@ -83,8 +85,9 @@ export async function listDebts(userId: string) {
   })).map(withSettlementDeletionFlags));
   const approvedSettlementRequests = publicizeUsers((await prisma.settlementRequest.findMany({
     where: {
-      status: "approved",
-      debtorUserId: userId
+      status: { in: ["approved", "reversed"] },
+      debtorUserId: userId,
+      ...visibleToWhere(userId)
     },
     include: {
       debtor: { select: publicUserSelect },
@@ -122,7 +125,7 @@ export async function listDebts(userId: string) {
     (debt) => debt.creditorUserId === userId && debt.outstandingAmount.gt(0)
   );
 
-  return withSettlementPrivacy(await redactGroupForNonMembers(userId, {
+  const payload = {
     iOwe,
     owedToMe,
     awaitingAcceptance: withBalances.filter((debt) => debt.acceptance === "proposed"),
@@ -138,7 +141,38 @@ export async function listDebts(userId: string) {
       })
     ),
     settledDebts: counted.filter((debt) => debt.outstandingAmount.isZero())
-  }), userId);
+  };
+
+  const ids = collectSettlementIds(payload);
+  const [attempts, openAttempts] = await Promise.all([
+    prisma.settlementReversal.findMany({
+      where: {
+        settlementRequestId: { in: [...ids] },
+        OR: [{ requestedByUserId: userId }, { counterpartyUserId: userId }]
+      },
+      include: reversalInclude,
+      orderBy: { createdAt: "desc" }
+    }),
+    prisma.settlementReversal.findMany({
+      where: {
+        status: "requested",
+        OR: [{ requestedByUserId: userId }, { counterpartyUserId: userId }]
+      },
+      include: reversalInclude,
+      orderBy: { createdAt: "desc" }
+    })
+  ]);
+  const bySettlementId = new Map<string, unknown[]>();
+  for (const attempt of attempts) {
+    const list = bySettlementId.get(attempt.settlementRequestId!) ?? [];
+    list.push(projectReversalForViewer(attempt, userId));
+    bySettlementId.set(attempt.settlementRequestId!, list);
+  }
+
+  return projectDebtForViewer(
+    { ...withReversals(payload, bySettlementId), reversalRequests: openAttempts.map((attempt) => projectReversalForViewer(attempt, userId)) },
+    userId
+  );
 }
 
 /**
