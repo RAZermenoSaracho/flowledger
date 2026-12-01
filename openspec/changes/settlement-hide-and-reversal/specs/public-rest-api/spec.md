@@ -2,7 +2,7 @@
 
 ### Requirement: Settlement and reversal routes on /v1
 
-`/v1` SHALL expose, in addition to the existing settlement routes: `POST /v1/debts/settlement-requests/batch`, `POST /v1/settlements/approve/batch`, `POST /v1/debts/:id/settle`, `PUT /v1/shared-expenses/:id`, `POST /v1/settlements/:id/reversal`, `GET /v1/settlements/:id/reversal-preview` (`read`), `POST /v1/settlement-reversals/:id/approve|reject|cancel` and `GET /v1/settlement-reversals` (`read`); all writes need the `write` scope and are audited. `DELETE /v1/settlements/:id` SHALL hide the settlement for the caller only. Services SHALL be the ones the web app uses; the caller is always the credential's user, wrong-party calls SHALL return 404, and a read key SHALL get 403 on every write route.
+`/v1` SHALL expose, in addition to the existing settlement routes: `POST /v1/debts/settlement-requests/batch`, `POST /v1/settlements/approve/batch`, `POST /v1/debts/:id/settle`, `PUT /v1/shared-expenses/:id`, `POST /v1/settlements/:id/reversal`, `POST /v1/settlement-reversals/:id/approve|reject|cancel` and `GET /v1/settlement-reversals` (`read`); all writes need the `write` scope and are audited. `DELETE /v1/settlements/:id` SHALL hide the settlement for the caller only. Services SHALL be the ones the web app uses; the caller is always the credential's user, wrong-party calls SHALL return 404, and a read key SHALL get 403 on every write route.
 
 #### Scenario: Read key
 - **WHEN** a read-only key posts a reversal request

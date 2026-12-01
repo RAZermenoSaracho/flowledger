@@ -22,7 +22,7 @@
 
 ### Requirement: A reversal is a separate two-party workflow
 
-Either party of an applied approved settlement (approved with `isAppliedSettlement`, including direct settlements) SHALL be able to request a reversal with an explicit `removeMyTransaction` choice. The counterparty SHALL approve or reject, and the requester SHALL cancel while the attempt is open. Nothing financial SHALL change before approval; rejection and cancellation SHALL leave the settlement approved. Only one attempt per settlement MAY be open, enforced by a unique `openSlot`, and a concurrent second request SHALL get 409. The request SHALL be refused (409) when the settlement is not applied or its amount exceeds the participant's `paidAmount`, SHALL clear both parties' hide flags so the counterparty sees the row, and SHALL notify the counterparty. The requester's consent given at request time SHALL stay valid unless the requester cancels. Creating or approving other payment requests SHALL NOT be blocked by an open attempt.
+Either party of an applied approved settlement (approved with `isAppliedSettlement`, including direct settlements) SHALL be able to request a reversal with an explicit `removeMyTransaction` choice. The counterparty SHALL approve or reject, and the requester SHALL cancel while the attempt is open. Nothing financial SHALL change before approval; rejection and cancellation SHALL leave the settlement approved. Only one attempt per settlement MAY be open, enforced by a unique `openSlot`, and a concurrent second request SHALL get 409. The request SHALL be refused (409) when the settlement is not applied or its amount exceeds the participant's `paidAmount`, SHALL clear both parties' hide flags so the counterparty sees the row (an open attempt never coexists with a hidden row), and SHALL notify the counterparty. The requester's consent given at request time SHALL stay valid unless the requester cancels. Creating or approving other payment requests SHALL NOT be blocked by an open attempt.
 
 #### Scenario: Request changes nothing
 - **WHEN** a party requests a reversal
@@ -56,13 +56,17 @@ Approval SHALL run in one Serializable transaction: claim the attempt (`requeste
 - **WHEN** a settlement is reversed
 - **THEN** it remains in both parties' history with a Reversed status
 
+#### Scenario: Expense deleted during approval
+- **WHEN** approval and expense deletion race
+- **THEN** one wins, and an `approved` attempt never points at a deleted settlement
+
 #### Scenario: Atomic failure
 - **WHEN** any step of the approval fails
 - **THEN** no settlement, participant, expense, transaction or notification change persists
 
 ### Requirement: Own automatic transactions are removed only when verified and consented
 
-During approval each party's automatic settlement transaction SHALL be removed only when its link on the request is intact and owned by that party, a `settlement_payment` relation joins the two ledger transactions, no `TransactionCorrection` row exists for it, its category equals the category stored on the request, no shared expense is attached, and its owner consented (the requester at request time, the counterparty at approval). Both sides SHALL be verified before either is deleted, re-verified inside the approval transaction, and deleted through the same delete path as a normal transaction delete (writing `TransactionCorrection(delete)`). Otherwise the transaction SHALL be kept unchanged with a recorded reason and the owner told how to adjust it. A side whose transaction was already deleted SHALL be `already_deleted`; a direct settlement SHALL be `not_applicable`. Another user's transaction SHALL never be modified without that user's stored consent, and an agent SHALL never act as the counterparty.
+During approval each party's automatic settlement transaction SHALL be removed only when its link on the request is intact and owned by that party, a `settlement_payment` relation joins the two ledger transactions, no `TransactionCorrection` row exists for it, its category equals the category stored on the request, no shared expense is attached, its `updatedAt` equals the value recorded when its owner consented (any later edit, even to notes, keeps it, with no expiry), and its owner consented (the requester at request time, the counterparty at approval). The `settlement_payment` relation is required only when both transaction ids on the request are non-null. Both sides SHALL be verified before either is deleted, re-verified inside the approval transaction, and deleted through the same delete path as a normal transaction delete (writing `TransactionCorrection(delete)`). Otherwise the transaction SHALL be kept unchanged with a recorded reason and the owner told how to adjust it. A side whose transaction was already deleted SHALL be `already_deleted`; a direct settlement SHALL be `not_applicable`. Another user's transaction SHALL never be modified without that user's stored consent, and an agent SHALL never act as the counterparty.
 
 #### Scenario: Both consent
 - **WHEN** both parties consented and both transactions are untouched
@@ -78,11 +82,19 @@ During approval each party's automatic settlement transaction SHALL be removed o
 
 #### Scenario: Other side deleted first
 - **WHEN** one party had already deleted their own transaction
-- **THEN** their side is `already_deleted` and the other side is kept with reason `relation_missing`
+- **THEN** their side is `already_deleted` and the other side is still removed when every other check passes, because the relation check is skipped when the counterpart id is null
+
+#### Scenario: Edited after consent
+- **WHEN** the requester consented and later changed only the notes of their transaction
+- **THEN** it is kept with reason `modified_after_consent`
+
+#### Scenario: Relation gone with both ids set
+- **WHEN** both ids are set but the relation pair no longer exists
+- **THEN** the side is kept with reason `relation_missing`
 
 ### Requirement: Every reversal attempt is kept as audit history
 
-Each attempt SHALL be one `SettlementReversal` row with requester, counterparty, per-side consent, status (`requested`, `approved`, `rejected`, `cancelled`, `voided`), requested and resolved timestamps, resolving user, per-side outcome and keep reason, and plain-value snapshots (amount, currency, shared expense id and title). The row SHALL link to its settlement with `SetNull`, so deleting the shared expense SHALL NOT delete it; an attempt still open at that moment SHALL become `voided`. Rows SHALL never be overwritten by a later attempt. Only the two parties SHALL read an attempt, each seeing only their own side's outcome, consent and removed transaction id. `GET /settlement-reversals` SHALL list the caller's attempts including those whose settlement no longer exists.
+Each attempt SHALL be one `SettlementReversal` row with requester, counterparty, per-side consent, status (`requested`, `approved`, `rejected`, `cancelled`, `voided`), requested and resolved timestamps, resolving user, per-side outcome and keep reason, and plain-value snapshots (amount, currency, shared expense id and title). The row SHALL link to its settlement with `SetNull`, so deleting the shared expense SHALL NOT delete it; an attempt still open at that moment SHALL become `voided` before the cascade, in the same transaction as the expense delete. Rows SHALL never be overwritten by a later attempt. Only the two parties SHALL read an attempt, each seeing only their own side's outcome, consent and removed transaction id. `GET /settlement-reversals` SHALL list the caller's attempts including those whose settlement no longer exists.
 
 #### Scenario: Several attempts
 - **WHEN** a reversal is rejected and a second one is later approved

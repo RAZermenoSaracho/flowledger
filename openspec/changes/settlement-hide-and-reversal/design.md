@@ -7,7 +7,7 @@ Paths are under `apps/api/src/modules` unless noted. Line numbers are deliberate
 - `transactions/services/delete.service.ts` is a hard delete inside `runSerializable`: it writes `TransactionCorrection(delete)`, sets `linkedTransactionDeletedAt` on a referencing request and detaches a linked shared expense. Edits write `TransactionCorrection(update)` rows.
 - `isAppliedSettlement` / `appliedSettlementWhere` (`debts/utils/settlementApplied.ts`) already exclude any status other than `approved`, so a `reversed` row is automatically "not applied".
 - Share edit guards (`shared-expenses/utils/shareGuards.ts`) derive from participant `status`, `paidAmount` and pending requests, not from request rows, so a restored `paidAmount` makes a reversed share editable again with no guard change.
-- Permission architecture: web uses the session JWT (`requireAuth`); `/v1` uses `requireCredential` (API key `fl_` or OAuth `flo_`) plus `requireScope("read" | "write")` per route and `auditV1Write(op)`; MCP verifies the same credential kinds in `utils/tokenVerifier.ts`, registers the 25 read tools always and the write tools only when `auth.scopes` has `write`, and every write handler goes through `runWrite(auth, op, resourceId, action)` which re-checks `write`, audits `mcp.<tool>` and maps `HttpError`. The acting user is always `auth.extra.userId`; services scope every query by that user (ownership in the Prisma `where`). The parity work reuses all of this: no new auth path.
+- Permission architecture: web uses the session JWT (`requireAuth`); `/v1` uses `requireCredential` (API key `fl_` or OAuth `flo_`) plus `requireScope("read" | "write")` per route and `auditV1Write(op)`; MCP verifies the same credential kinds in `utils/tokenVerifier.ts`, registers the 25 read tools always and the write tools only when `auth.scopes` has `write`, and every write handler goes through `runWrite(auth, op, resourceId, action)` which re-checks `write`, audits `mcp.<tool>` and maps `HttpError`. The acting user is always `auth.extra.userId`; services scope every query by that user (ownership in the Prisma `where`). Approve, reject and the plan load requests with `creditorUserId: userId` in the `where` (`debts/services/settlementPlan.service.ts:59` and `:82`, `debts/services/update.service.ts` `rejectSettlement` claim and its re-read), so a debtor credential calling approve or reject gets 404 today. The parity work reuses all of this: no new auth path.
 
 ## Decisions
 
@@ -34,10 +34,11 @@ enum SettlementReversalOutcome { removed kept already_deleted not_applicable }
 enum SettlementReversalKeepReason {
   not_consented
   link_mismatch          // link missing for a non-deleted side, or transaction owned by someone else
-  relation_missing       // the settlement_payment relation pair no longer exists
   corrected              // any TransactionCorrection row exists for it
   category_changed       // categoryId differs from the category stored on the request
   shared_expense_attached
+  modified_after_consent // the transaction's updatedAt differs from the value snapshotted when consent was given
+  relation_missing       // both ids are set but the settlement_payment relation pair no longer exists
 }
 
 model SettlementReversal {
@@ -50,6 +51,8 @@ model SettlementReversal {
   requesterIsDebtor     Boolean
   debtorRemovesTransaction   Boolean @default(false)  // consent of the debtor side
   creditorRemovesTransaction Boolean @default(false)
+  debtorConsentTxUpdatedAt   DateTime?                // Transaction.updatedAt of that side's own transaction when consent was given
+  creditorConsentTxUpdatedAt DateTime?
   debtorOutcome         SettlementReversalOutcome?
   creditorOutcome       SettlementReversalOutcome?
   debtorKeepReason      SettlementReversalKeepReason?
@@ -71,15 +74,15 @@ model SettlementReversal {
 ```
 `SettlementRequest` gains `hiddenByDebtorAt`, `hiddenByCreditorAt` and the back relation `reversals`. Rejected, cancelled and voided rows are never reused: every attempt is a new row, so history is complete.
 
-Notes: `voided` is a system status added to the owner's four because an open attempt must close when its settlement is cascade-deleted with the expense, otherwise it would stay `requested` with a null link forever. Deleting a user deletes their evidence (`Cascade`, consistent with the rest of the schema). Outcomes are nullable until resolution. No `reversalOutcome` JSON on the settlement row: the outcome lives in the audit row.
+Notes: `voided` is a system status added to the owner's four because an open attempt must close when its settlement is cascade-deleted with the expense, otherwise it would stay `requested` with a null link forever. Deleting a user deletes their audit rows (`Cascade` on both user FKs, kept deliberately: it is consistent with the rest of the schema and the pre-production data policy; documented in `docs/DATA_MODEL.md`). Outcomes are nullable until resolution. No `reversalOutcome` JSON on the settlement row: the outcome lives in the audit row.
 
-Uniqueness without raw SQL: the request service creates the row with `openSlot = settlementRequestId`; a second concurrent request hits the unique index (`P2002`, mapped to 409), and Serializable isolation makes the check-then-insert race safe. Resolution clears `openSlot` in the same CAS that changes the status. A partial unique index would be the alternative but needs hand-written SQL and owner approval; the nullable-unique column gives the same guarantee with Prisma only. No pending-reversal guard is added to payment-request creation or approval: the `paidAmount` CAS and the status CAS already serialize those against a reversal (a request approved first raises `paidAmount`, the reversal then lowers by its own amount; the floor check protects against negatives).
+Uniqueness without raw SQL: the request service creates the row with `openSlot = settlementRequestId`; a second concurrent request hits the unique index (`P2002`, mapped to 409), and Serializable isolation makes the check-then-insert race safe. Resolution clears `openSlot` in the same CAS that changes the status. A partial unique index would be the alternative but needs hand-written SQL and owner approval; the nullable-unique column gives the same guarantee with Prisma only. Invariant (tested): because a request clears both hide flags in the same transaction (D3) and hide is refused while an attempt is open (D1), an open attempt never coexists with a hidden row. No pending-reversal guard is added to payment-request creation or approval: the `paidAmount` CAS and the status CAS already serialize those against a reversal (a request approved first raises `paidAmount`, the reversal then lowers by its own amount; the floor check protects against negatives).
 
 ### D5. Reversal request
 `POST /settlements/:id/reversal` body `{ removeMyTransaction: boolean }` (required, explicit; no default). One `runSerializable` in `debts/services/reversal.service.ts` (`requestSettlementReversal`):
 1. `findFirst({ id, OR: [party] })` else 404; 409 unless `isAppliedSettlement` (a pending, rejected, reversed or legacy-unapplied row cannot be reversed).
 2. 409 when `amount > participant.paidAmount`.
-3. Create the `SettlementReversal` (snapshots, `requesterIsDebtor`, the requester's consent flag on their own side only) with `openSlot`; P2002 -> 409 "A reversal is already pending".
+3. Create the `SettlementReversal` (snapshots, `requesterIsDebtor`, the requester's consent flag on their own side only, and when consent is true the `updatedAt` of the requester's own settlement transaction read in the same transaction; consent with no live own transaction is stored as false) with `openSlot`; P2002 -> 409 "A reversal is already pending".
 4. Clear both `hiddenBy*At`.
 5. Notify the counterparty `settlement_reversal_requested`.
 No settlement, participant, expense or transaction write other than step 4.
@@ -88,7 +91,7 @@ No settlement, participant, expense or transaction write other than step 4.
 `POST /settlement-reversals/:id/reject` (counterparty) and `/cancel` (requester): `updateMany({ id, status: requested, <role user> })` setting the new status, `resolvedAt`, `resolvedByUserId`, `openSlot: null`; count 0 is re-read to answer 404 (not your attempt or missing) or 409 (already resolved, message names the resolution). The settlement stays `approved`. Notify the other party (`settlement_reversal_rejected` / `settlement_reversal_cancelled`).
 
 ### D7. Approval algorithm (`approveSettlementReversal`, one `runSerializable`)
-Body `{ removeMyTransaction: boolean }`, the counterparty's own consent.
+Body `{ removeMyTransaction: boolean, ownTransactionUpdatedAt?: ISO datetime }` (required when `removeMyTransaction` is true): the counterparty's own consent, tied to the version of their transaction they were shown (read from existing transaction data, no preview endpoint). The value is stored as that side's consent snapshot.
 1. Load the attempt with settlement, participant, expense and both ledger transactions' verification inputs; counterparty-only (404 otherwise), 409 if not `requested`.
 2. CAS the attempt: `updateMany({ id, status: requested, counterpartyUserId: userId })` to `approved` (clears `openSlot`, sets `resolvedAt`, `resolvedByUserId`, the counterparty's consent flag). Count 1 or 409.
 3. CAS the settlement: `updateMany({ id, ...appliedSettlementWhere })` to `status: reversed`. Count 1 or 409.
@@ -103,21 +106,20 @@ Any thrown error rolls back every step including the notifications.
 ### D8. Transaction removal rules (`verifyReversalTransaction`)
 Per side (debtor, creditor), a transaction is removed only when ALL hold, re-verified inside the approval transaction:
 - the side's id on the request is not null and the transaction exists with `userId` equal to that side's user (link intact, owner matches);
-- the counterpart exists: a `TransactionRelation` of type `settlement_payment` joins the two ledger transactions;
-- no `TransactionCorrection` row exists for it (covers amount, date, account and any edit);
+- no `TransactionCorrection` row exists for it (covers amount, date, account and any financial edit);
 - its `categoryId` equals the category stored on the request for that side (`debtorCategoryId` / `creditorCategoryId`);
 - no `SharedExpense` is attached to it;
-- that owner consented (`debtorRemovesTransaction` / `creditorRemovesTransaction`).
-Otherwise the outcome is `kept` with the first failing reason (order as listed: link_mismatch, relation_missing, corrected, category_changed, shared_expense_attached, not_consented). Other outcomes: `already_deleted` when the id is null and `linkedTransactionDeletedAt` is set; `not_applicable` for a direct settlement (no transactions ever). Sides are independent; one may be removed and the other kept. A kept transaction stays an ordinary transaction and the owner is told, in the approval response (approver) or the notification (requester), to adjust or delete it manually.
+- its `updatedAt` equals the snapshot taken when that owner consented (any later edit, even to notes, keeps it); there is no expiry, which would be a new product decision;
+- that owner consented (`debtorRemovesTransaction` / `creditorRemovesTransaction`);
+- the counterpart relation check, applied only when BOTH transaction ids on the request are non-null: a `settlement_payment` `TransactionRelation` joins the two. If the counterpart id is null (the other transaction was deleted, so `SetNull`), the relation check is skipped for this side and every other check still applies. The rule keys on the ids, never on `linkedTransactionDeletedAt`.
+Otherwise the outcome is `kept` with the first failing reason, in this order: `link_mismatch`, `corrected`, `category_changed`, `shared_expense_attached`, `modified_after_consent`, `relation_missing`, `not_consented`. Other outcomes: `already_deleted` when this side's id is null and `linkedTransactionDeletedAt` is set; `not_applicable` for a direct settlement (no transactions ever). Sides are independent; one may be removed and the other kept. A kept transaction stays an ordinary transaction and the owner is told, in the approval response (approver) or the notification (requester), to adjust or delete it manually.
 
-Consequence to accept: if either side deleted its own transaction earlier, the relation pair is already gone, so the other side's removal is kept with `relation_missing`. This follows the reviewed minimal rule; loosening it is a one-line change if the owner prefers.
-
-Cross-user write: removing the requester's transaction runs in the approver's request but is scoped to the requester's `userId`, authorized only by the stored consent flag the requester gave, verified in the same transaction. This is the one place a request modifies another user's record; it is explicit, audited (`TransactionCorrection(delete)` with the owner's `userId`) and notified.
+Cross-user write: removing the requester's transaction runs in the approver's request but is scoped to the requester's `userId`, authorized only by the stored consent the requester gave, verified in the same transaction. This is the one place a request modifies another user's record; it is explicit, audited (`TransactionCorrection(delete)` with the owner's `userId`) and notified.
 
 `deleteTransactionInTx(tx, userId, id)` is extracted from `transactions/services/delete.service.ts` (body of the existing `runSerializable` callback, unchanged semantics, including the `linkedTransactionDeletedAt` update, notification cleanup and correction snapshot); `deleteTransaction` becomes a thin wrapper, so there is a single delete path and its unit tests keep covering it.
 
-### D9. Preview
-`GET /settlements/:id/reversal-preview` (either party; read-only) runs `verifyReversalTransaction` with consent assumed for the caller's own side only and returns `{ ownTransaction: { description, amount, currency, date } | null, canRemove, keepReason | null }`, never the counterparty's side. The web shows it next to the consent checkbox at request and at approval; it is advisory, approval re-verifies. Same pattern as the #202 approval preview.
+### D9. No preview endpoint
+The earlier draft had `GET /settlements/:id/reversal-preview`; it is dropped. The web shows the caller's own settlement transaction from existing data (the settlement row's own transaction id and `GET /transactions/:id`), sends its `updatedAt` with the consent, and approval re-verifies everything. The caller learns a transaction was kept from the response or notification, with the reason.
 
 ### D10. Shared-expense deletion interplay
 `removeSharedExpense` (`shared-expenses/services/apply.service.ts`, shared by delete, unshare and transfer-flip) first runs `voidOpenReversals(tx, sharedExpenseId)`: `settlementReversal.updateMany` of `requested` attempts whose settlement belongs to the expense to `voided`, clearing `openSlot`. The cascade then removes participants and requests; the database `SetNull` detaches the evidence, which keeps its snapshots. No transaction is touched by expense deletion. The delete notification text is unchanged. Reading history for deleted expenses uses `GET /settlement-reversals`, which lists by party and does not need the settlement.
@@ -131,10 +133,10 @@ Cross-user write: removing the requester's transaction runs in the approver's re
 Four additive `NotificationType` values: `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`. Texts name the person (`userLabel`), amount and expense title, never ids, e.g. "Ana asked to reverse the 120.00 MXN settlement for Dinner. Nothing changes until you approve." Approved text includes the receiver's own transaction outcome ("Your transaction was removed" / "Your transaction was kept because it was edited; delete or adjust it yourself if needed"). Metadata `sharedExpenseId`, `participantId` and `reversalId`, plus `groupId` when applicable, so `notificationTarget.ts` opens Debts on the request; when the expense no longer exists the existing tolerance rule (unknown ids open `/debts`) applies. Dedupe key per attempt and event. Push delivery uses the existing path.
 
 ### D13. Concurrency matrix (all Serializable, all verified by Docker tests)
-Request vs request: unique `openSlot`, one 201 and one 409. Approve vs approve: attempt CAS. Approve vs cancel/reject: attempt CAS, one winner. Approve vs hide: hide requires no open attempt and the approval does not read hide columns; whichever commits first wins and the loser retries or gets 409. Approve vs concurrent payment approval: `paidAmount` CAS. Approve vs expense delete: expense delete voids first, so approval finds a non-`requested` attempt (409) or the settlement gone (404). Approve vs user deleting their own transaction: verification and deletion are in one Serializable tx, loser retries (the helper's retry message).
+Request vs request: unique `openSlot`, one 201 and one 409. Approve vs approve: attempt CAS. Approve vs expense delete: `voidOpenReversals` runs before the cascade in the same transaction as the expense delete, so an `approved` attempt can never point at a deleted settlement (tested; the loser gets 404 or 409). Approve vs cancel/reject: attempt CAS, one winner. Approve vs hide: hide requires no open attempt and the approval does not read hide columns; whichever commits first wins and the loser retries or gets 409. Approve vs concurrent payment approval: `paidAmount` CAS. Approve vs user deleting their own transaction: verification and deletion are in one Serializable tx, loser retries (the helper's retry message).
 
 ### D14. Parity architecture
-One shared service per operation; REST controller, `/v1` route and MCP tool call the same service and the same shared Zod schema (`packages/shared`). `/v1`: `requireScope("read")` for reads, `requireScope("write")` plus `auditV1Write(op)` for writes. MCP: reads registered for every credential, writes only with `write` and always through `runWrite` (audit `mcp.<tool>`). No tool takes a user id: the acting user is `auth.extra.userId`, so an agent cannot act as the counterparty, and services answer 404 when the caller is the wrong party (approve of one's own request, cancel by the counterparty). Approving or reversing creates or removes real ledger entries; tool descriptions say so, carry `destructiveHint: true`, and instruct the assistant to confirm with the user first. The gaps and their sizing are in `parity-matrix.md`.
+One shared service per operation; REST controller, `/v1` route and MCP tool call the same service and the same shared Zod schema (`packages/shared`). `/v1`: `requireScope("read")` for reads, `requireScope("write")` plus `auditV1Write(op)` for writes. MCP: reads registered for every credential, writes only with `write` and always through `runWrite` (audit `mcp.<tool>`). No tool takes a user id: the acting user is `auth.extra.userId`, so an agent cannot act as the counterparty, and services answer 404 when the caller is the wrong party (approve of one's own request, cancel by the counterparty). Approving or reversing creates or removes real ledger entries; tool descriptions say so, carry `destructiveHint: true`, and instruct the assistant to confirm with the user first. `destructiveHint` is true for approve, reject, batch approve, reversal approve/reject/cancel, hide (`delete_settlement`), `delete_shared_expense`, `delete_*` and direct settle, and false for previews, lists and request tools (see the matrix column). Batch approve and batch request are capped at 50 entries on every interface (the shared schemas gain `.max(50)`). The gaps and their sizing are in `parity-matrix.md`.
 
 New REST/`/v1`/MCP surface for this change:
 
@@ -142,19 +144,18 @@ New REST/`/v1`/MCP surface for this change:
 |---|---|---|---|
 | Hide settlement | `DELETE /settlements/:id` | same, `write` | `delete_settlement` |
 | Request reversal | `POST /settlements/:id/reversal` | same, `write`, audit `settlementReversal.request` | `request_settlement_reversal` |
-| Preview own transaction | `GET /settlements/:id/reversal-preview` | same, `read` | `preview_settlement_reversal` |
 | Approve / reject / cancel | `POST /settlement-reversals/:id/{approve,reject,cancel}` | same, `write`, audits `settlementReversal.approve|reject|cancel` | `approve_settlement_reversal`, `reject_settlement_reversal`, `cancel_settlement_reversal` |
 | List attempts | `GET /settlement-reversals` | same, `read` | `list_settlement_reversals` |
 
 ### D15. Web UX
 - Debts history rows (`DebtSettlementList`): action "Hide" for both parties (confirm copy: "Remove from your history. The debt stays settled; nothing else changes."), plus "Request reversal" on applied approved rows. "Reversed" badge on reversed rows; the row shows the reversal attempt timeline (requested, decided, by whom, when).
-- Request reversal dialog: explains that nothing changes until the other person approves, shows the own-transaction preview and a checkbox "Also remove my transaction (the one created by this settlement)", default off; when the preview says it cannot be removed the checkbox is disabled with the reason.
-- Awaiting-approval tab: pending reversal card for the counterparty with Approve / Reject, the same own-transaction preview and checkbox (consent is per side and explicit), and a Cancel button on the requester's own open card.
+- Request reversal dialog: explains that nothing changes until the other person approves, shows the user's own transaction (from existing data) and a checkbox "Also remove my transaction (the one created by this settlement)", default off; when the preview says it cannot be removed the checkbox is disabled with the reason.
+- Awaiting-approval tab: pending reversal card for the counterparty with Approve / Reject, the own transaction and checkbox (consent is per side and explicit), and a Cancel button on the requester's own open card.
 - After approval the result panel states the caller's transaction outcome and, when kept, what to do.
 - Errors show the server message. Components follow `apps/web/CLAUDE.md` page-module layout (components/hooks/types under `pages/Debts`), clients in `services/debts.client.ts`.
 
 ### D16. Docs
-`docs/DOMAIN_LOGIC.md` (replace "Deleting settlements" text, add Reversal and Hide), `docs/DATA_MODEL.md` (new model and enum values), `docs/PUBLIC_API.md` (route table, MCP tool list and counts, exceptions list).
+`docs/DOMAIN_LOGIC.md` (replace "Deleting settlements" text, add Reversal and Hide), `docs/DATA_MODEL.md` (new model and enum values), `docs/PUBLIC_API.md` (route table, MCP tool list and counts, exceptions list; a note that the audit operations `settlement.delete` and `mcp.delete_settlement` now mean hide), `docs/DATA_MODEL.md` also states that deleting a user removes their reversal audit rows.
 
 ### D17. Parity exceptions (documented, not silent)
 - Web-only by nature: browser push subscription (`/push`), OAuth consent screen, session refresh.
@@ -168,6 +169,6 @@ None that change the approved direction. Two defaults taken, both reversible: (1
 
 ## Risks
 
-- `ALTER TYPE ... ADD VALUE` migrations: Prisma-generated, run outside the use of the new values in the same migration. No hand-written SQL.
+- `ALTER TYPE ... ADD VALUE` migrations: Prisma-generated. The migration must not use a new enum value (as a default, in an index or in data) in the same migration; none of the columns do. No hand-written SQL.
 - The approver's request deletes the requester's transaction; mitigated by stored consent, full re-verification, scoped delete, correction audit row and notification.
 - Larger MCP surface (about 14 new tools); mitigated by one shared service per operation and parity tests that enumerate the matrix.

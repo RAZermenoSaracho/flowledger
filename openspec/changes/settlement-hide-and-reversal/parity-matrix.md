@@ -15,7 +15,7 @@ Baseline: `razs_ai` at 32c157a4 (static read of routes, `v1.*.routes.ts` and `mc
 | Reject | Y | Y | Y | N | MCP `reject_settlement` | S |
 | Direct settle | Y | Y | N | N | v1 `POST /v1/debts/:id/settle` + MCP `settle_debt_directly` | S |
 | Delete = hide settlement | Y | Y | Y | Y `delete_settlement` | semantics change only | S |
-| Request / approve / reject / cancel reversal, preview, list attempts | new | new | new | new | built in this change | L (core) |
+| Request / approve / reject / cancel reversal, list attempts | new | new | new | new | built in this change | L (core) |
 | List / get shared expenses | Y | Y | Y | Y `list_shared_expenses` | none | |
 | Create shared expense | Y | Y | Y | Y | none | |
 | Update shared expense (title, amount, participants add/remove, shares) | Y `PUT /shared-expenses/:id` | Y | N | N | v1 `PUT /v1/shared-expenses/:id` + MCP `update_shared_expense` over `updateSharedExpenseSchema` | M |
@@ -45,6 +45,14 @@ Baseline: `razs_ai` at 32c157a4 (static read of routes, `v1.*.routes.ts` and `mc
 | Import / ignore / unignore single | Y | Y | Y | Y (id arrays) | none | |
 | Batch import / ignore / unignore by ids | Y | Y | Y | Y | none | |
 | Batch by `filtered` selection | Y | Y | N (400 by design) | N | documented exception: unbounded set | |
+
+## MCP `destructiveHint` per tool
+
+| destructiveHint true | destructiveHint false (or `readOnlyHint`) |
+|---|---|
+| `approve_settlement`, `approve_settlements_batch`, `reject_settlement`, `settle_debt_directly`, `delete_settlement` (hide), `delete_shared_expense`, `approve_settlement_reversal`, `reject_settlement_reversal`, `cancel_settlement_reversal`, existing `remove_group_member`, `delete_transaction`, `delete_account`, `delete_category` | `preview_settlement_approval`, `list_settlement_reversals`, `list_debts`, `list_shared_expenses` (read), `request_settlement`, `request_settlements_batch`, `request_settlement_reversal`, `update_shared_expense`, `create_shared_expense`, `accept_shared_expense`, `reject_shared_expense` |
+
+Every batch operation is capped at 50 entries on all interfaces. A debtor credential calling approve, reject or batch approve gets 404 today (the services filter `creditorUserId` in the `where`, `debts/services/settlementPlan.service.ts:59` and `:82`, `debts/services/update.service.ts` `rejectSettlement`).
 
 ## Operations that cannot or should not be exposed 1:1 (documented, never omitted)
 
