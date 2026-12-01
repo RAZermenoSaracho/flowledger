@@ -10,8 +10,8 @@ const sharedExpense = {
     executionCurrency: "MXN",
     type: "expense",
     date: "2026-01-01",
-    categoryId: "c1",
-    expenseOffsetCategoryId: null,
+    categoryId: "personal-c1",
+    expenseOffsetCategoryId: "personal-c2",
     groupId: "g1",
     accountId: "secret-account",
     notes: "private note",
@@ -35,8 +35,6 @@ describe("withVisibleTransaction", () => {
       executionCurrency: "MXN",
       type: "expense",
       date: "2026-01-01",
-      categoryId: "c1",
-      expenseOffsetCategoryId: null,
       groupId: "g1"
     });
   });

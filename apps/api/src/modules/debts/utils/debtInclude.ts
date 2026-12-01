@@ -7,8 +7,6 @@ export const publicTransactionSelect = {
   executionCurrency: true,
   type: true,
   date: true,
-  categoryId: true,
-  expenseOffsetCategoryId: true,
   groupId: true
 };
 
