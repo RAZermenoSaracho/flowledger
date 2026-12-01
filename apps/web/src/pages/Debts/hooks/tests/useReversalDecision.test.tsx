@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { useReversalDecision } from "../useReversalDecision";
 
-function setup(onApproved = vi.fn()) {
+function setup(onResolved = vi.fn()) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } }
   });
@@ -23,8 +23,8 @@ function setup(onApproved = vi.fn()) {
   );
   return {
     client,
-    onApproved,
-    ...renderHook(() => useReversalDecision(onApproved), { wrapper })
+    onResolved,
+    ...renderHook(() => useReversalDecision(onResolved), { wrapper })
   };
 }
 
@@ -44,7 +44,7 @@ describe("useReversalDecision", () => {
         }
       )
     );
-    const { result, client, onApproved } = setup();
+    const { result, client, onResolved } = setup();
     await act(() =>
       result.current.approve.mutateAsync({
         id: "rev",
@@ -56,7 +56,7 @@ describe("useReversalDecision", () => {
       removeMyTransaction: true,
       ownTransactionUpdatedAt: "2026-01-02T12:00:00Z"
     });
-    expect(onApproved).toHaveBeenCalledWith("Your transaction was removed");
+    expect(onResolved).toHaveBeenCalledWith("Your transaction was removed");
     for (const key of [
       "debts",
       "shared-expenses",

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import { PendingReversalCard } from "../PendingReversalCard";
@@ -65,11 +65,14 @@ describe("PendingReversalCard", () => {
         return HttpResponse.json({ reversal: {} });
       })
     );
-    renderWithProviders(<PendingReversalCard reversal={reversal()} />);
+    const onResolved = vi.fn();
+    renderWithProviders(
+      <PendingReversalCard reversal={reversal()} onResolved={onResolved} />
+    );
     await userEvent.click(screen.getByRole("button", { name: "Reject" }));
     await waitFor(() => expect(rejected).toBe(true));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Reversal rejected"
+    await waitFor(() =>
+      expect(onResolved).toHaveBeenCalledWith("Reversal rejected.")
     );
   });
 
