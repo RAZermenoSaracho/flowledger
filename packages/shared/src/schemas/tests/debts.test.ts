@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  approveSettlementReversalSchema,
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
   directSettlementSchema,
+  requestSettlementReversalSchema,
+  settlementReversalsQuerySchema,
   settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementParamsSchema,
@@ -168,5 +171,26 @@ describe("batch caps", () => {
     expect(batchSettlementApprovalSchema.safeParse({ approvals: Array(51).fill(approval) }).success).toBe(false);
     expect(batchSettlementRequestSchema.safeParse({ requests: Array(50).fill(request) }).success).toBe(true);
     expect(batchSettlementRequestSchema.safeParse({ requests: Array(51).fill(request) }).success).toBe(false);
+  });
+});
+
+describe("settlement reversal schemas", () => {
+  it("requires an explicit removeMyTransaction choice and rejects unknown keys", () => {
+    expect(requestSettlementReversalSchema.safeParse({}).success).toBe(false);
+    expect(requestSettlementReversalSchema.safeParse({ removeMyTransaction: false }).success).toBe(true);
+    expect(requestSettlementReversalSchema.safeParse({ removeMyTransaction: false, userId: "x" }).success).toBe(false);
+  });
+
+  it("requires the shown transaction version only when consenting", () => {
+    expect(approveSettlementReversalSchema.safeParse({ removeMyTransaction: false }).success).toBe(true);
+    expect(approveSettlementReversalSchema.safeParse({ removeMyTransaction: true }).success).toBe(false);
+    expect(approveSettlementReversalSchema.safeParse({ removeMyTransaction: true, ownTransactionUpdatedAt: "2024-01-01T00:00:00.000Z" }).success).toBe(true);
+    expect(approveSettlementReversalSchema.safeParse({ removeMyTransaction: true, ownTransactionUpdatedAt: "yesterday" }).success).toBe(false);
+  });
+
+  it("defaults the list page and validates the status filter", () => {
+    expect(settlementReversalsQuerySchema.parse({})).toEqual({ page: 1 });
+    expect(settlementReversalsQuerySchema.parse({ status: "voided", page: "2" })).toEqual({ status: "voided", page: 2 });
+    expect(settlementReversalsQuerySchema.safeParse({ status: "nope" }).success).toBe(false);
   });
 });

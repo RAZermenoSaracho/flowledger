@@ -9,7 +9,10 @@ import { categorySchema } from "./categories.js";
 import { optionalDateStringSchema } from "./common.js";
 import { currencyRateQuerySchema } from "./currencies.js";
 import {
+  approveSettlementReversalFieldsSchema,
   directSettlementSchema,
+  requestSettlementReversalSchema,
+  settlementReversalsQuerySchema,
   settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementRequestSchema
@@ -119,6 +122,18 @@ export const settleDebtDirectlyToolSchema = directSettlementSchema.extend({ debt
 
 /** Input of the MCP `update_shared_expense` tool: the shared expense `id` plus the REST update fields. */
 export const updateSharedExpenseToolSchema = updateSharedExpenseSchema.extend({ id: z.string().min(1) });
+
+/** Input of the MCP `request_settlement_reversal` tool: the settlement request `id` plus the explicit consent choice. */
+export const requestSettlementReversalToolSchema = requestSettlementReversalSchema.extend({ id: z.string().min(1) });
+
+/** Input of the MCP `approve_settlement_reversal` tool: the attempt `id` plus the counterparty's own consent fields (the refine on `ownTransactionUpdatedAt` is enforced by the shared approval schema on the remainder). */
+export const approveSettlementReversalToolSchema = approveSettlementReversalFieldsSchema.extend({ id: z.string().min(1) });
+
+/** Input of the MCP `reject_settlement_reversal` and `cancel_settlement_reversal` tools: the attempt `id` only. */
+export const settlementReversalIdToolSchema = z.object({ id: z.string().min(1) }).strict();
+
+/** Input of the MCP `list_settlement_reversals` tool. */
+export const listSettlementReversalsToolSchema = settlementReversalsQuerySchema.partial().strict();
 
 /** Input of the MCP `list_groups` and `list_shared_expenses` tools: an optional `id` selecting one record instead of the list. */
 export const optionalIdToolSchema = z.object({ id: z.string().min(1).optional() }).strict();

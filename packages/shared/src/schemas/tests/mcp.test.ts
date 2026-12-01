@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  approveSettlementReversalToolSchema,
+  listSettlementReversalsToolSchema,
+  requestSettlementReversalToolSchema,
+  settlementReversalIdToolSchema,
   exchangeRateToolSchema,
   importedIdsToolSchema,
   importImportedToolSchema,
@@ -201,5 +205,17 @@ describe("respondSharedExpenseToolSchema", () => {
     expect(respondSharedExpenseToolSchema.parse({ id: "se1", participantId: "p1" })).toEqual({ id: "se1", participantId: "p1" });
     expect(respondSharedExpenseToolSchema.safeParse({ participantId: "p1" }).success).toBe(false);
     expect(respondSharedExpenseToolSchema.safeParse({ id: "se1", extra: true }).success).toBe(false);
+  });
+});
+
+describe("settlement reversal tool schemas", () => {
+  it("take only the id and the explicit choices, never an acting user", () => {
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s", removeMyTransaction: true }).success).toBe(true);
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s", removeMyTransaction: true, userId: "x" }).success).toBe(false);
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s" }).success).toBe(false);
+    expect(approveSettlementReversalToolSchema.safeParse({ id: "r", removeMyTransaction: false }).success).toBe(true);
+    expect(settlementReversalIdToolSchema.safeParse({ id: "r", userId: "x" }).success).toBe(false);
+    expect(listSettlementReversalsToolSchema.safeParse({ status: "requested" }).success).toBe(true);
+    expect(listSettlementReversalsToolSchema.safeParse({ userId: "x" }).success).toBe(false);
   });
 });

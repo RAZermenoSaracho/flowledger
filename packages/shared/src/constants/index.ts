@@ -33,7 +33,18 @@ export const SHARED_EXPENSE_STATUSES = [
   "cancelled"
 ] as const;
 export const PARTICIPANT_STATUSES = ["pending", "partial", "paid"] as const;
-export const SETTLEMENT_STATUSES = ["pending", "approved", "rejected"] as const;
+export const SETTLEMENT_STATUSES = ["pending", "approved", "rejected", "reversed"] as const;
+export const SETTLEMENT_REVERSAL_STATUSES = ["requested", "approved", "rejected", "cancelled", "voided"] as const;
+export const SETTLEMENT_REVERSAL_OUTCOMES = ["removed", "kept", "already_deleted", "not_applicable"] as const;
+export const SETTLEMENT_REVERSAL_KEEP_REASONS = [
+  "not_consented",
+  "link_mismatch",
+  "corrected",
+  "category_changed",
+  "shared_expense_attached",
+  "modified_after_consent",
+  "relation_missing"
+] as const;
 /** Push service hostnames accepted as subscription endpoints; a `*.` prefix matches any subdomain. Keeps the server from POSTing to attacker-chosen hosts (SSRF). */
 export const PUSH_ENDPOINT_HOSTS = [
   "fcm.googleapis.com",
@@ -53,6 +64,10 @@ export const NOTIFICATION_TYPES = [
   "settlement_approved",
   "settlement_rejected",
   "settlement_payment_registration_needed",
+  "settlement_reversal_requested",
+  "settlement_reversal_approved",
+  "settlement_reversal_rejected",
+  "settlement_reversal_cancelled",
   "provider_transactions_pending",
   "shared_expense_invited",
   "shared_expense_updated",
