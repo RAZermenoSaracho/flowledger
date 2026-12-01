@@ -93,6 +93,10 @@ describe("notificationTarget", () => {
     );
   });
 
+  it("opens plain /debts for a shared_expense_updated notification without ids", () => {
+    expect(notificationTarget(makeNotification({ type: "shared_expense_updated", metadata: {} }))).toBe("/debts");
+  });
+
   it("links invitation, update and rejection notifications to the awaiting tab for that shared expense", () => {
     for (const type of ["shared_expense_invited", "shared_expense_updated", "shared_expense_rejected"] as const) {
       const notification = makeNotification({ type, metadata: { sharedExpenseId: "se-1", participantId: "p-1" } });

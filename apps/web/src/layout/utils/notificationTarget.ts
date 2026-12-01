@@ -59,6 +59,13 @@ export function notificationTarget(notification: Notification) {
     notification.type === "shared_expense_rejected"
   ) {
     const sharedExpenseId = metadataString(metadata, "sharedExpenseId");
+    if (
+      notification.type === "shared_expense_updated" &&
+      !sharedExpenseId &&
+      !metadataString(metadata, "participantId")
+    ) {
+      return routes.debts;
+    }
     params.set("tab", "awaiting");
     if (sharedExpenseId) params.set("sharedExpenseId", sharedExpenseId);
     return `${routes.debts}?${params.toString()}`;
