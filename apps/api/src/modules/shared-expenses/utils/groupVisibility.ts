@@ -41,20 +41,21 @@ export async function redactGroupForNonMembers<T>(viewerUserId: string, value: T
     if ("transactionId" in node) node.originTransactionDeleted = node.transactionId === null;
     const groupId = groupIdOf(node);
     if (groupId && node.ownerUserId !== viewerUserId) groupIds.add(groupId);
-    else if (node.ownerUserId !== viewerUserId) stripOwnerCategories(node);
   });
-  if (groupIds.size === 0) return value;
 
-  const memberships = await prisma.groupMember.findMany({
-    where: { userId: viewerUserId, groupId: { in: [...groupIds] } },
-    select: { groupId: true }
-  });
+  const memberships = groupIds.size
+    ? await prisma.groupMember.findMany({
+        where: { userId: viewerUserId, groupId: { in: [...groupIds] } },
+        select: { groupId: true }
+      })
+    : [];
   const memberOf = new Set(memberships.map((membership) => membership.groupId));
   walk(value, (node) => {
     if (!sharedExpenseNode(node) || node.ownerUserId === viewerUserId) return;
     const groupId = groupIdOf(node);
-    if (!groupId || memberOf.has(groupId)) return;
+    if (groupId && memberOf.has(groupId)) return;
     stripOwnerCategories(node);
+    if (!groupId) return;
     if (node.transaction) (node.transaction as Record<string, unknown>).groupId = null;
     else {
       node.originGroupId = null;
