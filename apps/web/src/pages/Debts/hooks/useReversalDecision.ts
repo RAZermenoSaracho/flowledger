@@ -6,8 +6,8 @@ import {
 } from "../../../services/debts.client";
 import type { ReversalConsent } from "../../../types/debts.types";
 
-/** Resolves reversal attempts and refreshes ledger caches after approval may remove transactions. */
-export function useReversalDecision(onApproved?: (message: string) => void) {
+/** Resolves reversal attempts and refreshes ledger caches after approval may remove transactions. `onResolved` receives each outcome message so a parent that outlives the card can show it. */
+export function useReversalDecision(onResolved?: (message: string) => void) {
   const client = useQueryClient();
   async function refresh(approved: boolean) {
     const keys = [
@@ -24,17 +24,23 @@ export function useReversalDecision(onApproved?: (message: string) => void) {
     mutationFn: ({ id, ...consent }: ReversalConsent & { id: string }) =>
       approveSettlementReversal(id, consent),
     onSuccess: (data) => {
-      onApproved?.(data.message);
+      onResolved?.(data.message);
       return refresh(true);
     }
   });
   const reject = useMutation({
     mutationFn: rejectSettlementReversal,
-    onSuccess: () => refresh(false)
+    onSuccess: () => {
+      onResolved?.("Reversal rejected.");
+      return refresh(false);
+    }
   });
   const cancel = useMutation({
     mutationFn: cancelSettlementReversal,
-    onSuccess: () => refresh(false)
+    onSuccess: () => {
+      onResolved?.("Reversal cancelled.");
+      return refresh(false);
+    }
   });
   return { approve, reject, cancel };
 }

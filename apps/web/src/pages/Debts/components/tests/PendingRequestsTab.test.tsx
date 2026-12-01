@@ -109,7 +109,11 @@ describe("PendingRequestsTab", () => {
   it("shows each list's empty state in its own tab", async () => {
     const user = userEvent.setup();
     renderWithProviders(<PendingRequestsTab {...baseProps()} />);
-    expect(screen.getByText("No outgoing requests. Request a settlement from an outstanding balance.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No outgoing requests. Request a settlement from an outstanding balance."
+      )
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Awaiting my approval" }));
     expect(screen.getByText("No requests to review.")).toBeInTheDocument();
   });
@@ -154,7 +158,9 @@ describe("PendingRequestsTab", () => {
     expect(
       screen.getByRole("checkbox", { name: "Select Dinner split" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve and create transactions" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Approve and create transactions" })
+    ).toBeInTheDocument();
   });
 
   it("lists failed batch approvals while saying the others were approved", () => {
@@ -163,13 +169,22 @@ describe("PendingRequestsTab", () => {
         {...baseProps({
           pendingForMe: [makeRequest()],
           visiblePendingForMe: [makeRequest()],
-          batchApprovalFailures: [{ settlementRequestId: "sr-1", message: "The requester's source account is no longer available." }]
+          batchApprovalFailures: [
+            {
+              settlementRequestId: "sr-1",
+              message: "The requester's source account is no longer available."
+            }
+          ]
         })}
       />,
       { route: "/?pending=forMe" }
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("1 approval failed and stay pending; the others were approved.");
-    expect(screen.getByRole("alert")).toHaveTextContent("Dinner split: The requester's source account is no longer available.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "1 approval failed and stay pending; the others were approved."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Dinner split: The requester's source account is no longer available."
+    );
   });
 
   it("shows 'visible of total' for the selected list when a search filters rows", async () => {
@@ -464,3 +479,30 @@ it("shows reversal cards at tab=pending and keeps the approval result after the 
     screen.getByText("Your transaction was kept; delete or adjust it yourself.")
   ).toHaveAttribute("role", "status");
 });
+
+it.each([
+  ["Reject", "reject", "Reversal rejected.", false],
+  ["Cancel", "cancel", "Reversal cancelled.", true]
+])(
+  "keeps the %s confirmation visible after the card disappears",
+  async (button, action, message, iRequested) => {
+    server.use(
+      http.post(
+        `http://localhost:4000/settlement-reversals/rev-1/${action}`,
+        () => HttpResponse.json({ reversal: {} })
+      )
+    );
+    const props = baseProps({
+      reversalRequests: [reversal({ iRequested })],
+      reversalSettlements: [settlement({ creditorTransactionId: null })]
+    });
+    const { rerender } = renderWithProviders(
+      <PendingRequestsTab {...props} />,
+      { route: "/debts?tab=pending" }
+    );
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByText(message)).toHaveAttribute("role", "status");
+    rerender(<PendingRequestsTab {...props} reversalRequests={[]} />);
+    expect(screen.getByText(message)).toHaveAttribute("role", "status");
+  }
+);

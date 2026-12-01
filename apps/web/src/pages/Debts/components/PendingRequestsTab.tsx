@@ -134,7 +134,7 @@ export function PendingRequestsTab({
         request={reversalSettlements.find(
           (request) => request.id === reversal.settlementRequestId
         )}
-        onApproved={setReversalResult}
+        onResolved={setReversalResult}
       />
     );
   }

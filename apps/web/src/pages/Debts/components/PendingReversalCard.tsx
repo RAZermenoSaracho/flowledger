@@ -14,16 +14,16 @@ import { ReversalTransactionConsent } from "./ReversalTransactionConsent";
 export function PendingReversalCard({
   reversal,
   request,
-  onApproved
+  onResolved
 }: {
   reversal: ProjectedReversal;
   request?: SettlementRequest;
-  onApproved?: (message: string) => void;
+  onResolved?: (message: string) => void;
 }) {
   const [consent, setConsent] = useState<ReversalConsent>({
     removeMyTransaction: false
   });
-  const { approve, reject, cancel } = useReversalDecision(onApproved);
+  const { approve, reject, cancel } = useReversalDecision(onResolved);
   const transactionId =
     reversal.myRole === "debtor"
       ? request?.debtorTransactionId
@@ -42,11 +42,7 @@ export function PendingReversalCard({
       </p>
       {approve.data ? (
         <div role="status">{approve.data.message}</div>
-      ) : reject.isSuccess ? (
-        <p role="status">Reversal rejected.</p>
-      ) : cancel.isSuccess ? (
-        <p role="status">Reversal cancelled.</p>
-      ) : reversal.iRequested ? (
+      ) : reject.isSuccess || cancel.isSuccess ? null : reversal.iRequested ? (
         <>
           <p>
             Waiting for {formatPublicUser(reversal.counterparty)} to approve.
