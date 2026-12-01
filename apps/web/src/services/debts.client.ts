@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.client";
-import type { ApprovalPreview, BatchApprovalResult, Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
+import type { ProjectedReversal, ReversalConsent, ApprovalPreview, BatchApprovalResult, Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
 
 /** Fetches the user's debts, computed balances, and settlement requests. */
 export function listDebts() {
@@ -97,7 +97,63 @@ export function rejectSettlement(settlementId: string) {
   );
 }
 
-/** Deletes an applied settlement (creditor only) and returns the restored debt; the settlement's transactions are never touched. */
-export function deleteSettlement(settlementId: string) {
+/** Hides a resolved settlement from the caller's history without changing the debt or transactions. */
+export function hideSettlement(settlementId: string) {
   return apiRequest<{ debt: Debt }>(`/settlements/${encodeURIComponent(settlementId)}`, { method: "DELETE" });
+}
+
+/** Requests a reversal with explicit consent for removing the caller's own transaction. */
+export function requestSettlementReversal(
+  id: string,
+  body: { removeMyTransaction: boolean }
+) {
+  return apiRequest<{ reversal: ProjectedReversal }>(
+    `/settlements/${encodeURIComponent(id)}/reversal`,
+    { method: "POST", body }
+  );
+}
+
+/** Approves a reversal, returning the caller's transaction outcome in plain language. */
+export function approveSettlementReversal(id: string, body: ReversalConsent) {
+  return apiRequest<{
+    reversal: ProjectedReversal;
+    message: string;
+    debt: Debt;
+  }>(`/settlement-reversals/${encodeURIComponent(id)}/approve`, {
+    method: "POST",
+    body
+  });
+}
+
+/** Rejects an incoming reversal without changing the settlement. */
+export function rejectSettlementReversal(id: string) {
+  return apiRequest<{ reversal: ProjectedReversal }>(
+    `/settlement-reversals/${encodeURIComponent(id)}/reject`,
+    { method: "POST" }
+  );
+}
+
+/** Cancels the caller's open reversal request. */
+export function cancelSettlementReversal(id: string) {
+  return apiRequest<{ reversal: ProjectedReversal }>(
+    `/settlement-reversals/${encodeURIComponent(id)}/cancel`,
+    { method: "POST" }
+  );
+}
+
+/** Lists the caller's reversal history, including attempts for deleted expenses. */
+export function listSettlementReversals(
+  params: { status?: ProjectedReversal["status"]; page?: number } = {}
+) {
+  return apiRequest<{
+    reversals: ProjectedReversal[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }>("/settlement-reversals", {
+    query: {
+      status: params.status,
+      page: params.page === undefined ? undefined : String(params.page)
+    }
+  });
 }

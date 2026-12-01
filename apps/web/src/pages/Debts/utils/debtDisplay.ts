@@ -80,7 +80,7 @@ export function hasDeletedLinkedTransaction(request: {
 /**
  * Whether a settlement request actually changed the debt's paid amount, mirroring the server's applied rule: approved with
  * a creditor account, or approved with no accounts at all (direct settle). Approved with only a debtor account is a legacy
- * record that was never applied and cannot be deleted.
+ * record that was never applied and cannot be reversed.
  */
 export function isAppliedSettlementRequest(request: {
   status: string;

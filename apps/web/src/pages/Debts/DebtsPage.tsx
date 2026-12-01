@@ -187,6 +187,15 @@ export function DebtsPage() {
     ),
     pending: (
       <PendingRequestsTab
+        reversalRequests={debts?.reversalRequests ?? []}
+        reversalSettlements={[
+          ...(debts?.approvedSettlementRequests ?? []),
+          ...[
+            ...(debts?.iOwe ?? []),
+            ...(debts?.owedToMe ?? []),
+            ...(debts?.settledDebts ?? [])
+          ].flatMap((debt) => debt.settlementRequests)
+        ]}
         pendingFromMe={pendingFromMe}
         pendingForMe={pendingForMe}
         visiblePendingFromMe={visiblePendingFromMe}
@@ -252,7 +261,7 @@ export function DebtsPage() {
 
   const tabBadges: Partial<Record<DebtsTab, number>> = {
     awaiting: debts?.awaitingAcceptance?.length,
-    pending: debts?.pendingSettlementRequests.length
+    pending: (debts?.pendingSettlementRequests.length ?? 0) + (debts?.reversalRequests?.length ?? 0)
   };
 
   return (

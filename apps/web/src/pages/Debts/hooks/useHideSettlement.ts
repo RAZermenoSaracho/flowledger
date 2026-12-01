@@ -1,14 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteSettlement } from "../../../services/debts.client";
+import { hideSettlement } from "../../../services/debts.client";
 
-/**
- * Mutation that deletes an applied settlement and refetches debts, notifications and shared expenses. Transactions are never
- * touched by the server, so the transaction caches are left alone.
- */
-export function useDeleteSettlement() {
+/** Hides a settlement and refreshes debt history, shared expenses and notifications; ledger entries are unchanged. */
+export function useHideSettlement() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (settlementId: string) => deleteSettlement(settlementId),
+    mutationFn: (settlementId: string) => hideSettlement(settlementId),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["debts"] }),
