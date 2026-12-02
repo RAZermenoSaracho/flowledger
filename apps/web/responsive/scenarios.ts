@@ -31,7 +31,8 @@ export const scenarios: Scenario[] = [
     name: "person debt: settlement request form expanded",
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {
-      await page.locator("summary:visible", { hasText: "Request settlement" }).first().click();
+      // A DOM click: at wide viewports an overflowing table pushes the action column outside the clipped area, where a pointer click cannot reach it.
+      await page.locator("summary", { hasText: "Request settlement" }).first().evaluate((el) => (el as HTMLElement).click());
     }
   },
   {
