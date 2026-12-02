@@ -70,15 +70,15 @@ export function DashboardPage() {
           <h2 className="text-lg font-semibold">Recent activity</h2>
           <div className="mt-4 grid gap-3">
             {(transactionsQuery.data ?? []).map((transaction) => (
-              <div key={transaction.id} className="flex items-center justify-between rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-950">
-                <span>{transaction.name}</span>
+              <div key={transaction.id} className="flex items-center justify-between gap-3 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-950">
+                <span className="min-w-0 break-words">{transaction.name}</span>
                 <span
                   className={
                     transaction.type === "income"
-                      ? "font-semibold text-pine dark:text-emerald-300"
+                      ? "shrink-0 whitespace-nowrap tabular-nums font-semibold text-pine dark:text-emerald-300"
                       : transaction.type === "transfer"
-                        ? "font-semibold text-slate-700 dark:text-slate-200"
-                        : "font-semibold text-coral dark:text-orange-300"
+                        ? "shrink-0 whitespace-nowrap tabular-nums font-semibold text-slate-700 dark:text-slate-200"
+                        : "shrink-0 whitespace-nowrap tabular-nums font-semibold text-coral dark:text-orange-300"
                   }
                 >
                   {formatMoney(transaction.amount, transaction.executionCurrency)}

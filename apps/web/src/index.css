@@ -6,9 +6,7 @@ html {
   background: #f7faf8;
 }
 
-/* Free text (names, titles, notes) wraps at any character instead of widening flex/grid parents; unlike `break-word`, `anywhere` also lowers min-content sizing. */
 body {
-  overflow-wrap: anywhere;
   margin: 0;
   color: #17211d;
   font-family:

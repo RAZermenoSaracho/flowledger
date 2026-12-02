@@ -1,8 +1,17 @@
 import type { Page } from "@playwright/test";
 import { scrollAllowlist } from "./allowlist";
 
+/** Kinds of layout violation the audit reports. */
+export type ViolationKind =
+  | "document-overflow"
+  | "control-outside-viewport"
+  | "content-outside-viewport"
+  | "scroll-container-outside-viewport"
+  | "control-unreachable-in-scroll-container"
+  | "amount-wrapped";
+
 /** One layout violation, described well enough to find the element without opening a browser. */
-export type Violation = { kind: "document-overflow" | "control-outside-viewport" | "content-outside-viewport" | "scroll-container-outside-viewport"; element: string; detail: string };
+export type Violation = { kind: ViolationKind; element: string; detail: string };
 
 /**
  * Measures the current page and returns its horizontal layout violations:
@@ -16,7 +25,7 @@ export async function auditLayout(page: Page): Promise<Violation[]> {
   return page.evaluate((allowSelectors) => {
     const doc = document.documentElement;
     const vw = doc.clientWidth;
-    const out: { kind: "document-overflow" | "control-outside-viewport" | "content-outside-viewport" | "scroll-container-outside-viewport"; element: string; detail: string }[] = [];
+    const out: { kind: string; element: string; detail: string }[] = [];
     const describe = (el: Element) => {
       const r = el.getBoundingClientRect();
       const name = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 50);
@@ -69,6 +78,27 @@ export async function auditLayout(page: Page): Promise<Violation[]> {
       const partly = (r.left < -1 && r.right > 1) || (r.right > vw + 1 && r.left < vw - 1);
       if (partly) out.push({ kind: "control-outside-viewport", element: describe(el), detail: `viewport width ${vw}` });
     }
-    return out;
+
+    // Money tokens must never break mid-token: a text node that is exactly an amount has to lay out on one line.
+    const money = /^[-+]?(MX|US|CA)?\$[\d,]+(\.\d+)?( [A-Z]{3})?$/;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? "";
+      const parent = node.parentElement;
+      if (!parent || !money.test(text) || !visible(parent)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      if (lines > 1) out.push({ kind: "amount-wrapped", element: describe(parent), detail: `amount "${text}" wraps over ${lines} lines` });
+    }
+
+    // Controls inside an intentional scroll container must be reachable by scrolling it.
+    for (const el of controls) {
+      if (!visible(el) || !allowSelectors.some((selector) => el.closest(selector))) continue;
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      if (r.left < -1 || r.right > vw + 1) out.push({ kind: "control-unreachable-in-scroll-container", element: describe(el), detail: `still outside the viewport after scrolling it into view (width ${vw})` });
+    }
+    return out as { kind: ViolationKind; element: string; detail: string }[];
   }, allow);
 }

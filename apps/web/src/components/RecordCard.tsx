@@ -83,7 +83,7 @@ export function RecordCard({
     <div
       id={id}
       ref={cardRef}
-      className={`relative rounded-md border p-3 text-sm ${
+      className={`relative break-words rounded-md border p-3 text-sm ${
         highlightClassName ?? "border-slate-200 dark:border-slate-800"
       } ${className}`}
     >

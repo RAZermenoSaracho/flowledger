@@ -65,7 +65,7 @@ export function ModelPlaygroundTab({ modelId, draft }: { modelId: string | null;
           {result.transactionPreview ? (
             <div>
               <p className="font-medium">Transaction preview</p>
-              <pre className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">
+              <pre data-testid="scroll-x-code" className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">
                 {JSON.stringify(result.transactionPreview, null, 2)}
               </pre>
               <p className="text-slate-500 dark:text-slate-400">Nothing was created.</p>
@@ -74,7 +74,7 @@ export function ModelPlaygroundTab({ modelId, draft }: { modelId: string | null;
           {result.stdout ? (
             <div>
               <p className="font-medium">Printed output</p>
-              <pre className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">{result.stdout}</pre>
+              <pre data-testid="scroll-x-code" className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">{result.stdout}</pre>
             </div>
           ) : null}
         </section>

@@ -5,9 +5,10 @@ import { Button } from "./Button";
 /**
  * Controlled, accessible tab strip with a single tabpanel for the active tab (roving tabIndex,
  * ArrowLeft/Right/Home/End navigation). `idPrefix` namespaces the tab/panel ids; `compact` uses a
- * smaller strip. The root is `min-w-0` so a strip inside a grid/flex parent scrolls instead of widening the page. The default "underline" variant scrolls horizontally inside itself when it overflows;
+ * smaller strip. The default "underline" variant scrolls horizontally inside itself when it overflows;
  * "buttons" renders shared `Button`s that wrap. `desktopOnly` hides the strip below `lg` (the panel
- * still renders), for pages whose mobile navigation lives elsewhere (the sidebar drawer).
+ * still renders), for pages whose mobile navigation lives elsewhere (the sidebar drawer). The root is
+ * `min-w-0` so a strip inside a grid/flex parent scrolls or wraps instead of widening the page.
  */
 export function Tabs({
   tabs,
@@ -54,7 +55,13 @@ export function Tabs({
 
   return (
     <div className="min-w-0">
-      <div ref={stripRef} role="tablist" aria-label={label} className={stripClass}>
+      <div
+        ref={stripRef}
+        role="tablist"
+        aria-label={label}
+        className={stripClass}
+        data-testid={buttons ? undefined : "scroll-x-tabs"}
+      >
         {tabs.map((tab, index) => {
           const selected = tab.id === active.id;
           const tabProps = {

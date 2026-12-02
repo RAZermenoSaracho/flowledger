@@ -46,7 +46,7 @@ export function DebtTable({
         <EmptyState>{emptyText}</EmptyState>
       ) : (
         <div className="rounded-md border border-slate-200 dark:border-slate-800">
-          <table className="block w-full text-left text-sm lg:table">
+          <table className="block w-full break-words text-left text-sm lg:table">
             <thead className="hidden bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400 lg:table-header-group">
               <tr>
                 {selection ? (
@@ -106,7 +106,7 @@ export function DebtTable({
                         viewerUserId={viewerUserId}
                       />
                     </td>
-                    <td className="block px-3 py-2 align-top font-semibold lg:table-cell lg:py-3 lg:text-right">
+                    <td className="block whitespace-nowrap px-3 py-2 align-top font-semibold tabular-nums lg:table-cell lg:py-3 lg:text-right">
                       <span className="mb-1 block text-xs font-semibold uppercase text-slate-500 lg:hidden dark:text-slate-400">
                         Outstanding
                       </span>

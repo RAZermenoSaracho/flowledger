@@ -261,7 +261,7 @@ describe("DebtSummaryCard", () => {
 
 ## Responsive regression suite (Playwright)
 
-`apps/web/responsive/` holds an app-wide layout suite: a real Chromium loads the **built** web app (`vite build` + `vite preview` on port 4789, API origin `https://api.fixture.test`) and every API call is answered by `page.route` from deterministic fixtures (`responsive/fixtures/`). No database, no real API, no production data. Fixtures deliberately use long names, unbroken strings, huge amounts, pending settlement requests in both directions and reversals in every status.
+`apps/web/responsive/` holds an app-wide layout suite. It is a deliberate exception to the sibling `tests/` folder rule: it exercises the whole built app rather than one source file, so it lives in its own top-level folder. A real Chromium loads the **built** web app (`vite build` + `vite preview` on port 4789, API origin `https://api.fixture.test`) and every API call is answered by `page.route` from deterministic fixtures (`responsive/fixtures/`). No database, no real API, no production data. Fixtures deliberately use long names, unbroken strings, huge amounts, pending settlement requests in both directions and reversals in every status.
 
 ```bash
 npm run test:responsive -w @flowledger/web                      # whole suite (builds first, ~5 min, one worker)
@@ -284,9 +284,9 @@ A failure prints the route, variant, viewport and an element descriptor (tag, ro
 
 **Adding an interactive state:** add a `Scenario` to `scenarios.ts` (opens a dialog, expands a form, opens a menu), audited at every viewport.
 
-**Exceptions:** intentional horizontal scroll containers live in one list, `responsive/allowlist.ts` (selector plus reason): wide tables and tab strips (`.overflow-x-auto`), the code editor, charts. Add an entry only for deliberate scrolling, never to silence a layout bug.
+**Exceptions:** intentional horizontal scroll containers live in one list, `responsive/allowlist.ts` (selector plus reason): containers carrying a `data-testid="scroll-x-*"` (underline tab strip, search chips, code blocks), the code editor, charts. Every control inside such a container must still be reachable by scrolling it into view. The suite also fails when a money amount wraps mid-token. Add an entry only for deliberate scrolling, never to silence a layout bug.
 
-CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-latest` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test.
+CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-24.04` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test.
 
 ---
 

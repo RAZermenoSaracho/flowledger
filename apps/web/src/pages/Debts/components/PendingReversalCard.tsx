@@ -33,7 +33,7 @@ export function PendingReversalCard({
   return (
     <div
       id={`reversal-${reversal.id}`}
-      className="grid gap-3 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700"
+      className="grid min-w-0 gap-3 break-words rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700"
     >
       <p className="font-semibold">
         {formatPublicUser(reversal.requestedBy)} requested a reversal of{" "}

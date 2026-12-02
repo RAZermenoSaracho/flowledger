@@ -84,7 +84,7 @@ export function PersonDebtDetail({
       : "";
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 break-words">
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
         <div>
           <p className="text-sm text-slate-500 dark:text-slate-400">

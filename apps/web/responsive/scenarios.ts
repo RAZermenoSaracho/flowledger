@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { Variant } from "./fixtures/api";
 
 /** A page state reached by interacting after load (dialogs, expanded forms, menus), audited like a route. */
@@ -31,8 +31,9 @@ export const scenarios: Scenario[] = [
     name: "person debt: settlement request form expanded",
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {
-      // A DOM click: at wide viewports an overflowing table pushes the action column outside the clipped area, where a pointer click cannot reach it.
-      await page.locator("summary", { hasText: "Request settlement" }).first().evaluate((el) => (el as HTMLElement).click());
+      const summary = page.locator("summary", { hasText: "Request settlement" }).first();
+      await summary.click();
+      await expect(summary.locator("xpath=..")).toHaveAttribute("open", "");
     }
   },
   {
@@ -62,7 +63,9 @@ export const scenarios: Scenario[] = [
     name: "transactions: add transaction form",
     url: "/transactions/new",
     open: async (page) => {
-      await page.getByRole("tab").nth(1).click().catch(() => undefined);
+      const sharing = page.getByRole("tab", { name: "Sharing" });
+      await sharing.click();
+      await expect(sharing).toHaveAttribute("aria-selected", "true");
     }
   }
 ];
