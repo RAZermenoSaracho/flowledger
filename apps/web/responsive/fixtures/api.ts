@@ -1,0 +1,136 @@
+import type { Page } from "@playwright/test";
+import {
+  ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
+} from "./data";
+
+/** Origin the web build is compiled against (`VITE_API_URL`); every request to it is answered from fixtures. */
+export const API_ORIGIN = "https://api.fixture.test";
+
+/** `populated` fills every list; `empty` returns empty collections; `loading` never answers the listed endpoints. */
+export type Variant = "populated" | "empty" | "loading";
+
+type Reply = { status?: number; body?: unknown };
+type Ctx = { method: string; path: string; params: URLSearchParams; variant: Variant; authed: boolean };
+
+const meta = (total: number) => ({ total, page: 1, pageSize: 50, pageCount: 1, hasNext: false, hasPrevious: false, executionTime: 1 });
+const J = (body: unknown): Reply => ({ body });
+
+const model = {
+  id: "nm-1", name: `Model ${UNBROKEN}`, description: LONG_SENTENCE, isActive: true, visibility: "private",
+  publication: { published: false, latestVersion: null, publishedAt: null }, lastRunStatus: "completed",
+  endpointPath: "/v1/notification-models/nm-1/notifications", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
+  code: "def process(text, ctx):\n    return skip('x')\n", slots: [{ key: "card", kind: "account", label: "Card", required: true }],
+  bindings: {}, settings: {}, sourceVersionId: null, queued: 1, processing: 0
+};
+const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: null, transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
+const libraryEntry = {
+  modelId: "lib-1", versionId: "v-1", version: 1, name: `Library ${UNBROKEN}`, description: LONG_SENTENCE, slots: [], settings: {},
+  publishedAt: "2026-11-01T00:00:00.000Z", author: { username: "someone" }, isOwn: false, installedModelId: null, code: "def process(text, ctx):\n    return skip('x')\n"
+};
+const notifications = [
+  { id: "n-1", userId: ME.id, type: "settlement_requested", title: `Settlement requested ${UNBROKEN}`, message: LONG_SENTENCE, readAt: null, metadata: null, createdAt: "2026-11-10T00:00:00.000Z", updatedAt: "2026-11-10T00:00:00.000Z" }
+];
+
+const none = (ctx: Ctx) => ctx.variant === "empty";
+
+/** Ordered `[method, path regex, handler]` table; the first match answers. */
+const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
+  ["POST", /^\/auth\/refresh$/, (c) => (c.authed ? J({ token: "fixture-token", user: ME }) : { status: 401, body: { error: "No session" } })],
+  ["GET", /^\/auth\/me$/, () => J({ user: ME })],
+  ["GET", /^\/auth\/google\/link$/, () => J({ connected: false })],
+  ["GET", /^\/users\/me$/, () => J({ user: ME })],
+  ["GET", /^\/users\/me\/api-keys$/, (c) => J({ apiKeys: none(c) ? [] : [{ id: "k-1", name: `Key ${UNBROKEN}`, prefix: "fl_abcd", createdAt: "2026-11-01T00:00:00.000Z", lastUsedAt: null }] })],
+  ["GET", /^\/users\/me\/oauth-grants$/, () => J({ grants: [] })],
+  ["GET", /^\/users\/blocks$/, (c) => J({ blocks: none(c) ? [] : [{ id: "b-1", createdAt: "2026-11-01T00:00:00.000Z", user: ANA }] })],
+  ["GET", /^\/users\/search$/, () => J({ users: [ANA, BOB] })],
+  ["GET", /^\/push\/config$/, () => J({ enabled: false, publicKey: null })],
+  ["GET", /^\/notifications$/, (c) => J({ notifications: none(c) ? [] : notifications })],
+  ["GET", /^\/notifications\/unread-count$/, (c) => J({ count: none(c) ? 0 : 3 })],
+  ["GET", /^\/currencies$/, () => {
+    const fiat = [{ code: "MXN", name: "Mexican Peso", type: "fiat" }, { code: "USD", name: "US Dollar", type: "fiat" }];
+    return J({ currencies: fiat, fiat, crypto: [] });
+  }],
+  ["GET", /^\/currencies\/rate$/, () => J({ from: "USD", to: "MXN", rate: 17.5 })],
+  ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
+  ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
+  ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
+  ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
+  ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
+  ["GET", /^\/accounts\/([^/]+)\/holdings$/, () => J({ holdings: [], valuation: { status: "empty" }, contributions: null })],
+  ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
+  ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
+  ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
+  ["GET", /^\/transactions\/summary$/, (c) => J({ income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99 })],
+  ["GET", /^\/transactions\/imported\/pending-count$/, (c) => J({ count: none(c) ? 0 : 2 })],
+  ["GET", /^\/transactions\/imported$/, (c) => J({ importedTransactions: none(c) ? [] : [{
+    id: "imp-1", provider: "syncfy", providerAccountId: "p-1", providerTransactionId: "t-1", description: `${LONG_SENTENCE} ${UNBROKEN}`,
+    amount: "-123456.78", currency: "MXN", transactionDate: "2026-11-09T00:00:00.000Z", status: "pending", createdAt: "2026-11-09T00:00:00.000Z", updatedAt: "2026-11-09T00:00:00.000Z"
+  }], total: none(c) ? 0 : 1, pendingCount: none(c) ? 0 : 1 })],
+  ["GET", /^\/transactions$/, (c) => J({ data: none(c) ? [] : TRANSACTIONS, meta: meta(none(c) ? 0 : TRANSACTIONS.length) })],
+  ["GET", /^\/transactions\/([^/]+)$/, (_c, m) => J({ transaction: { ...(TRANSACTIONS.find((t) => t.id === m[1]) ?? TRANSACTIONS[0]) } })],
+  ["GET", /^\/reports\/summary$/, (c) => J({ currency: "MXN", summary: {
+    totalIncome: 45000, totalGrossIncome: 45000, totalNetIncome: 45000, totalExpenses: none(c) ? 0 : 987654321.99, totalGrossExpenses: 987654321.99,
+    totalExpenseReimbursements: 0, totalNetExpenses: 987654321.99, currentBalance: 123456789.12, reportIncome: 45000, reportExpenses: 987654321.99, reportBalance: -987609321.99
+  } })],
+  ["GET", /^\/reports\/by-category$/, (c) => J({ currency: "MXN", incomeCategories: [], expenseCategories: none(c) ? [] : [{
+    categoryId: "cat-food", categoryName: CATEGORIES[0]?.name, categoryType: "expense", categoryColor: "#e11d48", type: "expense", total: 1000, grossIncomeTotal: 0, incomeOffsetTotal: 0,
+    netIncomeTotal: 0, grossExpenseTotal: 1000, reimbursementTotal: 0, netExpenseTotal: 1000, displayName: CATEGORIES[0]?.name, displayTotal: 1000, chartTotal: 1000, fill: "#e11d48"
+  }] })],
+  ["GET", /^\/reports\/monthly-cashflow$/, (c) => J({ currency: "MXN", cashflow: none(c) ? [] : ["2026-09", "2026-10", "2026-11"].map((month, i) => ({
+    month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
+  })) })],
+  ["GET", /^\/reports\/financial-overview$/, () => J({
+    currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
+  })],
+  ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
+  ["GET", /^\/settlement-reversals$/, () => J({ reversals: [], total: 0, page: 1, pageSize: 20 })],
+  ["GET", /^\/settlements\/([^/]+)\/approval-preview$/, (_c, m) => J({ preview: {
+    settlementRequestId: m[1], amount: "400.00", currency: "MXN",
+    own: { name: LONG_SENTENCE, amount: "400.00", currency: "MXN", account: { id: "acc-checking", name: ACCOUNTS[0]?.name, currency: "MXN" }, accountAmount: null, category: { id: "cat-settle-in", name: "Settlements received" }, expenseOffsetCategory: null },
+    counterparty: { role: "debtor", user: BOB, amount: "400.00", currency: "MXN" }, debt: { outstandingBefore: "400.00", outstandingAfter: "0.00", statusAfter: "paid" }, blockers: []
+  } })],
+  ["GET", /^\/shared-expenses$/, (c) => J({ sharedExpenses: none(c) ? [] : SHARED_EXPENSES })],
+  ["GET", /^\/shared-expenses\/([^/]+)$/, (_c, m) => J({ sharedExpense: SHARED_EXPENSES.find((s) => s.id === m[1]) ?? SHARED_EXPENSES[0] })],
+  ["GET", /^\/notification-models$/, (c) => J({ data: none(c) ? [] : [model], meta: meta(none(c) ? 0 : 1) })],
+  ["GET", /^\/notification-models\/([^/]+)\/(queue|logs)$/, (c) => J({ data: none(c) ? [] : [run], meta: meta(none(c) ? 0 : 1) })],
+  ["GET", /^\/notification-models\/([^/]+)$/, () => J({ model })],
+  ["GET", /^\/notification-library$/, (c) => J({ data: none(c) ? [] : [libraryEntry] })],
+  ["GET", /^\/notification-library\/([^/]+)$/, () => J({ entry: libraryEntry })],
+  ["GET", /^\/oauth\/authorize\/context$/, () => J({
+    client: { name: `Client ${UNBROKEN}`, redirectUri: "https://client.example.com/callback" }, scopes: ["read"], resource: null
+  })]
+];
+
+/**
+ * Installs the deterministic API for one page: answers every request to {@link API_ORIGIN} from fixtures and
+ * returns the list of requests no fixture matched (the spec fails on a non-empty list so fixtures cannot rot).
+ * `authed` false makes `/auth/refresh` answer 401, as for a signed-out visitor.
+ */
+export async function installApi(page: Page, opts: { variant: Variant; authed: boolean }) {
+  const unmatched: string[] = [];
+  await page.route(`${API_ORIGIN}/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const cors = {
+      "access-control-allow-origin": request.headers().origin ?? "*",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "authorization, content-type",
+      "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const ctx: Ctx = { method: request.method(), path: url.pathname, params: url.searchParams, variant: opts.variant, authed: opts.authed };
+    if (opts.variant === "loading" && /^\/(debts|transactions|accounts|groups|shared-expenses|notification-models|reports)/.test(url.pathname)) return; // left pending on purpose
+    for (const [method, pattern, handler] of routes) {
+      const match = url.pathname.match(pattern);
+      if (method === ctx.method && match) {
+        const reply = handler(ctx, match);
+        return route.fulfill({ status: reply.status ?? 200, headers: cors, contentType: "application/json", body: JSON.stringify(reply.body ?? {}) });
+      }
+    }
+    unmatched.push(`${ctx.method} ${url.pathname}`);
+    return route.fulfill({ status: 404, headers: cors, contentType: "application/json", body: JSON.stringify({ error: "No fixture" }) });
+  });
+  return unmatched;
+}
+
+export { ME_PUBLIC };

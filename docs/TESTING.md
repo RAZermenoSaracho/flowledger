@@ -259,9 +259,40 @@ describe("DebtSummaryCard", () => {
 
 ---
 
+## Responsive regression suite (Playwright)
+
+`apps/web/responsive/` holds an app-wide layout suite: a real Chromium loads the **built** web app (`vite build` + `vite preview` on port 4789, API origin `https://api.fixture.test`) and every API call is answered by `page.route` from deterministic fixtures (`responsive/fixtures/`). No database, no real API, no production data. Fixtures deliberately use long names, unbroken strings, huge amounts, pending settlement requests in both directions and reversals in every status.
+
+```bash
+npm run test:responsive -w @flowledger/web                      # whole suite (builds first, ~5 min, one worker)
+npm run test:responsive -w @flowledger/web -- --grep "debts.*@375"   # subset
+npx playwright install chromium                                  # once per machine
+```
+
+Every route of `routeInventory.ts` (and every interactive state of `scenarios.ts`) is opened at 320, 375, 390, 768 and 1280 px wide and fails when:
+
+- the document scrolls horizontally (`scrollWidth > clientWidth + 1`);
+- a visible link, button, input, select, textarea, `[role=button]` or focusable element lies partly outside the viewport, unless it sits inside an allowlisted scroll container (controls fully off-screen, such as a closed drawer, are ignored);
+- an allowlisted scroll container itself is wider than the viewport;
+- the page throws an uncaught error, or requests an API endpoint no fixture answers (so fixtures cannot silently rot).
+
+A failure prints the route, variant, viewport and an element descriptor (tag, role, test id, classes, text, rect); a screenshot and the HTML report land in `apps/web/responsive/test-results/` and `report/` (uploaded as a CI artifact).
+
+**Adding a route:** add its path to `routeInventory.ts` with concrete fixture URLs. The unit test `src/tests/responsiveRouteInventory.test.ts` parses `src/main.tsx` and fails when a router path is missing from (or stale in) the inventory.
+
+**Adding fixtures:** extend `fixtures/data.ts` (data) and `fixtures/api.ts` (endpoint table). An unmatched request fails the run with `UNMATCHED API REQUEST`. Variants: `populated`, `empty`, `loading` (list endpoints never answer).
+
+**Adding an interactive state:** add a `Scenario` to `scenarios.ts` (opens a dialog, expands a form, opens a menu), audited at every viewport.
+
+**Exceptions:** intentional horizontal scroll containers live in one list, `responsive/allowlist.ts` (selector plus reason): wide tables and tab strips (`.overflow-x-auto`), the code editor, charts. Add an entry only for deliberate scrolling, never to silence a layout bug.
+
+CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-latest` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test.
+
+---
+
 ## What is intentionally not tested
 
 - Real bank/OAuth/exchange-rate provider APIs (Syncfy, Google, Binance, Frankfurter) — provider `*.client.ts` files are tested against recorded/mocked HTTP responses, never the live third-party service
-- Visual regression / screenshot testing — no tool in the stack for this
-- Real browser automation — web e2e tests run in `jsdom` via `MemoryRouter`, not a real browser (no Playwright/Cypress in this stack)
+- Visual regression / screenshot testing — the responsive suite below asserts layout geometry only, never pixels
+- Real browser automation beyond the responsive suite — web e2e tests run in `jsdom` via `MemoryRouter`; Playwright is used only for the responsive layout suite
 - Load/performance testing

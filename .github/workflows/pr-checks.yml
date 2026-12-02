@@ -1,0 +1,41 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [razs_ai, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  responsive:
+    # GitHub-hosted runner on purpose: never the self-hosted production runner used by deploy-prod.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @flowledger/shared
+      - run: npm run typecheck -w @flowledger/web
+      - run: npm run test -w @flowledger/web -- src/tests/responsiveRouteInventory.test.ts
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Responsive regression suite
+        run: npm run test:responsive -w @flowledger/web
+      - name: Upload responsive failure report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-report
+          path: |
+            apps/web/responsive/report
+            apps/web/responsive/test-results
+          retention-days: 7
