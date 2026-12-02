@@ -33,7 +33,7 @@ export function PendingReversalCard({
   return (
     <div
       id={`reversal-${reversal.id}`}
-      className="grid gap-3 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700"
+      className="grid min-w-0 gap-3 break-words rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700"
     >
       <p className="font-semibold">
         {formatPublicUser(reversal.requestedBy)} requested a reversal of{" "}
@@ -64,7 +64,7 @@ export function PendingReversalCard({
             onChange={setConsent}
             disabled={pending}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               disabled={pending}
               onClick={() => approve.mutate({ id: reversal.id, ...consent })}

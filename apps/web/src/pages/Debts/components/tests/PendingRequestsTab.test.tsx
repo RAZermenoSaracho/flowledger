@@ -94,6 +94,13 @@ function baseProps(
 }
 
 describe("PendingRequestsTab", () => {
+  it("wraps its sub-tabs instead of scrolling them out of view on narrow screens", () => {
+    renderWithProviders(<PendingRequestsTab {...baseProps()} />);
+    const strip = screen.getByRole("tablist", { name: "Pending requests" });
+    expect(strip).toHaveClass("flex-wrap");
+    expect(strip).not.toHaveClass("overflow-x-auto");
+  });
+
   it("shows loading and the error in the selected list only", () => {
     const { unmount } = renderWithProviders(
       <PendingRequestsTab {...baseProps({ isLoading: true })} />

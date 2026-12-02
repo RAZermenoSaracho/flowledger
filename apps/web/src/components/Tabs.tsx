@@ -7,7 +7,8 @@ import { Button } from "./Button";
  * ArrowLeft/Right/Home/End navigation). `idPrefix` namespaces the tab/panel ids; `compact` uses a
  * smaller strip. The default "underline" variant scrolls horizontally inside itself when it overflows;
  * "buttons" renders shared `Button`s that wrap. `desktopOnly` hides the strip below `lg` (the panel
- * still renders), for pages whose mobile navigation lives elsewhere (the sidebar drawer).
+ * still renders), for pages whose mobile navigation lives elsewhere (the sidebar drawer). The root is
+ * `min-w-0` so a strip inside a grid/flex parent scrolls or wraps instead of widening the page.
  */
 export function Tabs({
   tabs,
@@ -53,8 +54,14 @@ export function Tabs({
     : `${desktopOnly ? "hidden lg:flex" : "flex"} overflow-x-auto shadow-[inset_0_-1px_0] shadow-slate-200 dark:shadow-slate-700`;
 
   return (
-    <div>
-      <div ref={stripRef} role="tablist" aria-label={label} className={stripClass}>
+    <div className="min-w-0">
+      <div
+        ref={stripRef}
+        role="tablist"
+        aria-label={label}
+        className={stripClass}
+        data-testid={buttons ? undefined : "scroll-x-tabs"}
+      >
         {tabs.map((tab, index) => {
           const selected = tab.id === active.id;
           const tabProps = {

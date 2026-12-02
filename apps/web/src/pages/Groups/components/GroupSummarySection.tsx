@@ -11,12 +11,12 @@ export function GroupSummarySection({
   return (
     <section>
       <h3 className="font-semibold">Group summary</h3>
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <div className="rounded-md bg-slate-50 p-4 dark:bg-slate-950">
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
             Total income
           </p>
-          <p className="mt-2 break-words text-xl font-bold text-pine dark:text-emerald-300 sm:text-2xl">
+          <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-pine dark:text-emerald-300">
             {formatMoney(summary.totalIncome, currency)}
           </p>
         </div>
@@ -24,7 +24,7 @@ export function GroupSummarySection({
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
             Total expenses
           </p>
-          <p className="mt-2 break-words text-xl font-bold text-coral dark:text-orange-300 sm:text-2xl">
+          <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-coral dark:text-orange-300">
             {formatMoney(summary.totalExpenses, currency)}
           </p>
         </div>
@@ -33,7 +33,7 @@ export function GroupSummarySection({
             Balance
           </p>
           <p
-            className={`mt-2 break-words text-xl font-bold sm:text-2xl ${
+            className={`mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl ${
               summary.balance >= 0
                 ? "text-pine dark:text-emerald-300"
                 : "text-coral dark:text-orange-300"

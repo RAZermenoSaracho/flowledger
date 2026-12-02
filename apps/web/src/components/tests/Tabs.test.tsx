@@ -16,6 +16,12 @@ function Harness({ idPrefix }: { idPrefix?: string }) {
 }
 
 describe("Tabs", () => {
+  it("lets the strip shrink inside grid and flex parents so it scrolls instead of widening the page", () => {
+    const { container } = render(<Tabs tabs={tabs} activeId="a" onSelect={vi.fn()} />);
+    expect(container.firstElementChild).toHaveClass("min-w-0");
+    expect(screen.getByRole("tablist")).toHaveClass("overflow-x-auto");
+  });
+
   it("shows the active panel and reports selection", async () => {
     const onSelect = vi.fn();
     render(<Tabs tabs={tabs} activeId="a" onSelect={onSelect} label="Example views" />);

@@ -19,7 +19,7 @@ export function SettlementRequestCard({
   return (
     <div
       id={`settlement-${request.id}`}
-      className={`rounded-md border p-3 transition ${
+      className={`min-w-0 break-words rounded-md border p-3 transition ${
         isHighlighted
           ? "border-pine bg-mint dark:border-emerald-500 dark:bg-emerald-950"
           : "border-slate-200 dark:border-slate-800"

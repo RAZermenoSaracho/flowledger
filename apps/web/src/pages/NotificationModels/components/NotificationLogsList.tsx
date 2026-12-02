@@ -9,7 +9,7 @@ import { RunStatusBadge } from "./RunStatusBadge";
 
 function LogRow({ run }: { run: NotificationRun }) {
   return (
-    <div className="grid gap-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+    <div className="grid min-w-0 gap-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <RunStatusBadge status={run.status} />
         {run.finishedAt ? <span className="text-slate-500 dark:text-slate-400">{formatTimestamp(run.finishedAt)}</span> : null}

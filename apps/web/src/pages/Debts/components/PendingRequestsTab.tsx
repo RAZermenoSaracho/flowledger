@@ -277,6 +277,8 @@ export function PendingRequestsTab({
         </div>
       ) : null}
       <Tabs
+        label="Pending requests"
+        variant="buttons"
         idPrefix="pending-"
         activeId={activeId}
         onSelect={selectTab}

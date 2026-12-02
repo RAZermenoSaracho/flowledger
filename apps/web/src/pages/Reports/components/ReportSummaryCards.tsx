@@ -26,10 +26,10 @@ export function ReportSummaryCards({
   creditCardCredits?: CreditCardCredits;
 }) {
   return (
-    <section className="grid gap-4 md:grid-cols-3">
+    <section className="grid gap-4 lg:grid-cols-3">
       <Card className="min-w-0">
         <p className="text-sm text-slate-500 dark:text-slate-400">Income</p>
-        <p className="mt-2 break-words text-xl font-bold text-pine dark:text-emerald-300 sm:text-2xl">
+        <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-pine dark:text-emerald-300">
           {formatMoney(totalIncome, currency)}
         </p>
         {totalExpenseReimbursements > 0 ? (
@@ -43,7 +43,7 @@ export function ReportSummaryCards({
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {reportModeLabel} expenses
         </p>
-        <p className="mt-2 break-words text-xl font-bold text-coral dark:text-orange-300 sm:text-2xl">
+        <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-coral dark:text-orange-300">
           {formatMoney(totalExpenses, currency)}
         </p>
         {totalExpenseReimbursements > 0 ? (
@@ -55,14 +55,14 @@ export function ReportSummaryCards({
       </Card>
       <Card className="min-w-0">
         <p className="text-sm text-slate-500 dark:text-slate-400">Balance</p>
-        <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
+        <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl">
           {formatMoney(reportBalance, currency)}
         </p>
       </Card>
       {creditCardCredits && isNonZero(creditCardCredits.total) ? (
         <Card className="min-w-0 md:col-span-3">
           <p className="text-sm text-slate-500 dark:text-slate-400">Credit card credits</p>
-          <p className="mt-2 break-words text-xl font-bold sm:text-2xl">
+          <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl">
             {formatMoney(creditCardCredits.total, currency)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

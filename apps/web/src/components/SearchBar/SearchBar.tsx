@@ -210,7 +210,7 @@ export function SearchBar({
               the chevron trigger below is a normal flex sibling (not an
               absolute overlay) so it never moves and this row's h-10 never
               grows, no matter how many pills accumulate. */}
-          <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
+          <div data-testid="scroll-x-search-chips" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
             {domain.children.map((child) => (
               <FilterPill
                 key={child.id}
@@ -297,7 +297,7 @@ export function SearchBar({
         {isPanelOpen ? (
           <div
             role="menu"
-            className="absolute right-0 top-full z-30 mt-2 grid w-80 gap-3 rounded-md border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            className="absolute right-0 top-full z-30 mt-2 grid w-80 max-w-[calc(100vw-2rem)] gap-3 rounded-md border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
           >
             <div>
               <p className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
