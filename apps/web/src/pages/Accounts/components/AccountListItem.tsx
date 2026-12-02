@@ -60,7 +60,9 @@ export function AccountListItem({
               }`}
             >
               FlowLedger balance{" "}
-              {formatMoney(account.currentBalance ?? 0, account.currency)}
+              <span className="whitespace-nowrap tabular-nums">
+                {formatMoney(account.currentBalance ?? 0, account.currency)}
+              </span>
             </p>
             {preferredCurrency &&
             preferredCurrency !== account.currency &&

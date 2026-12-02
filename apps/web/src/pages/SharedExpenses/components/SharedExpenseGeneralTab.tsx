@@ -43,7 +43,7 @@ export function SharedExpenseGeneralTab({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
       <EditableField label="Title" {...field("title")}>
         <input
           className={editableControlClassName}
@@ -73,7 +73,7 @@ export function SharedExpenseGeneralTab({
       {facts.map(([label, value]) => (
         <div key={label}>
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="min-h-10 px-2 py-2 text-base sm:text-sm">{value}</p>
+          <p className="min-h-10 break-words px-2 py-2 text-base sm:text-sm">{value}</p>
         </div>
       ))}
     </div>

@@ -91,9 +91,9 @@ export function PersonDebtDetail({
             Net balance {formatMoney(balance.netBalance, summaryCurrency)}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-sm sm:text-right">
+        <div className="grid gap-2 text-sm sm:grid-cols-2 sm:text-right">
           <div>
-            <p className="font-semibold">
+            <p className="whitespace-nowrap font-semibold tabular-nums">
               {formatMoney(balance.theyOweMeTotal, summaryCurrency)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -101,7 +101,7 @@ export function PersonDebtDetail({
             </p>
           </div>
           <div>
-            <p className="font-semibold">
+            <p className="whitespace-nowrap font-semibold tabular-nums">
               {formatMoney(balance.iOweThemTotal, summaryCurrency)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">

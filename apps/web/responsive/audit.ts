@@ -39,6 +39,7 @@ export async function auditLayout(page: Page): Promise<Violation[]> {
       if (r.width < 2 || r.height < 2) return false;
       for (let node: Element | null = el; node; node = node.parentElement) {
         const style = getComputedStyle(node);
+        if (node.tagName === "DETAILS" && !node.hasAttribute("open") && !el.closest("summary")) return false;
         if (style.display === "none" || style.visibility === "hidden" || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return false;
       }
       return true;
