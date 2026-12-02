@@ -148,7 +148,7 @@ export function OAuthAuthorizePage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-4 dark:bg-slate-950">
-      <Card className="w-full min-w-0 max-w-md">
+      <Card className="w-full min-w-0 max-w-md break-words">
         <h1 className="text-2xl font-bold">Authorize access</h1>
         {body}
       </Card>
