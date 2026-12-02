@@ -42,9 +42,8 @@ describe("AccountListItem", () => {
     expect(screen.getByText("Checking")).toBeInTheDocument();
     expect(screen.getByText("Manual")).toBeInTheDocument();
     expect(screen.getByText(/Checking \/ debit · USD/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/FlowLedger balance \$500\.00/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/FlowLedger balance/)).toHaveTextContent("FlowLedger balance $500.00");
+    expect(screen.getByText("$500.00")).toHaveClass("whitespace-nowrap");
   });
 
   it("shows 'Synced' badge and 'Archived' badge appropriately", () => {
@@ -55,9 +54,8 @@ describe("AccountListItem", () => {
 
   it("shows a negative balance in the negative color", () => {
     renderItem(makeAccount({ currentBalance: "-50" }));
-    expect(screen.getByText(/FlowLedger balance -\$50\.00/)).toHaveClass(
-      "text-coral"
-    );
+    expect(screen.getByText(/FlowLedger balance/)).toHaveClass("text-coral");
+    expect(screen.getByText(/FlowLedger balance/)).toHaveTextContent("FlowLedger balance -$50.00");
   });
 
   it("shows the identifier when present", () => {
