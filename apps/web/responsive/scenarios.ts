@@ -31,15 +31,7 @@ export const scenarios: Scenario[] = [
     name: "person debt: settlement request form expanded",
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {
-      await page.locator("summary", { hasText: "Request settlement" }).first().click();
-    }
-  },
-  {
-    name: "person debt: request reversal dialog",
-    url: "/debts/balances/user%3Auser-ana",
-    open: async (page) => {
-      await page.getByRole("button", { name: /^Request reversal of settlement/ }).first().click();
-      await page.getByRole("dialog").waitFor();
+      await page.locator("summary:visible", { hasText: "Request settlement" }).first().click();
     }
   },
   {

@@ -64,7 +64,7 @@ export const ACCOUNTS: Account[] = [
   },
   {
     ...baseAccount, id: "acc-invest", name: "Brokerage", type: "investment", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0,
-    holdingsValuation: { status: "empty" } as unknown as Account["holdingsValuation"]
+    holdingsValuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 }
   }
 ];
 

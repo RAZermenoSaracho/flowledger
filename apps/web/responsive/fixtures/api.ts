@@ -39,8 +39,8 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/auth\/me$/, () => J({ user: ME })],
   ["GET", /^\/auth\/google\/link$/, () => J({ connected: false })],
   ["GET", /^\/users\/me$/, () => J({ user: ME })],
-  ["GET", /^\/users\/me\/api-keys$/, (c) => J({ apiKeys: none(c) ? [] : [{ id: "k-1", name: `Key ${UNBROKEN}`, prefix: "fl_abcd", createdAt: "2026-11-01T00:00:00.000Z", lastUsedAt: null }] })],
-  ["GET", /^\/users\/me\/oauth-grants$/, () => J({ grants: [] })],
+  ["GET", /^\/users\/me\/api-keys$/, (c) => J({ apiKeys: none(c) ? [] : [{ id: "k-1", name: `Key ${UNBROKEN}`, hint: "fl_abcd", scopes: ["read", "write"], expiresAt: null, revokedAt: null, createdAt: "2026-11-01T00:00:00.000Z", lastUsedAt: null }] })],
+  ["GET", /^\/users\/me\/oauth-grants$/, (c) => J({ grants: none(c) ? [] : [{ id: "g-1", clientName: `App ${UNBROKEN}`, redirectHost: "client.example.com", scopes: ["read"], createdAt: "2026-11-01T00:00:00.000Z", expiresAt: null, lastUsedAt: null }] })],
   ["GET", /^\/users\/blocks$/, (c) => J({ blocks: none(c) ? [] : [{ id: "b-1", createdAt: "2026-11-01T00:00:00.000Z", user: ANA }] })],
   ["GET", /^\/users\/search$/, () => J({ users: [ANA, BOB] })],
   ["GET", /^\/push\/config$/, () => J({ enabled: false, publicKey: null })],
@@ -56,7 +56,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
-  ["GET", /^\/accounts\/([^/]+)\/holdings$/, () => J({ holdings: [], valuation: { status: "empty" }, contributions: null })],
+  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 } })],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
@@ -97,8 +97,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/notification-library$/, (c) => J({ data: none(c) ? [] : [libraryEntry] })],
   ["GET", /^\/notification-library\/([^/]+)$/, () => J({ entry: libraryEntry })],
   ["GET", /^\/oauth\/authorize\/context$/, () => J({
-    client: { name: `Client ${UNBROKEN}`, redirectUri: "https://client.example.com/callback" }, scopes: ["read"], resource: null
-  })]
+    client: { name: `Client ${UNBROKEN}`, redirectHost: "client.example.com" }, scopes: { requested: ["read", "write"] }, user: { email: ME.email }
+  })],
+  ["POST", /^\/notification-models\/parse-rules$/, () => J({ unsupported: [{ line: 1, message: "Visual editor not available for this script" }] })]
 ];
 
 /**
