@@ -4,6 +4,7 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { SharedExpensesPage } from "../SharedExpenses/SharedExpensesPage";
 import { matchesWhere } from "../../utils/searchDomain";
@@ -200,7 +201,7 @@ export function DebtsPage() {
     requestedTab
   ]);
 
-  useScrollToHighlight(
+  const isHighlightMissing = useScrollToHighlight(
     highlightedReversalId
       ? `reversal-${highlightedReversalId}`
       : highlightedSettlementId
@@ -328,6 +329,7 @@ export function DebtsPage() {
 
   return (
     <div className="grid gap-6">
+      <HighlightMissingNotice show={isHighlightMissing} />
       <ReversalFeedbackBanner
         feedback={reversalFeedback.feedback}
         onDismiss={() => {

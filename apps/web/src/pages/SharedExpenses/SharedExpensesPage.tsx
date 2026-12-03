@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { useAuth } from "../../hooks/useAuth";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
 import {
@@ -39,7 +40,7 @@ export function SharedExpensesPage() {
     [visibleSharedExpenses, sharedExpenseQuery.groupBy]
   );
 
-  useScrollToHighlight(
+  const isHighlightMissing = useScrollToHighlight(
     highlightedParticipantId
       ? `shared-participant-${highlightedParticipantId}`
       : highlightedSharedExpenseId
@@ -50,6 +51,7 @@ export function SharedExpensesPage() {
 
   return (
     <div className="grid gap-6">
+      <HighlightMissingNotice show={isHighlightMissing} />
       <SharedExpensesListCard
         onQueryChange={setSharedExpenseQuery}
         sharedExpenses={visibleSharedExpenses}

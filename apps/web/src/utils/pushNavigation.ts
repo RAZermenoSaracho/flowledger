@@ -10,13 +10,18 @@ export interface PushDestination {
   notificationId: string | null;
 }
 
-/** Validates a push-click target; an unsafe or missing URL falls back to `/notifications?notificationId=<id>` (or `/` without an id). */
+/** Validates a push-click target and appends `notificationId` so the destination page can link back to the notification if the record is gone; an unsafe or missing URL falls back to `/notifications?notificationId=<id>` (or `/` without an id). */
 export function resolvePushDestination(url: unknown, notificationId: unknown): PushDestination {
   const id = typeof notificationId === "string" && notificationId ? notificationId : null;
   const fallback = id ? `/notifications?notificationId=${encodeURIComponent(id)}` : "/";
   if (typeof url !== "string") return { url: fallback, notificationId: id };
   const safe = safeRedirect(url, "");
-  return { url: safe || fallback, notificationId: id };
+  if (!safe) return { url: fallback, notificationId: id };
+  const withId =
+    id && !/[?&]notificationId=/.test(safe)
+      ? `${safe}${safe.includes("?") ? "&" : "?"}notificationId=${encodeURIComponent(id)}`
+      : safe;
+  return { url: withId, notificationId: id };
 }
 
 /** Reads and clears the click target the service worker stashed; `null` when absent, expired or malformed. */

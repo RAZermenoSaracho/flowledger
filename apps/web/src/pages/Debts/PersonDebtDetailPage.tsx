@@ -4,6 +4,7 @@ import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { PersonDebtDetail } from "./components/PersonDebtDetail";
 import { useDebtsData } from "./hooks/useDebtsData";
@@ -34,13 +35,14 @@ export function PersonDebtDetailPage() {
     [balance?.iOweThem, workflow.debtSelection]
   );
 
-  useScrollToHighlight(
+  const isHighlightMissing = useScrollToHighlight(
     highlightedDebtId ? `debt-${highlightedDebtId}` : null,
     debtsQuery.isLoading
   );
 
   return (
     <Card>
+      <HighlightMissingNotice show={isHighlightMissing} />
       <FormView
         title={balance ? displayPerson(balance) : "Balance"}
         backLink={{

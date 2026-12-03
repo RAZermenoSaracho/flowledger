@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { consumePendingNavigation, resolvePushDestination } from "../pushNavigation";
 
 describe("resolvePushDestination", () => {
-  it("keeps a safe record url", () => {
-    expect(resolvePushDestination("/debts?debtId=1", "n1")).toEqual({ url: "/debts?debtId=1", notificationId: "n1" });
+  it("keeps a safe record url and carries the notification id", () => {
+    expect(resolvePushDestination("/debts?debtId=1", "n1")).toEqual({ url: "/debts?debtId=1&notificationId=n1", notificationId: "n1" });
+    expect(resolvePushDestination("/groups/g1", "n1").url).toBe("/groups/g1?notificationId=n1");
+    expect(resolvePushDestination("/groups?notificationId=n1", "n1").url).toBe("/groups?notificationId=n1");
   });
 
   it.each(["https://evil.example", "//evil.example", "/\\evil", "", undefined, 5])("falls back to the notification page for %s", (url) => {
@@ -29,7 +31,7 @@ describe("consumePendingNavigation", () => {
   it("returns and clears a fresh target", async () => {
     const del = stubCache({ url: "/groups", notificationId: "n1", at: 1000 });
 
-    expect(await consumePendingNavigation(2000)).toEqual({ url: "/groups", notificationId: "n1" });
+    expect(await consumePendingNavigation(2000)).toEqual({ url: "/groups?notificationId=n1", notificationId: "n1" });
     expect(del).toHaveBeenCalled();
   });
 
