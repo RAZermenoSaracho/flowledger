@@ -297,6 +297,32 @@ describe("DebtsPage", () => {
     );
   });
 
+  it("shows the unavailable notice for a deleted share invitation", async () => {
+    mockBaseline(makeDebtsResponse({ awaitingAcceptance: [makeDebt({ id: "debt-inv", sharedExpenseId: "se-inv" })] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=awaiting&sharedExpenseId=se-gone&notificationId=n1"
+    });
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
+  });
+
+  it("shows no notice for a share invitation that exists", async () => {
+    mockBaseline(makeDebtsResponse({ awaitingAcceptance: [makeDebt({ id: "debt-inv", sharedExpenseId: "se-inv" })] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=awaiting&sharedExpenseId=se-inv"
+    });
+
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Share Invitations/ })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByText(/Dinner split/)).toBeInTheDocument());
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
+
   it("shows no notice when the requested settlement exists but its tab is not the visible one", async () => {
     const request: SettlementRequest = {
       id: "sr-1",

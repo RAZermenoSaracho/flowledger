@@ -38,6 +38,13 @@ describe("isHighlightAbsent", () => {
     expect(isHighlightAbsent(debts(), { ...none, settlementId: "s1" })).toBe(true);
   });
 
+  it("resolves a share invitation against every debt list, not what a tab filter shows", () => {
+    const invitation = { ...debt("d1"), sharedExpenseId: "se1" } as Debt;
+    expect(isHighlightAbsent(debts({ awaitingAcceptance: [invitation] }), { ...none, sharedExpenseId: "se1" })).toBe(false);
+    expect(isHighlightAbsent(debts({ rejectedShares: [invitation] }), { ...none, sharedExpenseId: "se1" })).toBe(false);
+    expect(isHighlightAbsent(debts({ awaitingAcceptance: [invitation] }), { ...none, sharedExpenseId: "gone" })).toBe(true);
+  });
+
   it("checks reversals by id", () => {
     const reversalRequests = [{ id: "r1" }] as DebtsResponse["reversalRequests"];
     expect(isHighlightAbsent(debts({ reversalRequests }), { ...none, reversalId: "r1" })).toBe(false);

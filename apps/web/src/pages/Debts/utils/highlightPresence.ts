@@ -1,10 +1,12 @@
 import type { DebtsResponse } from "../../../types/debts.types";
 
-/** Record ids a notification deep link asked the Debts pages to highlight. */
+/** Record ids a notification deep link asked the Debts pages to highlight (debt, settlement, reversal, share invitation). */
 export type RequestedHighlights = {
   debtId: string | null;
   settlementId: string | null;
   reversalId: string | null;
+  /** Share-invitation target; pass it only on the Share Invitations tab, where the debts payload is the complete backing data. */
+  sharedExpenseId?: string | null;
 };
 
 /**
@@ -31,6 +33,7 @@ export function isHighlightAbsent(debts: DebtsResponse | undefined, requested: R
       ...allDebts.flatMap((debt) => debt.settlementRequests ?? [])
     ].some((request) => request.id === requested.settlementId);
   }
+  if (requested.sharedExpenseId) return !allDebts.some((debt) => debt.sharedExpenseId === requested.sharedExpenseId);
   if (requested.debtId) return !allDebts.some((debt) => debt.id === requested.debtId);
   return false;
 }
