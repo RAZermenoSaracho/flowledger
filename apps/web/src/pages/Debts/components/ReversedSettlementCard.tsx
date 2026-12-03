@@ -32,9 +32,11 @@ export function ReversedSettlementCard({
             {debtDescription(debt, viewerUserId)}
           </p>
         </div>
-        <div className="text-left sm:text-right">
-          <p className="font-semibold">
-            Outstanding again:{" "}
+        <div className="shrink-0 text-left sm:text-right">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Outstanding again
+          </p>
+          <p className="whitespace-nowrap font-semibold">
             {formatMoney(debt.outstandingAmount, debt.currency)}
           </p>
           <Link

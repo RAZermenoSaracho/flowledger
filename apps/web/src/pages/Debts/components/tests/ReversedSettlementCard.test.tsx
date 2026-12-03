@@ -33,7 +33,8 @@ describe("ReversedSettlementCard", () => {
     renderWithProviders(
       <ReversedSettlementCard debt={debt} viewerUserId="debtor" highlightedSettlementId="sr-r" />
     );
-    expect(screen.getByText(/Outstanding again: \$40.00/)).toBeInTheDocument();
+    expect(screen.getByText("Outstanding again")).toBeInTheDocument();
+    expect(screen.getByText("$40.00")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View debt" })).toHaveAttribute(
       "href",
       expect.stringContaining("/debts/balances/")
