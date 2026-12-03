@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
-import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { PersonDebtDetail } from "./components/PersonDebtDetail";
 import { useDebtsData } from "./hooks/useDebtsData";
 import { displayPerson, isRequestable } from "./utils/debtDisplay";
+import { isHighlightAbsent } from "./utils/highlightPresence";
 
 /**
  * Independent detail page for a single counterparty's debt balance, reached by
@@ -35,10 +36,13 @@ export function PersonDebtDetailPage() {
     [balance?.iOweThem, workflow.debtSelection]
   );
 
-  const isHighlightMissing = useScrollToHighlight(
+  useScrollToHighlight(
     highlightedDebtId ? `debt-${highlightedDebtId}` : null,
     debtsQuery.isLoading
   );
+  const isHighlightMissing =
+    !debtsQuery.isFetching &&
+    isHighlightAbsent(debtsQuery.data, { debtId: highlightedDebtId, settlementId: null, reversalId: null });
 
   return (
     <Card>

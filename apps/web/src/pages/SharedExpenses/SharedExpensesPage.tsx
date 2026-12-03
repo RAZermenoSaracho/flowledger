@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { useAuth } from "../../hooks/useAuth";
-import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
 import {
@@ -40,7 +40,7 @@ export function SharedExpensesPage() {
     [visibleSharedExpenses, sharedExpenseQuery.groupBy]
   );
 
-  const isHighlightMissing = useScrollToHighlight(
+  useScrollToHighlight(
     highlightedParticipantId
       ? `shared-participant-${highlightedParticipantId}`
       : highlightedSharedExpenseId
@@ -48,6 +48,17 @@ export function SharedExpensesPage() {
         : null,
     sharedExpensesQuery.isLoading
   );
+  const requestedSharedExpenseId = highlightedSharedExpenseId ?? null;
+  const isHighlightMissing =
+    Boolean(requestedSharedExpenseId) &&
+    !sharedExpenseQuery.where &&
+    sharedExpensesQuery.isSuccess &&
+    !sharedExpensesQuery.isFetching &&
+    !visibleSharedExpenses.some(
+      (expense) =>
+        expense.id === requestedSharedExpenseId ||
+        expense.participants.some((participant) => participant.id === highlightedParticipantId)
+    );
 
   return (
     <div className="grid gap-6">

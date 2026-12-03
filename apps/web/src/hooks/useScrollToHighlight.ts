@@ -1,34 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 /**
  * Smoothly scrolls the element with id `targetId` to the viewport centre once
- * `isLoading` is false. `rerunKey` re-triggers the scroll when it changes
- * (e.g. a tab switch that re-mounts the target).
- *
- * Returns `true` when loading has finished, a target was requested and no element
- * has that id, i.e. the record is deleted or inaccessible; pair it with
- * `HighlightMissingNotice`.
+ * `isLoading` is false. Does nothing without a target or when no element has
+ * that id. `rerunKey` re-triggers the scroll when it changes (e.g. a tab
+ * switch that re-mounts the target).
  */
 export function useScrollToHighlight(
   targetId: string | null,
   isLoading: boolean,
   rerunKey?: string
-): boolean {
-  const [isMissing, setIsMissing] = useState(false);
-
+): void {
   useEffect(() => {
-    if (!targetId || isLoading) {
-      setIsMissing(false);
-      return;
-    }
+    if (!targetId || isLoading) return;
 
-    const frame = window.requestAnimationFrame(() => {
-      const element = document.getElementById(targetId);
-      setIsMissing(!element);
-      element?.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(targetId)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
-    return () => window.cancelAnimationFrame(frame);
   }, [targetId, isLoading, rerunKey]);
-
-  return isMissing;
 }

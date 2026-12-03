@@ -1,6 +1,7 @@
 /* global self, Response */
 /* FlowLedger service worker: Web Push display, app badge and notification click routing only (no caching). */
 
+// Must match PENDING_CACHE / PENDING_KEY in src/utils/pushNavigation.ts, which reads the entry written here.
 const PENDING_CACHE = "flowledger-pending-navigation";
 const PENDING_KEY = "/__pending-navigation";
 

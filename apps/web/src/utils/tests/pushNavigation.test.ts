@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { consumePendingNavigation, resolvePushDestination } from "../pushNavigation";
+import { clearPendingNavigation, consumePendingNavigation, resolvePushDestination } from "../pushNavigation";
 
 describe("resolvePushDestination", () => {
   it("keeps a safe record url and carries the notification id", () => {
@@ -10,6 +10,11 @@ describe("resolvePushDestination", () => {
 
   it.each(["https://evil.example", "//evil.example", "/\\evil", "", undefined, 5])("falls back to the notification page for %s", (url) => {
     expect(resolvePushDestination(url, "n1").url).toBe("/notifications?notificationId=n1");
+  });
+
+  it("keeps a hash fragment and overwrites a different notification id", () => {
+    expect(resolvePushDestination("/debts?tab=x#row", "n1").url).toBe("/debts?tab=x&notificationId=n1#row");
+    expect(resolvePushDestination("/debts?notificationId=old", "n1").url).toBe("/debts?notificationId=n1");
   });
 
   it("falls back to the root without an id", () => {
@@ -39,6 +44,32 @@ describe("consumePendingNavigation", () => {
     stubCache({ url: "/groups", notificationId: "n1", at: 1000 });
 
     expect(await consumePendingNavigation(1000 + 3 * 60 * 1000)).toBeNull();
+  });
+
+  it("lets concurrent callers share one claim", async () => {
+    let matches = 0;
+    vi.stubGlobal("caches", {
+      open: async () => ({
+        match: async () => {
+          matches += 1;
+          return new Response(JSON.stringify({ url: "/groups", notificationId: "n1", at: 1000 }));
+        },
+        delete: async () => true
+      })
+    });
+
+    const [a, b] = await Promise.all([consumePendingNavigation(2000), consumePendingNavigation(2000)]);
+
+    expect(a).toEqual(b);
+    expect(matches).toBe(1);
+  });
+
+  it("clears the stash", async () => {
+    const del = stubCache(null);
+
+    await clearPendingNavigation();
+
+    expect(del).toHaveBeenCalled();
   });
 
   it("returns null with nothing stashed or no Cache API", async () => {

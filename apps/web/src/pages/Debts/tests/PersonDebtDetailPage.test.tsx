@@ -118,6 +118,25 @@ describe("PersonDebtDetailPage", () => {
     );
   });
 
+  it("shows the unavailable notice when the requested debt is absent from the data", async () => {
+    mockBaseline();
+    renderPage("/debts/balances/user-2?debtId=gone&notificationId=n1");
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
+  });
+
+  it("shows no notice when the requested debt exists, even on another balance", async () => {
+    mockBaseline(makeDebtsResponse({ settledDebts: [makeDebt({ id: "debt-elsewhere" })] }));
+    renderPage("/debts/balances/user-2?debtId=debt-elsewhere");
+
+    await waitFor(() => expect(screen.getByText("Net balance $60.00")).toBeInTheDocument());
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
+
   it("shows an error message when the debts query fails", async () => {
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>

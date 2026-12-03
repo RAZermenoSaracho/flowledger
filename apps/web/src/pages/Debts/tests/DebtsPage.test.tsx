@@ -282,6 +282,42 @@ describe("DebtsPage", () => {
     await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
     expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
   });
+
+  it("shows the unavailable notice, linking to the notification, when the requested debt is absent from the data", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?debtId=gone&notificationId=n1"
+    });
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
+  });
+
+  it("shows no notice when the requested settlement exists but its tab is not the visible one", async () => {
+    const request: SettlementRequest = {
+      id: "sr-1",
+      sharedExpenseParticipantId: "debt-1",
+      debtorUserId: "user-2",
+      creditorUserId: "user-1",
+      amount: "50",
+      status: "pending",
+      sharedExpenseParticipant: makeDebt(),
+      createdAt: "",
+      updatedAt: ""
+    };
+    mockBaseline(makeDebtsResponse({ pendingSettlementRequests: [request] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=balances&settlementId=sr-1"
+    });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
 });
 
 function SearchProbe() {
