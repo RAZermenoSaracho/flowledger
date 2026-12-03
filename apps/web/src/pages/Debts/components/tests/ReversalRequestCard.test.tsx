@@ -130,7 +130,8 @@ describe("ReversalRequestCard forMe", () => {
       expect(onFeedback).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: "success",
-          message: expect.stringContaining("Reversal rejected")
+          message: expect.stringContaining("Reversal rejected"),
+          link: { to: "/debts?debtId=debt", label: "View the settlement history" }
         })
       )
     );

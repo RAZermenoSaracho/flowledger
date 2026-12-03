@@ -304,6 +304,31 @@ describe("listDebts settlement privacy", () => {
     expect(asCreditor.settledDebts).toHaveLength(0);
   });
 
+  it.each([
+    ["debtor", "participant-1", "hiddenByDebtorAt"],
+    ["creditor", "owner-1", "hiddenByCreditorAt"]
+  ])("omits a debt whose only reversed settlement the %s viewer hid", async (_role, viewerId, hiddenField) => {
+    setupBaseMocks();
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([
+      debtRow({
+        settlementRequests: [
+          {
+            id: "sr-r",
+            status: "reversed",
+            debtorUserId: "participant-1",
+            creditorUserId: "owner-1",
+            sharedExpenseParticipantId: "debt-1",
+            [hiddenField]: new Date("2026-02-01")
+          }
+        ]
+      })
+    ] as never);
+
+    const result = await listDebts(viewerId);
+
+    expect(result.reversedSettlementDebts).toHaveLength(0);
+  });
+
   it("omits a reversed settlement's debt once it is fully settled again", async () => {
     setupBaseMocks();
     prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([

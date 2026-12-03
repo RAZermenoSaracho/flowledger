@@ -78,6 +78,8 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
       const participantId = str(metadata, "participantId");
       if (participantId) params.set("debtId", participantId);
       if (type === "settlement_reversal_requested") {
+        const reversalId = str(metadata, "reversalId");
+        if (reversalId) params.set("reversalId", reversalId);
         params.set("tab", "reversalRequests");
         params.set("reversalSub", "forMe");
       }

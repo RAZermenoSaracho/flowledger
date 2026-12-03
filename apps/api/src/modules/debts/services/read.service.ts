@@ -45,9 +45,11 @@ async function withPreferredCurrencyOutstandingAmounts<
 
 /**
  * Lists the user's debts split into owed-to-me/i-owe/settled (accepted shares only), plus `awaitingAcceptance`
- * (proposed, both sides), `rejectedShares` (owner only), `reversedSettlementDebts` (outstanding debts the viewer can see a reversed settlement on, which settledDebts cannot show because a reversal makes the debt outstanding again), and pending and approved settlement requests, with
+ * (proposed, both sides), `rejectedShares` (owner only), and pending and approved settlement requests, with
  * outstanding amounts converted to their preferred currency. Every row carries `acceptance`; `groupId` is nulled
- * for shared expenses of Groups the viewer is not in.
+ * for shared expenses of Groups the viewer is not in. `reversedSettlementDebts` lists outstanding debts on which the
+ * viewer can still see a reversed settlement (not hidden by them); `settledDebts` cannot show these because a reversal
+ * makes the debt outstanding again.
  */
 export async function listDebts(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({

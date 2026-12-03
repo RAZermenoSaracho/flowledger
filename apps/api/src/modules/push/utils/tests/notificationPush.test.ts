@@ -16,6 +16,9 @@ describe("notificationTargetPath", () => {
   it("opens Debts on the participant, and the pending tab for a new reversal request", () => {
     const metadata = { participantId: "p1" };
     expect(notificationTargetPath("settlement_reversal_requested", metadata)).toBe("/debts?debtId=p1&tab=reversalRequests&reversalSub=forMe");
+    expect(notificationTargetPath("settlement_reversal_requested", { ...metadata, reversalId: "r1" })).toBe(
+      "/debts?debtId=p1&reversalId=r1&tab=reversalRequests&reversalSub=forMe"
+    );
     expect(notificationTargetPath("settlement_reversal_approved", metadata)).toBe("/debts?debtId=p1");
     expect(notificationTargetPath("settlement_reversal_rejected", null)).toBe("/debts?");
   });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
@@ -55,6 +55,7 @@ export function DebtsPage() {
   const highlightedReversalId = searchParams.get("reversalId");
   const requestedTab = searchParams.get("tab");
   const reversalFeedback = useReversalFeedback();
+  const contentRef = useRef<HTMLDivElement>(null);
   // The URL's `tab` param is the single source of truth for which tab is
   // active — both the desktop tab bar and the mobile drawer's subpage links
   // write to it (see `setActiveTab` below), so switching tabs from either
@@ -211,17 +212,17 @@ export function DebtsPage() {
     activeTab
   );
 
-  const reversalSettlements = useMemo(
-    () => [
+  const reversalSettlements = useMemo(() => {
+    const all = [
       ...(debts?.approvedSettlementRequests ?? []),
       ...[
         ...(debts?.iOwe ?? []),
         ...(debts?.owedToMe ?? []),
         ...(debts?.settledDebts ?? [])
-      ].flatMap((debt) => debt.settlementRequests)
-    ],
-    [debts]
-  );
+      ].flatMap((debt) => debt.settlementRequests ?? [])
+    ];
+    return [...new Map(all.map((request) => [request.id, request])).values()];
+  }, [debts]);
 
   const tabContent: Record<DebtsTab, ReactNode> = {
     balances: (
@@ -329,21 +330,26 @@ export function DebtsPage() {
     <div className="grid gap-6">
       <ReversalFeedbackBanner
         feedback={reversalFeedback.feedback}
-        onDismiss={reversalFeedback.dismiss}
+        onDismiss={() => {
+          reversalFeedback.dismiss();
+          contentRef.current?.focus();
+        }}
       />
-      <Tabs
-        label="Debt views"
-        variant="buttons"
-        desktopOnly
-        idPrefix="debts-"
-        activeId={activeTab}
-        onSelect={(id) => setActiveTab(id as DebtsTab)}
-        tabs={debtsTabs.map((tab) => ({
-          ...tab,
-          badge: tabBadges[tab.id],
-          content: tabContent[tab.id]
-        }))}
-      />
+      <div ref={contentRef} tabIndex={-1} className="min-w-0 outline-none">
+        <Tabs
+          label="Debt views"
+          variant="buttons"
+          desktopOnly
+          idPrefix="debts-"
+          activeId={activeTab}
+          onSelect={(id) => setActiveTab(id as DebtsTab)}
+          tabs={debtsTabs.map((tab) => ({
+            ...tab,
+            badge: tabBadges[tab.id],
+            content: tabContent[tab.id]
+          }))}
+        />
+      </div>
     </div>
   );
 }

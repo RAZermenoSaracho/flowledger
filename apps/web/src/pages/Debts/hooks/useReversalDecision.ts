@@ -12,10 +12,15 @@ import type { ReversalFeedback } from "../types/debts.types";
  * Resolves reversal attempts and refreshes ledger caches after approval may remove transactions. Every outcome
  * (including a 409 "already processed", which also refreshes) is reported through `onFeedback`, which should live in
  * a parent that outlives the card. Each mutation stays pending until its refetch finishes, so `isBusy` guards double submits.
+ * `debtPath`, when given, is linked from reject and cancel outcomes so the user can see the attempt in the debt's history.
  */
 export function useReversalDecision(
-  onFeedback: (feedback: ReversalFeedback) => void
+  onFeedback: (feedback: ReversalFeedback) => void,
+  debtPath?: string
 ) {
+  const historyLink = debtPath
+    ? { to: debtPath, label: "View the settlement history" }
+    : undefined;
   const client = useQueryClient();
   async function refresh(approved: boolean) {
     const keys = [
@@ -56,7 +61,8 @@ export function useReversalDecision(
     onSuccess: () => {
       onFeedback({
         kind: "success",
-        message: "Reversal rejected. The settlement stays as it was."
+        message: "Reversal rejected. The settlement stays as it was.",
+        link: historyLink
       });
       return refresh(false);
     },
@@ -67,7 +73,8 @@ export function useReversalDecision(
     onSuccess: () => {
       onFeedback({
         kind: "success",
-        message: "Reversal request cancelled. The settlement stays as it was."
+        message: "Reversal request cancelled. The settlement stays as it was.",
+        link: historyLink
       });
       return refresh(false);
     },

@@ -65,6 +65,8 @@ export function ReversalRequestsTab({
           : "byMe";
 
   function selectTab(id: string) {
+    setByMeQuery({});
+    setForMeQuery({});
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);

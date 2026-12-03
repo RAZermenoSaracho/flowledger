@@ -53,6 +53,40 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "reversal requests: reject confirmed banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Reject" }).click();
+      await page.getByRole("button", { name: "Reject reversal" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal rejected" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: cancel confirmed banner",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-mine-long").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal request cancelled" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: banner after dismiss",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("button", { name: "Dismiss" }).click();
+      await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
+    }
+  },
+  {
+    name: "debts legacy pending URL lands on settlement requests",
+    url: "/debts?tab=pending&pending=forMe",
+    open: async (page) => {
+      await expect(page).toHaveURL(/tab=settlementRequests&settlementSub=forMe/);
+    }
+  },
+  {
     name: "reversal requests: already processed (409) error banner",
     url: "/debts?tab=reversalRequests&reversalSub=forMe",
     open: async (page) => {

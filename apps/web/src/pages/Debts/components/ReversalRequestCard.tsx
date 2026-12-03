@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../components/Button";
+import { routes } from "../../../constants/routes";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type {
   ProjectedReversal,
@@ -37,7 +38,12 @@ export function ReversalRequestCard({
   const [confirming, setConfirming] = useState<"reject" | "cancel" | null>(
     null
   );
-  const { approve, reject, cancel, isBusy } = useReversalDecision(onFeedback);
+  const { approve, reject, cancel, isBusy } = useReversalDecision(
+    onFeedback,
+    request
+      ? `${routes.debts}?debtId=${encodeURIComponent(request.sharedExpenseParticipantId)}`
+      : undefined
+  );
   const transactionId =
     reversal.myRole === "debtor"
       ? request?.debtorTransactionId
