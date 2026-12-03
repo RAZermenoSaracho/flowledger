@@ -15,11 +15,13 @@ export type PushStatus =
   | "unsupported"
   | "install-required"
   | "blocked"
+  | "sync-failed"
   | "off"
   | "on";
 
 /**
- * Per-device browser push state and actions. `enable` must be called from a user gesture because it requests notification
+ * Per-device browser push state and actions. The status is `on` only once the server has confirmed this device: on load, an
+ * existing browser subscription is re-registered (upsert) and `sync-failed` is reported, with `retry`, if that fails. `enable` must be called from a user gesture because it requests notification
  * permission; `disable` unsubscribes only this device and leaves in-app notifications untouched.
  */
 export function usePushSubscription() {
@@ -29,19 +31,35 @@ export function usePushSubscription() {
   const [permission, setPermission] = useState<NotificationPermission>(
     support === "supported" ? Notification.permission : "default"
   );
+  const [syncFailed, setSyncFailed] = useState(false);
+  const [syncAttempt, setSyncAttempt] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (support !== "supported") return;
     let cancelled = false;
-    getCurrentSubscription()
-      .then((subscription) => !cancelled && setSubscribed(subscription !== null))
-      .catch(() => !cancelled && setSubscribed(false));
+    setSyncFailed(false);
+    (async () => {
+      const subscription = await getCurrentSubscription();
+      if (subscription && Notification.permission === "granted") {
+        try {
+          await savePushSubscription(subscription);
+        } catch {
+          if (!cancelled) setSyncFailed(true);
+        }
+      }
+      if (!cancelled) setSubscribed(subscription !== null);
+    })().catch(() => !cancelled && setSubscribed(false));
     return () => {
       cancelled = true;
     };
-  }, [support]);
+  }, [support, syncAttempt]);
+
+  const retry = useCallback(() => {
+    setSubscribed(null);
+    setSyncAttempt((n) => n + 1);
+  }, []);
 
   const enable = useCallback(async () => {
     const publicKey = configQuery.data?.publicKey;
@@ -67,6 +85,7 @@ export function usePushSubscription() {
         setError("FlowLedger could not save this device. Check your connection and try again.");
         return;
       }
+      setSyncFailed(false);
       setSubscribed(true);
     } catch {
       setError("Could not turn on browser notifications. Try again.");
@@ -94,7 +113,8 @@ export function usePushSubscription() {
   else if (configQuery.isLoading || subscribed === null) status = "loading";
   else if (!configQuery.data?.enabled) status = "server-disabled";
   else if (permission === "denied") status = "blocked";
+  else if (syncFailed) status = "sync-failed";
   else status = subscribed && permission === "granted" ? "on" : "off";
 
-  return { status, isBusy, error, enable, disable };
+  return { status, isBusy, error, enable, disable, retry };
 }

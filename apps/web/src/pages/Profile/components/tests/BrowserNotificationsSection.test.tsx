@@ -102,6 +102,7 @@ describe("BrowserNotificationsSection", () => {
     vi.mocked(device.unsubscribeThisDevice).mockResolvedValue("https://push.example/1");
     let deleted: unknown;
     server.use(
+      http.post(`${API_URL}/push/subscriptions`, () => HttpResponse.json({ ok: true }, { status: 201 })),
       http.delete(`${API_URL}/push/subscriptions`, async ({ request }) => {
         deleted = await request.json();
         return new HttpResponse(null, { status: 204 });
@@ -144,5 +145,52 @@ describe("BrowserNotificationsSection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not save this device/i);
     expect(unsubscribe).toHaveBeenCalled();
     expect(toggle).not.toBeChecked();
+  });
+
+  it("re-registers an existing browser subscription on load before showing On", async () => {
+    config({ enabled: true, publicKey: "pk" });
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: vi.fn() });
+    vi.mocked(device.getCurrentSubscription).mockResolvedValue(fakeSubscription as never);
+    let saved: unknown;
+    server.use(
+      http.post(`${API_URL}/push/subscriptions`, async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ ok: true }, { status: 201 });
+      })
+    );
+    renderWithProviders(<BrowserNotificationsSection />);
+
+    await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
+    expect(saved).toMatchObject({ endpoint: "https://push.example/1" });
+  });
+
+  it("does not show On when the server cannot confirm the device, and retries", async () => {
+    config({ enabled: true, publicKey: "pk" });
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: vi.fn() });
+    vi.mocked(device.getCurrentSubscription).mockResolvedValue(fakeSubscription as never);
+    server.use(http.post(`${API_URL}/push/subscriptions`, () => HttpResponse.json({ message: "no" }, { status: 500 })));
+    renderWithProviders(<BrowserNotificationsSection />);
+
+    expect(await screen.findByText(/could not confirm it/i)).toBeInTheDocument();
+    expect(screen.getByRole("switch")).not.toBeChecked();
+
+    server.use(http.post(`${API_URL}/push/subscriptions`, () => HttpResponse.json({ ok: true }, { status: 201 })));
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
+  });
+
+  it("shows Off when permission is granted but this device has no subscription", async () => {
+    config({ enabled: true, publicKey: "pk" });
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: vi.fn() });
+    renderWithProviders(<BrowserNotificationsSection />);
+
+    expect(await screen.findByText(/Off on this device/i)).toBeInTheDocument();
+    expect(screen.getByRole("switch")).not.toBeChecked();
+  });
+
+  it("explains that a focused app shows alerts in the bell", async () => {
+    config({ enabled: true, publicKey: "pk" });
+    renderWithProviders(<BrowserNotificationsSection />);
+    expect(await screen.findByText(/appear in the bell instead of a system popup/i)).toBeInTheDocument();
   });
 });
