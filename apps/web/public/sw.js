@@ -1,5 +1,8 @@
-/* global self */
+/* global self, Response */
 /* FlowLedger service worker: Web Push display, app badge and notification click routing only (no caching). */
+
+const PENDING_CACHE = "flowledger-pending-navigation";
+const PENDING_KEY = "/__pending-navigation";
 
 function isSafeRelativeUrl(url) {
   return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\");
@@ -18,6 +21,29 @@ async function updateBadge(unreadCount) {
     else if (nav.clearAppBadge) await nav.clearAppBadge();
   } catch {
     // Badge support varies by platform and install state; failing to set it must not block the notification.
+  }
+}
+
+/** Same-origin check for a notification target; anything else falls back to the Notifications page (or the root). */
+function resolveTarget(data) {
+  const notificationId = data && typeof data.notificationId === "string" && data.notificationId ? data.notificationId : null;
+  const requested = data && data.url;
+  if (isSafeRelativeUrl(requested) && new URL(requested, self.location.origin).origin === self.location.origin) {
+    return { url: requested, notificationId };
+  }
+  return { url: notificationId ? `/notifications?notificationId=${encodeURIComponent(notificationId)}` : "/", notificationId };
+}
+
+/**
+ * Stores the click target where the app can read it on its next start or resume. iOS may ignore the `openWindow` URL (launching
+ * the manifest `start_url`) and drops messages to a page that is not listening yet, so the message alone is not reliable.
+ */
+async function stashPending(target) {
+  try {
+    const cache = await self.caches.open(PENDING_CACHE);
+    await cache.put(PENDING_KEY, new Response(JSON.stringify({ ...target, at: Date.now() })));
+  } catch {
+    // Cache storage can be unavailable; the message / openWindow paths still work.
   }
 }
 
@@ -54,19 +80,28 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const requested = event.notification.data && event.notification.data.url;
-  const url = isSafeRelativeUrl(requested) ? requested : "/";
+  const target = resolveTarget(event.notification.data);
 
   event.waitUntil(
     (async () => {
+      await stashPending(target);
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const existing = windows[0];
+      const existing = windows.find((client) => client.focused) || windows[0];
       if (!existing) {
-        await self.clients.openWindow(url);
+        try {
+          await self.clients.openWindow(target.url);
+        } catch {
+          // The stashed target is picked up when the app is launched manually.
+        }
         return;
       }
-      await existing.focus();
-      existing.postMessage({ type: "flowledger:navigate", url });
+      // postMessage first: on iOS focus() can reject and WindowClient.navigate() is unsupported, so neither may gate navigation.
+      existing.postMessage({ type: "flowledger:navigate", ...target });
+      try {
+        await existing.focus();
+      } catch {
+        // Not permitted in some lifecycle states; the app also reads the stashed target when it becomes visible.
+      }
     })()
   );
 });
