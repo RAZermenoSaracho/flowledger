@@ -14,6 +14,7 @@ export const routes = {
   categories: "/categories",
   groups: "/groups",
   group: (id: string) => `/groups/${id}`,
+  notifications: "/notifications",
   notificationModels: "/notification-models",
   notificationLibrary: "/notification-models?tab=public",
   legacyNotificationLibrary: "/notification-library",

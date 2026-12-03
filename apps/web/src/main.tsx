@@ -13,6 +13,7 @@ import { ProtectedRoute } from "./layout/ProtectedRoute";
 import { PushMessagesListener } from "./layout/components/PushMessagesListener";
 import { AccountDetailPage } from "./pages/Accounts/AccountDetailPage";
 import { AccountsPage } from "./pages/Accounts/AccountsPage";
+import { NotificationsPage } from "./pages/Notifications/NotificationsPage";
 import { NotificationModelDetailPage } from "./pages/NotificationModels/NotificationModelDetailPage";
 import { NotificationModelsPage } from "./pages/NotificationModels/NotificationModelsPage";
 import { CategoriesPage } from "./pages/Categories/CategoriesPage";
@@ -97,6 +98,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                   path="/notification-models/:id"
                   element={<NotificationModelDetailPage />}
                 />
+                <Route path={routes.notifications} element={<NotificationsPage />} />
                 <Route path="/categories" element={<CategoriesPage />} />
                 <Route path="/groups" element={<GroupsPage />} />
                 <Route path="/groups/:id" element={<GroupDetailPage />} />

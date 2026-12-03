@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
-  ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
+  ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
 } from "./data";
 
 /** Origin the web build is compiled against (`VITE_API_URL`); every request to it is answered from fixtures. */
@@ -27,9 +27,6 @@ const libraryEntry = {
   modelId: "lib-1", versionId: "v-1", version: 1, name: `Library ${UNBROKEN}`, description: LONG_SENTENCE, slots: [], settings: {},
   publishedAt: "2026-11-01T00:00:00.000Z", author: { username: "someone" }, isOwn: false, installedModelId: null, code: "def process(text, ctx):\n    return skip('x')\n"
 };
-const notifications = [
-  { id: "n-1", userId: ME.id, type: "settlement_requested", title: `Settlement requested ${UNBROKEN}`, message: LONG_SENTENCE, readAt: null, metadata: null, createdAt: "2026-11-10T00:00:00.000Z", updatedAt: "2026-11-10T00:00:00.000Z" }
-];
 
 const none = (ctx: Ctx) => ctx.variant === "empty";
 
@@ -44,7 +41,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/users\/blocks$/, (c) => J({ blocks: none(c) ? [] : [{ id: "b-1", createdAt: "2026-11-01T00:00:00.000Z", user: ANA }] })],
   ["GET", /^\/users\/search$/, () => J({ users: [ANA, BOB] })],
   ["GET", /^\/push\/config$/, () => J({ enabled: false, publicKey: null })],
-  ["GET", /^\/notifications$/, (c) => J({ notifications: none(c) ? [] : notifications })],
+  ["GET", /^\/notifications$/, (c) => J({ notifications: none(c) ? [] : NOTIFICATIONS })],
   ["GET", /^\/notifications\/unread-count$/, (c) => J({ count: none(c) ? 0 : 3 })],
   ["GET", /^\/currencies$/, () => {
     const fiat = [{ code: "MXN", name: "Mexican Peso", type: "fiat" }, { code: "USD", name: "US Dollar", type: "fiat" }];

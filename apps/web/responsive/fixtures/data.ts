@@ -1,6 +1,7 @@
 import type { Account } from "../../src/types/accounts.types";
 import type { Category } from "../../src/types/categories.types";
 import type { Debt, DebtsResponse, ProjectedReversal, SettlementRequest } from "../../src/types/debts.types";
+import type { Notification } from "../../src/types/notifications.types";
 import type { Group } from "../../src/types/groups.types";
 import type { SharedExpense } from "../../src/types/sharedExpenses.types";
 import type { Transaction } from "../../src/types/transactions.types";
@@ -226,3 +227,16 @@ export const EMPTY_DEBTS: DebtsResponse = {
 };
 
 export const SHARED_EXPENSES: SharedExpense[] = [SE_1, SE_2, SE_3, SE_4];
+
+/** Fifteen notifications, newest first: n-1 carries the worst-case long title and message; every third one is read. */
+export const NOTIFICATIONS: Notification[] = Array.from({ length: 15 }, (_, i) => ({
+  id: `n-${i + 1}`,
+  userId: ME.id,
+  type: i % 2 === 0 ? "settlement_requested" : "group_member_added",
+  title: i === 0 ? `Settlement requested ${UNBROKEN}` : `Notification ${i + 1}: ${LONG_SENTENCE}`,
+  message: i === 0 ? LONG_SENTENCE : `Message ${i + 1}`,
+  readAt: i % 3 === 2 ? T1 : null,
+  metadata: null,
+  createdAt: `2026-11-${String(14 - i).padStart(2, "0")}T00:00:00.000Z`,
+  updatedAt: `2026-11-${String(14 - i).padStart(2, "0")}T00:00:00.000Z`
+}));
