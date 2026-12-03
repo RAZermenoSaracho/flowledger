@@ -218,7 +218,8 @@ export function DebtsPage() {
     isHighlightAbsent(debts, {
       debtId: highlightedDebtId,
       settlementId: highlightedSettlementId,
-      reversalId: highlightedReversalId
+      reversalId: highlightedReversalId,
+      sharedExpenseId: activeTab === "awaiting" ? highlightedSharedExpenseId : null
     });
 
   const reversalSettlements = useMemo(() => {
