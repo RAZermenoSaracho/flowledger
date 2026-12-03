@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
 import { routes } from "../../constants/routes";
@@ -17,6 +18,7 @@ import { useDebtsData } from "./hooks/useDebtsData";
 import { useReversalFeedback } from "./hooks/useReversalFeedback";
 import type { DebtsTab } from "./types/debts.types";
 import { otherParty } from "./utils/debtDisplay";
+import { isHighlightAbsent } from "./utils/highlightPresence";
 import {
   toBalanceSearchRow,
   toSettledDebtSearchRow,
@@ -211,6 +213,13 @@ export function DebtsPage() {
     debtsQuery.isLoading,
     activeTab
   );
+  const isHighlightMissing =
+    !debtsQuery.isFetching &&
+    isHighlightAbsent(debts, {
+      debtId: highlightedDebtId,
+      settlementId: highlightedSettlementId,
+      reversalId: highlightedReversalId
+    });
 
   const reversalSettlements = useMemo(() => {
     const all = [
@@ -328,6 +337,7 @@ export function DebtsPage() {
 
   return (
     <div className="grid gap-6">
+      <HighlightMissingNotice show={isHighlightMissing} />
       <ReversalFeedbackBanner
         feedback={reversalFeedback.feedback}
         onDismiss={() => {

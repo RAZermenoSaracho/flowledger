@@ -54,5 +54,20 @@ describe("SharedExpensesPage", () => {
     await waitFor(() =>
       expect(document.getElementById("shared-expense-se-highlighted")).toBeInTheDocument()
     );
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
+
+  it("shows the unavailable notice linking to the notification when the highlighted record is absent", async () => {
+    mockBaseline([makeSharedExpense()]);
+    renderWithProviders(<SharedExpensesPage />, {
+      withAuth: true,
+      route: "/shared-expenses?sharedExpenseId=deleted&notificationId=n1"
+    });
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
   });
 });

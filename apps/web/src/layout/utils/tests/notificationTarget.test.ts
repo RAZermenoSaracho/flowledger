@@ -127,6 +127,14 @@ describe("notificationTarget", () => {
     expect(notificationTarget(notification)).toBe("/transactions/tx-1");
   });
 
+  it("URL-encodes the transaction id in the generic route", () => {
+    const notification = makeNotification({
+      type: unhandledType,
+      metadata: { transactionId: "a/b?c" }
+    });
+    expect(notificationTarget(notification)).toBe("/transactions/a%2Fb%3Fc");
+  });
+
   it("falls back to debtorTransactionId for the generic case and ignores a creditor transaction id", () => {
     const debtor = makeNotification({
       type: unhandledType,

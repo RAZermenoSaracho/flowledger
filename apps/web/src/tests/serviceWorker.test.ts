@@ -8,7 +8,10 @@ const source = readFileSync(path.resolve(__dirname, "../../public/sw.js"), "utf8
 
 function loadWorker(userAgent = "Mozilla/5.0 Chrome") {
   const handlers: Record<string, Handler> = {};
+  const cachePut = vi.fn().mockResolvedValue(undefined);
   const self = {
+    location: { origin: "https://app.example" },
+    caches: { open: vi.fn().mockResolvedValue({ put: cachePut }) },
     navigator: { userAgent, setAppBadge: vi.fn().mockResolvedValue(undefined), clearAppBadge: vi.fn().mockResolvedValue(undefined) },
     skipWaiting: vi.fn(),
     clients: { claim: vi.fn(), matchAll: vi.fn().mockResolvedValue([]), openWindow: vi.fn().mockResolvedValue(undefined) },
@@ -18,7 +21,7 @@ function loadWorker(userAgent = "Mozilla/5.0 Chrome") {
     }
   };
   new Function("self", source)(self);
-  return { handlers, self };
+  return { handlers, self, cachePut };
 }
 
 async function firePush(handlers: Record<string, Handler>, payload: unknown) {
@@ -100,30 +103,53 @@ describe("service worker", () => {
     expect(worker.self.registration.showNotification).not.toHaveBeenCalled();
   });
 
-  it("opens a new window at the relative target on click", async () => {
-    const close = await fireClick(worker.handlers, { url: "/debts?tab=pending" });
+  it("opens a new window at the target on click and stashes it for the app", async () => {
+    const close = await fireClick(worker.handlers, { url: "/debts?tab=pending", notificationId: "n1" });
 
     expect(close).toHaveBeenCalled();
     expect(worker.self.clients.openWindow).toHaveBeenCalledWith("/debts?tab=pending");
+    const stored = JSON.parse(await (worker.cachePut.mock.calls[0]![1] as Response).text());
+    expect(stored).toMatchObject({ url: "/debts?tab=pending", notificationId: "n1" });
   });
 
-  it("focuses an open window and asks it to navigate", async () => {
+  it("messages the open window and focuses it without opening a duplicate", async () => {
     const existing = { focus: vi.fn().mockResolvedValue(undefined), postMessage: vi.fn() };
+    worker.self.clients.matchAll.mockResolvedValue([existing]);
+
+    await fireClick(worker.handlers, { url: "/accounts", notificationId: "n1" });
+
+    expect(existing.postMessage).toHaveBeenCalledWith({ type: "flowledger:navigate", url: "/accounts", notificationId: "n1" });
+    expect(existing.focus).toHaveBeenCalled();
+    expect(worker.self.clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it("still navigates when focus() rejects (iOS)", async () => {
+    const existing = { focus: vi.fn().mockRejectedValue(new Error("nope")), postMessage: vi.fn() };
     worker.self.clients.matchAll.mockResolvedValue([existing]);
 
     await fireClick(worker.handlers, { url: "/accounts" });
 
-    expect(existing.focus).toHaveBeenCalled();
-    expect(existing.postMessage).toHaveBeenCalledWith({ type: "flowledger:navigate", url: "/accounts" });
-    expect(worker.self.clients.openWindow).not.toHaveBeenCalled();
+    expect(existing.postMessage).toHaveBeenCalled();
+  });
+
+  it("survives openWindow rejecting", async () => {
+    worker.self.clients.openWindow.mockRejectedValue(new Error("nope"));
+
+    await expect(fireClick(worker.handlers, { url: "/accounts" })).resolves.toBeDefined();
   });
 
   it.each(["https://evil.example", "//evil.example", "/\\evil", undefined])(
-    "falls back to the root for unsafe target %s",
+    "falls back to the notification page for unsafe target %s",
     async (url) => {
-      await fireClick(worker.handlers, { url });
+      await fireClick(worker.handlers, { url, notificationId: "n 1" });
 
-      expect(worker.self.clients.openWindow).toHaveBeenCalledWith("/");
+      expect(worker.self.clients.openWindow).toHaveBeenCalledWith("/notifications?notificationId=n%201");
     }
   );
+
+  it("falls back to the root with no usable target or id", async () => {
+    await fireClick(worker.handlers, { url: "https://evil.example" });
+
+    expect(worker.self.clients.openWindow).toHaveBeenCalledWith("/");
+  });
 });

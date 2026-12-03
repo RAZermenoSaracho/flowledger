@@ -10,6 +10,7 @@ import { AuthProvider } from "./hooks/useAuth";
 import { ThemeProvider } from "./hooks/useTheme";
 import { AppLayout } from "./layout/AppLayout";
 import { ProtectedRoute } from "./layout/ProtectedRoute";
+import { PushMessagesListener } from "./layout/components/PushMessagesListener";
 import { AccountDetailPage } from "./pages/Accounts/AccountDetailPage";
 import { AccountsPage } from "./pages/Accounts/AccountsPage";
 import { NotificationsPage } from "./pages/Notifications/NotificationsPage";
@@ -41,6 +42,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <ThemeProvider>
         <AuthProvider>
           <BrowserRouter>
+            <PushMessagesListener />
             <Routes>
               <Route path={routes.login} element={<LoginPage />} />
               <Route path={routes.register} element={<RegisterPage />} />
