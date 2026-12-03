@@ -21,7 +21,8 @@ export const navItems = [
 const debtsMobileSubPages = [
   { tab: "awaiting", label: "Share Invitations" },
   { tab: "balances", label: "Outstanding Balances" },
-  { tab: "pending", label: "Settlement Requests" },
+  { tab: "settlementRequests", label: "Settlement Requests" },
+  { tab: "reversalRequests", label: "Reversal Requests" },
   { tab: "settled", label: "Settled History" },
   { tab: "sharedExpenses", label: "Shared Expenses" }
 ] as const;

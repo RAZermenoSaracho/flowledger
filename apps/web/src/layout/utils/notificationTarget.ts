@@ -48,7 +48,8 @@ export function notificationTarget(notification: Notification) {
       if (settlementRequestId) {
         params.set("settlementId", settlementRequestId);
       }
-      params.set("tab", "pending");
+      params.set("tab", "settlementRequests");
+      params.set("settlementSub", "forMe");
     }
     return `${routes.debts}?${params.toString()}`;
   }
@@ -61,7 +62,12 @@ export function notificationTarget(notification: Notification) {
   ) {
     const participantId = metadataString(metadata, "participantId");
     if (participantId) params.set("debtId", participantId);
-    if (notification.type === "settlement_reversal_requested") params.set("tab", "pending");
+    if (notification.type === "settlement_reversal_requested") {
+      const reversalId = metadataString(metadata, "reversalId");
+      if (reversalId) params.set("reversalId", reversalId);
+      params.set("tab", "reversalRequests");
+      params.set("reversalSub", "forMe");
+    }
     return `${routes.debts}?${params.toString()}`;
   }
 

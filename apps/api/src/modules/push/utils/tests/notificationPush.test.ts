@@ -15,7 +15,10 @@ describe("pushBodyForType", () => {
 describe("notificationTargetPath", () => {
   it("opens Debts on the participant, and the pending tab for a new reversal request", () => {
     const metadata = { participantId: "p1" };
-    expect(notificationTargetPath("settlement_reversal_requested", metadata)).toBe("/debts?debtId=p1&tab=pending");
+    expect(notificationTargetPath("settlement_reversal_requested", metadata)).toBe("/debts?debtId=p1&tab=reversalRequests&reversalSub=forMe");
+    expect(notificationTargetPath("settlement_reversal_requested", { ...metadata, reversalId: "r1" })).toBe(
+      "/debts?debtId=p1&reversalId=r1&tab=reversalRequests&reversalSub=forMe"
+    );
     expect(notificationTargetPath("settlement_reversal_approved", metadata)).toBe("/debts?debtId=p1");
     expect(notificationTargetPath("settlement_reversal_rejected", null)).toBe("/debts?");
   });
@@ -45,7 +48,7 @@ describe("notificationTargetPath", () => {
     );
     expect(
       notificationTargetPath("settlement_requested", { settlementRequestId: "s1", participantId: "p1" })
-    ).toBe("/debts?debtId=p1&settlementId=s1&tab=pending");
+    ).toBe("/debts?debtId=p1&settlementId=s1&tab=settlementRequests&settlementSub=forMe");
     expect(notificationTargetPath("settlement_approved", { participantId: "p1" })).toBe("/debts?debtId=p1");
     expect(notificationTargetPath("shared_expense_invited", { sharedExpenseId: "e1" })).toBe(
       "/debts?tab=awaiting&sharedExpenseId=e1"

@@ -50,4 +50,11 @@ describe("projectReversalForViewer", () => {
     const view = projectReversalForViewer({ ...row, requesterIsDebtor: false, requestedByUserId: "creditor", counterpartyUserId: "debtor" } as never, "creditor");
     expect(view).toMatchObject({ myRole: "creditor", iRequested: true, ownOutcome: "kept" });
   });
+
+  it("shows the requester's consent to the approver of an open attempt only", () => {
+    const open = { ...row, status: "requested" as const };
+    expect(projectReversalForViewer(open as never, "creditor").requesterRemovesTransaction).toBe(true);
+    expect(projectReversalForViewer(open as never, "debtor").requesterRemovesTransaction).toBeNull();
+    expect(projectReversalForViewer(row as never, "creditor").requesterRemovesTransaction).toBeNull();
+  });
 });

@@ -19,4 +19,12 @@ export type SettlementApprovalDraft = {
 };
 
 /** Which tab of the debts page is active. */
-export type DebtsTab = "balances" | "pending" | "settled" | "sharedExpenses" | "awaiting";
+export type DebtsTab = "balances" | "settlementRequests" | "reversalRequests" | "settled" | "sharedExpenses" | "awaiting";
+
+/** Outcome of a reversal decision, shown by the page-level feedback banner until dismissed. */
+export type ReversalFeedback = {
+  kind: "success" | "error";
+  message: string;
+  /** Where the user can see the resulting record. */
+  link?: { to: string; label: string };
+};

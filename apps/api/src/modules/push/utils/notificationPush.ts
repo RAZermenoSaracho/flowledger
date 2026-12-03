@@ -66,7 +66,8 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
       if (type === "settlement_requested") {
         const settlementId = str(metadata, "settlementRequestId");
         if (settlementId) params.set("settlementId", settlementId);
-        params.set("tab", "pending");
+        params.set("tab", "settlementRequests");
+        params.set("settlementSub", "forMe");
       }
       return `/debts?${params}`;
     }
@@ -76,7 +77,12 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
     case "settlement_reversal_cancelled": {
       const participantId = str(metadata, "participantId");
       if (participantId) params.set("debtId", participantId);
-      if (type === "settlement_reversal_requested") params.set("tab", "pending");
+      if (type === "settlement_reversal_requested") {
+        const reversalId = str(metadata, "reversalId");
+        if (reversalId) params.set("reversalId", reversalId);
+        params.set("tab", "reversalRequests");
+        params.set("reversalSub", "forMe");
+      }
       return `/debts?${params}`;
     }
     case "shared_expense_invited":

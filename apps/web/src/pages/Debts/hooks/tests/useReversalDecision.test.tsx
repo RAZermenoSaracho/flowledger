@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { useReversalDecision } from "../useReversalDecision";
 
-function setup(onResolved = vi.fn()) {
+function setup(onFeedback = vi.fn()) {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } }
   });
@@ -23,8 +23,8 @@ function setup(onResolved = vi.fn()) {
   );
   return {
     client,
-    onResolved,
-    ...renderHook(() => useReversalDecision(onResolved), { wrapper })
+    onFeedback,
+    ...renderHook(() => useReversalDecision(onFeedback), { wrapper })
   };
 }
 
@@ -37,14 +37,14 @@ describe("useReversalDecision", () => {
         async ({ request }) => {
           body = await request.json();
           return HttpResponse.json({
-            reversal: {},
+            reversal: { settlementRequestId: "sr 1" },
             debt: {},
             message: "Your transaction was removed"
           });
         }
       )
     );
-    const { result, client, onResolved } = setup();
+    const { result, client, onFeedback } = setup();
     await act(() =>
       result.current.approve.mutateAsync({
         id: "rev",
@@ -56,7 +56,14 @@ describe("useReversalDecision", () => {
       removeMyTransaction: true,
       ownTransactionUpdatedAt: "2026-01-02T12:00:00Z"
     });
-    expect(onResolved).toHaveBeenCalledWith("Your transaction was removed");
+    expect(onFeedback).toHaveBeenCalledWith({
+      kind: "success",
+      message: "Your transaction was removed",
+      link: {
+        to: "/debts?tab=settled&settlementId=sr%201",
+        label: "View the reversed settlement in Settled History"
+      }
+    });
     for (const key of [
       "debts",
       "shared-expenses",
@@ -85,18 +92,38 @@ describe("useReversalDecision", () => {
     }
   );
 
-  it("retains server resolution errors", async () => {
+  it("reports a 409 as already processed and still refreshes the lists", async () => {
     server.use(
       http.post("http://localhost:4000/settlement-reversals/rev/approve", () =>
         HttpResponse.json({ message: "Already cancelled" }, { status: 409 })
       )
     );
-    const { result } = setup();
+    const { result, client, onFeedback } = setup();
     act(() =>
       result.current.approve.mutate({ id: "rev", removeMyTransaction: false })
     );
     await waitFor(() =>
-      expect(result.current.approve.error?.message).toBe("Already cancelled")
+      expect(onFeedback).toHaveBeenCalledWith({
+        kind: "error",
+        message:
+          "This request was already processed — the list has been refreshed."
+      })
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(["debts"])?.isInvalidated).toBe(true)
+    );
+  });
+
+  it("reports other failures with the server message", async () => {
+    server.use(
+      http.post("http://localhost:4000/settlement-reversals/rev/reject", () =>
+        HttpResponse.json({ message: "Boom" }, { status: 500 })
+      )
+    );
+    const { result, onFeedback } = setup();
+    act(() => result.current.reject.mutate("rev"));
+    await waitFor(() =>
+      expect(onFeedback).toHaveBeenCalledWith({ kind: "error", message: "Boom" })
     );
   });
 });

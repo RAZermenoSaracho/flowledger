@@ -120,7 +120,7 @@ const reversal = (over: Partial<ProjectedReversal>): ProjectedReversal => ({
   id: "rev-1", settlementRequestId: "sr-approved", status: "requested", requestedByUserId: ANA.id, counterpartyUserId: ME.id,
   requestedBy: ANA, counterparty: ME_PUBLIC, requesterIsDebtor: true, amount: "250.00", currency: "MXN",
   sharedExpenseId: "se-1", sharedExpenseTitle: `Dinner ${UNBROKEN}`, createdAt: T1, resolvedAt: null, resolvedByUserId: null,
-  myRole: "creditor", iRequested: false, ownRemovesTransaction: true, ownOutcome: null, ownKeepReason: null, ownRemovedTransactionId: null,
+  myRole: "creditor", iRequested: false, ownRemovesTransaction: true, requesterRemovesTransaction: true, ownOutcome: null, ownKeepReason: null, ownRemovedTransactionId: null,
   ...over
 });
 
@@ -164,7 +164,7 @@ const SR_OUT = settlement({ id: "sr-out", sharedExpenseParticipantId: "part-1" }
 const SR_IN = settlement({ id: "sr-in", sharedExpenseParticipantId: "part-5", debtorUserId: BOB.id, creditorUserId: ME.id, debtor: BOB, creditor: ME_PUBLIC, amount: "400.00", note: UNBROKEN, paymentInfo: null });
 const SR_IN_LONG = settlement({ id: "sr-in-2", sharedExpenseParticipantId: "part-6", debtorUserId: ANA.id, creditorUserId: ME.id, debtor: ANA, creditor: ME_PUBLIC, amount: "150.00" });
 const SR_APPROVED = settlement({
-  id: "sr-approved", sharedExpenseParticipantId: "part-7", debtorUserId: BOB.id, creditorUserId: ME.id, debtor: BOB, creditor: ME_PUBLIC, amount: "80.00", status: "approved",
+  id: "sr-approved", sharedExpenseParticipantId: "part-7", debtorUserId: BOB.id, creditorUserId: ME.id, debtor: BOB, creditor: ME_PUBLIC, amount: "80.00", status: "approved", creditorTransactionId: "tx-income",
   approvedAt: T1, applied: true, reversals: [reversal({ id: "rev-approved", status: "approved", resolvedAt: T1, iRequested: true, myRole: "creditor", requestedBy: ME_PUBLIC, counterparty: BOB })]
 });
 const SR_REJECTED = settlement({ id: "sr-rejected", sharedExpenseParticipantId: "part-7", debtorUserId: BOB.id, creditorUserId: ME.id, debtor: BOB, creditor: ME_PUBLIC, status: "rejected", amount: "30.00" });
@@ -177,12 +177,22 @@ const SR_APPROVED_REV_OPEN = settlement({
   reversals: [reversal({ id: "rev-open", settlementRequestId: "sr-open-rev", status: "requested", iRequested: false, myRole: "creditor" })]
 });
 
+const SE_5 = sharedExpense("se-5", `Offsite ${LONG_SENTENCE}`, ME_PUBLIC, [participant("part-11", LONGNAME, "200.00", "0.00", "pending")], "200.00");
+const SR_REVERSED_LONG = settlement({
+  id: "sr-reversed-long", sharedExpenseParticipantId: "part-11", debtorUserId: LONGNAME.id, creditorUserId: ME.id, debtor: LONGNAME, creditor: ME_PUBLIC, status: "reversed", amount: "200.00",
+  approvedAt: T1, applied: true, reversals: [
+    reversal({ id: "rev-done", settlementRequestId: "sr-reversed-long", status: "approved", resolvedAt: T1, requestedBy: LONGNAME, counterparty: ME_PUBLIC, sharedExpenseTitle: SE_5.title }),
+    reversal({ id: "rev-cancelled", settlementRequestId: "sr-reversed-long", status: "cancelled", resolvedAt: T0, requestedBy: LONGNAME, counterparty: ME_PUBLIC, sharedExpenseTitle: SE_5.title })
+  ]
+});
+
 const D_OUT = debt(participant("part-1", ME_PUBLIC, "1234567.89", "0.00", "pending"), SE_1, { settlementRequests: [SR_OUT], pendingSettlementAmount: "1234567.89" });
 const D_IN_BOB = debt(participant("part-5", BOB, "400.00", "0.00", "pending"), SE_2, { settlementRequests: [SR_IN], pendingSettlementAmount: "400.00" });
 const D_IN_ANA = debt(participant("part-6", ANA, "150.00", "0.00", "pending"), SE_2, { settlementRequests: [SR_IN_LONG], pendingSettlementAmount: "150.00" });
 const D_OUT_FREE = debt(participant("part-10", ME_PUBLIC, "75.00", "0.00", "pending"), SE_4);
 const D_PAID_ANA = debt(participant("part-2", ANA, "500.00", "500.00", "paid"), SE_1, { settlementRequests: [SR_APPROVED_REV_OPEN] });
 const D_SETTLED = debt(participant("part-7", BOB, "80.00", "80.00", "paid"), SE_3, { settlementRequests: [SR_APPROVED, SR_REJECTED, SR_REVERSED] });
+const D_REVERSED = debt(participant("part-11", LONGNAME, "200.00", "0.00", "pending"), SE_5, { settlementRequests: [SR_REVERSED_LONG] });
 const D_PROPOSED = debt(participant("part-8", ME_PUBLIC, "99.00", "0.00", "pending", "proposed"), SE_1);
 
 /** Balance key of the counterparty used by the person-detail route. */
@@ -190,7 +200,7 @@ export const PERSON_KEY = "user:user-ana";
 
 export const DEBTS: DebtsResponse = {
   iOwe: [D_OUT, D_OUT_FREE],
-  owedToMe: [D_IN_BOB, D_IN_ANA, D_PAID_ANA],
+  owedToMe: [D_IN_BOB, D_IN_ANA, D_PAID_ANA, D_REVERSED],
   awaitingAcceptance: [D_PROPOSED],
   rejectedShares: [],
   balances: [
@@ -201,15 +211,18 @@ export const DEBTS: DebtsResponse = {
   pendingSettlementRequests: [SR_OUT, SR_IN, SR_IN_LONG],
   approvedSettlementRequests: [SR_APPROVED, SR_APPROVED_REV_OPEN],
   settledDebts: [D_SETTLED],
+  reversedSettlementDebts: [D_REVERSED],
   reversalRequests: [
     reversal({ id: "rev-open", status: "requested", iRequested: false }),
-    reversal({ id: "rev-mine", settlementRequestId: "sr-approved", status: "requested", iRequested: true, myRole: "creditor", requestedBy: ME_PUBLIC, counterparty: BOB, requesterIsDebtor: false })
+    reversal({ id: "rev-conflict", settlementRequestId: "sr-approved", status: "requested", iRequested: false, requestedBy: LONGNAME, requesterIsDebtor: true, sharedExpenseTitle: `Conflict ${LONG_SENTENCE}`, requesterRemovesTransaction: false }),
+    reversal({ id: "rev-mine", settlementRequestId: "sr-approved", status: "requested", iRequested: true, myRole: "creditor", requestedBy: ME_PUBLIC, counterparty: BOB, requesterIsDebtor: false }),
+    reversal({ id: "rev-mine-long", settlementRequestId: "sr-approved", status: "requested", iRequested: true, myRole: "creditor", requestedBy: ME_PUBLIC, counterparty: LONGNAME, requesterIsDebtor: false, sharedExpenseTitle: LONG_SENTENCE, ownRemovesTransaction: false })
   ]
 };
 
 export const EMPTY_DEBTS: DebtsResponse = {
   iOwe: [], owedToMe: [], awaitingAcceptance: [], rejectedShares: [], balances: [],
-  pendingSettlementRequests: [], approvedSettlementRequests: [], settledDebts: [], reversalRequests: []
+  pendingSettlementRequests: [], approvedSettlementRequests: [], settledDebts: [], reversedSettlementDebts: [], reversalRequests: []
 };
 
 export const SHARED_EXPENSES: SharedExpense[] = [SE_1, SE_2, SE_3, SE_4];

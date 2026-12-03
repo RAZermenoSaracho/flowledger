@@ -60,6 +60,11 @@ export function ReversalTransactionConsent({
         />
         Also remove my transaction (the one created by this settlement)
       </label>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Leave unchecked to keep this transaction in your ledger. Check it to
+        delete it together with the reversal. The other person decides about
+        their own transaction separately.
+      </p>
     </div>
   );
 }

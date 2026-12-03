@@ -122,7 +122,7 @@ export function DebtTable({
                       debt.creditorUserId === viewerUserId ? (
                         <Link
                           className="mt-1 block text-xs font-semibold text-pine underline dark:text-emerald-400"
-                          to={`${routes.debts}?tab=pending&pending=forMe&settlementId=${encodeURIComponent(pending.id)}`}
+                          to={`${routes.debts}?tab=settlementRequests&settlementSub=forMe&settlementId=${encodeURIComponent(pending.id)}`}
                         >
                           Awaiting your approval
                         </Link>

@@ -76,6 +76,8 @@ export type DebtsResponse = {
   pendingSettlementRequests: SettlementRequest[];
   approvedSettlementRequests: SettlementRequest[];
   settledDebts: Debt[];
+  /** Outstanding debts that have at least one reversed settlement; they cannot appear in `settledDebts`. */
+  reversedSettlementDebts?: Debt[];
   reversalRequests: ProjectedReversal[];
 };
 
@@ -126,6 +128,8 @@ export type ProjectedReversal = {
   myRole: "debtor" | "creditor";
   iRequested: boolean;
   ownRemovesTransaction: boolean;
+  /** The requester's own-transaction consent, present only for the approving party of an open attempt. */
+  requesterRemovesTransaction?: boolean | null;
   ownOutcome: "removed" | "kept" | "already_deleted" | "not_applicable" | null;
   ownKeepReason:
     | "not_consented"

@@ -30,6 +30,8 @@ export type ProjectedReversal = {
   myRole: "debtor" | "creditor";
   iRequested: boolean;
   ownRemovesTransaction: boolean;
+  /** The requester's removal consent, shown only to the approving party of a still-open attempt; null otherwise. */
+  requesterRemovesTransaction: boolean | null;
   ownOutcome: SettlementReversalOutcome | null;
   ownKeepReason: SettlementReversalKeepReason | null;
   ownRemovedTransactionId: string | null;
@@ -37,7 +39,7 @@ export type ProjectedReversal = {
 
 /**
  * Projects an attempt for `viewerUserId`: the other side's consent, outcome, keep reason and removed transaction id are
- * dropped, so a party only ever learns what happened to their own transaction. Callers load only attempts the viewer is a party of.
+ * dropped, so a party only ever learns what happened to their own transaction (the one exception is `requesterRemovesTransaction`, the requester's consent shown to the approver while the attempt is open). Callers load only attempts the viewer is a party of.
  */
 export function projectReversalForViewer(row: ReversalRow, viewerUserId: string): ProjectedReversal {
   const viewerIsDebtor = row.requesterIsDebtor ? row.requestedByUserId === viewerUserId : row.counterpartyUserId === viewerUserId;
@@ -62,6 +64,12 @@ export function projectReversalForViewer(row: ReversalRow, viewerUserId: string)
     myRole: side,
     iRequested: row.requestedByUserId === viewerUserId,
     ownRemovesTransaction: viewerIsDebtor ? row.debtorRemovesTransaction : row.creditorRemovesTransaction,
+    requesterRemovesTransaction:
+      row.status === "requested" && row.requestedByUserId !== viewerUserId
+        ? row.requesterIsDebtor
+          ? row.debtorRemovesTransaction
+          : row.creditorRemovesTransaction
+        : null,
     ownOutcome: viewerIsDebtor ? row.debtorOutcome : row.creditorOutcome,
     ownKeepReason: viewerIsDebtor ? row.debtorKeepReason : row.creditorKeepReason,
     ownRemovedTransactionId: viewerIsDebtor ? row.removedDebtorTransactionId : row.removedCreditorTransactionId

@@ -39,9 +39,13 @@ export const routeInventory: InventoryEntry[] = [
       { url: "/debts", variants: [...both, "loading"] },
       { url: "/debts?tab=awaiting", variants: [...both] },
       { url: "/debts?tab=balances", variants: [...both] },
-      { url: "/debts?tab=pending&pending=byMe", variants: [...both] },
-      { url: "/debts?tab=pending&pending=forMe", variants: [...both] },
+      { url: "/debts?tab=settlementRequests&settlementSub=byMe", variants: [...both] },
+      { url: "/debts?tab=settlementRequests&settlementSub=forMe", variants: [...both] },
+      { url: "/debts?tab=reversalRequests&reversalSub=byMe", variants: [...both] },
+      { url: "/debts?tab=reversalRequests&reversalSub=forMe", variants: [...both] },
+      { url: "/debts?tab=pending&pending=forMe" },
       { url: "/debts?tab=settled", variants: [...both] },
+      { url: "/debts?tab=settled&settlementId=sr-reversed-long" },
       { url: "/debts?tab=sharedExpenses", variants: [...both] }
     ]
   },

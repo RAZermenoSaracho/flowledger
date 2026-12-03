@@ -1,6 +1,6 @@
 import { SETTLEMENT_STATUSES } from "@flowledger/shared";
 import type { SearchFieldConfig } from "../../../utils/searchDomain";
-import type { Debt, PersonBalance, SettlementRequest } from "../../../types/debts.types";
+import type { Debt, PersonBalance, ProjectedReversal, SettlementRequest } from "../../../types/debts.types";
 import { debtDescription, debtTitle, displayPerson, statusLabel } from "./debtDisplay";
 
 /**
@@ -177,3 +177,37 @@ export const settledDebtSearchFields: SearchFieldConfig[] = [
 
 /** Field the Settled History tab's quick-search box targets. */
 export const SETTLED_DEBT_DEFAULT_SEARCH_FIELD = "search";
+
+/** Flat, plain-object view of a `ProjectedReversal`'s searchable fields — see file header. */
+export type ReversalSearchRow = {
+  title: string;
+  requesterName: string;
+  counterpartyName: string;
+  amount: string;
+};
+
+/** Flattens a `ProjectedReversal` into the plain fields `reversalSearchFields` filters on. */
+export function toReversalSearchRow(
+  reversal: ProjectedReversal
+): ReversalSearchRow {
+  return {
+    title: reversal.sharedExpenseTitle,
+    requesterName: reversal.requestedBy.displayName ?? "",
+    counterpartyName: reversal.counterparty.displayName ?? "",
+    amount: reversal.amount
+  };
+}
+
+/** `<SearchBar>` field config for the Reversal Requests tab, evaluated client-side against {@link ReversalSearchRow}. */
+export const reversalSearchFields: SearchFieldConfig[] = [
+  {
+    name: "search",
+    label: "Search",
+    type: "string",
+    expandsToFields: ["title", "requesterName", "counterpartyName"]
+  },
+  { name: "amount", label: "Amount", type: "string" }
+];
+
+/** Field the Reversal Requests tab's quick-search box targets. */
+export const REVERSAL_DEFAULT_SEARCH_FIELD = "search";

@@ -17,16 +17,24 @@ import {
 /** Resolved history for both parties, with private hiding and mutually approved reversal actions. */
 export function DebtSettlementList({
   debt,
-  viewerUserId
+  viewerUserId,
+  highlightedSettlementId,
+  onlyReversed
 }: {
   debt: Debt;
   viewerUserId?: string;
+  /** Settlement row to highlight; every row is addressable as `settlement-<id>` for deep links. */
+  highlightedSettlementId?: string | null;
+  /** Lists only reversed settlements, for the Settled History "Reversed settlements" section. */
+  onlyReversed?: boolean;
 }) {
   const hide = useHideSettlement();
   const [hiding, setHiding] = useState<SettlementRequest | null>(null);
   const [reversing, setReversing] = useState<SettlementRequest | null>(null);
   const resolved = (debt.settlementRequests ?? []).filter(
-    (request) => request.status !== "pending"
+    (request) =>
+      request.status !== "pending" &&
+      (!onlyReversed || request.status === "reversed")
   );
   if (!viewerUserId || resolved.length === 0) return null;
   return (
@@ -38,7 +46,12 @@ export function DebtSettlementList({
         return (
           <div
             key={request.id}
-            className="grid gap-2 text-xs text-slate-500 dark:text-slate-400"
+            id={`settlement-${request.id}`}
+            className={`grid min-w-0 gap-2 break-words text-xs text-slate-500 dark:text-slate-400 ${
+              highlightedSettlementId === request.id
+                ? "rounded-md border border-pine bg-mint p-2 dark:border-emerald-500 dark:bg-emerald-950"
+                : ""
+            }`}
           >
             <div>
               {request.status === "rejected" ? (
@@ -55,6 +68,10 @@ export function DebtSettlementList({
                   {request.status === "reversed" ? (
                     <span className="mr-2 rounded bg-slate-200 px-2 py-1 dark:bg-slate-700">
                       Reversed
+                    </span>
+                  ) : request.status === "approved" ? (
+                    <span className="mr-2 rounded bg-emerald-100 px-2 py-1 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      Approved
                     </span>
                   ) : null}
                   Settlement of {formatMoney(request.amount, debt.currency)}
@@ -107,8 +124,8 @@ export function DebtSettlementList({
                 {attempt.status !== "requested" ? (
                   <p>
                     {attempt.status === "voided"
-                      ? "closed because the shared expense was deleted"
-                      : `${attempt.status} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
+                      ? "Closed because the shared expense was deleted"
+                      : `${attempt.status.charAt(0).toUpperCase()}${attempt.status.slice(1)} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
                     {attempt.resolvedAt
                       ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
                       : ""}

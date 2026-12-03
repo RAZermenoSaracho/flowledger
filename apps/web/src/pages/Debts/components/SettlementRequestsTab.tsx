@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { PendingReversalCard } from "./PendingReversalCard";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../../../components/Button";
@@ -9,10 +7,7 @@ import { Tabs } from "../../../components/Tabs";
 import type { ListSelection } from "../../../types/common.types";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
-import type {
-  ProjectedReversal,
-  SettlementRequest
-} from "../../../types/debts.types";
+import type { SettlementRequest } from "../../../types/debts.types";
 import type { SettlementApprovalDraft } from "../types/debts.types";
 import {
   SETTLEMENT_REQUEST_DEFAULT_SEARCH_FIELD,
@@ -22,15 +17,13 @@ import { ApprovalActions } from "./ApprovalActions";
 import { SettlementRequestCard } from "./SettlementRequestCard";
 
 /**
- * Tab listing pending settlement requests as two sub-tabs, "Requests by me" (`byMe`) and
+ * Tab listing pending settlement requests (never reversals) as two sub-tabs, "Requests by me" (`byMe`) and
  * "Awaiting my approval" (`forMe`); only the selected one renders. The selection lives in the
- * `pending` URL param (other params are preserved). When it is absent or invalid, the sub-tab
+ * `settlementSub` URL param (other params are preserved). When it is absent or invalid, the sub-tab
  * holding the highlighted settlement opens, else `byMe`. Approval drafts and selection live in the
  * parent workflow, so they survive switching; a list's search is cleared when its tab is shown again.
  */
-export function PendingRequestsTab({
-  reversalRequests = [],
-  reversalSettlements = [],
+export function SettlementRequestsTab({
   pendingFromMe,
   pendingForMe,
   visiblePendingFromMe,
@@ -53,8 +46,6 @@ export function PendingRequestsTab({
   isLoading,
   error
 }: {
-  reversalRequests?: ProjectedReversal[];
-  reversalSettlements?: SettlementRequest[];
   pendingFromMe: SettlementRequest[];
   pendingForMe: SettlementRequest[];
   visiblePendingFromMe: SettlementRequest[];
@@ -84,28 +75,19 @@ export function PendingRequestsTab({
   error?: string | null;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [reversalResult, setReversalResult] = useState<string | null>(null);
-  const reversalsByMe = reversalRequests.filter(
-    (reversal) => reversal.iRequested
-  );
-  const reversalsForMe = reversalRequests.filter(
-    (reversal) => !reversal.iRequested
-  );
-  const pendingParam = searchParams.get("pending");
+  const pendingParam = searchParams.get("settlementSub");
   const activeId =
     pendingParam === "byMe" || pendingParam === "forMe"
       ? pendingParam
-      : reversalsForMe.length > 0
+      : pendingForMe.some((request) => request.id === highlightedSettlementId)
         ? "forMe"
-        : pendingForMe.some((request) => request.id === highlightedSettlementId)
-          ? "forMe"
-          : "byMe";
+        : "byMe";
 
   function selectTab(id: string) {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
-        next.set("pending", id);
+        next.set("settlementSub", id);
         return next;
       },
       { replace: true }
@@ -126,22 +108,8 @@ export function PendingRequestsTab({
       return Boolean(draft.accountId && draft.categoryId);
     });
 
-  function reversalCard(reversal: ProjectedReversal) {
-    return (
-      <PendingReversalCard
-        key={reversal.id}
-        reversal={reversal}
-        request={reversalSettlements.find(
-          (request) => request.id === reversal.settlementRequestId
-        )}
-        onResolved={setReversalResult}
-      />
-    );
-  }
-
   const byMeList = (
     <div className="grid gap-3">
-      {reversalsByMe.map(reversalCard)}
       <ListView
         // Both lists sit at the same position inside `Tabs`; distinct keys force a remount so the
         // remounted SearchBar re-emits its empty query and the parent filter matches the empty box.
@@ -178,7 +146,6 @@ export function PendingRequestsTab({
 
   const forMeList = (
     <div className="grid gap-3">
-      {reversalsForMe.map(reversalCard)}
       {batchApprovalFailures.length > 0 ? (
         <div
           role="alert"
@@ -267,37 +234,27 @@ export function PendingRequestsTab({
   );
 
   return (
-    <>
-      {reversalResult ? (
-        <div
-          role="status"
-          className="mb-3 rounded-md border border-slate-200 p-4 dark:border-slate-700"
-        >
-          {reversalResult}
-        </div>
-      ) : null}
-      <Tabs
-        label="Pending requests"
-        variant="buttons"
-        idPrefix="pending-"
-        activeId={activeId}
-        onSelect={selectTab}
-        tabs={[
-          {
-            id: "byMe",
-            label: "Requests by me",
-            badge: pendingFromMe.length + reversalsByMe.length,
-            content: byMeList
-          },
-          {
-            id: "forMe",
-            label: "Awaiting my approval",
-            badge: pendingForMe.length + reversalsForMe.length,
-            content: forMeList
-          }
-        ]}
-      />
-    </>
+    <Tabs
+      label="Settlement requests"
+      variant="buttons"
+      idPrefix="settlement-requests-"
+      activeId={activeId}
+      onSelect={selectTab}
+      tabs={[
+        {
+          id: "byMe",
+          label: "Requests by me",
+          badge: pendingFromMe.length,
+          content: byMeList
+        },
+        {
+          id: "forMe",
+          label: "Awaiting my approval",
+          badge: pendingForMe.length,
+          content: forMeList
+        }
+      ]}
+    />
   );
 }
 

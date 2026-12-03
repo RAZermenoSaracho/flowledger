@@ -1,4 +1,4 @@
-import { apiRequest } from "./api.client";
+import { ApiError, apiRequest } from "./api.client";
 import type { ProjectedReversal, ReversalConsent, ApprovalPreview, BatchApprovalResult, Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
 
 /** Fetches the user's debts, computed balances, and settlement requests. */
@@ -113,31 +113,54 @@ export function requestSettlementReversal(
   );
 }
 
+/** Thrown by the reversal decision calls when the attempt was already resolved (HTTP 409), so callers can refresh instead of showing a raw server message. */
+export class ReversalAlreadyProcessedError extends Error {
+  constructor() {
+    super("This request was already processed — the list has been refreshed.");
+  }
+}
+
+/** Runs a reversal decision call, converting an HTTP 409 into {@link ReversalAlreadyProcessedError}. */
+async function decideReversal<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) throw new ReversalAlreadyProcessedError();
+    throw error;
+  }
+}
+
 /** Approves a reversal, returning the caller's transaction outcome in plain language. */
 export function approveSettlementReversal(id: string, body: ReversalConsent) {
-  return apiRequest<{
-    reversal: ProjectedReversal;
-    message: string;
-    debt: Debt;
-  }>(`/settlement-reversals/${encodeURIComponent(id)}/approve`, {
-    method: "POST",
-    body
-  });
+  return decideReversal(() =>
+    apiRequest<{
+      reversal: ProjectedReversal;
+      message: string;
+      debt: Debt;
+    }>(`/settlement-reversals/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body
+    })
+  );
 }
 
 /** Rejects an incoming reversal without changing the settlement. */
 export function rejectSettlementReversal(id: string) {
-  return apiRequest<{ reversal: ProjectedReversal }>(
-    `/settlement-reversals/${encodeURIComponent(id)}/reject`,
-    { method: "POST" }
+  return decideReversal(() =>
+    apiRequest<{ reversal: ProjectedReversal }>(
+      `/settlement-reversals/${encodeURIComponent(id)}/reject`,
+      { method: "POST" }
+    )
   );
 }
 
 /** Cancels the caller's open reversal request. */
 export function cancelSettlementReversal(id: string) {
-  return apiRequest<{ reversal: ProjectedReversal }>(
-    `/settlement-reversals/${encodeURIComponent(id)}/cancel`,
-    { method: "POST" }
+  return decideReversal(() =>
+    apiRequest<{ reversal: ProjectedReversal }>(
+      `/settlement-reversals/${encodeURIComponent(id)}/cancel`,
+      { method: "POST" }
+    )
   );
 }
 

@@ -170,6 +170,7 @@ The debt view (`GET /debts`) returns:
 - **awaitingAcceptance** — proposed shares, excluded from totals
 - **rejectedShares** — rejected shares visible to the owner, excluded from totals
 - **settledDebts** — accepted participations with `outstandingAmount = 0`
+- **reversedSettlementDebts** — outstanding debts (also in `iOwe`/`owedToMe`) with at least one visible `reversed` settlement; a reversal makes the debt outstanding again, so `settledDebts` can never show it. The web "Settled History" tab lists these under "Reversed settlements"
 
 `outstandingAmount = shareAmount - paidAmount`, in the debt's own `currency` (inherited from the underlying transaction). `pendingSettlementAmount` = sum of pending settlement requests for a debt (cannot submit a new request that exceeds `outstanding - pending`).
 
