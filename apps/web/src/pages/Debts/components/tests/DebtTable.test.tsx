@@ -118,7 +118,7 @@ describe("DebtTable", () => {
     );
     expect(screen.getByRole("link", { name: "Awaiting your approval" })).toHaveAttribute(
       "href",
-      "/debts?tab=pending&pending=forMe&settlementId=req-1"
+      "/debts?tab=settlementRequests&settlementSub=forMe&settlementId=req-1"
     );
   });
 

@@ -57,7 +57,7 @@ describe("notificationTarget", () => {
       metadata: { settlementRequestId: "sr-1", participantId: "participant-1" }
     });
     expect(notificationTarget(notification)).toBe(
-      "/debts?debtId=participant-1&settlementId=sr-1&tab=pending"
+      "/debts?debtId=participant-1&settlementId=sr-1&tab=settlementRequests&settlementSub=forMe"
     );
   });
 
@@ -187,14 +187,16 @@ describe("notificationTarget", () => {
 });
 
 describe("reversal notification targets", () => {
-  it("opens pending reversals from a requested notification", () => {
+  it("opens the Reversal Requests tab from a requested notification", () => {
     const target = notificationTarget(
       makeNotification({
         type: "settlement_reversal_requested",
         metadata: { participantId: "debt", reversalId: "rev" }
       })
     );
-    expect(target).toContain("tab=pending");
+    expect(target).toContain("tab=reversalRequests");
+    expect(target).toContain("reversalSub=forMe");
+    expect(target).toContain("reversalId=rev");
     expect(target).toContain("debtId=debt");
   });
 

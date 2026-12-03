@@ -7,7 +7,8 @@ import {
   hideSettlement,
   listSettlementReversals,
   rejectSettlementReversal,
-  requestSettlementReversal
+  requestSettlementReversal,
+  ReversalAlreadyProcessedError
 } from "../debts.client";
 
 const API = "http://localhost:4000";
@@ -96,14 +97,29 @@ describe("settlement reversal client", () => {
     expect(new URLSearchParams(search).get("page")).toBe("2");
   });
 
-  it("preserves server errors", async () => {
+  it("preserves non-conflict server errors", async () => {
     server.use(
       http.post(`${API}/settlement-reversals/rev/approve`, () =>
-        HttpResponse.json({ message: "Already resolved" }, { status: 409 })
+        HttpResponse.json({ message: "Boom" }, { status: 500 })
       )
     );
     await expect(
       approveSettlementReversal("rev", { removeMyTransaction: false })
-    ).rejects.toThrow("Already resolved");
+    ).rejects.toThrow("Boom");
+  });
+
+  it.each(["approve", "reject", "cancel"] as const)("maps a 409 on %s to the already-processed error", async (action) => {
+    server.use(
+      http.post(`${API}/settlement-reversals/rev/${action}`, () =>
+        HttpResponse.json({ message: "Already resolved" }, { status: 409 })
+      )
+    );
+    const call =
+      action === "approve"
+        ? approveSettlementReversal("rev", { removeMyTransaction: false })
+        : action === "reject"
+          ? rejectSettlementReversal("rev")
+          : cancelSettlementReversal("rev");
+    await expect(call).rejects.toBeInstanceOf(ReversalAlreadyProcessedError);
   });
 });

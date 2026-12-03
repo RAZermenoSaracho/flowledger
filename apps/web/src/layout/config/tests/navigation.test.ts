@@ -9,7 +9,8 @@ describe("mobileExpandableNav Debts sub-pages", () => {
     expect(debts.subPages.map((page) => [page.tab, page.label])).toEqual([
       ["awaiting", "Share Invitations"],
       ["balances", "Outstanding Balances"],
-      ["pending", "Settlement Requests"],
+      ["settlementRequests", "Settlement Requests"],
+      ["reversalRequests", "Reversal Requests"],
       ["settled", "Settled History"],
       ["sharedExpenses", "Shared Expenses"]
     ]);

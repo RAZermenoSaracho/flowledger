@@ -48,6 +48,7 @@ Implement in this order; tick each box when done. Each source file gets its test
 - [x] 7.3 Request dialog showing the user's own transaction from existing data with a consent checkbox (the shown `updatedAt` is sent with the consent); component tests.
 - [x] 7.4 Pending reversal card in the awaiting-approval tab (counterparty approve/reject with checkbox and own transaction; requester cancel); result panel for outcomes; component tests and an msw integration test for the whole flow.
 - [x] 7.5 `useDebtSettlementWorkflow` and notification routing for the four new types.
+- [x] 7.6 Separate Settlement Requests and Reversal Requests tabs with sub-tabs, a page-level persistent reversal feedback banner (409 handling, double-submit guard), `reversedSettlementDebts` read field and Reversed settlements section in Settled History, legacy `tab=pending` redirect, notification/push/navigation links, responsive coverage and tests.
 
 ## 8. Docs
 

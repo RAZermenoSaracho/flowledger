@@ -28,6 +28,71 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "reversal requests: awaiting my approval with consent ticked",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      const checkbox = page.getByRole("checkbox", { name: /Also remove my transaction/ }).first();
+      await checkbox.check();
+      await expect(checkbox).toBeChecked();
+    }
+  },
+  {
+    name: "reversal requests: approve shows the success banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal approve done" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: reject confirmation dialog",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Reject" }).click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "reversal requests: already processed (409) error banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-conflict").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("alert").filter({ hasText: "already processed" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: cancel confirmation dialog",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-mine-long").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "debts settled history: reversed settlement highlighted",
+    url: "/debts?tab=settled&settlementId=sr-reversed-long",
+    open: async (page) => {
+      await expect(page.getByText("Reversed settlements")).toBeVisible();
+      await expect(page.locator("#settlement-sr-reversed-long")).toBeVisible();
+    }
+  },
+  {
+    name: "reversal requests: empty approvals list",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    variant: "empty",
+    open: async (page) => {
+      await expect(page.getByText("No reversal requests to review.")).toBeVisible();
+    }
+  },
+  {
+    name: "reversal requests: empty outgoing list",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    variant: "empty",
+    open: async (page) => {
+      await expect(page.getByText(/No outgoing reversal requests/)).toBeVisible();
+    }
+  },
+  {
     name: "person debt: settlement request form expanded",
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {

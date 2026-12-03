@@ -281,6 +281,45 @@ describe("listDebts settlement privacy", () => {
       expect(asCreditor.pendingSettlementRequests[0]).toHaveProperty(field);
     }
   });
+
+  it("lists outstanding debts with a reversed settlement for both the debtor and the creditor", async () => {
+    setupBaseMocks();
+    const reversed = {
+      id: "sr-r",
+      status: "reversed",
+      debtorUserId: participant.id,
+      creditorUserId: owner.id,
+      sharedExpenseParticipantId: "debt-1"
+    };
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([
+      debtRow({ settlementRequests: [reversed] }),
+      debtRow({ id: "debt-2", settlementRequests: [{ ...reversed, id: "sr-a", status: "approved" }] })
+    ] as never);
+
+    const asCreditor = await listDebts(owner.id);
+    const asDebtor = await listDebts(participant.id);
+
+    expect(asCreditor.reversedSettlementDebts.map((debt) => debt.id)).toEqual(["debt-1"]);
+    expect(asDebtor.reversedSettlementDebts.map((debt) => debt.id)).toEqual(["debt-1"]);
+    expect(asCreditor.settledDebts).toHaveLength(0);
+  });
+
+  it("omits a reversed settlement's debt once it is fully settled again", async () => {
+    setupBaseMocks();
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([
+      debtRow({
+        paidAmount: new Prisma.Decimal("100"),
+        settlementRequests: [
+          { id: "sr-r", status: "reversed", debtorUserId: participant.id, creditorUserId: owner.id, sharedExpenseParticipantId: "debt-1" }
+        ]
+      })
+    ] as never);
+
+    const result = await listDebts(owner.id);
+
+    expect(result.reversedSettlementDebts).toHaveLength(0);
+    expect(result.settledDebts).toHaveLength(1);
+  });
 });
 
 describe("getSettlementApprovalPreview", () => {

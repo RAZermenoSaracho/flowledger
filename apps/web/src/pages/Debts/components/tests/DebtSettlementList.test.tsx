@@ -91,9 +91,9 @@ describe("DebtSettlementList", () => {
     );
     expect(screen.getByText("Reversed")).toBeInTheDocument();
     expect(screen.getAllByText(/Ana.*requested a reversal on/)).toHaveLength(2);
-    expect(screen.getByText(/approved by Sam.* on/)).toBeInTheDocument();
+    expect(screen.getByText(/Approved by Sam.* on/)).toBeInTheDocument();
     expect(
-      screen.getByText(/closed because the shared expense was deleted/)
+      screen.getByText(/Closed because the shared expense was deleted/)
     ).toBeInTheDocument();
   });
 

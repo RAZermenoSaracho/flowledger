@@ -113,6 +113,7 @@ describe("DebtsPage", () => {
       "Share Invitations",
       "Outstanding Balances",
       "Settlement Requests",
+      "Reversal Requests",
       "Settled History",
       "Shared Expenses"
     ]);
@@ -283,7 +284,11 @@ describe("DebtsPage", () => {
   });
 });
 
-it("opens an incoming reversal from a pending deep link and retains its approval result after refetch", async () => {
+function SearchProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+function mockReversalFlow() {
   let resolved = false;
   let body: unknown;
   mockBaseline();
@@ -305,35 +310,117 @@ it("opens an incoming reversal from a pending deep link and retains its approval
         body = await request.json();
         resolved = true;
         return HttpResponse.json({
-          reversal: {},
+          reversal: { settlementRequestId: "sr-1" },
           debt: {},
           message: "Your transaction was removed."
         });
       }
     )
   );
-  renderWithProviders(<DebtsPage />, {
-    withAuth: true,
-    route: "/debts?tab=pending&debtId=debt"
-  });
-  const checkbox = await screen.findByRole("checkbox", {
-    name: "Also remove my transaction (the one created by this settlement)"
-  });
-  await userEvent.click(checkbox);
+  return () => body;
+}
+
+it("keeps the approval banner with a Settled History link after the card disappears and across tab switches", async () => {
+  const getBody = mockReversalFlow();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=reversalRequests" }
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", {
+      name: "Also remove my transaction (the one created by this settlement)"
+    })
+  );
   await userEvent.click(screen.getByRole("button", { name: "Approve" }));
   await waitFor(() =>
-    expect(body).toEqual({
+    expect(getBody()).toEqual({
       removeMyTransaction: true,
       ownTransactionUpdatedAt: ownTransaction.updatedAt
     })
   );
   await waitFor(() =>
-    expect(
-      screen.queryByText(/Ana.*requested a reversal/)
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText("Dinner")).not.toBeInTheDocument()
   );
-  expect(screen.getByText("Your transaction was removed.")).toHaveAttribute(
-    "role",
-    "status"
+  const banner = screen.getByText("Your transaction was removed.").closest("[role]");
+  expect(banner).toHaveAttribute("role", "status");
+  expect(
+    screen.getByRole("link", { name: /Settled History/ })
+  ).toHaveAttribute("href", "/debts?tab=settled&settlementId=sr-1");
+  await userEvent.click(screen.getByRole("tab", { name: /Outstanding Balances/ }));
+  expect(screen.getByText("Your transaction was removed.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("Your transaction was removed.")).not.toBeInTheDocument();
+});
+
+it("redirects the legacy pending tab to Settlement Requests with its sub-tab", async () => {
+  mockBaseline();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=pending&pending=forMe" }
   );
+  await waitFor(() =>
+    expect(screen.getByTestId("search")).toHaveTextContent(
+      "?tab=settlementRequests&settlementSub=forMe"
+    )
+  );
+});
+
+it("redirects a legacy pending link carrying a reversal id to Reversal Requests", async () => {
+  mockBaseline();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=pending&reversalId=rev-1" }
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("search")).toHaveTextContent("tab=reversalRequests")
+  );
+});
+
+it("shows each request tab's own count badge and keeps reversal content out of Settlement Requests", async () => {
+  mockBaseline();
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(makeDebtsResponse({ reversalRequests: [reversal()] }))
+    )
+  );
+  renderWithProviders(<DebtsPage />, {
+    withAuth: true,
+    route: "/debts?tab=settlementRequests"
+  });
+  expect(
+    await screen.findByRole("tab", { name: /^Reversal Requests\s*1$/ })
+  ).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^Settlement Requests$/ })).toBeInTheDocument();
+  expect(screen.queryByText("Dinner")).not.toBeInTheDocument();
+});
+
+it("lists reversed settlements in Settled History and highlights the deep-linked one", async () => {
+  mockBaseline();
+  const reversedRequest = settlement({ status: "reversed", reversals: [] });
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(
+        makeDebtsResponse({
+          reversedSettlementDebts: [makeDebt({ settlementRequests: [reversedRequest] })]
+        })
+      )
+    )
+  );
+  renderWithProviders(<DebtsPage />, {
+    withAuth: true,
+    route: "/debts?tab=settled&settlementId=sr-1"
+  });
+  expect(await screen.findByText("Reversed settlements")).toBeInTheDocument();
+  expect(screen.getByText(/Outstanding again/)).toBeInTheDocument();
+  expect(screen.getByText("Reversed")).toBeInTheDocument();
+  expect(document.getElementById("settlement-sr-1")).toHaveClass("border-pine");
 });

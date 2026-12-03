@@ -1,6 +1,3 @@
-import { http, HttpResponse } from "msw";
-import { server } from "../../../../tests/mocks/server";
-import { reversal, settlement } from "./reversalFixtures";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -10,7 +7,7 @@ import type { ListSelection } from "../../../../types/common.types";
 import type { Account } from "../../../../types/accounts.types";
 import type { Category } from "../../../../types/categories.types";
 import type { Debt, SettlementRequest } from "../../../../types/debts.types";
-import { PendingRequestsTab } from "../PendingRequestsTab";
+import { SettlementRequestsTab } from "../SettlementRequestsTab";
 
 function makeAccount(overrides: Partial<Account> = {}): Account {
   return {
@@ -65,7 +62,7 @@ function makeSelection(selectedIds: string[] = []): ListSelection {
 }
 
 function baseProps(
-  overrides: Partial<Parameters<typeof PendingRequestsTab>[0]> = {}
+  overrides: Partial<Parameters<typeof SettlementRequestsTab>[0]> = {}
 ) {
   return {
     pendingFromMe: [],
@@ -93,29 +90,29 @@ function baseProps(
   };
 }
 
-describe("PendingRequestsTab", () => {
+describe("SettlementRequestsTab", () => {
   it("wraps its sub-tabs instead of scrolling them out of view on narrow screens", () => {
-    renderWithProviders(<PendingRequestsTab {...baseProps()} />);
-    const strip = screen.getByRole("tablist", { name: "Pending requests" });
+    renderWithProviders(<SettlementRequestsTab {...baseProps()} />);
+    const strip = screen.getByRole("tablist", { name: "Settlement requests" });
     expect(strip).toHaveClass("flex-wrap");
     expect(strip).not.toHaveClass("overflow-x-auto");
   });
 
   it("shows loading and the error in the selected list only", () => {
     const { unmount } = renderWithProviders(
-      <PendingRequestsTab {...baseProps({ isLoading: true })} />
+      <SettlementRequestsTab {...baseProps({ isLoading: true })} />
     );
     expect(screen.getAllByText("Loading...")).toHaveLength(1);
     unmount();
     renderWithProviders(
-      <PendingRequestsTab {...baseProps({ error: "Could not load debts." })} />
+      <SettlementRequestsTab {...baseProps({ error: "Could not load debts." })} />
     );
     expect(screen.getAllByText("Could not load debts.")).toHaveLength(1);
   });
 
   it("shows each list's empty state in its own tab", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<PendingRequestsTab {...baseProps()} />);
+    renderWithProviders(<SettlementRequestsTab {...baseProps()} />);
     expect(
       screen.getByText(
         "No outgoing requests. Request a settlement from an outstanding balance."
@@ -127,7 +124,7 @@ describe("PendingRequestsTab", () => {
 
   it("shows 'No requests match your search.' for a non-empty-but-filtered-out list", () => {
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingFromMe: [makeRequest()],
           visiblePendingFromMe: []
@@ -141,7 +138,7 @@ describe("PendingRequestsTab", () => {
 
   it("renders outgoing requests as plain (non-selectable) cards", () => {
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingFromMe: [makeRequest()],
           visiblePendingFromMe: [makeRequest()]
@@ -154,13 +151,13 @@ describe("PendingRequestsTab", () => {
 
   it("renders awaiting-approval requests with a selection checkbox with ApprovalActions", () => {
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingForMe: [makeRequest()],
           visiblePendingForMe: [makeRequest()]
         })}
       />,
-      { route: "/?pending=forMe" }
+      { route: "/?settlementSub=forMe" }
     );
     expect(
       screen.getByRole("checkbox", { name: "Select Dinner split" })
@@ -172,7 +169,7 @@ describe("PendingRequestsTab", () => {
 
   it("lists failed batch approvals while saying the others were approved", () => {
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingForMe: [makeRequest()],
           visiblePendingForMe: [makeRequest()],
@@ -184,7 +181,7 @@ describe("PendingRequestsTab", () => {
           ]
         })}
       />,
-      { route: "/?pending=forMe" }
+      { route: "/?settlementSub=forMe" }
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "1 approval failed and stay pending; the others were approved."
@@ -197,7 +194,7 @@ describe("PendingRequestsTab", () => {
   it("shows 'visible of total' for the selected list when a search filters rows", async () => {
     const user = userEvent.setup();
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingFromMe: [
             makeRequest({ id: "sr-1" }),
@@ -220,8 +217,8 @@ describe("PendingRequestsTab", () => {
       pendingForMe: [makeRequest()],
       visiblePendingForMe: [makeRequest()]
     });
-    renderWithProviders(<PendingRequestsTab {...props} />, {
-      route: "/?pending=forMe"
+    renderWithProviders(<SettlementRequestsTab {...props} />, {
+      route: "/?settlementSub=forMe"
     });
 
     await user.click(
@@ -246,8 +243,8 @@ describe("PendingRequestsTab", () => {
         expenseOffsetCategoryId: ""
       })
     });
-    renderWithProviders(<PendingRequestsTab {...props} />, {
-      route: "/?pending=forMe"
+    renderWithProviders(<SettlementRequestsTab {...props} />, {
+      route: "/?settlementSub=forMe"
     });
 
     await user.click(screen.getByRole("button", { name: "Select page" }));
@@ -263,14 +260,14 @@ describe("PendingRequestsTab", () => {
   it("labels the batch button 'Settle selected' once some approvals are selected", () => {
     const request = makeRequest();
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingForMe: [request],
           visiblePendingForMe: [request],
           approvalSelection: makeSelection(["sr-1"])
         })}
       />,
-      { route: "/?pending=forMe" }
+      { route: "/?settlementSub=forMe" }
     );
     expect(
       screen.getByRole("button", { name: "Settle selected" })
@@ -280,7 +277,7 @@ describe("PendingRequestsTab", () => {
   it("disables the batch button when not every batch request's draft is complete", () => {
     const request = makeRequest();
     renderWithProviders(
-      <PendingRequestsTab
+      <SettlementRequestsTab
         {...baseProps({
           pendingForMe: [request],
           visiblePendingForMe: [request],
@@ -292,7 +289,7 @@ describe("PendingRequestsTab", () => {
           })
         })}
       />,
-      { route: "/?pending=forMe" }
+      { route: "/?settlementSub=forMe" }
     );
     expect(screen.getByRole("button", { name: "Settle all" })).toBeDisabled();
   });
@@ -303,8 +300,8 @@ describe("PendingRequestsTab", () => {
       pendingForMe: [makeRequest()],
       visiblePendingForMe: [makeRequest()]
     });
-    renderWithProviders(<PendingRequestsTab {...props} />, {
-      route: "/?pending=forMe"
+    renderWithProviders(<SettlementRequestsTab {...props} />, {
+      route: "/?settlementSub=forMe"
     });
 
     await user.click(screen.getByRole("button", { name: "Reject" }));
@@ -343,7 +340,7 @@ describe("PendingRequestsTab", () => {
     }
 
     it("renders only the selected list, defaulting to Requests by me", () => {
-      renderWithProviders(<PendingRequestsTab {...baseProps(lists)} />);
+      renderWithProviders(<SettlementRequestsTab {...baseProps(lists)} />);
       expect(screen.getByText("Outgoing dinner")).toBeInTheDocument();
       expect(screen.queryByText("Incoming lunch")).not.toBeInTheDocument();
       expect(
@@ -351,14 +348,14 @@ describe("PendingRequestsTab", () => {
       ).toHaveAttribute("aria-selected", "true");
     });
 
-    it("switches tabs on click, updating pending= and keeping other params", async () => {
+    it("switches tabs on click, updating settlementSub= and keeping other params", async () => {
       const user = userEvent.setup();
       renderWithProviders(
         <>
-          <PendingRequestsTab {...baseProps(lists)} />
+          <SettlementRequestsTab {...baseProps(lists)} />
           <LocationProbe />
         </>,
-        { route: "/?tab=pending" }
+        { route: "/?tab=settlementRequests" }
       );
       await user.click(
         screen.getByRole("tab", { name: /Awaiting my approval/ })
@@ -366,39 +363,39 @@ describe("PendingRequestsTab", () => {
       expect(screen.getByText("Incoming lunch")).toBeInTheDocument();
       expect(screen.queryByText("Outgoing dinner")).not.toBeInTheDocument();
       expect(screen.getByTestId("search")).toHaveTextContent(
-        "?tab=pending&pending=forMe"
+        "?tab=settlementRequests&settlementSub=forMe"
       );
       await user.click(screen.getByRole("tab", { name: /Requests by me/ }));
       expect(screen.getByTestId("search")).toHaveTextContent(
-        "?tab=pending&pending=byMe"
+        "?tab=settlementRequests&settlementSub=byMe"
       );
     });
 
-    it("honors pending= from the URL and ignores invalid values", () => {
+    it("honors settlementSub= from the URL and ignores invalid values", () => {
       const { unmount } = renderWithProviders(
-        <PendingRequestsTab {...baseProps(lists)} />,
+        <SettlementRequestsTab {...baseProps(lists)} />,
         {
-          route: "/?pending=forMe"
+          route: "/?settlementSub=forMe"
         }
       );
       expect(screen.getByText("Incoming lunch")).toBeInTheDocument();
       unmount();
-      renderWithProviders(<PendingRequestsTab {...baseProps(lists)} />, {
-        route: "/?pending=nope"
+      renderWithProviders(<SettlementRequestsTab {...baseProps(lists)} />, {
+        route: "/?settlementSub=nope"
       });
       expect(screen.getByText("Outgoing dinner")).toBeInTheDocument();
     });
 
     it("opens the tab containing the highlighted settlement", () => {
       const { unmount } = renderWithProviders(
-        <PendingRequestsTab
+        <SettlementRequestsTab
           {...baseProps({ ...lists, highlightedSettlementId: "sr-in" })}
         />
       );
       expect(screen.getByText("Incoming lunch")).toBeInTheDocument();
       unmount();
       renderWithProviders(
-        <PendingRequestsTab
+        <SettlementRequestsTab
           {...baseProps({ ...lists, highlightedSettlementId: "sr-out" })}
         />
       );
@@ -407,7 +404,7 @@ describe("PendingRequestsTab", () => {
 
     it("shows a count badge per non-empty list", () => {
       renderWithProviders(
-        <PendingRequestsTab
+        <SettlementRequestsTab
           {...baseProps({
             ...lists,
             pendingForMe: [forMe, makeRequest({ id: "sr-in2" })]
@@ -423,7 +420,7 @@ describe("PendingRequestsTab", () => {
     });
 
     it("omits badges for empty lists", () => {
-      renderWithProviders(<PendingRequestsTab {...baseProps()} />);
+      renderWithProviders(<SettlementRequestsTab {...baseProps()} />);
       expect(
         screen.getByRole("tab", { name: "Requests by me" })
       ).toBeInTheDocument();
@@ -435,7 +432,7 @@ describe("PendingRequestsTab", () => {
     it("clears the hidden list's search filter when its tab remounts", async () => {
       const user = userEvent.setup();
       const props = baseProps(lists);
-      renderWithProviders(<PendingRequestsTab {...props} />);
+      renderWithProviders(<SettlementRequestsTab {...props} />);
       vi.mocked(props.onPendingForMeQueryChange).mockClear();
       await user.click(
         screen.getByRole("tab", { name: /Awaiting my approval/ })
@@ -446,7 +443,7 @@ describe("PendingRequestsTab", () => {
     it("filters through the search box of the selected list", async () => {
       const user = userEvent.setup();
       const props = baseProps(lists);
-      renderWithProviders(<PendingRequestsTab {...props} />);
+      renderWithProviders(<SettlementRequestsTab {...props} />);
       await user.type(
         screen.getByLabelText("Search requests by me"),
         "din{Enter}"
@@ -459,57 +456,7 @@ describe("PendingRequestsTab", () => {
   });
 });
 
-it("shows reversal cards at tab=pending and keeps the approval result after the card disappears", async () => {
-  server.use(
-    http.post("http://localhost:4000/settlement-reversals/rev-1/approve", () =>
-      HttpResponse.json({
-        reversal: {},
-        debt: {},
-        message: "Your transaction was kept; delete or adjust it yourself."
-      })
-    )
-  );
-  const props = baseProps({
-    reversalRequests: [reversal()],
-    reversalSettlements: [settlement({ creditorTransactionId: null })]
-  });
-  const { rerender } = renderWithProviders(<PendingRequestsTab {...props} />, {
-    route: "/debts?tab=pending"
-  });
-  expect(screen.getByText(/Ana.*requested a reversal/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
-  expect((await screen.findAllByRole("status"))[0]).toHaveTextContent(
-    "Your transaction was kept"
-  );
-  rerender(<PendingRequestsTab {...props} reversalRequests={[]} />);
-  expect(
-    screen.getByText("Your transaction was kept; delete or adjust it yourself.")
-  ).toHaveAttribute("role", "status");
+it("never renders reversal content", () => {
+  renderWithProviders(<SettlementRequestsTab {...baseProps()} />);
+  expect(screen.queryByText(/reversal/i)).not.toBeInTheDocument();
 });
-
-it.each([
-  ["Reject", "reject", "Reversal rejected.", false],
-  ["Cancel", "cancel", "Reversal cancelled.", true]
-])(
-  "keeps the %s confirmation visible after the card disappears",
-  async (button, action, message, iRequested) => {
-    server.use(
-      http.post(
-        `http://localhost:4000/settlement-reversals/rev-1/${action}`,
-        () => HttpResponse.json({ reversal: {} })
-      )
-    );
-    const props = baseProps({
-      reversalRequests: [reversal({ iRequested })],
-      reversalSettlements: [settlement({ creditorTransactionId: null })]
-    });
-    const { rerender } = renderWithProviders(
-      <PendingRequestsTab {...props} />,
-      { route: "/debts?tab=pending" }
-    );
-    await userEvent.click(screen.getByRole("button", { name: button }));
-    expect(await screen.findByText(message)).toHaveAttribute("role", "status");
-    rerender(<PendingRequestsTab {...props} reversalRequests={[]} />);
-    expect(screen.getByText(message)).toHaveAttribute("role", "status");
-  }
-);

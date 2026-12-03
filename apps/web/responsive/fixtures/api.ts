@@ -83,6 +83,10 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
+  ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>
+    m[1] === "rev-conflict"
+      ? { status: 409, body: { message: "Reversal is no longer open" } }
+      : { body: { reversal: { id: m[1], settlementRequestId: "sr-reversed-long" }, debt: {}, message: `Reversal ${m[2]} done. ${LONG_SENTENCE}` } }],
   ["GET", /^\/settlement-reversals$/, () => J({ reversals: [], total: 0, page: 1, pageSize: 20 })],
   ["GET", /^\/settlements\/([^/]+)\/approval-preview$/, (_c, m) => J({ preview: {
     settlementRequestId: m[1], amount: "400.00", currency: "MXN",
