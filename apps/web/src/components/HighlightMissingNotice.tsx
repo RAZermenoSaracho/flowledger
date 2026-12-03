@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { routes } from "../constants/routes";
 
 /**
  * Non-blocking notice shown when a deep-linked record is not on the page (deleted, or no longer accessible).
@@ -9,7 +10,9 @@ export function HighlightMissingNotice({ show }: { show: boolean }) {
   if (!show) return null;
 
   const notificationId = searchParams.get("notificationId");
-  const to = notificationId ? `/notifications?notificationId=${encodeURIComponent(notificationId)}` : "/notifications";
+  const to = notificationId
+    ? `${routes.notifications}?notificationId=${encodeURIComponent(notificationId)}`
+    : routes.notifications;
 
   return (
     <p

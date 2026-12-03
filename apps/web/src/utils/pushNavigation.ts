@@ -1,3 +1,4 @@
+import { routes } from "../constants/routes";
 import { safeRedirect } from "./safeRedirect";
 
 const PENDING_CACHE = "flowledger-pending-navigation";
@@ -13,7 +14,7 @@ export interface PushDestination {
 /** Validates a push-click target and appends `notificationId` so the destination page can link back to the notification if the record is gone; an unsafe or missing URL falls back to `/notifications?notificationId=<id>` (or `/` without an id). */
 export function resolvePushDestination(url: unknown, notificationId: unknown): PushDestination {
   const id = typeof notificationId === "string" && notificationId ? notificationId : null;
-  const fallback = id ? `/notifications?notificationId=${encodeURIComponent(id)}` : "/";
+  const fallback = id ? `${routes.notifications}?notificationId=${encodeURIComponent(id)}` : routes.dashboard;
   if (typeof url !== "string") return { url: fallback, notificationId: id };
   const safe = safeRedirect(url, "");
   if (!safe) return { url: fallback, notificationId: id };
