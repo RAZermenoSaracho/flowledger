@@ -166,5 +166,19 @@ export const scenarios: Scenario[] = [
       await sharing.click();
       await expect(sharing).toHaveAttribute("aria-selected", "true");
     }
+  },
+  {
+    name: "notifications bell: opens the full page below lg, the dropdown at lg and up",
+    url: "/",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Notifications" }).click();
+      if ((page.viewportSize()?.width ?? 0) < 1024) {
+        await expect(page).toHaveURL(/\/notifications$/);
+        await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+      } else {
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole("button", { name: "Mark all read" })).toBeVisible();
+      }
+    }
   }
 ];

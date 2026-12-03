@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import type { Notification } from "../../../types/notifications.types";
 import { NotificationsMenu } from "../NotificationsMenu";
@@ -315,5 +315,29 @@ describe("NotificationsMenu", () => {
     await user.click(screen.getByText("Visa payment overdue"));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/accounts/card-1?tab=credit-card");
+  });
+
+  describe("on a mobile viewport", () => {
+    const original = window.matchMedia;
+    afterEach(() => {
+      window.matchMedia = original;
+    });
+
+    it("navigates to the Notifications page instead of opening the dropdown", async () => {
+      window.matchMedia = ((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      })) as unknown as typeof window.matchMedia;
+      mockBaseline({ unreadCount: 1, notifications: [makeNotification()] });
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(await screen.findByRole("button", { name: "Notifications" }));
+
+      expect(screen.getByTestId("location")).toHaveTextContent("/notifications");
+      expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument();
+    });
   });
 });
