@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "../../../hooks/useAuth";
 import { deletePushSubscription, getPushConfig, savePushSubscription } from "../../../services/push.client";
 import {
   getCurrentSubscription,
@@ -20,13 +21,18 @@ export type PushStatus =
   | "on";
 
 /**
- * Per-device browser push state and actions. The status is `on` only once the server has confirmed this device: on load, an
- * existing browser subscription is re-registered (upsert) and `sync-failed` is reported, with `retry`, if that fails. `enable` must be called from a user gesture because it requests notification
- * permission; `disable` unsubscribes only this device and leaves in-app notifications untouched.
+ * Per-device browser push state and actions. The status is `on` only once the server has confirmed this device: when the
+ * server has push enabled, an existing browser subscription is re-registered (upsert) on load, and `sync-failed` (with
+ * `retry`) is reported if that fails. A re-sync is dropped when the user toggles the device, changes or logs out.
+ * `enable` must be called from a user gesture because it requests notification permission; `disable` unsubscribes only
+ * this device and leaves in-app notifications untouched.
  */
 export function usePushSubscription() {
   const support = getPushSupport();
   const configQuery = useQuery({ queryKey: ["push", "config"], queryFn: getPushConfig });
+  const serverEnabled = configQuery.data?.enabled === true;
+  const userId = useAuth().user?.id ?? null;
+  const generation = useRef(0);
   const [subscribed, setSubscribed] = useState<boolean | null>(support === "supported" ? null : false);
   const [permission, setPermission] = useState<NotificationPermission>(
     support === "supported" ? Notification.permission : "default"
@@ -38,23 +44,36 @@ export function usePushSubscription() {
 
   useEffect(() => {
     if (support !== "supported") return;
-    let cancelled = false;
+    const refresh = () => setPermission(Notification.permission);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [support]);
+
+  useEffect(() => {
+    if (support !== "supported" || !serverEnabled || !userId) return;
+    const mine = ++generation.current;
+    const isCurrent = () => generation.current === mine;
     setSyncFailed(false);
     (async () => {
       const subscription = await getCurrentSubscription();
+      if (!isCurrent()) return;
       if (subscription && Notification.permission === "granted") {
         try {
           await savePushSubscription(subscription);
         } catch {
-          if (!cancelled) setSyncFailed(true);
+          if (isCurrent()) setSyncFailed(true);
         }
       }
-      if (!cancelled) setSubscribed(subscription !== null);
-    })().catch(() => !cancelled && setSubscribed(false));
+      if (isCurrent()) setSubscribed(subscription !== null);
+    })().catch(() => isCurrent() && setSubscribed(false));
     return () => {
-      cancelled = true;
+      generation.current += 1;
     };
-  }, [support, syncAttempt]);
+  }, [support, serverEnabled, userId, syncAttempt]);
 
   const retry = useCallback(() => {
     setSubscribed(null);
@@ -64,6 +83,7 @@ export function usePushSubscription() {
   const enable = useCallback(async () => {
     const publicKey = configQuery.data?.publicKey;
     if (!publicKey) return;
+    generation.current += 1;
     setIsBusy(true);
     setError(null);
     try {
@@ -95,11 +115,13 @@ export function usePushSubscription() {
   }, [configQuery.data?.publicKey]);
 
   const disable = useCallback(async () => {
+    generation.current += 1;
     setIsBusy(true);
     setError(null);
     try {
       const endpoint = await unsubscribeThisDevice();
       if (endpoint) await deletePushSubscription(endpoint);
+      setSyncFailed(false);
       setSubscribed(false);
     } catch {
       setError("Could not turn off browser notifications. Try again.");
@@ -110,8 +132,9 @@ export function usePushSubscription() {
 
   let status: PushStatus;
   if (support !== "supported") status = support;
-  else if (configQuery.isLoading || subscribed === null) status = "loading";
-  else if (!configQuery.data?.enabled) status = "server-disabled";
+  else if (configQuery.isLoading) status = "loading";
+  else if (!serverEnabled) status = "server-disabled";
+  else if (subscribed === null) status = "loading";
   else if (permission === "denied") status = "blocked";
   else if (syncFailed) status = "sync-failed";
   else status = subscribed && permission === "granted" ? "on" : "off";

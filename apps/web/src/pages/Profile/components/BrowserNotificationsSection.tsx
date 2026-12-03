@@ -6,7 +6,7 @@ const STATUS_TEXT: Record<PushStatus, string> = {
   unsupported: "This browser does not support browser notifications.",
   "install-required":
     "On iPhone and iPad, add FlowLedger to your Home Screen and open it from there to turn on browser notifications.",
-  blocked: "Notifications are blocked for this site in your browser settings. Allow them there, then reload this page.",
+  blocked: "Notifications are blocked for this site in your browser settings. Allow them there.",
   "sync-failed": "This device has a browser subscription, but FlowLedger could not confirm it. Check your connection and retry.",
   off: "Off on this device. Turn it on to register this browser. Alerts carry no amounts or names.",
   on: "On for this device. Alerts carry no amounts or names."
@@ -15,7 +15,7 @@ const STATUS_TEXT: Record<PushStatus, string> = {
 /** Per-device browser push toggle with an honest status line; independent of the in-app notifications. */
 export function BrowserNotificationsSection() {
   const { status, isBusy, error, enable, disable, retry } = usePushSubscription();
-  const canToggle = status === "on" || status === "off";
+  const canToggle = status === "on" || status === "off" || status === "sync-failed";
 
   return (
     <section>
@@ -34,13 +34,15 @@ export function BrowserNotificationsSection() {
           role="switch"
           aria-label="Browser notifications"
           className="h-5 w-5 shrink-0 accent-pine"
-          checked={status === "on"}
+          checked={status === "on" || status === "sync-failed"}
           disabled={!canToggle || isBusy}
           onChange={(event) => void (event.target.checked ? enable() : disable())}
         />
       </label>
       {status === "sync-failed" ? (
-        <button type="button" className="mt-2 text-sm font-semibold text-pine underline" onClick={retry}>
+        <button type="button" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-pine underline disabled:opacity-50"
+          disabled={isBusy}
+          onClick={retry}>
           Retry
         </button>
       ) : null}
