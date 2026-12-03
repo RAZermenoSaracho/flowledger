@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -199,7 +199,7 @@ describe("NotificationsMenu", () => {
     await user.click(screen.getByRole("button", { name: "Notifications" }));
     await screen.findByText("New shared expense");
 
-    await user.click(screen.getByRole("button", { name: "Read" }));
+    await user.click(screen.getByRole("button", { name: 'Mark "New shared expense" as read' }));
 
     await waitFor(() => expect(readNotificationId).toBe("n1"));
     expect(screen.getByTestId("location")).toHaveTextContent("/");
@@ -339,5 +339,65 @@ describe("NotificationsMenu", () => {
       expect(screen.getByTestId("location")).toHaveTextContent("/notifications");
       expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument();
     });
+  });
+
+  it("closes an open dropdown when the viewport becomes mobile", async () => {
+    const original = window.matchMedia;
+    let matches = false;
+    const listeners = new Set<() => void>();
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return matches;
+      },
+      media: query,
+      addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+      removeEventListener: (_: string, cb: () => void) => listeners.delete(cb)
+    })) as unknown as typeof window.matchMedia;
+    try {
+      mockBaseline({ notifications: [makeNotification()] });
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(await screen.findByRole("button", { name: "Notifications" }));
+      expect(await screen.findByRole("button", { name: "Mark all read" })).toBeInTheDocument();
+
+      matches = true;
+      act(() => listeners.forEach((cb) => cb()));
+
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument()
+      );
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it("closes an open dropdown when the viewport becomes mobile", async () => {
+    const original = window.matchMedia;
+    let matches = false;
+    const listeners = new Set<() => void>();
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return matches;
+      },
+      media: query,
+      addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+      removeEventListener: (_: string, cb: () => void) => listeners.delete(cb)
+    })) as unknown as typeof window.matchMedia;
+    try {
+      mockBaseline({ notifications: [makeNotification()] });
+      const user = userEvent.setup();
+      renderMenu();
+      await user.click(await screen.findByRole("button", { name: "Notifications" }));
+      expect(await screen.findByRole("button", { name: "Mark all read" })).toBeInTheDocument();
+
+      matches = true;
+      act(() => listeners.forEach((cb) => cb()));
+
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument()
+      );
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

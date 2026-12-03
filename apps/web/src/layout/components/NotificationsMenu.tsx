@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MarkAllReadButton, NotificationList } from "../../components/NotificationList";
+import {
+  MarkAllReadButton,
+  NotificationList
+} from "../../components/NotificationList";
 import { routes } from "../../constants/routes";
 import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { useNotifications } from "../../hooks/useNotifications";
 import { getImportedTransactionsPendingCount } from "../../services/transactions.client";
 import { syncAppBadge } from "../../utils/appBadge";
 
-/** Header notification bell: unread badge, imported-transactions-pending shortcut, and a dropdown listing recent notifications. On mobile the bell opens the full Notifications page instead of the dropdown. */
+/** Header bell with unread badge and dropdown; on mobile it links to the Notifications page instead. */
 export function NotificationsMenu() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,7 +27,10 @@ export function NotificationsMenu() {
     markAllRead,
     isActing,
     openNotification
-  } = useNotifications({ enabled: isOpen, onNavigated: () => setIsOpen(false) });
+  } = useNotifications({
+    enabled: isOpen && !isMobile,
+    onNavigated: () => setIsOpen(false)
+  });
   const pendingImportedCountQuery = useQuery({
     queryKey: ["provider-imported-transactions", "pending-count"],
     queryFn: async () => (await getImportedTransactionsPendingCount()).count,
@@ -32,13 +38,18 @@ export function NotificationsMenu() {
   });
 
   useEffect(() => {
-    if (unreadCountQuery.data !== undefined) void syncAppBadge(unreadCountQuery.data);
+    if (unreadCountQuery.data !== undefined)
+      void syncAppBadge(unreadCountQuery.data);
   }, [unreadCountQuery.data]);
   const pendingImportedCount = pendingImportedCountQuery.data ?? 0;
   const onNotificationsPage = location.pathname === routes.notifications;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isMobile) setIsOpen(false);
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (!isOpen || isMobile) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
@@ -58,7 +69,7 @@ export function NotificationsMenu() {
       window.removeEventListener("keydown", closeOnEscape);
       document.removeEventListener("mousedown", closeOnOutsideClick);
     };
-  }, [isOpen]);
+  }, [isOpen, isMobile]);
 
   function onBellClick() {
     if (!isMobile) {

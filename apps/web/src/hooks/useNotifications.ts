@@ -14,7 +14,13 @@ import type { Notification } from "../types/notifications.types";
  * `enabled` gates the list query (the unread count always polls). `onNavigated` runs just
  * before `openNotification` navigates to a notification's target.
  */
-export function useNotifications({ enabled, onNavigated }: { enabled: boolean; onNavigated?: () => void }) {
+export function useNotifications({
+  enabled,
+  onNavigated
+}: {
+  enabled: boolean;
+  onNavigated?: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const unreadCountQuery = useQuery({
@@ -29,10 +35,13 @@ export function useNotifications({ enabled, onNavigated }: { enabled: boolean; o
   });
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    await queryClient.invalidateQueries({ queryKey: ["notifications", "unread-count"] });
+    await queryClient.invalidateQueries({
+      queryKey: ["notifications", "unread-count"]
+    });
   };
   const markRead = useMutation({
-    mutationFn: (notificationId: string) => markNotificationRead(notificationId),
+    mutationFn: (notificationId: string) =>
+      markNotificationRead(notificationId),
     onSuccess: invalidate
   });
   const markAllRead = useMutation({

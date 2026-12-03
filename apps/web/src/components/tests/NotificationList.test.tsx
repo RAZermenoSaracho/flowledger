@@ -48,7 +48,7 @@ describe("NotificationList", () => {
   it("renders a list, opens a row and marks one read without opening", async () => {
     const { onOpen, onMarkRead } = setup({ notifications: [makeNotification()] });
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    await userEvent.click(screen.getByRole("button", { name: "Read" }));
+    await userEvent.click(screen.getByRole("button", { name: 'Mark "New shared expense" as read' }));
     expect(onMarkRead).toHaveBeenCalledWith("n1");
     expect(onOpen).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText("New shared expense"));
@@ -57,7 +57,7 @@ describe("NotificationList", () => {
 
   it("opens a read row from the keyboard", async () => {
     const { onOpen } = setup({ notifications: [makeNotification({ readAt: "2024-01-02T00:00:00.000Z" })] });
-    expect(screen.queryByRole("button", { name: "Read" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: 'Mark "New shared expense" as read' })).not.toBeInTheDocument();
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
     expect(onOpen).toHaveBeenCalledTimes(1);

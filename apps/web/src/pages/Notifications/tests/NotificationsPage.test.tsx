@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
@@ -99,6 +100,40 @@ describe("NotificationsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("/");
+  });
+
+  it("goes back one step when the history has a previous entry", async () => {
+    mock([]);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/previous", "/notifications"]} initialIndex={1}>
+          <Routes>
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/previous" element={<span>previous page</span>} />
+            <Route path="/" element={<span>dashboard page</span>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("previous page")).toBeInTheDocument();
+  });
+
+  it("goes back one step when the history has a previous entry", async () => {
+    mock([]);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/previous", "/notifications"]} initialIndex={1}>
+          <Routes>
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/previous" element={<span>previous page</span>} />
+            <Route path="/" element={<span>dashboard page</span>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("previous page")).toBeInTheDocument();
   });
 
   it("opens a notification target", async () => {
