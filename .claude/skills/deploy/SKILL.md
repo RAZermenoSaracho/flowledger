@@ -1,47 +1,29 @@
 ---
 name: deploy
-description: How FlowLedger production deploys work — the trigger flow only; the actual deploy script lives outside this repo
+description: How FlowLedger production deploys are triggered and what must be true before one — the generic trigger flow only; host-specific details are not in this repo
 ---
 
 # Deploy
 
-FlowLedger has no Dockerfile, PM2/ecosystem config, or compose file in this repo — deployment is a single external script triggered by a GitHub Actions workflow.
+Canonical documentation: [`docs/operations/deployment.md`](../../../docs/operations/deployment.md) (release trigger, deploy order, notification worker, backups) and [`docs/development/workflow.md`](../../../docs/development/workflow.md#release-promotion) (promotion rules).
 
 ## Trigger flow
 
 ```
 push to `main`
   → .github/workflows/deploy-prod.yml (self-hosted runner)
-  → ~/scripts/deploy-flowledger-prod.sh   (outside this repo, not versioned here)
+  → a deploy script that lives outside this repository
 ```
 
-`deploy-prod.yml` has no build/test gate of its own — whatever checks happen, happen inside that external script or must be done manually before pushing to `main`. There is no PR-level CI (see root `CLAUDE.md`'s "Testing" section) — always run `npm run typecheck && npm run lint && npm run test` yourself before a change reaches `main`.
-
-## Notification worker
-
-The API and notification worker are independent PM2 processes from the same build. Stopping the worker pauses processing; ingestion continues until queue capacity is reached. See [Deployment](../../../docs/operations/deployment.md#notification-worker).
-
-`~/scripts/deploy-flowledger-prod.sh` (outside the repo) runs migrate → build → API restart → worker restart, then web and `pm2 save`. When PM2 has no `flowledger-prod-worker` yet it registers it instead:
-
-```bash
-cd ~/production/flowledger/apps/api && pm2 start npm --name flowledger-prod-worker --kill-timeout 15000 --exp-backoff-restart-delay 1000 -- run start:worker
-```
-
-Staging uses the same commands with its own checkout and process name. After deployment, run `curl -fsS http://127.0.0.1:4000/health/notification-worker` and `pm2 status`; expect 200 and both processes online.
-
-## Domains
-
-| Env | Web | API |
-|---|---|---|
-| Production | `flowledger.razs.dev` | (see `~/scripts/deploy-flowledger-prod.sh` / server config — not in this repo) |
-| Dev/preview | `flowledger-dev.razs.dev` | `api-flowledger-dev.razs.dev` |
+The repository has no Dockerfile, process-manager config or compose file. `deploy-prod.yml` has no build or test gate of its own, and pull-request CI does not run lint, the API or shared typecheck, or the unit and integration tests. Run `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check` yourself before a change reaches `main`.
 
 ## What this skill does not cover
 
-The full external deploy script (including rollback behavior) is not versioned here — read `~/scripts/deploy-flowledger-prod.sh` directly on this machine if you need to know exactly what it does.
+The external deploy script, hostnames, paths, process names and ports are deployment-specific and deliberately not recorded here. If `CLAUDE.local.md` exists on your clone it may describe them; otherwise ask the owner.
 
 ## Constraints
 
-- Pushing to `main` triggers a real production deploy — this is a hard-to-reverse, shared-system action. Never push to `main` without the user's explicit go-ahead for that specific push (see the Git Safety Protocol — a prior approval doesn't carry forward to a new push).
-- Work happens on `razs_ai`; getting changes to `main` is a separate, explicit step the user drives.
-- Before any production deploy or migration, back up production: a `pg_dump -Fc` of the production database, the current production commit, the PM2 dump and rollback notes. Staging is disposable and needs no backup before deploys, migrations, QA seeding or cleanup. See the root `CLAUDE.md` backup policy.
+- Pushing to `main` triggers a real production deployment, a hard-to-reverse shared-system action. Never push to `main` without the owner's explicit approval for that specific promotion; a prior approval does not carry forward to a new push.
+- Work happens on `razs_ai`; promoting it to `main` is a separate, explicit step the owner drives.
+- Before any production deploy or migration, back up production: a custom-format database dump, the current production commit, the process-manager state and rollback notes. Staging is disposable and needs no backup before deploys, migrations, QA seeding or cleanup. Never delete existing backups.
+- Skipping CI with `[skip ci]` is allowed only for documentation-only promotions and only with explicit owner approval for that promotion.

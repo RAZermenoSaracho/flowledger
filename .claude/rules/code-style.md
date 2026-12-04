@@ -1,6 +1,6 @@
 # Code style
 
-Standing rule — applies to every file in the monorepo. Full prose version and before/after examples live in root `CLAUDE.md`'s "Comment standard" and "File-role structure" sections; this is the condensed, always-loaded checklist.
+Canonical page: [`docs/development/code-style.md`](../../docs/development/code-style.md) (full standard with before/after examples). This is the condensed, always-loaded checklist; it applies to every file in the monorepo.
 
 ## Comment standard
 
