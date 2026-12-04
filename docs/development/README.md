@@ -58,6 +58,10 @@ Defined and validated in `apps/api/src/config/env.ts` (startup fails on a missin
 | `REFRESH_TOKEN_COOKIE_DOMAIN` | unset | Parent domain for the session presence cookie; the refresh cookie itself is host-only |
 | `API_PORT` | `4000` | API listen port |
 | `WEB_PORT` | `5173` | Web dev-server port (read by `apps/web/vite.config.ts`, not by the API) |
+| `WEB_ALLOWED_HOSTS` | unset | Comma-separated extra hostnames the web dev and preview server accept (read by `apps/web/vite.config.ts`). Unset or empty accepts only localhost and IPs; leading-dot suffixes require at least two labels (for example, `.example.com`); wildcards, single-label suffixes such as `.com`, and entries with a scheme, port or path abort startup |
+| `QA_BASE_URL` | none (required by `npm run qa:debts:*`) | Web origin used for the direct URLs the Debts UI QA script prints |
+| `QA_DB_NAME` | none (required by `npm run qa:debts:*`) | The only database the QA script may touch; `DATABASE_URL` must be local and name it, and names containing `prod` are refused |
+| `QA_VIEWER_USERNAME` | none (required by `npm run qa:debts:*`) | Username of the existing primary viewer account the QA scenarios attach to |
 | `WEB_APP_URL` | none (required) | Frontend origin, for example `http://localhost:5173` |
 | `PUBLIC_API_URL` | `http://localhost:$API_PORT` | Public base URL of the API (used by the `/v1` and MCP OAuth resource URLs) |
 | `VITE_API_URL` | `http://localhost:4000` | API base URL consumed by the web app |

@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import { parseAllowedHosts } from "./src/utils/allowedHosts";
 
 /** Forbids embedding the SPA (notably the consent page) in any frame. */
 const frameHeaders = {
@@ -62,6 +63,7 @@ function appContentSecurityPolicy(apiOrigin: string) {
 export default defineConfig(({ mode, command }) => {
   const rootEnvDir = path.resolve(__dirname, "../..");
   const env = loadEnv(mode, rootEnvDir, "");
+  const allowedHosts = parseAllowedHosts(env.WEB_ALLOWED_HOSTS);
   const apiOrigin = new URL(env.VITE_API_URL || "http://localhost:4000").origin;
 
   return {
@@ -69,6 +71,7 @@ export default defineConfig(({ mode, command }) => {
     define: { __SW_ENABLED__: JSON.stringify(command === "build") },
     plugins: [react(), missingIconsReturn404()],
     preview: {
+      allowedHosts,
       headers: {
         ...frameHeaders,
         "Content-Security-Policy": appContentSecurityPolicy(apiOrigin)
@@ -78,7 +81,7 @@ export default defineConfig(({ mode, command }) => {
       headers: frameHeaders,
       host: "127.0.0.1",
       port: Number(env.WEB_PORT ?? 5173),
-      allowedHosts: ["flowledger.razs.dev", "flowledger-dev.razs.dev"]
+      allowedHosts
     }
   };
 });
