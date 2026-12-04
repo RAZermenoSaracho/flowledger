@@ -17,33 +17,57 @@ function withoutComment(line) {
   return line;
 }
 
-/** Checks workflow sources for prohibited triggers and runner assignments. */
+function isHostedLabel(value) {
+  const literal = value.trim().replace(/^(["'])(.*)\1$/, '$2');
+  return /^(ubuntu|windows|macos)-[a-z0-9.-]+$/i.test(literal);
+}
+
+function isHostedRunner(value) {
+  if (value.startsWith('[') && value.endsWith(']')) {
+    const labels = value.slice(1, -1).split(',');
+    return labels.length > 0 && labels.every(isHostedLabel);
+  }
+  return isHostedLabel(value);
+}
+
+/** Checks triggers and allowlists literal GitHub-hosted runner labels except in deploy-prod.yml. */
 export function checkWorkflows(files) {
   const errors = [];
   for (const { name, text } of files) {
     let runnerIndent = null;
+    let runnerItems = 0;
     let prohibitedTrigger = false;
     let prohibitedRunner = false;
     for (const source of text.split(/\r?\n/)) {
       const line = withoutComment(source);
       if (!line.trim()) continue;
       const indent = line.search(/\S/);
-      if (runnerIndent !== null && indent <= runnerIndent) runnerIndent = null;
-      if (/^\s*(?:["']?pull_request_target["']?\s*:|-\s*["']?pull_request_target["']?\s*$)/.test(line)
-        || /^\s*["']?on["']?\s*:\s*\[[^\]]*\bpull_request_target\b/.test(line)) {
-        prohibitedTrigger = true;
+      if (runnerIndent !== null && indent <= runnerIndent && !/^\s*-\s+/.test(line)) {
+        if (!runnerItems) prohibitedRunner = true;
+        runnerIndent = null;
       }
-      const runner = line.match(/^\s*runs-on\s*:\s*(.*)$/);
+      if (/\bpull_request_target\b/.test(line)) prohibitedTrigger = true;
+      if (/self-hosted/i.test(line)) prohibitedRunner = true;
+      const runner = line.match(/^\s*["']?runs-on["']?\s*:\s*(.*)$/);
       if (runner) {
-        runnerIndent = indent;
-        if (/(?:^|[\s[,'"])self-hosted(?:$|[\s\],'"])/.test(runner[1])) prohibitedRunner = true;
-      } else if (runnerIndent !== null && /^\s*-\s*["']?self-hosted["']?\s*$/.test(line)) {
-        prohibitedRunner = true;
+        if (runnerIndent !== null && !runnerItems) prohibitedRunner = true;
+        runnerIndent = null;
+        if (runner[1].trim()) {
+          if (!isHostedRunner(runner[1].trim())) prohibitedRunner = true;
+        } else {
+          runnerIndent = indent;
+          runnerItems = 0;
+        }
+      } else if (runnerIndent !== null) {
+        const item = line.match(/^\s*-\s+(.+)$/);
+        if (!item || !isHostedLabel(item[1])) prohibitedRunner = true;
+        runnerItems += 1;
       }
     }
+    if (runnerIndent !== null && !runnerItems) prohibitedRunner = true;
     if (prohibitedTrigger) errors.push(`${name}: pull_request_target trigger is prohibited`);
     if (prohibitedRunner && basename(name) !== 'deploy-prod.yml') {
-      errors.push(`${name}: self-hosted runners are only allowed in deploy-prod.yml`);
+      errors.push(`${name}: only literal GitHub-hosted runner labels are allowed outside deploy-prod.yml`);
     }
   }
   return errors;
