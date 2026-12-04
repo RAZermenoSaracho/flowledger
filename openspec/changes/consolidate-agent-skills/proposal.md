@@ -19,6 +19,10 @@ Odoo #209. The repository carries 13 skill folders under `.agents/skills/` and 1
 
 None. The `repository-lint` requirement "Lint scope is source, not local artifacts" stays true.
 
+## Compatibility
+
+Codex CLI (installed here, 0.166.0) auto-discovers repository `.agents/skills`. Today Codex therefore sees the seven design skills. This change removes them from Codex discovery in this repository; Claude Code is unaffected because it reads only `.claude/`. This is a trade-off, not a free cleanup, and it needs the owner's explicit confirmation (recorded in Odoo #209) before merge. Without it, the alternative is to keep the copies and only add a drift check.
+
 ## Impact
 
 - Deleted: `.agents/skills/{banner-design,brand,design,design-system,slides,ui-styling,ui-ux-pro-max}/` (about 170 files).
