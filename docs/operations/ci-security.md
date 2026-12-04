@@ -28,7 +28,7 @@ Repositories: `flowledger`, `flowledger_landing`, `job_scraper`, `orderkeeper`, 
 | Workflow token read-only, cannot approve PRs | Settings > Actions > General > Workflow permissions > Read repository contents and packages permissions; leave "Allow GitHub Actions to create and approve pull requests" off | `gh api repos/RAZermenoSaracho/<repo>/actions/permissions/workflow` shows `read` and `false` |
 | `main` ruleset | Settings > Rules > Rulesets > New branch ruleset: target the default branch, require a pull request with 0 approvals, block force pushes, restrict deletions, empty bypass list | `gh api repos/RAZermenoSaracho/<repo>/rulesets` lists it with `enforcement: active`; `git push origin HEAD:main` from a scratch clone is rejected |
 | Single collaborator | Settings > Collaborators | `gh api repos/RAZermenoSaracho/<repo>/collaborators -q length` prints `1` |
-| `prod-*` tag ruleset (`flowledger`, when pull-based deploy is installed) | Settings > Rules > Rulesets > New tag ruleset: pattern `prod-*`, restrict creation to the owner, block updates and deletions | `gh api repos/RAZermenoSaracho/flowledger/rulesets` lists it |
+| `prod-*` tag rulesets (`flowledger`) | Two tag rulesets on pattern `prod-*`: `prod-tags-create-owner-only` (restrict creations, bypass: Repository admin) and `prod-tags-immutable` (restrict updates, restrict deletions, block force pushes, no bypass) | `gh api repos/RAZermenoSaracho/flowledger/rulesets` lists both as `active` |
 | `sezzle-calculator` `workflow_dispatch` | Limit it to `main` in that repository's workflow, or remove it | Review the workflow in that repository |
 
 Zero required approvals is deliberate: a sole maintainer cannot approve their own pull request, so a required review would block every merge.
