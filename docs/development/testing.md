@@ -113,7 +113,7 @@ npm run test:coverage               # coverage report for every workspace
 npm run test:coverage -w apps/api   # coverage for one workspace — writes apps/api/coverage/
 ```
 
-`apps/api` integration/e2e tests (anything under `src/tests/integration/` or `src/tests/e2e/`) require Docker running locally (testcontainers pulls and starts a real `postgres` image per suite run). Unit tests (`services/tests/`, `utils/tests/`, `controllers/tests/`) never touch Docker or a real database — they run everywhere `npm test` runs, including CI without a database service.
+`apps/api` integration/e2e tests (anything under `src/tests/integration/` or `src/tests/e2e/`) require a reachable Docker daemon (see [Running Docker-backed API tests](#running-docker-backed-api-tests); testcontainers pulls and starts a real `postgres` image per suite run). Unit tests (`services/tests/`, `utils/tests/`, `controllers/tests/`) never touch Docker or a real database — they run everywhere `npm test` runs, including CI without a database service.
 
 New `apps/api` mounts that handle user data must add rows to `apps/api/src/tests/integration/financialIsolation.integration.test.ts`: an anonymous 401 row, plus cross-user read/update/delete rows for each record family the mount exposes.
 
@@ -266,7 +266,7 @@ A failure prints the route, variant, viewport and an element descriptor (tag, ro
 
 **Exceptions:** intentional horizontal scroll containers live in one list, `responsive/allowlist.ts` (selector plus reason): containers carrying a `data-testid="scroll-x-*"` (underline tab strip, search chips, code blocks), the code editor, charts. Every control inside such a container must still be reachable by scrolling it into view. The suite also fails when a money amount wraps mid-token. Add an entry only for deliberate scrolling, never to silence a layout bug.
 
-CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-24.04` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test.
+CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-24.04` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test. The same workflow has a separate lightweight `docs` job (no install, no build) that runs `npm run docs:check` (`node scripts/check-docs.mjs`) and `openspec validate --all`.
 
 ---
 

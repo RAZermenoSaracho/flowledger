@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see docs/TESTING.md): no other user's email ever appears
+// Cross-module integration test (needs Docker, see docs/development/testing.md): no other user's email ever appears
 // in group, debt, settlement, shared-expense or search responses; usernames are public identities
 // that survive a rename; blocking rejects only proposed shares and leaves accepted ones and Group membership alone.
 let app: Express;

@@ -287,7 +287,7 @@ Export named. Use existing primitives (`Button`, `Card`, `FormField`) before cre
 
 ## Testing
 
-Vitest with `jsdom`, mirroring each `components/`, `hooks/`, and `utils/` folder (top-level and per-page-module) with a sibling `tests/` folder — one test file per source file. `msw` intercepts the `fetch` calls made by `services/*.client.ts` functions, so components/hooks are tested through the same client calls they use in production, never by mocking a `.client.ts` module directly. `src/tests/utils/renderWithProviders.tsx` wraps `QueryClientProvider`/`MemoryRouter` (and `AuthProvider`/`ThemeProvider` when needed) for component tests. Full architecture and examples: `docs/TESTING.md`.
+Vitest with `jsdom`, mirroring each `components/`, `hooks/`, and `utils/` folder (top-level and per-page-module) with a sibling `tests/` folder — one test file per source file. `msw` intercepts the `fetch` calls made by `services/*.client.ts` functions, so components/hooks are tested through the same client calls they use in production, never by mocking a `.client.ts` module directly. `src/tests/utils/renderWithProviders.tsx` wraps `QueryClientProvider`/`MemoryRouter` (and `AuthProvider`/`ThemeProvider` when needed) for component tests. Full architecture and examples: `docs/development/testing.md`.
 
 ```bash
 npm run test -w apps/web            # run web tests only
@@ -339,4 +339,4 @@ Requires `VITE_API_URL` set (e.g. `http://localhost:4000`). Falls back to `http:
 | `src/layout/AppLayout.tsx` | Sidebar nav, notification bell, mobile layout — shared shell for all auth'd pages |
 | `src/types/` | Per-client global API response types (`<client>.types.ts`) — check here before adding a new response shape |
 | `src/tests/mocks/server.ts` + `src/tests/domSetup.ts` | msw server/handlers and Vitest global setup — read before writing a component/hook test |
-| `docs/TESTING.md` | Test architecture, coverage thresholds, `renderWithProviders`/msw patterns |
+| `docs/development/testing.md` | Test architecture, coverage thresholds, `renderWithProviders`/msw patterns |

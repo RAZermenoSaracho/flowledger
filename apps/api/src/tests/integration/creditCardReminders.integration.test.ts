@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Needs Docker (see docs/TESTING.md): the (userId, dedupeKey) unique constraint is what makes concurrent runs idempotent.
+// Needs Docker (see docs/development/testing.md): the (userId, dedupeKey) unique constraint is what makes concurrent runs idempotent.
 let app: Express;
 let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 let runCreditCardReminders: typeof import("../../modules/notifications/services/creditCardReminders.service.js").runCreditCardReminders;

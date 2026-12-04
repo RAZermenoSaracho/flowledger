@@ -44,4 +44,5 @@ Request
 - **User ownership enforcement.** Every data query scopes by `userId`, with no admin bypass. See [Security](security.md).
 - **Webhook signature enforcement.** Provider webhook events are HMAC-verified before processing. See [Security](security.md).
 - **Groups, not households.** The multi-user collaboration unit is a Group; the original "Household" model was replaced and the term is not used.
+- **Priorities, in order:** security, data ownership, automation, simplicity and financial visibility.
 - **Provider-agnostic direction.** FlowLedger is meant to work for individuals and for groups, reduce manual bookkeeping, and keep no single provider as a hard dependency.

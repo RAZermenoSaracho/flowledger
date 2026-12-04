@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see docs/TESTING.md): crypto shares, partial settlements and
+// Cross-module integration test (needs Docker, see docs/development/testing.md): crypto shares, partial settlements and
 // settlement approval stay exact end to end (transactions -> shared-expenses -> debts -> accounts).
 let app: Express;
 let prisma: typeof import("../../db/prisma.js").prisma;

@@ -12,6 +12,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docs:
+    # Lightweight on purpose: no install, no build. The checker uses only the Node standard library.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Documentation references
+        run: node scripts/check-docs.mjs
+      - name: OpenSpec validation
+        run: npx --yes @fission-ai/openspec@1.13.1 validate --all --no-interactive
+
   responsive:
     # GitHub-hosted runner on purpose (pinned to 24.04, the newest image Playwright 1.56 supports): never the self-hosted production runner used by deploy-prod.yml.
     runs-on: ubuntu-24.04

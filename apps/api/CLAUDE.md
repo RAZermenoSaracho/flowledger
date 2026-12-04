@@ -49,7 +49,7 @@ src/modules/<domain>/
   <domain>.routes.ts         imports controllers, wires Express routes. No logic.
 ```
 
-Routes are mounted in `src/app.ts`, which exports the configured Express `app` with no side effects (no `listen()`, no scheduler) so `supertest` can drive it directly in tests. `src/server.ts` is the actual bootstrap: imports `app`, calls `app.listen()`, starts the Syncfy auto-sync scheduler, and wires process signal handlers — it has no logic worth unit testing and is excluded from coverage (see `docs/TESTING.md`).
+Routes are mounted in `src/app.ts`, which exports the configured Express `app` with no side effects (no `listen()`, no scheduler) so `supertest` can drive it directly in tests. `src/server.ts` is the actual bootstrap: imports `app`, calls `app.listen()`, starts the Syncfy auto-sync scheduler, and wires process signal handlers — it has no logic worth unit testing and is excluded from coverage (see `docs/development/testing.md`).
 
 `src/worker.ts` is the notification worker bootstrap: checks schema readiness, starts `NotificationRunWorker` and awaits graceful shutdown before disconnecting Prisma. It has no HTTP listener and, like `src/server.ts`, is excluded from coverage. The API never claims notification runs.
 
@@ -76,14 +76,14 @@ src/modules/
                        services/, controllers/, utils/
   groups/            groups.routes.ts, services/, controllers/, utils/
   notificationModels/ notificationModels.routes.ts, services/, controllers/, utils/, types/,
-                       sandbox/, notificationRunWorker.ts — see docs/NOTIFICATION_MODELS.md
+                       sandbox/, notificationRunWorker.ts — see docs/domains/notifications/notification-models.md
   notifications/     notifications.routes.ts, services/, controllers/, utils/
   reports/           reports.routes.ts, services/read.service.ts, controllers/, utils/
   shared-expenses/   sharedExpenses.routes.ts, services/, controllers/, utils/, types/
   transactions/      transactions.routes.ts, services/, controllers/, utils/, types/
   users/             users.routes.ts, services/, controllers/, utils/
   v1/                v1.routes.ts, utils/ — API-key-only public allowlist reusing other modules'
-                       controllers (no services of its own); see docs/PUBLIC_API.md
+                       controllers (no services of its own); see docs/api/README.md
 ```
 
 To add a module, create the `<domain>/` directory with whichever layers it needs, add `<domain>.routes.ts`, export a `Router`, then mount it in `server.ts`.
@@ -179,7 +179,7 @@ router.post('/thing', requireAuth, validate(mySchema), asyncHandler(postThing));
 
 ## Testing
 
-Vitest, with three kinds of test living in different places — see `docs/TESTING.md` for the full architecture and examples:
+Vitest, with three kinds of test living in different places — see `docs/development/testing.md` for the full architecture and examples:
 
 - **Unit** (`services/tests/`, `utils/tests/`, `controllers/tests/`, mirroring each source file) — `services/` tests mock `PrismaClient` with `vitest-mock-extended` (`mockDeep<PrismaClient>()`); never hit a real database.
 - **Module route integration** (`<module>/tests/<module>.routes.test.ts`) — `supertest` against the exported `app` from `src/app.ts`, real Postgres via `@testcontainers/postgresql`.
@@ -260,4 +260,4 @@ API listens on `env.API_PORT` (default `4000`). Requires a running PostgreSQL in
 | `src/modules/accounts/types/provider.types.ts` | `FinancialProviderAdapter` interface — required reading before any provider work |
 | `src/middleware/auth.ts` | `requireAuth` implementation and `req.user` shape |
 | `src/utils/asyncHandler.ts` + `src/utils/httpError.ts` | Core error-handling utilities used everywhere |
-| `docs/TESTING.md` | Test architecture, coverage thresholds, Prisma-mock/testcontainers/supertest patterns |
+| `docs/development/testing.md` | Test architecture, coverage thresholds, Prisma-mock/testcontainers/supertest patterns |

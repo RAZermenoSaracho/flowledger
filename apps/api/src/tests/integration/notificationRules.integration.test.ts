@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { registerWithSession } from "../helpers/sessionCookies.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Needs Docker (see docs/TESTING.md). Real Pyodide sandbox: every run costs a ~3 s sandbox spawn.
+// Needs Docker (see docs/development/testing.md). Real Pyodide sandbox: every run costs a ~3 s sandbox spawn.
 vi.hoisted(() => {
   process.env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL = "2";
   process.env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_PER_USER = "1";

@@ -25,7 +25,7 @@ import {
 import { googleLinkPendingCookieName } from "../providers/google/utils/googleStateCookie.js";
 import { hashRefreshToken } from "../utils/tokens.js";
 
-// NOT run in this sandbox (no Docker) — see docs/TESTING.md.
+// NOT run in this sandbox (no Docker) — see docs/development/testing.md.
 let app: Express;
 let prisma: typeof import("../../../db/prisma.js").prisma;
 

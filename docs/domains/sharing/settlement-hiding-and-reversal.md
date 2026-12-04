@@ -9,4 +9,4 @@ Transactions are the only records of real money movement; `SharedExpense` and `S
 
 Legacy limitations (pre-production policy, no backfill or cleanup): direct settles made before this change have no row and cannot be hidden or reversed; reversing a real approved row can reopen a debt whose legacy direct portion was paid (the floor guard prevents a negative `paidAmount`); rows with both account ids null classify as direct.
 
-Known coupling: approval still creates the debtor expense, the creditor income and the `TransactionRelation` pair, and fails when account or category validation fails. Decoupling it is tracked in Odoo #202.
+Known coupling: approval still creates the debtor expense, the creditor income and the `TransactionRelation` pair, and fails when account or category validation fails. Decoupling it is tracked in the issue tracker (#202).

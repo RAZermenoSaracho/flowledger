@@ -7,7 +7,7 @@ import {
   stopTestDatabase
 } from "../../../tests/helpers/testDatabase.js";
 
-// NOT run in this sandbox (no Docker) — see docs/TESTING.md.
+// NOT run in this sandbox (no Docker) — see docs/development/testing.md.
 let app: Express;
 
 describe("/shared-expenses routes", () => {
