@@ -7,7 +7,7 @@ Generic release and operations notes. Host names, paths, process names and backu
 The repository contains no Dockerfile, process-manager configuration or compose file. A push to `main` runs the deploy workflow (`.github/workflows/deploy-prod.yml`) on a self-hosted runner, which invokes a deploy script that lives outside the repository and is not versioned here.
 
 - The workflow has no build or test gate of its own. Run `npm run typecheck`, `npm run lint` and `npm run test` before a change reaches `main`; the pull-request checks run only the docs check and the responsive suite.
-- Pushing to `main` is a real production deployment. Docs-only promotions use `[skip ci]` so they do not deploy.
+- Pushing to `main` is a real production deployment. Promotions run CI by default; skipping the deploy with `[skip ci]` requires explicit owner approval for that promotion.
 - Work happens on the integration branch; promoting it to `main` is a separate, explicit step.
 
 ## Order

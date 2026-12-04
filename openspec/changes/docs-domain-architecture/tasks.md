@@ -40,5 +40,5 @@
 
 - [x] 7.1 Run `npm run docs:check`, `npm run lint` and `npm run typecheck`, and confirm all pass. Confirm `git diff --stat` touches no runtime source apart from comments.
 - [x] 7.2 Run a public-safety scan of `docs/` and `README.md` for private domains, home paths, IP addresses, process names and secret patterns. Expected: no matches outside the generic placeholders.
-- [ ] 7.3 Get an independent review (code-reviewer agent) of content preservation against the D2 map and of duplication against the "one canonical location" requirement.
+- [x] 7.3 Get an independent review (code-reviewer agent) of content preservation against the D2 map and of duplication against the "one canonical location" requirement.
 - [ ] 7.4 Open the docs-only PR into `razs_ai`, linking Odoo #208 and this change. After owner acceptance, promote with `[skip ci]` and archive this change.

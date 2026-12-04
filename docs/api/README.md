@@ -4,7 +4,7 @@ A small, key-authenticated HTTP surface over your own personal-finance data. Eve
 
 ## Authentication
 
-Create a personal API key in the web app (Settings, API keys). Send it on every request:
+Create a personal API key in the web app (Profile › Security & API › Personal API keys). Send it on every request:
 
 ```
 Authorization: Bearer fl_...

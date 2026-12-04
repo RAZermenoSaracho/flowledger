@@ -10,7 +10,7 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 28 tools (`l
 
 The xAI API calls remote MCP servers server-side and sends the token you give it as the `Authorization` header. It has no OAuth flow, so use a FlowLedger personal API key.
 
-1. Create a key in Profile › Developer. Prefer a read-only key with an expiry.
+1. Create a key in Profile › Security & API › Personal API keys. Prefer a read-only key with an expiry.
 2. Keep it in an environment variable, never in source.
 
 ```bash
@@ -22,7 +22,7 @@ curl https://api.x.ai/v1/responses \
                   "authorization": "Bearer '"$FLOWLEDGER_API_KEY"'"}]}'
 ```
 
-Revoking the key in Profile › Developer stops access immediately. A read key gets the read tools only.
+Revoking the key in Profile › Security & API › Personal API keys stops access immediately. A read key gets the read tools only.
 
 ## Notification-model tools
 
