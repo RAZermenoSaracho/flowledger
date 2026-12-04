@@ -1,4 +1,4 @@
-name: Agent skills layout
+name: Agent skills check
 
 on:
   pull_request:
