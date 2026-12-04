@@ -34,7 +34,7 @@
 
 - [ ] 6.1 Update the `docs/` references in the root and workspace `CLAUDE.md` files and in `.claude/{rules,commands,agents,skills}`, changing only the link lines. Verify that `docs:check` passes.
 - [ ] 6.2 Update the 31 test-file comments pointing at `docs/TESTING.md`. Verify that `grep -rn "docs/TESTING.md" apps packages` returns nothing and that `npm run lint` passes.
-- [ ] 6.3 Add the `docs:check` step to `.github/workflows/pr-checks.yml`. Verify that it runs green on the PR.
+- [ ] 6.3 Add a separate lightweight `docs` job (docs check plus pinned `openspec validate --all`) to `.github/workflows/pr-checks.yml`. Verify that it runs green on the PR.
 
 ## 7. Verification and review
 
