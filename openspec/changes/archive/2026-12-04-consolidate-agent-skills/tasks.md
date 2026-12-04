@@ -17,4 +17,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Archive the change after merge.
+- [x] 4.1 Archive the change after merge (PR #145; owner acceptance recorded in Odoo on 2026-12-04).
