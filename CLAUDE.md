@@ -116,6 +116,11 @@ Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with 
 - Never store bank login credentials (usernames, passwords, OTPs, card numbers).
 - Database changes must use Prisma migrations — no raw SQL without approval.
 - **Destructive data operations need the product owner's explicit approval of the exact operation before execution, and never run automatically.** This covers resets, bulk deletes, and destructive backfills in any environment.
+- **Backup policy:**
+  - Production must be backed up (database dump, previous commit, rollback notes) before any deploy, migration, or operation that could affect persistent data.
+  - Staging is disposable, so it needs no backups. Don't take staging backups before deployments, migrations, QA seeding or cleanup, and don't list them as a prerequisite in plans, scripts or deployment workflows.
+  - Keep staging and production strictly isolated: staging tooling never connects to production.
+  - Don't delete existing backups to enforce this policy.
 - **Pre-production data policy:** FlowLedger is in early testing with trusted users, so a correct financial model beats compatibility with test records created under incorrect behavior. Don't add migrations, backfills, or compatibility layers only to preserve such records; a reset of the affected test financial data is acceptable. The OpenSpec proposal documents the reset (affected tables, dependencies, scope), uses the smallest scope that leaves a coherent dataset, and preserves user accounts, authentication, credentials, configuration, and unrelated data unless separately authorized.
 - Build the smallest maintainable thing that meets the requirement: no speculative abstractions or dependencies, and extract shared code only when a real second consumer exists.
 - When a financial figure is partial, estimated, or stale, the UI and API say so — never present it as complete.
