@@ -159,6 +159,19 @@ Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with 
     - Active `base.automation` rules fire on stage and field changes (task entered Ready, plan approved, changes requested, terminal request). Move a task's stage only when the user or the workflow asks.
     - Never skip stages to bypass these rules.
     - Never set Done or Canceled without the required verification.
+    - Stage is the lifecycle:
+      - Plan covers investigation, design, and waiting for implementation approval.
+      - Development means the task is actively being implemented.
+      - In Review is reserved for a staging deployment awaiting the owner's acceptance.
+    - The `state` field shows whether the owner must act.
+      - Set it to `02_changes_requested` whenever the owner's decision, authorization, review or acceptance is needed, at any stage.
+      - Set `01_in_progress` while work continues without the owner, and back to `01_in_progress` once the owner has responded.
+      - `03_approved` records plan approval.
+      - Never confuse `state` with `stage_id`.
+    - When `state` becomes `02_changes_requested`, post chatter that says exactly what the owner must do: the options, a recommendation, the risks, and links to the PR or staging. Never leave a task blocked on owner input without that request being visible in Odoo.
+    - Record every owner decision or acceptance in chatter before acting on it. Never advance past an explicit approval requirement.
+    - The description holds durable scope and acceptance criteria. Chatter holds plans, progress, decisions, approval requests and acceptance evidence.
+    - Stage and state moves are made through the Odoo MCP. If a move is refused, quote the exact error and report it. Never claim an Odoo restriction without trying the operation or inspecting the rules.
   - **Updating tasks:**
     - Change only what the request needs.
     - Keep the prefix, color, tags, stage, assignees, priority, and the existing description content and history.
