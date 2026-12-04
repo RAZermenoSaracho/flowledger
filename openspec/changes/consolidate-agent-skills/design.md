@@ -21,7 +21,8 @@ All of it was added in one commit, `678a6045` (2026-10-29, "initialize OpenSpec 
 Discovery:
 - Claude Code reads `.claude/skills/` and `.claude/commands/`. It never reads `.agents/`.
 - `openspec init --tools` lists `codex` and `agents` as targets; the `codex` target writes skills to `.agents/skills/` with `$skill` syntax and no commands ("Commands skipped for: codex (uses skills)"). `openspec update --force` reports `Updated: Claude Code, Codex`, and leaves a clean tree, so it is idempotent.
-- Nothing in the repository references `.agents/` except `eslint.config.js` and the `repository-lint` spec. `/codex:rescue` is a Claude Code plugin; it invokes the Codex CLI and does not need repo skills. No design skill is needed for the bounded mechanical work sent to Codex.
+- Within the repository, only `eslint.config.js` and the `repository-lint` spec reference `.agents/`.
+- Codex CLI 0.166.0 is installed and auto-discovers repository `.agents/skills`, so Codex currently sees the design skills. `/codex:rescue` is a Claude Code plugin that calls the Codex CLI. Whether any Codex run relies on the design skills is unproven; the owner must confirm the trade-off before merge.
 - `eslint.config.js` ignores both skill trees; `repository-lint` says so.
 
 ## Goals / Non-Goals
@@ -45,7 +46,7 @@ Discovery:
    - Keep as-is with a drift check: pays the 170-file cost forever.
 2. **Keep `.agents/skills/openspec-*`.** They are small, generated, and diverge legitimately. `openspec update` detects configured tools from existing folders, so deleting them would silently stop Codex updates. Removing Codex is an owner decision, not part of this change.
 3. **No change to ESLint ignores.** Both trees remain, so `repository-lint` stays accurate.
-4. **Regression check: `scripts/check-agent-skills.mjs`.** It lists `.agents/skills/` and fails on any entry that is neither `openspec-*` nor `.openspec-target`. It uses only `node:fs`. It runs from `.github/workflows/agent-skills-check.yml` (a new file) because `pr-checks.yml` and `scripts/check-docs.mjs` belong to #208. Once #208 merges, the owner may fold the step into `pr-checks.yml`.
+4. **Regression check: `scripts/check-agent-skills.mjs`.** `.agents/skills` may contain only directories named `openspec-*` and the file `.openspec-target`. The script ignores OS junk files (`.DS_Store`, `Thumbs.db`) and fails on any other entry with a message naming it. It uses only `node:fs`. It runs from `.github/workflows/agent-skills-check.yml` (a new file) because `pr-checks.yml` and `scripts/check-docs.mjs` belong to #208. Once #208 merges, the owner may fold the step into `pr-checks.yml`.
 
 ## Verification method
 
@@ -71,7 +72,7 @@ Claude Code check: start a session and confirm the skill list still names `desig
 
 ## Risks / Trade-offs
 
-- **[Codex users lose design skills]** Mitigation: the repository shows no Codex use of them; they remain in `.claude/skills/` and can be restored from git. Owner confirms.
+- **[Codex users lose design skills]** Mitigation: unproven either way; they remain in `.claude/skills/` and can be restored from git. Owner confirms.
 - **[Re-running the UI/UX Pro Max installer recreates `.agents/skills/`]** Mitigation: the new check fails the pull request.
 - **[`openspec update` or a newer CLI (v2.3.0 available) changes its targets]** Mitigation: the check allows only `openspec-*` and `.openspec-target`; a CLI that writes elsewhere needs a spec update.
 - **[Overlap inside `.claude`]** `.claude/commands/opsx/` and `.claude/skills/openspec-*` both expose the same workflow to Claude Code. The OpenSpec `delivery` setting (`both` in the user config, outside the repo) controls this. Left as is.
