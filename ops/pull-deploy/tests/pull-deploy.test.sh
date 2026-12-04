@@ -100,5 +100,47 @@ t "cycle exits without acting while another holds the lock" '[ "$(deploys)" = 0 
 kill "$holder"; wait "$holder" 2>/dev/null; run
 t "stale lock of a dead pid is replaced" '[ "$(deploys)" = 1 ]'
 
+# Candidate selection: a rejected newest tag does not block an older valid one, and is recorded once.
+newenv; c2=$(commit c2); c3=$(commit c3); git -C "$W" push -q origin main
+tag prod-1 "$c2" trusted; tag prod-2 "$c3" untrusted; run
+t "rejected newest tag does not block an older valid tag in the same cycle" '[ "$(cat $E/deploy.out)" = "$c2" ]'
+run
+t "rejected tag is recorded once with its SHA" '[ "$(grep -c "^prod-2 $c3 rejected " $S/deployed.log)" = 1 ] && [ "$(echo "$OUT" | grep -c "REJECT prod-2")" = 0 ]'
+
+# Deploy command that moves HEAD to another main commit is recorded failed.
+newenv; c2=$(commit c2); c3=$(commit c3); git -C "$W" push -q origin main; tag prod-1 "$c2" trusted
+printf '#!/bin/sh\ngit checkout -q %s\n' "$c3" > "$ROOT/move.sh"
+OUT=$(CHECKOUT=$C STATE_DIR=$S ALLOWED_SIGNERS=$ROOT/allowed_signers DEPLOY_CMD="sh $ROOT/move.sh" CI_CMD="sh $ROOT/ci.sh" \
+  CI_FILE=$E/ci HEALTH_CMD=true bash "$SCRIPT" 2>&1); rc=$?
+t "deploy that moves HEAD is recorded failed and exits non-zero" '[ $rc != 0 ] && grep -q "^prod-1 $c2 failed .*deploy moved HEAD" $S/deployed.log'
+
+# A non-SSH signature block is rejected, even if a PGP verifier would accept it.
+newenv; c2=$(commit c2); git -C "$W" push -q origin main; tag prod-1 "$c2" none
+{ git -C "$W" cat-file tag prod-1; printf -- '-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n'; } > "$E/fake.tag"
+obj=$(git -C "$W" hash-object -t tag -w "$E/fake.tag"); git -C "$W" update-ref refs/tags/prod-1 "$obj"; git -C "$W" push -q -f origin refs/tags/prod-1
+printf '#!/bin/sh\necho "[GNUPG:] GOODSIG 1 x"\necho "[GNUPG:] VALIDSIG 1 2 3 4 5 6 7 8 9 1"\n' > "$ROOT/gpg.sh"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gpg.program GIT_CONFIG_VALUE_0="sh $ROOT/gpg.sh" run
+t "non-SSH (PGP armor) signature rejected" '[ "$(deploys)" = 0 ] && echo "$OUT" | grep -q "REJECT prod-1: no SSH signature"'
+
+# --rollback input validation.
+newenv; c2=$(commit c2); git -C "$W" push -q origin main; tag prod-1 "$c2" trusted
+run --rollback -x; r1=$?; run --rollback 'prod-a;b'; r2=$?
+t "--rollback rejects option-like and metacharacter names" '[ "$(deploys)" = 0 ] && [ $r1 != 0 ] && [ $r2 != 0 ]'
+
+# CI parser: all green but the required `docs` check missing is not deployable.
+printf '{"total_count":1,"check_runs":[{"name":"web","status":"completed","conclusion":"success"}]}' > "$ROOT/ci-nodocs.json"
+printf '{"total_count":2,"check_runs":[{"name":"web","status":"completed","conclusion":"success"},{"name":"docs","status":"completed","conclusion":"success"}]}' > "$ROOT/ci-docs.json"
+printf '{"total_count":2,"check_runs":[{"name":"web","status":"completed","conclusion":"success"},{"name":"docs","status":"completed","conclusion":"skipped"}]}' > "$ROOT/ci-skip.json"
+ci() { CI_JSON_FILE=$1 CHECKOUT=x LOG=/dev/null bash -c 'eval "$(sed -n "/^ci_default()/,/^}/p" "$0")"; REQUIRED_CHECKS=docs; ci_default sha' "$SCRIPT"; }
+t "CI parser: missing docs check fails" '! ci $ROOT/ci-nodocs.json'
+t "CI parser: docs success passes" 'ci $ROOT/ci-docs.json'
+t "CI parser: docs skipped fails" '! ci $ROOT/ci-skip.json'
+
+# Empty state: deployed commit defaults to checkout HEAD, so a tag on an ancestor is rejected.
+newenv; c2=$(commit c2); git -C "$W" push -q origin main; git -C "$C" pull -q;
+c1=$(git -C "$W" rev-list --max-parents=0 HEAD); tag prod-1 "$c1" trusted; run
+t "empty state: tag on an ancestor of checkout HEAD rejected" '[ "$(deploys)" = 0 ] && echo "$OUT" | grep -q "not a descendant"'
+
+
 [ "$FAILS" = 0 ] && echo "ALL PASSED" || echo "$FAILS FAILED"
 [ "$FAILS" = 0 ]

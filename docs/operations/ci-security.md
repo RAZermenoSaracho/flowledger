@@ -39,3 +39,13 @@ Zero required approvals is deliberate: a sole maintainer cannot approve their ow
 - The poller runs as the production user, so its integrity depends on host access control and on installing a reviewed copy outside the repository.
 - A lost signing key blocks deploys until a new key is added on the host.
 - Actions are pinned to tags, not commit SHAs.
+
+## Known limitations of the workflow policy check
+
+`scripts/check-workflows.mjs` is a guardrail, not a boundary. It does not cover:
+
+- External reusable workflows called through `uses:`; their jobs can set their own `runs-on`.
+- Custom-label routing to a self-hosted runner; the runner allowlist (and removing the runner) mitigates it.
+- Tampering: the check runs from the PR's own code, so a PR can edit it. Repository settings and removing the runner are the primary controls.
+- `workflow_run` triggers, which are not blocked.
+- The triggers of `deploy-prod.yml`, which are not asserted by the check.
