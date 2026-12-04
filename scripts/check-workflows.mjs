@@ -36,7 +36,7 @@ export function checkWorkflows(files) {
       const runner = line.match(/^\s*runs-on\s*:\s*(.*)$/);
       if (runner) {
         runnerIndent = indent;
-        if (/(?:^|[\s\[,'"])self-hosted(?:$|[\s\],'"])/.test(runner[1])) prohibitedRunner = true;
+        if (/(?:^|[\s[,'"])self-hosted(?:$|[\s\],'"])/.test(runner[1])) prohibitedRunner = true;
       } else if (runnerIndent !== null && /^\s*-\s*["']?self-hosted["']?\s*$/.test(line)) {
         prohibitedRunner = true;
       }

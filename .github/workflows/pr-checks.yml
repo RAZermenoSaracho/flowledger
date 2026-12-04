@@ -28,7 +28,7 @@ jobs:
       - name: Workflow policy
         run: node scripts/check-workflows.mjs
       - name: Script tests
-        run: node --test scripts/tests/
+        run: node --test 'scripts/tests/*.test.mjs'
       - name: Pull-deploy fixture test
         run: bash ops/pull-deploy/tests/pull-deploy.test.sh
       - name: OpenSpec validation

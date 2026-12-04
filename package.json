@@ -22,7 +22,7 @@
     "format": "prettier --write .",
     "docs:check": "node scripts/check-docs.mjs",
     "workflows:check": "node scripts/check-workflows.mjs",
-    "test:scripts": "node --test scripts/tests/",
+    "test:scripts": "node --test \"scripts/tests/*.test.mjs\"",
     "skills:sync": "node scripts/sync-agent-skills.mjs",
     "skills:check": "node scripts/check-agent-skills.mjs",
     "typecheck": "npm run typecheck -w @flowledger/shared && npm run typecheck -w @flowledger/api && npm run typecheck -w @flowledger/web",
