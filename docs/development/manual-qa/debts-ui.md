@@ -4,7 +4,7 @@ Manual QA for the Debts module (Outstanding Balances, Pending Settlements, Settl
 
 ## Setup
 
-Staging only: the script refuses unless `DATABASE_URL` is `localhost` / `flowledger_staging` and the primary viewer account the script expects exists (see the header of `database/qa/debtsUiQa.ts`).
+Set `QA_BASE_URL` (web origin), `QA_DB_NAME` (the QA database) and `QA_VIEWER_USERNAME` (an existing account) in the environment or the local `.env`; the script aborts naming any that is missing. It refuses unless `DATABASE_URL` is on `localhost` / `127.0.0.1`, names exactly `QA_DB_NAME`, and `QA_DB_NAME` does not contain `prod`. Use a disposable QA database only.
 
 ```bash
 npm run qa:debts:seed      # idempotent; a second run creates nothing
@@ -15,7 +15,7 @@ npx tsx database/qa/debtsUiQa.ts cleanup --dry-run   # counts only
 
 - Primary viewer: log in as the primary viewer account (your own staging account). All scenarios are visible there except where "Log in as" says otherwise.
 - QA user passwords are random and live only in a local credentials file (mode 600, outside the repo; the script prints its location).
-- Web base URL: the staging web origin; `npm run qa:debts:status` prints direct URLs for every scenario.
+- Web base URL: `QA_BASE_URL`; `npm run qa:debts:status` prints direct URLs for every scenario.
 
 ## Scenario table
 
@@ -40,8 +40,8 @@ The scenarios `npm run qa:debts:seed` creates. Record ids are staging-specific, 
 | Settled | [UI QA] Settled - Direct settlement (Casey) | Settled history: Casey 30.00 marked paid directly (no settlement transactions) | settleDebtDirectly | primary viewer |
 | Settled | [UI QA] Settled - Manual participant settled directly (Jordan) | Settled history: manual Jordan 20.00 marked paid | Direct settlement of a manual participant | primary viewer |
 | Settled (rejected request) | [UI QA] Settled - Rejected request (Blair 10.00) | Blair 30.00 still outstanding; one rejected settlement request (10.00) in history; nothing pending | Rejected settlement request history | primary viewer |
-| Awaiting Acceptance | [UI QA] Awaiting acceptance - Alex shared dinner (razs + manual) | Proposed share of 30.00 awaiting my response; excluded from totals | Awaiting acceptance with a manual co-participant; accept/reject | primary viewer |
-| Awaiting Acceptance | [UI QA] Awaiting acceptance - Blair shared trip (razs + Casey) | My proposed share 50.00 awaiting response; Casey already accepted | Awaiting acceptance with another app user who accepted | primary viewer |
+| Awaiting Acceptance | [UI QA] Awaiting acceptance - Alex shared dinner (viewer + manual) | Proposed share of 30.00 awaiting my response; excluded from totals | Awaiting acceptance with a manual co-participant; accept/reject | primary viewer |
+| Awaiting Acceptance | [UI QA] Awaiting acceptance - Blair shared trip (viewer + Casey) | My proposed share 50.00 awaiting response; Casey already accepted | Awaiting acceptance with another app user who accepted | primary viewer |
 | Awaiting Acceptance (rejected) | [UI QA] Awaiting acceptance - Rejected by Drew | Drew rejected his 30.00 share; appears in Rejected group for me as owner | Rejected shares group (owner view) | primary viewer |
 | Awaiting Acceptance (rejected) | [UI QA] Awaiting acceptance - Rejected by me (Casey) | I rejected the 35.00 share; visible to Casey (owner) as rejected, excluded from my totals | Rejected share from the participant side (log in as Casey to see the Rejected group) | ui-qa-casey@example.com |
 | Awaiting Acceptance | [UI QA] Awaiting acceptance - I shared with Drew (no response) | Drew's 40.00 share is proposed; shown to me as awaiting acceptance | Awaiting acceptance, owner view; Drew can accept/reject | primary viewer |
@@ -50,7 +50,7 @@ The scenarios `npm run qa:debts:seed` creates. Record ids are staging-specific, 
 | Shared Expenses | [UI QA] Shared Expense - Cancelled | Status cancelled; Alex's share still proposed (never counted) | Cancelled shared expense | primary viewer |
 | Shared Expenses | [UI QA] Shared Expense - Editable | Open, manual participant only, no payments: safe to edit/delete in the UI | Editing shared expense structure and title | primary viewer |
 
-Other perspectives: the QA users are `ui-qa-alex`, `ui-qa-blair`, `ui-qa-casey` and `ui-qa-drew` (`@example.com`). Their passwords are only in the local credentials file. Blair owns the *Blair shared trip* expense, which tests the owner edit flow from a QA account. Alex can approve razs's 35.00 request. Casey sees the Rejected group.
+Other perspectives: the QA users are `ui-qa-alex`, `ui-qa-blair`, `ui-qa-casey` and `ui-qa-drew` (`@example.com`). Their passwords are only in the local credentials file. Blair owns the *Blair shared trip* expense, which tests the owner edit flow from a QA account. Alex can approve the viewer's 35.00 request. Casey sees the Rejected group.
 
 ## Checks per tab
 
@@ -77,7 +77,7 @@ Fill in pass/fail and notes per row.
 ### Awaiting Acceptance
 - [ ] Desktop: Accept, Reject and Reject and block sit on the right of each request. Mobile: they are only in the card's three-dot menu
 - [ ] Shared list layout: "Awaiting your response" and "Rejected" groups, record count, and titles that link to the Shared Expense Form View
-- [ ] Alex dinner (razs + manual) and Blair trip (razs + Casey) are accept/reject-able and excluded from totals
+- [ ] Alex dinner (viewer + manual) and Blair trip (viewer + Casey) are accept/reject-able and excluded from totals
 - [ ] Rejected group shows Drew's rejection (owner view); log in as Casey to see the share the primary viewer rejected
 - [ ] Drew's unanswered share shows as awaiting for the owner
 - [ ] `?tab=awaiting&sharedExpenseId=<id>` highlights the row
