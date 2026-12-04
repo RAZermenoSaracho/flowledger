@@ -17,10 +17,10 @@
 
 ## 4. Spec and sweep
 
-- [ ] 4.1 Apply the `mcp-oauth` and `portable-configuration` deltas via archive/sync.
+- [x] 4.1 Apply the `mcp-oauth` and `portable-configuration` deltas via archive/sync.
 - [x] 4.2 Verify the sweep is empty: `git grep -nE 'razs\.dev|flowledger_staging|/Users/razs' -- . ':!openspec/changes/archive'` (excluding files owned by #208/#209/#211 if still pending).
 - [x] 4.3 `npm run typecheck`, `npm run lint`, `npm run test`.
 
 ## 5. Rollout (owner)
 
-- [ ] 5.1 Complete "Operator actions before deploy" in design.md on production and staging before deploying; confirm 200/403 checks.
+- [x] 5.1 Complete "Operator actions before deploy" in design.md on production and staging before deploying; confirm 200/403 checks. Verified: staging and production `WEB_ALLOWED_HOSTS` set by the owner; after the release (266331bb) production :5173 answers 200 for its host and 403 for foreign and staging hosts, staging :5174 the reverse.
