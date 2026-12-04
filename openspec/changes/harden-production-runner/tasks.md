@@ -1,24 +1,28 @@
-## 1. Owner manual (GitHub and host settings)
+## 1. Owner settings, all five repos (approval-gated; R = flowledger, flowledger_landing, job_scraper, orderkeeper, sezzle-calculator)
 
-- [ ] 1.1 Set fork PR approval to "Require approval for all external contributors". Verify with a test fork PR from a second account that checks wait for approval.
-- [ ] 1.2 Confirm workflow token is read-only and cannot approve PRs. Verify `gh api repos/RAZermenoSaracho/flowledger/actions/permissions/workflow`.
-- [ ] 1.3 Protect `main` (PR required, no force push or deletion, applies to admins, CODEOWNERS review). Verify with `gh api repos/RAZermenoSaracho/flowledger/rulesets` or `.../branches/main/protection`.
-- [ ] 1.4 Confirm sole collaborator. Verify `gh api repos/RAZermenoSaracho/flowledger/collaborators -q length` returns 1.
-- [ ] 1.5 Create the `production` environment limited to `main`. Verify `gh api repos/RAZermenoSaracho/flowledger/environments`.
-- [ ] 1.6 Add the `flowledger-prod` label to the runner. Verify `gh api repos/RAZermenoSaracho/flowledger/actions/runners`.
-- [ ] 1.7 Decide the isolation path (dedicated runner account, or pull-based deploy). Verify the decision is recorded in Odoo #211.
-- [ ] 1.8 After the repo tasks merge, enable "Require actions to be pinned to a full-length commit SHA". Verify `sha_pinning_required: true` in `actions/permissions`.
+- [ ] 1.1 Fork PR approval to all external contributors. Apply: Settings > Actions > General > "Approval for running fork pull request workflows from contributors" > "Require approval for all external contributors" (or `gh api -X PUT repos/RAZermenoSaracho/R/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors`). Verify: `gh api repos/RAZermenoSaracho/R/actions/permissions/fork-pr-contributor-approval -q .approval_policy` prints `all_external_contributors` for every R.
+- [ ] 1.2 Workflow token read-only and cannot approve PRs. Verify: `gh api repos/RAZermenoSaracho/R/actions/permissions/workflow` shows `read` / `false` for every R.
+- [ ] 1.3 `main` ruleset: target default branch, require a pull request (0 approvals), block force pushes, restrict deletions, no bypass list. Verify: `gh api repos/RAZermenoSaracho/R/rulesets` lists it with `enforcement: active`, and `git push origin HEAD:main` from a scratch clone is rejected.
+- [ ] 1.4 sezzle-calculator: limit `workflow_dispatch` to `main` (repo PR in that repository) or remove it.
+- [ ] 1.5 Confirm one collaborator per repo. Verify: `gh api repos/RAZermenoSaracho/R/collaborators -q length` prints 1.
 
-## 2. Repo changes (after owner approval of this plan)
+## 2. Repo changes, this repository (implemented in the #211 PR)
 
-- [ ] 2.1 Guard and harden `deploy-prod.yml` (job `if`, `permissions`, `environment`, label, `concurrency`). Verify with `actionlint` and a successful deploy after a docs-only promotion.
-- [ ] 2.2 SHA-pin actions in `pr-checks.yml`. Verify the PR checks pass.
-- [ ] 2.3 Add a script and CI step that fails if a non-deploy workflow uses `self-hosted`, with a unit test of the check. Verify it fails on a sample bad workflow and passes on the current ones.
-- [ ] 2.4 Add `.github/CODEOWNERS` for `.github/`. Verify GitHub shows no CODEOWNERS errors.
-- [ ] 2.5 Add a short CI-security note under `docs/` and update `scripts/check-docs.mjs` references if needed. Verify `node scripts/check-docs.mjs`.
-- [ ] 2.6 If pull-based deploy is chosen, add the host job definition and runbook as a separate approved change. Verify one deploy succeeds before removing the runner.
+- [ ] 2.1 `deploy-prod.yml`: job guard (push, `refs/heads/main`, canonical repository), `permissions: contents: read`, `concurrency` without cancel; `runs-on` unchanged. Verify: actionlint-free YAML review and, after promotion, a successful deploy run.
+- [ ] 2.2 `pr-checks.yml`: also run on `push` to `main` (GitHub-hosted) so the host can require checks on the exact commit; add the workflow policy check. Verify: PR checks pass.
+- [ ] 2.3 `scripts/check-workflows.mjs` with a test: fails on `pull_request_target` anywhere and on `self-hosted` outside `deploy-prod.yml`. Verify: test fails on bad fixtures, passes on the repo.
+- [ ] 2.4 `ops/pull-deploy/`: poller script (verification rules of the spec, `--dry-run`, `--once`, `--rollback <tag>`), launchd plist template with placeholders, and a fixture test that builds a local origin, signs tags with throwaway SSH keys and asserts every spec scenario. Run it in GitHub-hosted CI. Verify: test passes; it fails if the signature check is removed.
+- [ ] 2.5 Docs: `docs/operations/ci-security.md` (threat model, settings, verification) and `docs/operations/pull-deploy.md` (install, dry run, live switch, rollback, key rotation); link from `docs/operations/deployment.md` and `docs/README.md`. Verify: `npm run docs:check`.
 
-## 3. Final verification
+## 3. Migration (owner-approved host steps; see design.md)
 
-- [ ] 3.1 Promote a docs-only change to `main`; confirm the deploy run succeeds and pm2 services remain online.
-- [ ] 3.2 Run `openspec validate harden-production-runner --strict`.
+- [ ] 3.1 Signing key and host allowed-signers file; `prod-*` tag ruleset (creation by owner only, no update or deletion).
+- [ ] 3.2 Install the poller from the reviewed copy in `--dry-run` via launchd; compare its decisions with the next runner deploys.
+- [ ] 3.3 Deploy script honours `DEPLOY_SHA`; switch the poller to live and remove `deploy-prod.yml` in the same release; verify health, migrations count and data fingerprint.
+- [ ] 3.4 Unregister and uninstall the flowledger runner; verify `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` prints 0.
+- [ ] 3.5 Per-repo plans executed in each repository (own tasks and PRs); retire or relocate the runner watchdog.
+
+## 4. Verification
+
+- [ ] 4.1 `openspec validate harden-production-runner --strict`.
+- [ ] 4.2 Independent security review of the PR.
