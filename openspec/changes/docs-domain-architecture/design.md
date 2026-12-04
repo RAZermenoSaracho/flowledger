@@ -177,7 +177,7 @@ Every fact in these documents is taken from existing specs or code, never invent
 `scripts/check-docs.mjs` uses only the Node standard library and is roughly 60 lines.
 
 **What it checks:**
-- It walks `git ls-files '*.md'` plus source comments, skipping the vendored skill folders, `openspec/changes/archive/` and `node_modules`.
+- It walks tracked and untracked-unignored text files (Markdown plus source comments), skipping the vendored skill folders, `openspec/changes/` (archived history and active plans that name not-yet-existing paths) and `node_modules`.
 - It resolves relative `](path)` targets, ignoring anchors.
 - It resolves backticked `docs/...` paths.
 
