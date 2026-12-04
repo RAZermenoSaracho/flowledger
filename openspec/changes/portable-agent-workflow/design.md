@@ -63,6 +63,10 @@ always loaded by agents          canonical human docs                 local only
 - `.claude/rules/*` stay, because they are auto-loaded condensed checklists, and each starts with a link to its canonical page.
 - Alternative considered: delete `.claude/rules`. Rejected, because they are the reliably loaded context; a summary plus link is cheaper than a full page.
 
+### D2a. Shared rules file (refinement)
+
+Verified sources: Codex builds its instruction chain from `AGENTS.md` files from the repository root down to the working directory, concatenated so closer files win (https://developers.openai.com/codex/guides/agents-md). Claude Code reads `CLAUDE.md`, supports `@path/to/file` imports (relative to the importing file, recursive up to four hops), and reads `AGENTS.md` only when no `CLAUDE.md` exists; the documented way to share one file is an `@AGENTS.md` import inside `CLAUDE.md` (https://code.claude.com/docs/en/memory). Decision: `AGENTS.md` holds all portable rules (canonical); root `CLAUDE.md` is an import plus Claude-only notes. The D2 outline below describes the content, now located in `AGENTS.md`, extended with the codebase-rule sections and the regression-test policy. Workspace `CLAUDE.md` files stay Claude-loaded and link to `AGENTS.md`.
+
 ### D2. Portable root CLAUDE.md outline (target 110-140 lines)
 
 1. **What FlowLedger is.** Two lines, plus a map pointing to `docs/README.md`.

@@ -2,7 +2,7 @@
 
 TypeScript package that exports Zod schemas, inferred types, and constants shared between `apps/api` and `apps/web`. It is the single contract layer — both apps import from `@flowledger/shared`.
 
-See the root `CLAUDE.md` for monorepo-level constraints and the workflow. Commands: [Development guide](../../docs/development/README.md).
+See the root [`AGENTS.md`](../../AGENTS.md) for monorepo-level constraints and the workflow. Commands: [Development guide](../../docs/development/README.md).
 
 ---
 

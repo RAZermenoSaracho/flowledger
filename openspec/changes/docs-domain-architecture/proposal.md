@@ -24,7 +24,7 @@ FlowLedger's documentation is organized by file history rather than by audience 
   Syncfy internals, env tables, the roadmap ("Future Vision"), tracker references and agent rules move out or are retired.
 - Update every in-repo reference to moved docs. This includes the root, workspace and `.claude` agent files, plus 31 code comments that point at `docs/TESTING.md`. Archived OpenSpec changes are history and are left untouched.
 - Add `npm run docs:check`, a dependency-free Node script. It fails on broken relative Markdown links and on backticked `docs/...` paths that do not exist. Run it in the existing PR checks workflow.
-- **BREAKING (documentation paths):** the old `docs/UPPER_CASE.md` paths stop existing. `docs/PUBLIC_API.md` keeps a one-line pointer to `docs/api/README.md`, because a public repository may have external links to it.
+- **BREAKING (documentation paths):** the old `docs/UPPER_CASE.md` paths stop existing. `docs/PUBLIC_API.md` is removed outright with no pointer stub, by owner decision; its content lives in `docs/api/`.
 
 ## Capabilities
 

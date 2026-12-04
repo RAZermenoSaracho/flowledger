@@ -2,7 +2,7 @@
 
 Express + TypeScript REST API. Serves all FlowLedger data to the web app and processes provider webhooks.
 
-See the root `CLAUDE.md` for monorepo-level constraints, secrets policy, and the workflow. Setup, commands, ports and environment variables: [Development guide](../../docs/development/README.md).
+See the root [`AGENTS.md`](../../AGENTS.md) for monorepo-level constraints, secrets policy, and the workflow. Setup, commands, ports and environment variables: [Development guide](../../docs/development/README.md).
 
 ---
 

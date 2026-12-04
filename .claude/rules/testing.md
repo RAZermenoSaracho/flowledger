@@ -30,6 +30,8 @@ Canonical page: [`docs/development/testing.md`](../../docs/development/testing.m
 
 ## Rules
 
+- **Every bug fix ships with a regression test** that reproduces the original failure and fails before the fix whenever feasible (examples: mobile horizontal overflow, duplicate settlement processing, incorrect authorization, settlement data integrity, notification navigation, API contract). Assert observable behavior and invariants, not implementation. Frontend changes get responsive/overflow verification. Exceptions need owner approval recorded in the tracker. See [policy](../../docs/development/testing.md#regression-tests-for-bug-fixes).
+
 - One test file, one source file (or one flow, for module/integration/e2e tests). If a test file is accumulating unrelated scenarios, split the source file first.
 - Every new/changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file gets a matching test file — this is a hard project requirement, not optional.
 - Unit tests never touch Docker or a real database; only `src/tests/integration/` and `src/tests/e2e/` in `apps/api` need a reachable Docker daemon (see the Docker-backed suites section of the testing page).

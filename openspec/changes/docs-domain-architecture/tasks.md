@@ -15,7 +15,7 @@
 - [x] 3.2 Split AUTH_FLOW into `domains/identity/{authentication,api-keys-and-oauth}.md`. Verify range coverage.
 - [x] 3.3 Split PROVIDER_SYNC into `integrations/{README,syncfy,market-data}.md`, dropping the README duplicates. Verify range coverage.
 - [x] 3.4 Split NOTIFICATION_MODELS into `domains/notifications/notification-models.md`, `operations/deployment.md` and `api/mcp.md`. Verify range coverage.
-- [x] 3.5 Split PUBLIC_API into `api/{README,rest-v1,mcp}.md` and leave the one-line `docs/PUBLIC_API.md` pointer. Verify range coverage.
+- [x] 3.5 Split PUBLIC_API into `api/{README,rest-v1,mcp}.md` and remove `docs/PUBLIC_API.md` (owner decision: no stub; no in-repo or served link depends on it). Verify range coverage.
 - [x] 3.6 In `development/testing.md`, replace the machine-specific Vagrant section with the generic Docker requirement and keep the env-var names. Verify that the section has no IPs or home paths. The removed text goes to the local file in `portable-agent-workflow`.
 - [x] 3.7 Retire the dated smoke results in the Debts QA guide. Verify that the guide keeps setup, the scenario table and the per-tab checks.
 
@@ -38,6 +38,7 @@
 
 ## 7. Verification and review
 
+- [x] 7.0 Refinement: remove `docs/PUBLIC_API.md` and its index entry after verifying with `git grep` that no live file, served link, MCP text or package metadata references it (archived history is untouched).
 - [x] 7.1 Run `npm run docs:check`, `npm run lint` and `npm run typecheck`, and confirm all pass. Confirm `git diff --stat` touches no runtime source apart from comments.
 - [x] 7.2 Run a public-safety scan of `docs/` and `README.md` for private domains, home paths, IP addresses, process names and secret patterns. Expected: no matches outside the generic placeholders.
 - [x] 7.3 Get an independent review (code-reviewer agent) of content preservation against the D2 map and of duplication against the "one canonical location" requirement.
