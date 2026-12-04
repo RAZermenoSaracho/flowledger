@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Debt, PersonBalance } from "../../../../types/debts.types";
+import type { Debt, PersonBalance, SettlementRequest } from "../../../../types/debts.types";
 import {
+  isRequestable,
+  pendingRequestFor,
+  requestCoverage,
   availableSettlementAmount,
   debtDescription,
   debtTitle,
   displayPerson,
   hasDeletedLinkedTransaction,
+  isAppliedSettlementRequest,
   otherParty,
   participantName,
   partyName,
@@ -205,10 +209,46 @@ describe("statusLabel", () => {
     expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("settled");
   });
 
-  it("labels a debt with a pending settlement as 'settlement pending'", () => {
+  it("labels a debt with a partial pending request", () => {
     expect(
-      statusLabel(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "20" }))
-    ).toBe("settlement pending");
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "20",
+          settlementRequests: [{ id: "r", status: "pending", amount: "20" } as SettlementRequest]
+        })
+      )
+    ).toBe("request pending (partial)");
+  });
+
+  it("derives the label from the pending request, not the aggregate pending amount", () => {
+    const request = { id: "r1", status: "pending", amount: "20" } as SettlementRequest;
+    expect(
+      statusLabel(
+        makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60", settlementRequests: [request] })
+      )
+    ).toBe("request pending (partial)");
+    expect(
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "20",
+          settlementRequests: [{ ...request, amount: "60" }]
+        })
+      )
+    ).toBe("request pending (full)");
+  });
+
+  it("labels a debt whose pending request covers the outstanding amount", () => {
+    expect(
+      statusLabel(
+        makeDebt({
+          outstandingAmount: "60",
+          pendingSettlementAmount: "60",
+          settlementRequests: [{ id: "r", status: "pending", amount: "60" } as SettlementRequest]
+        })
+      )
+    ).toBe("request pending (full)");
   });
 
   it("falls back to the raw status otherwise", () => {
@@ -245,5 +285,46 @@ describe("availableSettlementAmount", () => {
         makeDebt({ outstandingAmount: "10", pendingSettlementAmount: "20" })
       )
     ).toBe("0");
+  });
+});
+
+describe("isAppliedSettlementRequest", () => {
+  it("trusts the server-computed applied flag over the account ids", () => {
+    expect(isAppliedSettlementRequest({ status: "approved", applied: false, creditorAccountId: "x" })).toBe(false);
+    expect(isAppliedSettlementRequest({ status: "approved", applied: true })).toBe(true);
+  });
+
+  it.each([
+    ["approved with both accounts", "approved", "d", "c", true],
+    ["approved with a creditor account only", "approved", null, "c", true],
+    ["approved with no accounts (direct settle)", "approved", null, null, true],
+    ["approved with only a debtor account (legacy artifact)", "approved", "d", null, false],
+    ["pending", "pending", null, null, false],
+    ["rejected", "rejected", "d", "c", false]
+  ])("%s", (_label, status, debtorAccountId, creditorAccountId, expected) => {
+    expect(isAppliedSettlementRequest({ status, debtorAccountId, creditorAccountId })).toBe(expected);
+  });
+});
+
+describe("pending request helpers", () => {
+  const pending = { id: "r1", status: "pending", amount: "20" } as SettlementRequest;
+
+  it("pendingRequestFor finds only a pending request", () => {
+    expect(pendingRequestFor(makeDebt({ settlementRequests: [pending] }))).toBe(pending);
+    expect(
+      pendingRequestFor(makeDebt({ settlementRequests: [{ ...pending, status: "approved" }] }))
+    ).toBeUndefined();
+  });
+
+  it("isRequestable is false with a pending request or nothing available", () => {
+    expect(isRequestable(makeDebt())).toBe(true);
+    expect(isRequestable(makeDebt({ settlementRequests: [pending], pendingSettlementAmount: "20" }))).toBe(false);
+    expect(isRequestable(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60" }))).toBe(false);
+  });
+
+  it("requestCoverage reports partial remainder and full coverage", () => {
+    const debt = makeDebt({ outstandingAmount: "60" });
+    expect(requestCoverage(debt, pending)).toEqual({ full: false, remaining: "40.00" });
+    expect(requestCoverage(debt, { ...pending, amount: "60" })).toEqual({ full: true, remaining: "0" });
   });
 });

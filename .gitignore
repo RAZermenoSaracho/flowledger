@@ -147,3 +147,7 @@ keys/
 *.key
 
 apps/web/.vite
+
+# Responsive regression suite output
+apps/web/responsive/test-results/
+apps/web/responsive/report/

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   respondSharedExpenseSchema,
+  sharedExpenseParamsSchema,
   sharedExpenseParticipantSchema,
   sharedExpenseSchema,
   sharedExpensesQueryParamSchema,
@@ -109,5 +110,12 @@ describe("respondSharedExpenseSchema", () => {
 
   it("lets a legacy participant carry an existing row id", () => {
     expect(sharedExpenseParticipantSchema.parse({ id: "p1", participantName: "Ana", shareAmount: "10" })).toMatchObject({ id: "p1" });
+  });
+});
+
+describe("sharedExpenseParamsSchema", () => {
+  it("requires a non-empty id", () => {
+    expect(sharedExpenseParamsSchema.safeParse({ id: "e1" }).success).toBe(true);
+    expect(sharedExpenseParamsSchema.safeParse({ id: "" }).success).toBe(false);
   });
 });

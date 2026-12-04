@@ -19,10 +19,11 @@ export const navItems = [
 // targets these same `?tab=` values without importing from pages/Debts or
 // pages/Transactions).
 const debtsMobileSubPages = [
+  { tab: "awaiting", label: "Share Invitations" },
   { tab: "balances", label: "Outstanding Balances" },
-  { tab: "pending", label: "Pending Settlement Requests" },
+  { tab: "settlementRequests", label: "Settlement Requests" },
+  { tab: "reversalRequests", label: "Reversal Requests" },
   { tab: "settled", label: "Settled History" },
-  { tab: "awaiting", label: "Awaiting Acceptance" },
   { tab: "sharedExpenses", label: "Shared Expenses" }
 ] as const;
 

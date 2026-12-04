@@ -3,6 +3,7 @@ import {
   googleOAuthCallbackQuerySchema,
   googleOAuthStartQuerySchema,
   loginSchema,
+  logoutSchema,
   registerSchema,
   updateUserPasswordSchema,
   updateUserPlanSchema,
@@ -248,5 +249,19 @@ describe("updateUserPreferencesSchema", () => {
   it("requires at least one field and drops email, password and plan", () => {
     expect(updateUserPreferencesSchema.safeParse({}).success).toBe(false);
     expect(updateUserPreferencesSchema.parse({ name: "Ada", email: "x@y.z", planType: "pro" })).toEqual({ name: "Ada" });
+  });
+});
+
+describe("logoutSchema", () => {
+  it("accepts an empty body or an allowlisted push endpoint", () => {
+    expect(logoutSchema.safeParse({}).success).toBe(true);
+    expect(logoutSchema.safeParse({ pushEndpoint: "https://fcm.googleapis.com/fcm/send/a" }).success).toBe(true);
+  });
+
+  it("ignores an endpoint outside the push service allowlist instead of failing", () => {
+    const result = logoutSchema.safeParse({ pushEndpoint: "https://127.0.0.1/x" });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.pushEndpoint).toBeUndefined();
   });
 });

@@ -11,7 +11,7 @@ export const QUEUE_POLL_MS = 10_000;
 function QueueRow({ run, position }: { run: NotificationRun; position: number | null }) {
   const preview = run.text === null ? "" : run.text.slice(0, QUEUE_PREVIEW_LENGTH);
   return (
-    <div className="grid gap-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+    <div className="grid min-w-0 gap-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <RunStatusBadge status={run.status} />
         {position !== null ? <span className="font-semibold">Position {position}</span> : null}

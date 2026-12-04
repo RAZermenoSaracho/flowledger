@@ -36,8 +36,14 @@ export function useDebtSettlementWorkflow({
   const [approvalDrafts, setApprovalDrafts] = useState<
     Record<string, SettlementApprovalDraft>
   >({});
+  const [requestMessage, setRequestMessage] = useState<string | null>(null);
   const debtSelection = useListSelection({ resetKey: "debts" });
   const approvalSelection = useListSelection({ resetKey: "approvals" });
+
+  /** Refetches debts after a failed request so stale state (for example an existing pending request behind a 409) is replaced. */
+  function refreshDebts() {
+    return queryClient.invalidateQueries({ queryKey: ["debts"] });
+  }
 
   function settlementRequestBody(draft: SettlementDraft) {
     return {
@@ -81,8 +87,10 @@ export function useDebtSettlementWorkflow({
         return next;
       });
       debtSelection.setWindow([variables.debtId], false);
+      setRequestMessage("Settlement request sent. It is awaiting approval from the other person.");
       await queryClient.invalidateQueries({ queryKey: ["debts"] });
-    }
+    },
+    onError: refreshDebts
   });
   const requestBatchSettlement = useMutation({
     mutationFn: async ({ selectedDebts }: { selectedDebts: Debt[] }) => {
@@ -98,8 +106,12 @@ export function useDebtSettlementWorkflow({
         variables.selectedDebts.map((debt) => debt.id),
         false
       );
+      setRequestMessage(
+        `${variables.selectedDebts.length} settlement request${variables.selectedDebts.length === 1 ? "" : "s"} sent. Awaiting approval from the other person.`
+      );
       await queryClient.invalidateQueries({ queryKey: ["debts"] });
-    }
+    },
+    onError: refreshDebts
   });
   const approveSettlement = useMutation({
     mutationFn: ({
@@ -118,12 +130,14 @@ export function useDebtSettlementWorkflow({
     mutationFn: async (
       approvals: { settlementId: string; draft: SettlementApprovalDraft }[]
     ) => {
-      await debtsClient.approveBatchSettlements(
-        approvals.map(({ settlementId, draft }) => ({
-          settlementRequestId: settlementId,
-          ...approvalBody(draft)
-        }))
-      );
+      return (
+        await debtsClient.approveBatchSettlements(
+          approvals.map(({ settlementId, draft }) => ({
+            settlementRequestId: settlementId,
+            ...approvalBody(draft)
+          }))
+        )
+      ).results;
     },
     onSuccess: async (_data, variables) => {
       approvalSelection.setWindow(
@@ -278,10 +292,11 @@ export function useDebtSettlementWorkflow({
 
   async function submitSettlement(event: FormEvent, debt: Debt) {
     event.preventDefault();
-    await requestSettlement.mutateAsync({
-      debtId: debt.id,
-      draft: draftFor(debt)
-    });
+    setRequestMessage(null);
+    requestBatchSettlement.reset();
+    await requestSettlement
+      .mutateAsync({ debtId: debt.id, draft: draftFor(debt) })
+      .catch(() => undefined);
   }
 
   async function submitBatchSettlement(
@@ -295,9 +310,11 @@ export function useDebtSettlementWorkflow({
     ) {
       return;
     }
-    await requestBatchSettlement.mutateAsync({
-      selectedDebts: selectedIOweThem
-    });
+    setRequestMessage(null);
+    requestSettlement.reset();
+    await requestBatchSettlement
+      .mutateAsync({ selectedDebts: selectedIOweThem })
+      .catch(() => undefined);
   }
 
   async function submitBatchApproval(requests: SettlementRequest[]) {
@@ -316,7 +333,12 @@ export function useDebtSettlementWorkflow({
     approveBatchSettlements.isPending ||
     rejectSettlement.isPending;
 
+  const requestError =
+    (requestSettlement.error ?? requestBatchSettlement.error)?.message ?? null;
+
   return {
+    requestMessage,
+    requestError,
     debtSelection,
     approvalSelection,
     isActing,
@@ -332,6 +354,7 @@ export function useDebtSettlementWorkflow({
     submitBatchSettlement,
     submitBatchApproval,
     approveSettlement,
+    approveBatchSettlements,
     rejectSettlement
   };
 }

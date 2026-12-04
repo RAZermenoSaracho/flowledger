@@ -62,6 +62,7 @@ Required env vars (see `.env.example` and `apps/api/src/config/env.ts` for full 
 | `SYNCFY_API_KEY` | Syncfy API key (optional; disables Syncfy if absent) |
 | `SYNCFY_WEBHOOK_SIGNATURE_KEY` | HMAC key for webhook signature verification; required when `SYNCFY_API_KEY` is set |
 | `SYNCFY_AUTO_SYNC_ENABLED` | Global Syncfy availability switch: when false, all Syncfy operations (connect, resync, webhook processing, scheduler) are disabled; see `docs/PROVIDER_SYNC.md` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push (VAPID) identity for browser notifications (optional; push is disabled unless all three are set) |
 | `NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL` | Notification run concurrency across workers (default `4`, integer `1–64`) |
 | `NOTIFICATION_PROCESSOR_MAX_CONCURRENT_PER_USER` | Per-user notification concurrency (default `2`, integer `1–64`, must be ≤ global); invalid limits prevent API/worker startup |
 | `SYNCFY_AUTO_SYNC_INTERVAL_MINUTES` | Scheduler interval (default `60`) |
@@ -115,6 +116,11 @@ Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with 
 - Never store bank login credentials (usernames, passwords, OTPs, card numbers).
 - Database changes must use Prisma migrations — no raw SQL without approval.
 - **Destructive data operations need the product owner's explicit approval of the exact operation before execution, and never run automatically.** This covers resets, bulk deletes, and destructive backfills in any environment.
+- **Backup policy:**
+  - Production must be backed up (database dump, previous commit, rollback notes) before any deploy, migration, or operation that could affect persistent data.
+  - Staging is disposable, so it needs no backups. Don't take staging backups before deployments, migrations, QA seeding or cleanup, and don't list them as a prerequisite in plans, scripts or deployment workflows.
+  - Keep staging and production strictly isolated: staging tooling never connects to production.
+  - Don't delete existing backups to enforce this policy.
 - **Pre-production data policy:** FlowLedger is in early testing with trusted users, so a correct financial model beats compatibility with test records created under incorrect behavior. Don't add migrations, backfills, or compatibility layers only to preserve such records; a reset of the affected test financial data is acceptable. The OpenSpec proposal documents the reset (affected tables, dependencies, scope), uses the smallest scope that leaves a coherent dataset, and preserves user accounts, authentication, credentials, configuration, and unrelated data unless separately authorized.
 - Build the smallest maintainable thing that meets the requirement: no speculative abstractions or dependencies, and extract shared code only when a real second consumer exists.
 - When a financial figure is partial, estimated, or stale, the UI and API say so — never present it as complete.
@@ -158,6 +164,19 @@ Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with 
     - Active `base.automation` rules fire on stage and field changes (task entered Ready, plan approved, changes requested, terminal request). Move a task's stage only when the user or the workflow asks.
     - Never skip stages to bypass these rules.
     - Never set Done or Canceled without the required verification.
+    - Stage is the lifecycle:
+      - Plan covers investigation, design, and waiting for implementation approval.
+      - Development means the task is actively being implemented.
+      - In Review is reserved for a staging deployment awaiting the owner's acceptance.
+    - The `state` field shows whether the owner must act.
+      - Set it to `02_changes_requested` whenever the owner's decision, authorization, review or acceptance is needed, at any stage.
+      - Set `01_in_progress` while work continues without the owner, and back to `01_in_progress` once the owner has responded.
+      - `03_approved` records plan approval.
+      - Never confuse `state` with `stage_id`.
+    - When `state` becomes `02_changes_requested`, post chatter that says exactly what the owner must do: the options, a recommendation, the risks, and links to the PR or staging. Never leave a task blocked on owner input without that request being visible in Odoo.
+    - Record every owner decision or acceptance in chatter before acting on it. Never advance past an explicit approval requirement.
+    - The description holds durable scope and acceptance criteria. Chatter holds plans, progress, decisions, approval requests and acceptance evidence.
+    - Stage and state moves are made through the Odoo MCP. If a move is refused, quote the exact error and report it. Never claim an Odoo restriction without trying the operation or inspecting the rules.
   - **Updating tasks:**
     - Change only what the request needs.
     - Keep the prefix, color, tags, stage, assignees, priority, and the existing description content and history.

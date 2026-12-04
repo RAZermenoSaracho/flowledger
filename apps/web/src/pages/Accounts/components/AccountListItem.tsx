@@ -15,10 +15,10 @@ export function AccountListItem({
   return (
     <Link
       to={routes.account(account.id)}
-      className="grid gap-3 rounded-md border border-slate-200 p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
+      className="grid min-w-0 gap-3 break-words rounded-md border border-slate-200 p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold">{account.name}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="min-w-0 font-semibold">{account.name}</p>
         <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold capitalize text-slate-600 dark:bg-slate-800 dark:text-slate-300">
           {account.source === "synced" ? "Synced" : "Manual"}
         </span>
@@ -60,7 +60,9 @@ export function AccountListItem({
               }`}
             >
               FlowLedger balance{" "}
-              {formatMoney(account.currentBalance ?? 0, account.currency)}
+              <span className="whitespace-nowrap tabular-nums">
+                {formatMoney(account.currentBalance ?? 0, account.currency)}
+              </span>
             </p>
             {preferredCurrency &&
             preferredCurrency !== account.currency &&

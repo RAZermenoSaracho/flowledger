@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  approveSettlementReversalToolSchema,
+  listSettlementReversalsToolSchema,
+  requestSettlementReversalToolSchema,
+  settlementReversalIdToolSchema,
   exchangeRateToolSchema,
   importedIdsToolSchema,
   importImportedToolSchema,
@@ -16,6 +20,8 @@ import {
   updateGroupToolSchema,
   setArchivedToolSchema,
   transactionIdToolSchema,
+  deleteSettlementToolSchema,
+  deleteSharedExpenseToolSchema,
   getCreditCardToolSchema,
   updateAccountToolSchema,
   updateCategoryToolSchema,
@@ -116,6 +122,15 @@ describe("personal CRUD tool schemas", () => {
     expect(transactionIdToolSchema.safeParse({ id: "t", userId: "u" }).success).toBe(false);
   });
 
+  it("delete tool schemas require only a non-empty id", () => {
+    for (const schema of [deleteSettlementToolSchema, deleteSharedExpenseToolSchema]) {
+      expect(schema.safeParse({ id: "x" }).success).toBe(true);
+      expect(schema.safeParse({ id: "" }).success).toBe(false);
+      expect(schema.safeParse({}).success).toBe(false);
+      expect(schema.safeParse({ id: "x", userId: "u" }).success).toBe(false);
+    }
+  });
+
   it("update tool schemas require an id and strip nothing else", () => {
     expect(updateAccountToolSchema.safeParse({ name: "x" }).success).toBe(false);
     expect(updateAccountToolSchema.parse({ id: "a", name: "x" })).toEqual({ id: "a", name: "x" });
@@ -190,5 +205,17 @@ describe("respondSharedExpenseToolSchema", () => {
     expect(respondSharedExpenseToolSchema.parse({ id: "se1", participantId: "p1" })).toEqual({ id: "se1", participantId: "p1" });
     expect(respondSharedExpenseToolSchema.safeParse({ participantId: "p1" }).success).toBe(false);
     expect(respondSharedExpenseToolSchema.safeParse({ id: "se1", extra: true }).success).toBe(false);
+  });
+});
+
+describe("settlement reversal tool schemas", () => {
+  it("take only the id and the explicit choices, never an acting user", () => {
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s", removeMyTransaction: true }).success).toBe(true);
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s", removeMyTransaction: true, userId: "x" }).success).toBe(false);
+    expect(requestSettlementReversalToolSchema.safeParse({ id: "s" }).success).toBe(false);
+    expect(approveSettlementReversalToolSchema.safeParse({ id: "r", removeMyTransaction: false }).success).toBe(true);
+    expect(settlementReversalIdToolSchema.safeParse({ id: "r", userId: "x" }).success).toBe(false);
+    expect(listSettlementReversalsToolSchema.safeParse({ status: "requested" }).success).toBe(true);
+    expect(listSettlementReversalsToolSchema.safeParse({ userId: "x" }).success).toBe(false);
   });
 });

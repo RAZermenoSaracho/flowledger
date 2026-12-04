@@ -20,8 +20,8 @@ export function GroupCard({
       to={routes.group(group.id)}
       className="block min-w-0 rounded-md border border-slate-200 p-4 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="break-words font-semibold">{group.name}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="min-w-0 break-words font-semibold">{group.name}</p>
         {group.isArchived ? (
           <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             Archived

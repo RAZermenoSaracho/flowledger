@@ -17,6 +17,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { categoriesRouter } from "./modules/categories/categories.routes.js";
 import {
   debtsRouter,
+  settlementReversalsRouter,
   settlementsRouter
 } from "./modules/debts/debts.routes.js";
 import { groupsRouter } from "./modules/groups/groups.routes.js";
@@ -30,6 +31,7 @@ import { notificationLibraryRouter, notificationModelsRouter } from "./modules/n
 import { countLiveWorkers } from "./modules/notificationModels/services/read.service.js";
 import { asyncHandler } from "./utils/asyncHandler.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
+import { pushRouter } from "./modules/push/push.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
 import { sharedExpensesRouter } from "./modules/shared-expenses/sharedExpenses.routes.js";
 import { transactionsRouter } from "./modules/transactions/transactions.routes.js";
@@ -92,10 +94,12 @@ app.use("/groups", requireAuth, groupsRouter);
 app.use("/notification-models", requireAuth, notificationModelsRouter);
 app.use("/notification-library", requireAuth, notificationLibraryRouter);
 app.use("/notifications", requireAuth, notificationsRouter);
+app.use("/push", requireAuth, pushRouter);
 app.use("/providers/webhooks", providerWebhooksRouter);
 app.use("/providers", requireAuth, providersRouter);
 app.use("/debts", requireAuth, debtsRouter);
 app.use("/settlements", requireAuth, settlementsRouter);
+app.use("/settlement-reversals", requireAuth, settlementReversalsRouter);
 app.use("/transactions", requireAuth, transactionsRouter);
 app.use("/shared-expenses", requireAuth, sharedExpensesRouter);
 app.use("/reports", requireAuth, reportsRouter);

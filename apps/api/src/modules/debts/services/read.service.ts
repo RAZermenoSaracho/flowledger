@@ -1,15 +1,22 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
-import { balanceDebt } from "../utils/debtCalculations.js";
+import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { isDebtRelevantToUser } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
-import { redactGroupForNonMembers } from "../../shared-expenses/utils/groupVisibility.js";
 import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
+import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
+import { collectSettlementIds, withReversals } from "../utils/reversalAttach.js";
+import { projectReversalForViewer, reversalInclude } from "../utils/reversalPrivacy.js";
+import { visibleToWhere } from "../utils/settlementVisibility.js";
 import { buildPersonBalances } from "../utils/personBalances.js";
-import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
+import { HttpError } from "../../../utils/httpError.js";
+import type { SettlementApprovalChoices, SettlementBlocker } from "../types/debts.types.js";
+import { SettlementPlanError } from "../utils/settlementPlanError.js";
+import { loadApprovableSettlementRequest, planSettlementApproval } from "./settlementPlan.service.js";
 
 async function withPreferredCurrencyOutstandingAmounts<
   TDebt extends { currency: string; outstandingAmount: Prisma.Decimal }
@@ -40,7 +47,9 @@ async function withPreferredCurrencyOutstandingAmounts<
  * Lists the user's debts split into owed-to-me/i-owe/settled (accepted shares only), plus `awaitingAcceptance`
  * (proposed, both sides), `rejectedShares` (owner only), and pending and approved settlement requests, with
  * outstanding amounts converted to their preferred currency. Every row carries `acceptance`; `groupId` is nulled
- * for shared expenses of Groups the viewer is not in.
+ * for shared expenses of Groups the viewer is not in. `reversedSettlementDebts` lists outstanding debts on which the
+ * viewer can still see a reversed settlement (not hidden by them); `settledDebts` cannot show these because a reversal
+ * makes the debt outstanding again.
  */
 export async function listDebts(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({
@@ -78,8 +87,9 @@ export async function listDebts(userId: string) {
   })).map(withSettlementDeletionFlags));
   const approvedSettlementRequests = publicizeUsers((await prisma.settlementRequest.findMany({
     where: {
-      status: "approved",
-      debtorUserId: userId
+      status: { in: ["approved", "reversed"] },
+      debtorUserId: userId,
+      ...visibleToWhere(userId)
     },
     include: {
       debtor: { select: publicUserSelect },
@@ -117,7 +127,7 @@ export async function listDebts(userId: string) {
     (debt) => debt.creditorUserId === userId && debt.outstandingAmount.gt(0)
   );
 
-  return redactGroupForNonMembers(userId, {
+  const payload = {
     iOwe,
     owedToMe,
     awaitingAcceptance: withBalances.filter((debt) => debt.acceptance === "proposed"),
@@ -133,5 +143,109 @@ export async function listDebts(userId: string) {
       })
     ),
     settledDebts: counted.filter((debt) => debt.outstandingAmount.isZero())
-  });
+  };
+
+  const ids = collectSettlementIds(payload);
+  const [attempts, openAttempts] = await Promise.all([
+    prisma.settlementReversal.findMany({
+      where: {
+        settlementRequestId: { in: [...ids] },
+        OR: [{ requestedByUserId: userId }, { counterpartyUserId: userId }]
+      },
+      include: reversalInclude,
+      orderBy: { createdAt: "desc" }
+    }),
+    prisma.settlementReversal.findMany({
+      where: {
+        status: "requested",
+        OR: [{ requestedByUserId: userId }, { counterpartyUserId: userId }]
+      },
+      include: reversalInclude,
+      orderBy: { createdAt: "desc" }
+    })
+  ]);
+  const bySettlementId = new Map<string, unknown[]>();
+  for (const attempt of attempts) {
+    const list = bySettlementId.get(attempt.settlementRequestId!) ?? [];
+    list.push(projectReversalForViewer(attempt, userId));
+    bySettlementId.set(attempt.settlementRequestId!, list);
+  }
+
+  const projected = await projectDebtForViewer(
+    { ...withReversals(payload, bySettlementId), reversalRequests: openAttempts.map((attempt) => projectReversalForViewer(attempt, userId)) },
+    userId
+  );
+  const reversedSettlementDebts = [...projected.iOwe, ...projected.owedToMe].filter((debt) =>
+    debt.settlementRequests?.some((request) => request.status === "reversed")
+  );
+  return { ...projected, reversedSettlementDebts };
+}
+
+/**
+ * Read-only preview of what approving a pending settlement request would create, for its creditor (anyone else gets 404, an already approved request 409).
+ * `own` is the creditor's income transaction in full; `counterparty` is the debtor's expense reduced to role, amount and currency, so
+ * the debtor's account, category and applied amount never reach the creditor. `blockers` lists why approval would fail right now
+ * (empty means it would succeed) and `own` is null while any exist. Uses the same plan as `approveSettlement`; nothing is written.
+ */
+export async function getSettlementApprovalPreview(
+  userId: string,
+  settlementRequestId: string,
+  choices: SettlementApprovalChoices
+) {
+  const request = await loadApprovableSettlementRequest(prisma, userId, settlementRequestId);
+  const debt = request.sharedExpenseParticipant;
+  const outstandingBefore = debtOutstanding(debt);
+  const paidAfter = debt.paidAmount.plus(request.amount);
+  const base = {
+    settlementRequestId: request.id,
+    amount: request.amount,
+    currency: debt.currency,
+    counterparty: {
+      role: "debtor" as const,
+      user: toPublicUser(request.debtor),
+      type: "expense" as const,
+      amount: request.amount,
+      currency: debt.currency,
+      dateRule: "at_approval" as const
+    },
+    debt: {
+      outstandingBefore,
+      outstandingAfter: Prisma.Decimal.max(0, debt.shareAmount.minus(paidAfter)),
+      statusAfter: participantStatus(debt.shareAmount, paidAfter)
+    }
+  };
+
+  const blocked = (blocker: SettlementBlocker) => ({ ...base, own: null, blockers: [blocker] });
+  try {
+    const plan = await planSettlementApproval(prisma, userId, settlementRequestId, choices);
+    const categoryIds = [plan.categoryId, plan.expenseOffsetCategoryId].filter((id): id is string => Boolean(id));
+    const categories = await prisma.category.findMany({
+      where: { id: { in: categoryIds } },
+      select: { id: true, name: true }
+    });
+    const categoryRef = (id: string | null) => {
+      const category = categories.find((item) => item.id === id);
+      return category ? { id: category.id, name: category.name } : null;
+    };
+    return {
+      ...base,
+      own: {
+        type: "income" as const,
+        name: plan.transactionName,
+        amount: request.amount,
+        currency: debt.currency,
+        dateRule: "at_approval" as const,
+        account: { id: plan.creditorAccount.id, name: plan.creditorAccount.name, currency: plan.creditorAccount.currency },
+        accountAmount: plan.creditorApplied.accountAmount,
+        category: categoryRef(plan.categoryId),
+        expenseOffsetCategory: categoryRef(plan.expenseOffsetCategoryId),
+        notes: plan.notes || null
+      },
+      blockers: [] as SettlementBlocker[]
+    };
+  } catch (error) {
+    if (error instanceof SettlementPlanError) return blocked({ side: error.side, message: error.message });
+    if (error instanceof HttpError && error.statusCode === 400) return blocked({ side: "you", message: error.message });
+    throw error;
+  }
 }

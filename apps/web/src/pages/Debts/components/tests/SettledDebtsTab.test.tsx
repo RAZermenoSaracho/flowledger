@@ -90,4 +90,19 @@ describe("SettledDebtsTab", () => {
     );
     expect(document.getElementById("debt-debt-1")).toHaveClass("border-pine");
   });
+
+  it("adds a Reversed settlements section only when a debt has one", () => {
+    const props = { settledDebts: [], visibleSettledDebts: [], onSettledQueryChange: vi.fn() };
+    const { unmount } = renderWithProviders(<SettledDebtsTab {...props} />);
+    expect(screen.queryByText("Reversed settlements")).not.toBeInTheDocument();
+    unmount();
+    renderWithProviders(
+      <SettledDebtsTab
+        {...props}
+        reversedDebts={[makeDebt({ outstandingAmount: "40" })]}
+      />
+    );
+    expect(screen.getByText("Reversed settlements")).toBeInTheDocument();
+    expect(screen.getByText(/Outstanding again/)).toBeInTheDocument();
+  });
 });

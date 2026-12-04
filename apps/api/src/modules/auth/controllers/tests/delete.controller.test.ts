@@ -25,7 +25,7 @@ describe("logout", () => {
 
     await logout(mockRequest({ headers: { cookie: "x=1" } } as never), res);
 
-    expect(revokeRefreshToken).toHaveBeenCalledWith("plaintext-token");
+    expect(revokeRefreshToken).toHaveBeenCalledWith("plaintext-token", undefined);
     expect(res.setHeader).toHaveBeenCalledWith("Set-Cookie", [
       "cleared-refresh",
       "cleared-presence"
@@ -41,5 +41,18 @@ describe("logout", () => {
 
     expect(revokeRefreshToken).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(204);
+  });
+
+  it("passes the signing-out device's push endpoint to the revocation", async () => {
+    vi.mocked(clearSessionCookies).mockReturnValue([]);
+    vi.mocked(readRefreshTokenCookie).mockReturnValue("plaintext-token");
+    const res = mockResponse();
+
+    await logout(
+      mockRequest({ headers: { cookie: "x=1" }, body: { pushEndpoint: "https://fcm.googleapis.com/fcm/send/a" } } as never),
+      res
+    );
+
+    expect(revokeRefreshToken).toHaveBeenCalledWith("plaintext-token", "https://fcm.googleapis.com/fcm/send/a");
   });
 });

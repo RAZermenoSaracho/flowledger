@@ -3,6 +3,28 @@ import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { hashRefreshToken } from "../../utils/tokens.js";
 import { revokeRefreshToken } from "../delete.service.js";
 
+describe("revokeRefreshToken push endpoint", () => {
+  it("deletes only the given endpoint, scoped to the token's user", async () => {
+    prismaMock.refreshToken.findUnique.mockResolvedValue({ id: "rt-1", userId: "u-1", previousTokenId: null } as never);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 } as never);
+
+    await revokeRefreshToken("plaintext-token", "https://fcm.googleapis.com/fcm/send/a");
+
+    expect(prismaMock.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u-1", endpoint: "https://fcm.googleapis.com/fcm/send/a" }
+    });
+  });
+
+  it("deletes no push subscription when no endpoint is given", async () => {
+    prismaMock.refreshToken.findUnique.mockResolvedValue({ id: "rt-1", userId: "u-1", previousTokenId: null } as never);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 } as never);
+
+    await revokeRefreshToken("plaintext-token");
+
+    expect(prismaMock.pushSubscription.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("revokeRefreshToken", () => {
   it("looks the token up by hash and revokes it, its predecessor, and tokens issued from it", async () => {
     prismaMock.refreshToken.findUnique.mockResolvedValue({

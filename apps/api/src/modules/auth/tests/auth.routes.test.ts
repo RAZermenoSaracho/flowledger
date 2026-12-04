@@ -202,6 +202,47 @@ describe("/auth routes", () => {
       expect(findSetCookie(response, sessionPresenceCookieName)).toContain("Max-Age=0");
     });
 
+    it("deletes only this device's push subscription on logout, never another user's", async () => {
+      const mine = await registerWithSession(app);
+      const other = await registerWithSession(app);
+      const meId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${mine.token}`)).body.user.id;
+      const otherId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${other.token}`)).body.user.id;
+      const base = "https://fcm.googleapis.com/fcm/send/";
+      const row = (userId: string, endpoint: string) => ({ userId, endpoint: base + endpoint, p256dh: "k", auth: "a" });
+      await prisma.pushSubscription.createMany({
+        data: [row(meId, "laptop"), row(meId, "phone"), row(otherId, "other-user")]
+      });
+
+      const logout = await request(app)
+        .post("/auth/logout")
+        .set("Cookie", mine.cookie)
+        .send({ pushEndpoint: base + "laptop" });
+      expect(logout.status).toBe(204);
+      const mineLeft = (await prisma.pushSubscription.findMany({ where: { userId: meId } })).map((r) => r.endpoint);
+      expect(mineLeft).toEqual([base + "phone"]);
+
+      const hijack = await request(app)
+        .post("/auth/logout")
+        .set("Cookie", mine.cookie)
+        .send({ pushEndpoint: base + "other-user" });
+      expect(hijack.status).toBe(204);
+      expect(await prisma.pushSubscription.count({ where: { userId: otherId } })).toBe(1);
+    });
+
+    it("still logs out and deletes nothing when the push endpoint is outside the allowlist", async () => {
+      const { token, cookie } = await registerWithSession(app);
+      const meId = (await request(app).get("/auth/me").set("Authorization", `Bearer ${token}`)).body.user.id;
+      await prisma.pushSubscription.create({
+        data: { userId: meId, endpoint: "https://fcm.googleapis.com/fcm/send/kept", p256dh: "k", auth: "a" }
+      });
+
+      const response = await request(app).post("/auth/logout").set("Cookie", cookie).send({ pushEndpoint: "https://127.0.0.1/x" });
+
+      expect(response.status).toBe(204);
+      expect((await refreshWith(app, cookie)).status).toBe(401);
+      expect(await prisma.pushSubscription.count({ where: { userId: meId } })).toBe(1);
+    });
+
     it("revokes the current token and its predecessor but not another session of the same user", async () => {
       const { email, password, cookie: c0 } = await registerWithSession(app);
       const c1 = refreshCookieFrom(await refreshWith(app, c0));

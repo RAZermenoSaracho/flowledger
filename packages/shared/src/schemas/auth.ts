@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MOBILE_SIDEBAR_SIDES, PLAN_TYPES } from "../constants/index.js";
+import { pushEndpointSchema } from "./push.js";
 import { identityVisibilitySchema, nicknameSchema, usernameSchema } from "./identity.js";
 
 export const registerSchema = z.object({
@@ -101,3 +102,8 @@ export type UpdateUserSidebarSideInput = z.infer<
   typeof updateUserSidebarSideSchema
 >;
 export type UserSearchQuery = z.infer<typeof userSearchQuerySchema>;
+
+/** Optional body of `POST /auth/logout`: the signing-out device's push endpoint, so only that device's subscription is removed. An invalid or non-allowlisted value is ignored so logout never fails because of it. */
+export const logoutSchema = z.object({ pushEndpoint: pushEndpointSchema.optional().catch(undefined) });
+
+export type LogoutInput = z.infer<typeof logoutSchema>;

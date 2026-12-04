@@ -72,7 +72,7 @@ export function OAuthAuthorizePage() {
   } else {
     body = (
       <>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+        <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-300">
           <strong>{data.client.name}</strong> ({data.client.redirectHost}) wants to access your FlowLedger account.
         </p>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -148,7 +148,7 @@ export function OAuthAuthorizePage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-4 dark:bg-slate-950">
-      <Card className="w-full max-w-md">
+      <Card className="w-full min-w-0 max-w-md break-words">
         <h1 className="text-2xl font-bold">Authorize access</h1>
         {body}
       </Card>

@@ -50,7 +50,7 @@ export function ModelCodeTab({ draft }: { draft: FormDraft<NotificationModelDraf
             <div key={helper.name} className="grid gap-1 text-sm">
               <code className="break-words font-semibold">{helper.signature}</code>
               <p className="text-slate-600 dark:text-slate-300">{helper.description}</p>
-              <pre className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">{helper.example}</pre>
+              <pre data-testid="scroll-x-code" className="overflow-x-auto rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800">{helper.example}</pre>
             </div>
           ))}
         </div>

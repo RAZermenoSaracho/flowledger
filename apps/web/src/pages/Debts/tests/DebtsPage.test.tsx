@@ -1,3 +1,4 @@
+import { reversal, settlement, ownTransaction } from "../components/tests/reversalFixtures";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -72,6 +73,7 @@ function makeDebtsResponse(overrides: Partial<DebtsResponse> = {}): DebtsRespons
     pendingSettlementRequests: [],
     approvedSettlementRequests: [],
     settledDebts: [],
+    reversalRequests: [],
     ...overrides
   };
 }
@@ -100,6 +102,21 @@ describe("DebtsPage", () => {
       "aria-selected",
       "true"
     );
+  });
+
+  it("orders the tabs by the settlement lifecycle", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, { withAuth: true });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Share Invitations",
+      "Outstanding Balances",
+      "Settlement Requests",
+      "Reversal Requests",
+      "Settled History",
+      "Shared Expenses"
+    ]);
   });
 
   it("renders a mobile-hidden tablist and writes ?tab= on selection", async () => {
@@ -146,7 +163,7 @@ describe("DebtsPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not load debts."));
   });
 
-  it("lists proposed shares on the Awaiting Acceptance tab and flags an unknown invitation id", async () => {
+  it("lists proposed shares on the Share Invitations tab and flags an unknown invitation id", async () => {
     const proposed = makeDebt({
       id: "p9",
       userId: "user-1",
@@ -158,17 +175,17 @@ describe("DebtsPage", () => {
     renderWithProviders(<DebtsPage />, { withAuth: true, route: "/debts?tab=awaiting&sharedExpenseId=nope" });
 
     expect(await screen.findByRole("button", { name: "Reject and block" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Awaiting Acceptance" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Share Invitations/ })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Invitation not found.")).toBeInTheDocument();
   });
 
-  it("switches to the Pending Settlement Requests tab", async () => {
+  it("switches to the Settlement Requests tab", async () => {
     mockBaseline();
     const user = userEvent.setup();
     renderWithProviders(<DebtsPage />, { withAuth: true });
 
     await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
-    await user.click(screen.getByRole("tab", { name: "Pending Settlement Requests" }));
+    await user.click(screen.getByRole("tab", { name: "Settlement Requests" }));
 
     expect(screen.getByRole("heading", { name: "Requests by me" })).toBeInTheDocument();
   });
@@ -214,7 +231,7 @@ describe("DebtsPage", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByRole("tab", { name: "Pending Settlement Requests" })).toHaveAttribute(
+      expect(screen.getByRole("tab", { name: "Settlement Requests" })).toHaveAttribute(
         "aria-selected",
         "true"
       )
@@ -254,4 +271,218 @@ describe("DebtsPage", () => {
       )
     );
   });
+
+  it("tolerates a notification that points at a deleted expense or debt", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?sharedExpenseId=gone&debtId=gone"
+    });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the unavailable notice, linking to the notification, when the requested debt is absent from the data", async () => {
+    mockBaseline();
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?debtId=gone&notificationId=n1"
+    });
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
+  });
+
+  it("shows the unavailable notice for a deleted share invitation", async () => {
+    mockBaseline(makeDebtsResponse({ awaitingAcceptance: [makeDebt({ id: "debt-inv", sharedExpenseId: "se-inv" })] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=awaiting&sharedExpenseId=se-gone&notificationId=n1"
+    });
+
+    await waitFor(() => expect(screen.getByText(/no longer available/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Go to notifications" })).toHaveAttribute(
+      "href",
+      "/notifications?notificationId=n1"
+    );
+  });
+
+  it("shows no notice for a share invitation that exists", async () => {
+    mockBaseline(makeDebtsResponse({ awaitingAcceptance: [makeDebt({ id: "debt-inv", sharedExpenseId: "se-inv" })] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=awaiting&sharedExpenseId=se-inv"
+    });
+
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Share Invitations/ })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByText(/Dinner split/)).toBeInTheDocument());
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
+
+  it("shows no notice when the requested settlement exists but its tab is not the visible one", async () => {
+    const request: SettlementRequest = {
+      id: "sr-1",
+      sharedExpenseParticipantId: "debt-1",
+      debtorUserId: "user-2",
+      creditorUserId: "user-1",
+      amount: "50",
+      status: "pending",
+      sharedExpenseParticipant: makeDebt(),
+      createdAt: "",
+      updatedAt: ""
+    };
+    mockBaseline(makeDebtsResponse({ pendingSettlementRequests: [request] }));
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=balances&settlementId=sr-1"
+    });
+
+    await waitFor(() => expect(screen.getByText("Sam (@sam)")).toBeInTheDocument());
+    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
+  });
+});
+
+function SearchProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+function mockReversalFlow() {
+  let resolved = false;
+  let body: unknown;
+  mockBaseline();
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(
+        makeDebtsResponse({
+          reversalRequests: resolved ? [] : [reversal()],
+          approvedSettlementRequests: [settlement()]
+        })
+      )
+    ),
+    http.get(`${API_URL}/transactions/tx-own`, () =>
+      HttpResponse.json({ transaction: ownTransaction })
+    ),
+    http.post(
+      `${API_URL}/settlement-reversals/rev-1/approve`,
+      async ({ request }) => {
+        body = await request.json();
+        resolved = true;
+        return HttpResponse.json({
+          reversal: { settlementRequestId: "sr-1" },
+          debt: {},
+          message: "Your transaction was removed."
+        });
+      }
+    )
+  );
+  return () => body;
+}
+
+it("keeps the approval banner with a Settled History link after the card disappears and across tab switches", async () => {
+  const getBody = mockReversalFlow();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=reversalRequests" }
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", {
+      name: "Also remove my transaction (the one created by this settlement)"
+    })
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() =>
+    expect(getBody()).toEqual({
+      removeMyTransaction: true,
+      ownTransactionUpdatedAt: ownTransaction.updatedAt
+    })
+  );
+  await waitFor(() =>
+    expect(screen.queryByText("Dinner")).not.toBeInTheDocument()
+  );
+  const banner = screen.getByText("Your transaction was removed.").closest("[role]");
+  expect(banner).toHaveAttribute("role", "status");
+  expect(
+    screen.getByRole("link", { name: /Settled History/ })
+  ).toHaveAttribute("href", "/debts?tab=settled&settlementId=sr-1");
+  await userEvent.click(screen.getByRole("tab", { name: /Outstanding Balances/ }));
+  expect(screen.getByText("Your transaction was removed.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("Your transaction was removed.")).not.toBeInTheDocument();
+});
+
+it("redirects the legacy pending tab to Settlement Requests with its sub-tab", async () => {
+  mockBaseline();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=pending&pending=forMe" }
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("search")).toHaveTextContent(
+      "?tab=settlementRequests&settlementSub=forMe"
+    )
+  );
+});
+
+it("redirects a legacy pending link carrying a reversal id to Reversal Requests", async () => {
+  mockBaseline();
+  renderWithProviders(
+    <>
+      <DebtsPage />
+      <SearchProbe />
+    </>,
+    { withAuth: true, route: "/debts?tab=pending&reversalId=rev-1" }
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("search")).toHaveTextContent("tab=reversalRequests")
+  );
+});
+
+it("shows each request tab's own count badge and keeps reversal content out of Settlement Requests", async () => {
+  mockBaseline();
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(makeDebtsResponse({ reversalRequests: [reversal()] }))
+    )
+  );
+  renderWithProviders(<DebtsPage />, {
+    withAuth: true,
+    route: "/debts?tab=settlementRequests"
+  });
+  expect(
+    await screen.findByRole("tab", { name: /^Reversal Requests\s*1$/ })
+  ).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^Settlement Requests$/ })).toBeInTheDocument();
+  expect(screen.queryByText("Dinner")).not.toBeInTheDocument();
+});
+
+it("lists reversed settlements in Settled History and highlights the deep-linked one", async () => {
+  mockBaseline();
+  const reversedRequest = settlement({ status: "reversed", reversals: [] });
+  server.use(
+    http.get(`${API_URL}/debts`, () =>
+      HttpResponse.json(
+        makeDebtsResponse({
+          reversedSettlementDebts: [makeDebt({ settlementRequests: [reversedRequest] })]
+        })
+      )
+    )
+  );
+  renderWithProviders(<DebtsPage />, {
+    withAuth: true,
+    route: "/debts?tab=settled&settlementId=sr-1"
+  });
+  expect(await screen.findByText("Reversed settlements")).toBeInTheDocument();
+  expect(screen.getByText(/Outstanding again/)).toBeInTheDocument();
+  expect(screen.getByText("Reversed")).toBeInTheDocument();
+  expect(document.getElementById("settlement-sr-1")).toHaveClass("border-pine");
 });

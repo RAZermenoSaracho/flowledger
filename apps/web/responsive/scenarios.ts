@@ -1,0 +1,184 @@
+import { expect, type Page } from "@playwright/test";
+import type { Variant } from "./fixtures/api";
+
+/** A page state reached by interacting after load (dialogs, expanded forms, menus), audited like a route. */
+export type Scenario = { name: string; url: string; variant?: Variant; open: (page: Page) => Promise<void> };
+
+const openMenuItem = (label: RegExp) => async (page: Page) => {
+  await page.locator("[aria-haspopup=menu]:visible").first().click();
+  await page.getByRole("menuitem", { name: label }).first().click();
+};
+
+/** Interactive states audited in addition to the plain routes of `routeInventory`. */
+export const scenarios: Scenario[] = [
+  {
+    name: "debts settled history: request reversal dialog",
+    url: "/debts?tab=settled",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Request reversal of settlement/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "debts settled history: hide settlement confirmation",
+    url: "/debts?tab=settled",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Hide settlement/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "reversal requests: awaiting my approval with consent ticked",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      const checkbox = page.getByRole("checkbox", { name: /Also remove my transaction/ }).first();
+      await checkbox.check();
+      await expect(checkbox).toBeChecked();
+    }
+  },
+  {
+    name: "reversal requests: approve shows the success banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal approve done" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: reject confirmation dialog",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Reject" }).click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "reversal requests: reject confirmed banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Reject" }).click();
+      await page.getByRole("button", { name: "Reject reversal" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal rejected" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: cancel confirmed banner",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-mine-long").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("status").filter({ hasText: "Reversal request cancelled" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: banner after dismiss",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-open").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("button", { name: "Dismiss" }).click();
+      await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
+    }
+  },
+  {
+    name: "debts legacy pending URL lands on settlement requests",
+    url: "/debts?tab=pending&pending=forMe",
+    open: async (page) => {
+      await expect(page).toHaveURL(/tab=settlementRequests&settlementSub=forMe/);
+    }
+  },
+  {
+    name: "reversal requests: already processed (409) error banner",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-conflict").getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("alert").filter({ hasText: "already processed" }).waitFor();
+    }
+  },
+  {
+    name: "reversal requests: cancel confirmation dialog",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    open: async (page) => {
+      await page.locator("#reversal-rev-mine-long").getByRole("button", { name: "Cancel request" }).click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "debts settled history: reversed settlement highlighted",
+    url: "/debts?tab=settled&settlementId=sr-reversed-long",
+    open: async (page) => {
+      await expect(page.getByText("Reversed settlements")).toBeVisible();
+      await expect(page.locator("#settlement-sr-reversed-long")).toBeVisible();
+    }
+  },
+  {
+    name: "reversal requests: empty approvals list",
+    url: "/debts?tab=reversalRequests&reversalSub=forMe",
+    variant: "empty",
+    open: async (page) => {
+      await expect(page.getByText("No reversal requests to review.")).toBeVisible();
+    }
+  },
+  {
+    name: "reversal requests: empty outgoing list",
+    url: "/debts?tab=reversalRequests&reversalSub=byMe",
+    variant: "empty",
+    open: async (page) => {
+      await expect(page.getByText(/No outgoing reversal requests/)).toBeVisible();
+    }
+  },
+  {
+    name: "person debt: settlement request form expanded",
+    url: "/debts/balances/user%3Auser-ana",
+    open: async (page) => {
+      const summary = page.locator("summary", { hasText: "Request settlement" }).first();
+      await summary.click();
+      await expect(summary.locator("xpath=..")).toHaveAttribute("open", "");
+    }
+  },
+  {
+    name: "shared expense detail: delete confirmation",
+    url: "/debts/shared-expenses/se-2",
+    open: async (page) => {
+      await openMenuItem(/Delete shared expense/)(page);
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "transaction detail: delete confirmation",
+    url: "/transactions/tx-long",
+    open: async (page) => {
+      await openMenuItem(/^Delete$/)(page);
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "debts balances: mobile/desktop action menu open",
+    url: "/debts?tab=balances",
+    open: async (page) => {
+      await page.locator("[aria-haspopup=menu]:visible").first().click();
+    }
+  },
+  {
+    name: "transactions: add transaction form",
+    url: "/transactions/new",
+    open: async (page) => {
+      const sharing = page.getByRole("tab", { name: "Sharing" });
+      await sharing.click();
+      await expect(sharing).toHaveAttribute("aria-selected", "true");
+    }
+  },
+  {
+    name: "notifications bell: opens the full page below lg, the dropdown at lg and up",
+    url: "/",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Notifications" }).click();
+      if ((page.viewportSize()?.width ?? 0) < 1024) {
+        await expect(page).toHaveURL(/\/notifications$/);
+        await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+      } else {
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole("button", { name: "Mark all read" })).toBeVisible();
+      }
+    }
+  }
+];

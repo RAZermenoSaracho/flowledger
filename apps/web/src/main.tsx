@@ -1,4 +1,5 @@
 import "./polyfills";
+import { registerServiceWorker } from "./utils/pushDevice";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -9,8 +10,10 @@ import { AuthProvider } from "./hooks/useAuth";
 import { ThemeProvider } from "./hooks/useTheme";
 import { AppLayout } from "./layout/AppLayout";
 import { ProtectedRoute } from "./layout/ProtectedRoute";
+import { PushMessagesListener } from "./layout/components/PushMessagesListener";
 import { AccountDetailPage } from "./pages/Accounts/AccountDetailPage";
 import { AccountsPage } from "./pages/Accounts/AccountsPage";
+import { NotificationsPage } from "./pages/Notifications/NotificationsPage";
 import { NotificationModelDetailPage } from "./pages/NotificationModels/NotificationModelDetailPage";
 import { NotificationModelsPage } from "./pages/NotificationModels/NotificationModelsPage";
 import { CategoriesPage } from "./pages/Categories/CategoriesPage";
@@ -30,6 +33,7 @@ import { TransactionDetailPage } from "./pages/Transactions/TransactionDetailPag
 import { TransactionEditRedirect } from "./pages/Transactions/components/TransactionEditRedirect";
 import { TransactionsPage } from "./pages/Transactions/TransactionsPage";
 
+registerServiceWorker();
 const queryClient = new QueryClient();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -38,6 +42,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <ThemeProvider>
         <AuthProvider>
           <BrowserRouter>
+            <PushMessagesListener />
             <Routes>
               <Route path={routes.login} element={<LoginPage />} />
               <Route path={routes.register} element={<RegisterPage />} />
@@ -93,6 +98,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                   path="/notification-models/:id"
                   element={<NotificationModelDetailPage />}
                 />
+                <Route path={routes.notifications} element={<NotificationsPage />} />
                 <Route path="/categories" element={<CategoriesPage />} />
                 <Route path="/groups" element={<GroupsPage />} />
                 <Route path="/groups/:id" element={<GroupDetailPage />} />

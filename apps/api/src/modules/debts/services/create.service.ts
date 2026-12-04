@@ -9,6 +9,7 @@ import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOr
 import { debtOutstanding, pendingSettlementTotal } from "../utils/debtCalculations.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { getDebtDirection } from "../utils/debtDirection.js";
+import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import {
   assertSettlementAccount,
@@ -147,7 +148,7 @@ export async function createSettlementRequest(
           }
         ]);
 
-        return publicizeUsers(settlementRequest);
+        return await projectDebtForViewer(publicizeUsers(settlementRequest), userId);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );

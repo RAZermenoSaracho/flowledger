@@ -16,9 +16,12 @@ Source of truth: `database/prisma/schema.prisma`
 | `HoldingKind` | `crypto`, `fiat`, `stock`, `etf`, `other` |
 | `SharedExpenseStatus` | `open`, `settled`, `cancelled` |
 | `ParticipantStatus` | `pending`, `partial`, `paid` |
-| `SettlementStatus` | `pending`, `approved`, `rejected` |
+| `SettlementStatus` | `pending`, `approved`, `rejected`, `reversed` |
+| `SettlementReversalStatus` | `requested`, `approved`, `rejected`, `cancelled`, `voided` |
+| `SettlementReversalOutcome` | `removed`, `kept`, `already_deleted`, `not_applicable` |
+| `SettlementReversalKeepReason` | `not_consented`, `link_mismatch`, `corrected`, `category_changed`, `shared_expense_attached`, `modified_after_consent`, `relation_missing` |
 | `GroupRole` | `admin`, `member` |
-| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue` |
+| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue` |
 | `PaymentDueRule` | `day_of_next_month`, `days_after_closing` |
 | `CreditCardKind` | `payment`, `refund`, `cashback`, `interest` |
 
@@ -356,7 +359,7 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `creditorUserId` | String | FK → User |
 | `amount` | Decimal(38,18) | Settlement amount, in the debt currency |
 | `debtorAccountAmount` | Decimal(30,18)? | Amount applied to the debtor account, stated when its currency differs from the debt's |
-| `status` | SettlementStatus | `pending`, `approved`, `rejected` |
+| `status` | SettlementStatus | `pending`, `approved`, `rejected`, `reversed` |
 | `note` / `paymentInfo` | String? | Optional notes |
 | `debtorAccountId` | String? | Debtor's payment account |
 | `debtorCategoryId` | String? | Debtor's expense category |
@@ -366,6 +369,32 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `creditorTransactionId` | String? (unique) | Created on approval |
 | `approvedAt` | DateTime? | When approved |
 | `linkedTransactionDeletedAt` | DateTime? | Set once when either settlement transaction is deleted; the status and the share stay unchanged |
+| `hiddenByDebtorAt` / `hiddenByCreditorAt` | DateTime? | Per-party history hiding; a view filter only, never exposed by the API |
+
+**Row semantics.** An approved row is *applied* (`isAppliedSettlement` in `debts/utils/settlementApplied.ts`) when `creditorAccountId` is set (approval sets it together with the `paidAmount` change, even if its transactions were later deleted) or when both account ids are null (a direct settle row: approved, outstanding amount, null accounts, categories and transaction ids). An approved row with a `debtorAccountId` and no `creditorAccountId` is a legacy artifact of the old direct-settle pending-flip: it never changed `paidAmount`, stays as history and cannot be deleted. Only applied rows can be reversed; any non-pending row can be hidden by either party. There is no `source` column.
+
+---
+
+### SettlementReversal
+
+One reversal attempt of an applied settlement (see DOMAIN_LOGIC). Rows are never reused and outlive the settlement.
+
+| Field | Type | Notes |
+|---|---|---|
+| `settlementRequestId` | String? | FK → SettlementRequest, `SetNull`: the evidence survives deletion of the shared expense |
+| `openSlot` | String? (unique) | Equals `settlementRequestId` while `status = requested`, else null: one open attempt per settlement without raw SQL |
+| `status` | SettlementReversalStatus | `requested`, `approved`, `rejected`, `cancelled`, `voided` (system: the expense was deleted while open) |
+| `requestedByUserId` / `counterpartyUserId` | String | FK → User, cascade delete |
+| `requesterIsDebtor` | Boolean | Which side the requester is |
+| `debtorRemovesTransaction` / `creditorRemovesTransaction` | Boolean | Per-side consent to remove the party's own settlement transaction |
+| `debtorConsentTxUpdatedAt` / `creditorConsentTxUpdatedAt` | DateTime? | `Transaction.updatedAt` when that owner consented; any later edit keeps the transaction |
+| `debtorOutcome` / `creditorOutcome` | SettlementReversalOutcome? | Null until resolved |
+| `debtorKeepReason` / `creditorKeepReason` | SettlementReversalKeepReason? | Why a transaction was kept |
+| `removedDebtorTransactionId` / `removedCreditorTransactionId` | String? | Plain values (no FK), joinable to `TransactionCorrection` |
+| `amount`, `currency`, `sharedExpenseId`, `sharedExpenseTitle` | Decimal / String | Plain-value snapshots |
+| `createdAt`, `resolvedAt`, `resolvedByUserId` | DateTime / String? | Request and resolution times; no resolver for `voided` |
+
+Deleting a user deletes the reversal rows they are a party of (cascade on both user FKs, consistent with the pre-production data policy).
 
 ---
 
@@ -400,6 +429,21 @@ In-app notification for a user.
 | `readAt` | DateTime? | Null = unread |
 | `metadata` | Json? | Typed JSON with context (IDs, counts) |
 | `dedupeKey` | String? | Idempotency key for generated notifications; unique per user via `(userId, dedupeKey)` (nulls are not deduplicated) |
+| `pushedAt` | DateTime? | Set when browser push delivery was claimed; unread rows created in the last 10 minutes with `pushedAt = null` are pending |
+
+---
+
+### PushSubscription
+
+One browser/device Web Push subscription (see `openspec/specs/browser-push-notifications`). Deleted with its user.
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | String | FK → User (cascade) |
+| `endpoint` | String | Unique; re-bound to the latest subscribing user |
+| `p256dh` / `auth` | String | Encryption keys from the browser subscription |
+| `userAgent` | String? | Informational device label |
+| `lastSuccessAt` | DateTime? | Last accepted push |
 
 ---
 

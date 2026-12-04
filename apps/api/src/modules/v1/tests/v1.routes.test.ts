@@ -132,6 +132,26 @@ describe("/v1 routes", () => {
       expect(one.body.transaction.id).toBe(a.transactionId);
     });
 
+    it("does not expose the expense owner's personal category id to a participant reading /v1/debts", async () => {
+      const participant = await createAuthedUser(app);
+      await request(app)
+        .post("/transactions")
+        .set(bearer(a.jwt))
+        .send({
+          ...txBody(a, "Shared dinner"),
+          sharedExpense: { title: "Dinner", participants: [{ userId: participant.user.id, participantName: "Friend", shareAmount: "2" }] }
+        });
+      const { key } = await mintKey(participant.token, false);
+
+      const participantView = await request(app).get("/v1/debts").set(bearer(key));
+      expect(participantView.status).toBe(200);
+      expect(JSON.stringify(participantView.body)).toContain("Shared dinner");
+      expect(JSON.stringify(participantView.body)).not.toContain(a.categoryId);
+
+      const ownerView = await request(app).get("/v1/debts").set(bearer(a.readKey));
+      expect(JSON.stringify(ownerView.body)).toContain(a.categoryId);
+    });
+
     it("accepts a write key on GET routes", async () => {
       expect((await request(app).get("/v1/accounts").set(bearer(a.writeKey))).status).toBe(200);
     });

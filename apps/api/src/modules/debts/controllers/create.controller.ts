@@ -1,10 +1,11 @@
-import type { BatchSettlementRequestInput } from "@flowledger/shared";
+import type { BatchSettlementRequestInput, RequestSettlementReversalInput } from "@flowledger/shared";
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
 import {
   createBatchSettlementRequests,
   createSettlementRequest
 } from "../services/create.service.js";
+import { requestSettlementReversal } from "../services/reversal.service.js";
 
 /** Creates a settlement request against the debt identified by `req.params.id`. */
 export async function postSettlementRequest(req: Request, res: Response) {
@@ -29,4 +30,10 @@ export async function postBatchSettlementRequests(
   res
     .status(201)
     .json({ settlementRequests: serialize(settlementRequests) });
+}
+
+/** Asks the counterparty to reverse the applied settlement `req.params.id`; nothing changes until they approve. */
+export async function postSettlementReversal(req: Request, res: Response) {
+  const result = await requestSettlementReversal(req.user!.id, req.params.id!, req.body as RequestSettlementReversalInput);
+  res.status(201).json(serialize(result));
 }

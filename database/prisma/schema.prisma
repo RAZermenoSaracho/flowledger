@@ -44,6 +44,32 @@ enum SettlementStatus {
   pending
   approved
   rejected
+  reversed
+}
+
+enum SettlementReversalStatus {
+  requested
+  approved
+  rejected
+  cancelled
+  voided
+}
+
+enum SettlementReversalOutcome {
+  removed
+  kept
+  already_deleted
+  not_applicable
+}
+
+enum SettlementReversalKeepReason {
+  not_consented
+  link_mismatch
+  corrected
+  category_changed
+  shared_expense_attached
+  modified_after_consent
+  relation_missing
 }
 
 enum GroupRole {
@@ -60,6 +86,10 @@ enum NotificationType {
   settlement_approved
   settlement_rejected
   settlement_payment_registration_needed
+  settlement_reversal_requested
+  settlement_reversal_approved
+  settlement_reversal_rejected
+  settlement_reversal_cancelled
   provider_transactions_pending
   shared_expense_invited
   shared_expense_updated
@@ -124,9 +154,12 @@ model User {
   sharedExpenseParticipations  SharedExpenseParticipant[]
   settlementRequestsMade       SettlementRequest[]           @relation("SettlementDebtor")
   settlementRequestsReceived   SettlementRequest[]           @relation("SettlementCreditor")
+  settlementReversalsRequested SettlementReversal[]          @relation("ReversalRequester")
+  settlementReversalsReceived  SettlementReversal[]          @relation("ReversalCounterparty")
   groupMemberships             GroupMember[]
   ownedGroups                  Group[]                       @relation("OwnedGroups")
   notifications                Notification[]
+  pushSubscriptions            PushSubscription[]
   refreshTokens                RefreshToken[]
   apiKeys                      ApiKey[]
   oauthGrants                  OAuthGrant[]
@@ -532,9 +565,13 @@ model SettlementRequest {
   debtorTransactionId        String?                  @unique
   creditorTransactionId      String?                  @unique
   linkedTransactionDeletedAt DateTime?
+  /// Per-party history hiding; hiding never changes the debt, transactions or the counterparty's view.
+  hiddenByDebtorAt           DateTime?
+  hiddenByCreditorAt         DateTime?
   createdAt                  DateTime                 @default(now())
   updatedAt                  DateTime                 @updatedAt
   approvedAt                 DateTime?
+  reversals                  SettlementReversal[]
   sharedExpenseParticipant   SharedExpenseParticipant @relation(fields: [sharedExpenseParticipantId], references: [id], onDelete: Cascade)
   debtor                     User                     @relation("SettlementDebtor", fields: [debtorUserId], references: [id], onDelete: Cascade)
   creditor                   User                     @relation("SettlementCreditor", fields: [creditorUserId], references: [id], onDelete: Cascade)
@@ -551,6 +588,43 @@ model SettlementRequest {
   @@index([status])
 }
 
+/// One reversal attempt of an applied settlement; rows are never reused and outlive the settlement (SetNull).
+model SettlementReversal {
+  id                           String                        @id @default(cuid())
+  settlementRequestId          String?
+  /// Equals `settlementRequestId` while `status = requested`, else null: the unique claim allowing one open attempt per settlement.
+  openSlot                     String?                       @unique
+  status                       SettlementReversalStatus      @default(requested)
+  requestedByUserId            String
+  counterpartyUserId           String
+  requesterIsDebtor            Boolean
+  debtorRemovesTransaction     Boolean                       @default(false)
+  creditorRemovesTransaction   Boolean                       @default(false)
+  /// `Transaction.updatedAt` of that side's own transaction when its owner consented.
+  debtorConsentTxUpdatedAt     DateTime?
+  creditorConsentTxUpdatedAt   DateTime?
+  debtorOutcome                SettlementReversalOutcome?
+  creditorOutcome              SettlementReversalOutcome?
+  debtorKeepReason             SettlementReversalKeepReason?
+  creditorKeepReason           SettlementReversalKeepReason?
+  removedDebtorTransactionId   String?
+  removedCreditorTransactionId String?
+  amount                       Decimal                       @db.Decimal(38, 18)
+  currency                     String
+  sharedExpenseId              String
+  sharedExpenseTitle           String
+  createdAt                    DateTime                      @default(now())
+  resolvedAt                   DateTime?
+  resolvedByUserId             String?
+  settlementRequest            SettlementRequest?            @relation(fields: [settlementRequestId], references: [id], onDelete: SetNull)
+  requestedBy                  User                          @relation("ReversalRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  counterparty                 User                          @relation("ReversalCounterparty", fields: [counterpartyUserId], references: [id], onDelete: Cascade)
+
+  @@index([settlementRequestId])
+  @@index([requestedByUserId, createdAt])
+  @@index([counterpartyUserId, createdAt])
+}
+
 model Notification {
   id        String           @id @default(cuid())
   userId    String
@@ -560,14 +634,32 @@ model Notification {
   readAt    DateTime?
   metadata  Json?
   dedupeKey String?
+  /// Set when browser push delivery was claimed for this row; null rows inside the dispatch window are pending.
+  pushedAt  DateTime?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, dedupeKey])
+  @@index([pushedAt, createdAt])
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@index([type])
+}
+
+/// One browser/device Web Push subscription; `endpoint` is globally unique and re-bound to the latest subscribing user.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  userId        String
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  lastSuccessAt DateTime?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model ProviderConnection {

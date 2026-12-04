@@ -4,9 +4,12 @@ import { SelectField } from "../../../components/FormField";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { SettlementRequest } from "../../../types/debts.types";
+import { formatPublicUser } from "../../../utils/publicUser";
 import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import type { SettlementApprovalDraft } from "../types/debts.types";
+import { useApprovalPreview } from "../hooks/useApprovalPreview";
 import { AccountAmountField } from "./AccountAmountField";
+import { ApprovalPreviewPanel } from "./ApprovalPreviewPanel";
 
 /** Approve/reject controls and account/category selection for a settlement request; shows the required "Amount in account currency" when the deposit account's currency differs from the debt's. */
 export function ApprovalActions({
@@ -16,6 +19,7 @@ export function ApprovalActions({
   expenseOffsetCategories,
   draft,
   isActing,
+  error,
   onDraftChange,
   onApprove,
   onReject
@@ -26,6 +30,8 @@ export function ApprovalActions({
   expenseOffsetCategories: Category[];
   draft: SettlementApprovalDraft;
   isActing: boolean;
+  /** Server message from the last failed approval of this request, such as the remaining balance. */
+  error?: string | null;
   onDraftChange: (field: keyof SettlementApprovalDraft, value: string) => void;
   onApprove: (event: FormEvent) => void;
   onReject: () => void;
@@ -34,8 +40,16 @@ export function ApprovalActions({
     ? sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense).type
     : undefined;
 
+  const preview = useApprovalPreview(request.id, draft);
+  const hasBlockers = (preview.data?.blockers.length ?? 0) > 0;
+  const previewPending = Boolean(draft.accountId && draft.categoryId) && preview.isFetching;
+
   return (
     <form className="grid w-full max-w-md gap-3" onSubmit={onApprove}>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Approving creates two real transactions automatically: an income in your account and an expense in the
+        requester&apos;s account. Settlement records alone never change a balance.
+      </p>
       <SelectField
         label="Deposit account"
         value={draft.accountId}
@@ -87,13 +101,24 @@ export function ApprovalActions({
           </option>
         ))}
       </SelectField>
+      {error ? (
+        <p role="alert" className="text-sm text-coral dark:text-orange-300">
+          {error}
+        </p>
+      ) : null}
+      <ApprovalPreviewPanel
+        preview={preview.data}
+        isLoading={previewPending}
+        error={preview.error?.message ?? null}
+        requesterName={request.debtor ? formatPublicUser(request.debtor) : "The requester"}
+      />
       <div className="grid gap-2 sm:grid-cols-2">
         <Button
           type="submit"
           className="w-full"
-          disabled={isActing || !draft.accountId || !draft.categoryId}
+          disabled={isActing || !draft.accountId || !draft.categoryId || hasBlockers}
         >
-          Approve
+          Approve and create transactions
         </Button>
         <Button
           type="button"

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FormView } from "../../components/FormView";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -10,6 +12,7 @@ import type { FormViewTab } from "../../types/common.types";
 import { formatSharedExpenseTotal, sharedExpenseOrigin } from "../../utils/sharedExpenseOrigin";
 import { SharedExpenseGeneralTab } from "./components/SharedExpenseGeneralTab";
 import { SharedExpenseParticipantsTab } from "./components/SharedExpenseParticipantsTab";
+import { useDeleteSharedExpense } from "./hooks/useDeleteSharedExpense";
 import { useSharedExpenseForm } from "./hooks/useSharedExpenseForm";
 import { splitDirectionLabel } from "./utils/sharedExpenseDisplay";
 
@@ -28,6 +31,8 @@ export function SharedExpenseDetailPage() {
   });
   const sharedExpense = sharedExpenseQuery.data ?? null;
   const draft = useSharedExpenseForm(sharedExpense);
+  const deleteMutation = useDeleteSharedExpense();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (sharedExpenseQuery.isLoading) {
     return <Card>Loading...</Card>;
@@ -86,20 +91,46 @@ export function SharedExpenseDetailPage() {
         tabs={tabs}
         backLink={{ to: listLink, label: "Back to shared expenses" }}
         actions={
-          isOwner && transactionRoute ? (
+          isOwner ? (
             <>
-              <ActionMenuItem
-                onClick={() => navigate(`${transactionRoute}?tab=sharing`, { state })}
-              >
-                Manage participants
-              </ActionMenuItem>
-              <ActionMenuItem onClick={() => navigate(transactionRoute, { state })}>
-                Open transaction
+              {transactionRoute ? (
+                <>
+                  <ActionMenuItem onClick={() => navigate(`${transactionRoute}?tab=sharing`, { state })}>
+                    Manage participants
+                  </ActionMenuItem>
+                  <ActionMenuItem onClick={() => navigate(transactionRoute, { state })}>
+                    Open transaction
+                  </ActionMenuItem>
+                </>
+              ) : null}
+              <ActionMenuItem variant="danger" disabled={deleteMutation.isPending} onClick={() => setConfirmingDelete(true)}>
+                Delete shared expense
               </ActionMenuItem>
             </>
           ) : undefined
         }
       />
+      {deleteMutation.error ? (
+        <p role="alert" className="mt-3 text-sm text-coral dark:text-orange-300">
+          {deleteMutation.error.message}
+        </p>
+      ) : null}
+      {confirmingDelete ? (
+        <ConfirmDialog
+          title="Delete shared expense?"
+          body="This permanently removes the shared expense, its participants and shares, payment history and settlements for everyone, and notifies the participants. Every transaction stays as it is, including the original transaction and any settlement transactions."
+          confirmLabel="Delete shared expense"
+          requireText={sharedExpense.title}
+          pending={deleteMutation.isPending}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() =>
+            deleteMutation.mutate(sharedExpense.id, {
+              onSuccess: () => navigate(listLink, { replace: true }),
+              onSettled: () => setConfirmingDelete(false)
+            })
+          }
+        />
+      ) : null}
     </Card>
   );
 }

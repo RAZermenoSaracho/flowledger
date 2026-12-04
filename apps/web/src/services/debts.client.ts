@@ -1,5 +1,5 @@
-import { apiRequest } from "./api.client";
-import type { Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
+import { ApiError, apiRequest } from "./api.client";
+import type { ProjectedReversal, ReversalConsent, ApprovalPreview, BatchApprovalResult, Debt, DebtsResponse, SettlementRequest } from "../types/debts.types";
 
 /** Fetches the user's debts, computed balances, and settlement requests. */
 export function listDebts() {
@@ -72,10 +72,21 @@ export function approveBatchSettlements(
     expenseOffsetCategoryId?: string | null;
   }[]
 ) {
-  return apiRequest("/settlements/approve/batch", {
+  return apiRequest<{ results: BatchApprovalResult[] }>("/settlements/approve/batch", {
     method: "POST",
     body: { approvals }
   });
+}
+
+/** Previews the two transactions approving a pending request would create (creditor only; read-only). */
+export function getApprovalPreview(
+  settlementId: string,
+  choices: { accountId?: string; accountAmount?: string; categoryId?: string; expenseOffsetCategoryId?: string }
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(choices)) if (value) query.set(key, value);
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return apiRequest<{ preview: ApprovalPreview }>(`/settlements/${encodeURIComponent(settlementId)}/approval-preview${suffix}`);
 }
 
 /** Rejects a pending settlement request. */
@@ -84,4 +95,88 @@ export function rejectSettlement(settlementId: string) {
     `/settlements/${settlementId}/reject`,
     { method: "POST" }
   );
+}
+
+/** Hides a resolved settlement from the caller's history without changing the debt or transactions. */
+export function hideSettlement(settlementId: string) {
+  return apiRequest<{ debt: Debt }>(`/settlements/${encodeURIComponent(settlementId)}`, { method: "DELETE" });
+}
+
+/** Requests a reversal with explicit consent for removing the caller's own transaction. */
+export function requestSettlementReversal(
+  id: string,
+  body: { removeMyTransaction: boolean }
+) {
+  return apiRequest<{ reversal: ProjectedReversal }>(
+    `/settlements/${encodeURIComponent(id)}/reversal`,
+    { method: "POST", body }
+  );
+}
+
+/** Thrown by the reversal decision calls when the attempt was already resolved (HTTP 409), so callers can refresh instead of showing a raw server message. */
+export class ReversalAlreadyProcessedError extends Error {
+  constructor() {
+    super("This request was already processed — the list has been refreshed.");
+  }
+}
+
+/** Runs a reversal decision call, converting an HTTP 409 into {@link ReversalAlreadyProcessedError}. */
+async function decideReversal<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) throw new ReversalAlreadyProcessedError();
+    throw error;
+  }
+}
+
+/** Approves a reversal, returning the caller's transaction outcome in plain language. */
+export function approveSettlementReversal(id: string, body: ReversalConsent) {
+  return decideReversal(() =>
+    apiRequest<{
+      reversal: ProjectedReversal;
+      message: string;
+      debt: Debt;
+    }>(`/settlement-reversals/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body
+    })
+  );
+}
+
+/** Rejects an incoming reversal without changing the settlement. */
+export function rejectSettlementReversal(id: string) {
+  return decideReversal(() =>
+    apiRequest<{ reversal: ProjectedReversal }>(
+      `/settlement-reversals/${encodeURIComponent(id)}/reject`,
+      { method: "POST" }
+    )
+  );
+}
+
+/** Cancels the caller's open reversal request. */
+export function cancelSettlementReversal(id: string) {
+  return decideReversal(() =>
+    apiRequest<{ reversal: ProjectedReversal }>(
+      `/settlement-reversals/${encodeURIComponent(id)}/cancel`,
+      { method: "POST" }
+    )
+  );
+}
+
+/** Lists the caller's reversal history, including attempts for deleted expenses. */
+export function listSettlementReversals(
+  params: { status?: ProjectedReversal["status"]; page?: number } = {}
+) {
+  return apiRequest<{
+    reversals: ProjectedReversal[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }>("/settlement-reversals", {
+    query: {
+      status: params.status,
+      page: params.page === undefined ? undefined : String(params.page)
+    }
+  });
 }

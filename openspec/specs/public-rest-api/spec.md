@@ -300,15 +300,19 @@ Each POST, PUT, PATCH and DELETE under `/v1`, whether it succeeds or fails after
 - **THEN** the response is 400
 
 ### Requirement: Group, shared-expense and settlement routes
-In addition to the routes already allowlisted, `/v1` SHALL expose: GET `/v1/groups`, GET `/v1/groups/:id`, GET `/v1/shared-expenses`, GET `/v1/shared-expenses/:id`, GET `/v1/users/search` (`read`); POST `/v1/groups`, PUT `/v1/groups/:id`, POST `/v1/groups/:id/archive`, POST `/v1/groups/:id/restore`, POST `/v1/groups/:id/members`, POST `/v1/groups/:id/categories`, DELETE `/v1/groups/:id/members/:userId`, POST `/v1/shared-expenses`, POST `/v1/debts/:id/settlement-request`, POST `/v1/settlements/:id/approve`, POST `/v1/settlements/:id/reject` (`write`). Each SHALL reuse the internal controller, validator and service. The following SHALL remain unrouted (404): DELETE `/v1/groups/:id`, PUT and DELETE `/v1/shared-expenses/:id`, POST `/v1/debts/:id/settle`, and the batch settlement and batch approval routes.
+In addition to the routes already allowlisted, `/v1` SHALL expose: GET `/v1/groups`, GET `/v1/groups/:id`, GET `/v1/shared-expenses`, GET `/v1/shared-expenses/:id`, GET `/v1/users/search` (`read`); POST `/v1/groups`, PUT `/v1/groups/:id`, POST `/v1/groups/:id/archive`, POST `/v1/groups/:id/restore`, POST `/v1/groups/:id/members`, POST `/v1/groups/:id/categories`, DELETE `/v1/groups/:id/members/:userId`, POST `/v1/shared-expenses`, DELETE `/v1/shared-expenses/:id`, POST `/v1/debts/:id/settlement-request`, POST `/v1/settlements/:id/approve`, POST `/v1/settlements/:id/reject`, DELETE `/v1/settlements/:id` (`write`). Each SHALL reuse the internal controller, validator and service. `DELETE /v1/shared-expenses/:id` SHALL be audited as `sharedExpense.delete` and `DELETE /v1/settlements/:id` as `settlement.delete`. The following SHALL remain unrouted (404): DELETE `/v1/groups/:id`, PUT `/v1/shared-expenses/:id`, POST `/v1/debts/:id/settle`, and the batch settlement and batch approval routes.
 
 #### Scenario: Excluded operations
 - **WHEN** a write key calls `DELETE /v1/groups/:id`, `PUT /v1/shared-expenses/:id`, or `POST /v1/debts/:id/settle`
 - **THEN** the response is 404 and nothing changes
 
 #### Scenario: Read key refused
-- **WHEN** a read-only key calls any of the eleven write routes
+- **WHEN** a read-only key calls any of the thirteen write routes
 - **THEN** the response is 403, nothing changes, and the call is audited
+
+#### Scenario: Deletes are audited and scoped
+- **WHEN** a write key deletes a shared expense it owns or a settlement it is creditor of
+- **THEN** one audit line records `sharedExpense.delete` or `settlement.delete` with the id and status 2xx, and for any other user the status is 404
 
 ### Requirement: Group authorization
 Group reads SHALL require membership and group updates, archive and restore SHALL require group admin, as enforced by the existing services. Other users SHALL receive 404.
@@ -500,3 +504,19 @@ In addition to the allowlisted routes, `/v1` SHALL expose `POST /v1/notification
 #### Scenario: Cross-user
 - **WHEN** user A's key requests user B's card
 - **THEN** the response is 404
+
+### Requirement: Settlement and reversal routes on /v1
+
+`/v1` SHALL expose, in addition to the existing settlement routes: `POST /v1/debts/settlement-requests/batch`, `POST /v1/settlements/approve/batch`, `POST /v1/debts/:id/settle`, `PUT /v1/shared-expenses/:id`, `POST /v1/settlements/:id/reversal`, `POST /v1/settlement-reversals/:id/approve|reject|cancel` and `GET /v1/settlement-reversals` (`read`); all writes need the `write` scope and are audited. `DELETE /v1/settlements/:id` SHALL hide the settlement for the caller only. Services SHALL be the ones the web app uses; the caller is always the credential's user, wrong-party calls SHALL return 404, and a read key SHALL get 403 on every write route.
+
+#### Scenario: Read key
+- **WHEN** a read-only key posts a reversal request
+- **THEN** the response is 403 and nothing changes
+
+#### Scenario: Counterparty only
+- **WHEN** the requester's key approves their own attempt
+- **THEN** the response is 404
+
+#### Scenario: Hide semantics
+- **WHEN** the creditor's key deletes an approved settlement
+- **THEN** it is hidden for the creditor only and the debt, `paidAmount` and transactions are unchanged

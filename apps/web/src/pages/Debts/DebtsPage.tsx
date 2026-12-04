@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
 import { routes } from "../../constants/routes";
@@ -9,11 +10,15 @@ import { SharedExpensesPage } from "../SharedExpenses/SharedExpensesPage";
 import { matchesWhere } from "../../utils/searchDomain";
 import { AwaitingAcceptanceTab } from "./components/AwaitingAcceptanceTab";
 import { BalancesTab } from "./components/BalancesTab";
-import { PendingRequestsTab } from "./components/PendingRequestsTab";
+import { ReversalFeedbackBanner } from "./components/ReversalFeedbackBanner";
+import { ReversalRequestsTab } from "./components/ReversalRequestsTab";
+import { SettlementRequestsTab } from "./components/SettlementRequestsTab";
 import { SettledDebtsTab } from "./components/SettledDebtsTab";
 import { useDebtsData } from "./hooks/useDebtsData";
+import { useReversalFeedback } from "./hooks/useReversalFeedback";
 import type { DebtsTab } from "./types/debts.types";
 import { otherParty } from "./utils/debtDisplay";
+import { isHighlightAbsent } from "./utils/highlightPresence";
 import {
   toBalanceSearchRow,
   toSettledDebtSearchRow,
@@ -21,10 +26,11 @@ import {
 } from "./utils/debtSearchFields";
 
 const debtsTabs: { id: DebtsTab; label: string }[] = [
+  { id: "awaiting", label: "Share Invitations" },
   { id: "balances", label: "Outstanding Balances" },
-  { id: "pending", label: "Pending Settlement Requests" },
+  { id: "settlementRequests", label: "Settlement Requests" },
+  { id: "reversalRequests", label: "Reversal Requests" },
   { id: "settled", label: "Settled History" },
-  { id: "awaiting", label: "Awaiting Acceptance" },
   { id: "sharedExpenses", label: "Shared Expenses" }
 ];
 
@@ -34,7 +40,12 @@ function isDebtsTab(value: string | null): value is DebtsTab {
   return debtsTabs.some((tab) => tab.id === value);
 }
 
-/** Debts page: outstanding balances, pending settlement requests, and settled-history tabs. */
+/**
+ * Debts page: tabs ordered by the settlement lifecycle (invitations, balances, settlement requests, reversal requests,
+ * history, shared expenses). Settlement and reversal workflows never share a tab. The latest reversal decision outcome
+ * is held here and shown above the tabs, so it outlives the decided card and tab switches. The legacy `?tab=pending`
+ * URL redirects to Settlement Requests (or Reversal Requests when it carries a `reversalId`).
+ */
 export function DebtsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -43,7 +54,10 @@ export function DebtsPage() {
   const highlightedDebtId = searchParams.get("debtId");
   const highlightedSettlementId = searchParams.get("settlementId");
   const highlightedSharedExpenseId = searchParams.get("sharedExpenseId");
+  const highlightedReversalId = searchParams.get("reversalId");
   const requestedTab = searchParams.get("tab");
+  const reversalFeedback = useReversalFeedback();
+  const contentRef = useRef<HTMLDivElement>(null);
   // The URL's `tab` param is the single source of truth for which tab is
   // active — both the desktop tab bar and the mobile drawer's subpage links
   // write to it (see `setActiveTab` below), so switching tabs from either
@@ -52,6 +66,23 @@ export function DebtsPage() {
   const activeTab: DebtsTab = isDebtsTab(requestedTab)
     ? requestedTab
     : "balances";
+
+  useEffect(() => {
+    if (requestedTab !== "pending") return;
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        const legacySub = next.get("pending");
+        next.delete("pending");
+        const reversal = Boolean(next.get("reversalId"));
+        next.set("tab", reversal ? "reversalRequests" : "settlementRequests");
+        if (legacySub === "byMe" || legacySub === "forMe")
+          next.set(reversal ? "reversalSub" : "settlementSub", legacySub);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [requestedTab, setSearchParams]);
 
   function setActiveTab(tab: DebtsTab) {
     setSearchParams((current) => {
@@ -136,8 +167,13 @@ export function DebtsPage() {
     // auto-resolves which tab to jump to when the URL doesn't already say.
     if (isDebtsTab(requestedTab)) return;
 
+    if (requestedTab === "pending") return;
+    if (highlightedReversalId) {
+      setActiveTab("reversalRequests");
+      return;
+    }
     if (highlightedSettlementId) {
-      setActiveTab("pending");
+      setActiveTab("settlementRequests");
       return;
     }
     if (!highlightedDebtId || !debts) return;
@@ -161,19 +197,42 @@ export function DebtsPage() {
     auth.user?.id,
     debts,
     highlightedDebtId,
+    highlightedReversalId,
     highlightedSettlementId,
     requestedTab
   ]);
 
   useScrollToHighlight(
-    highlightedSettlementId
-      ? `settlement-${highlightedSettlementId}`
-      : highlightedDebtId
-        ? `debt-${highlightedDebtId}`
-        : null,
+    highlightedReversalId
+      ? `reversal-${highlightedReversalId}`
+      : highlightedSettlementId
+        ? `settlement-${highlightedSettlementId}`
+        : highlightedDebtId
+          ? `debt-${highlightedDebtId}`
+          : null,
     debtsQuery.isLoading,
     activeTab
   );
+  const isHighlightMissing =
+    !debtsQuery.isFetching &&
+    isHighlightAbsent(debts, {
+      debtId: highlightedDebtId,
+      settlementId: highlightedSettlementId,
+      reversalId: highlightedReversalId,
+      sharedExpenseId: activeTab === "awaiting" ? highlightedSharedExpenseId : null
+    });
+
+  const reversalSettlements = useMemo(() => {
+    const all = [
+      ...(debts?.approvedSettlementRequests ?? []),
+      ...[
+        ...(debts?.iOwe ?? []),
+        ...(debts?.owedToMe ?? []),
+        ...(debts?.settledDebts ?? [])
+      ].flatMap((debt) => debt.settlementRequests ?? [])
+    ];
+    return [...new Map(all.map((request) => [request.id, request])).values()];
+  }, [debts]);
 
   const tabContent: Record<DebtsTab, ReactNode> = {
     balances: (
@@ -185,8 +244,8 @@ export function DebtsPage() {
         {...listState}
       />
     ),
-    pending: (
-      <PendingRequestsTab
+    settlementRequests: (
+      <SettlementRequestsTab
         pendingFromMe={pendingFromMe}
         pendingForMe={pendingForMe}
         visiblePendingFromMe={visiblePendingFromMe}
@@ -197,6 +256,27 @@ export function DebtsPage() {
         approvalSelection={workflow.approvalSelection}
         accounts={accounts}
         isActing={workflow.isActing}
+        approvalError={
+          workflow.approveSettlement.error &&
+          workflow.approveSettlement.variables
+            ? {
+                settlementId: workflow.approveSettlement.variables.settlementId,
+                message: workflow.approveSettlement.error.message
+              }
+            : null
+        }
+        batchApprovalFailures={(
+          workflow.approveBatchSettlements.data ?? []
+        ).flatMap((result) =>
+          result.status === "failed"
+            ? [
+                {
+                  settlementRequestId: result.settlementRequestId,
+                  message: result.error
+                }
+              ]
+            : []
+        )}
         approvalDraftFor={workflow.approvalDraftFor}
         onApprovalDraftChange={workflow.updateApprovalDraft}
         incomeCategoryOptionsFor={workflow.incomeCategoryOptionsFor}
@@ -217,13 +297,24 @@ export function DebtsPage() {
         {...listState}
       />
     ),
+    reversalRequests: (
+      <ReversalRequestsTab
+        reversals={debts?.reversalRequests ?? []}
+        settlements={reversalSettlements}
+        highlightedReversalId={highlightedReversalId}
+        onFeedback={reversalFeedback.show}
+        {...listState}
+      />
+    ),
     settled: (
       <SettledDebtsTab
         settledDebts={debts?.settledDebts ?? []}
         visibleSettledDebts={visibleSettledDebts}
         onSettledQueryChange={setSettledQuery}
         viewerUserId={auth.user?.id}
+        reversedDebts={debts?.reversedSettlementDebts ?? []}
         highlightedDebtId={highlightedDebtId}
+        highlightedSettlementId={highlightedSettlementId}
         {...listState}
       />
     ),
@@ -239,17 +330,37 @@ export function DebtsPage() {
     sharedExpenses: <SharedExpensesPage />
   };
 
+  const tabBadges: Partial<Record<DebtsTab, number>> = {
+    awaiting: debts?.awaitingAcceptance?.length,
+    settlementRequests: debts?.pendingSettlementRequests.length,
+    reversalRequests: debts?.reversalRequests?.length
+  };
+
   return (
     <div className="grid gap-6">
-      <Tabs
-        label="Debt views"
-        variant="buttons"
-        desktopOnly
-        idPrefix="debts-"
-        activeId={activeTab}
-        onSelect={(id) => setActiveTab(id as DebtsTab)}
-        tabs={debtsTabs.map((tab) => ({ ...tab, content: tabContent[tab.id] }))}
+      <HighlightMissingNotice show={isHighlightMissing} />
+      <ReversalFeedbackBanner
+        feedback={reversalFeedback.feedback}
+        onDismiss={() => {
+          reversalFeedback.dismiss();
+          contentRef.current?.focus();
+        }}
       />
+      <div ref={contentRef} tabIndex={-1} className="min-w-0 outline-none">
+        <Tabs
+          label="Debt views"
+          variant="buttons"
+          desktopOnly
+          idPrefix="debts-"
+          activeId={activeTab}
+          onSelect={(id) => setActiveTab(id as DebtsTab)}
+          tabs={debtsTabs.map((tab) => ({
+            ...tab,
+            badge: tabBadges[tab.id],
+            content: tabContent[tab.id]
+          }))}
+        />
+      </div>
     </div>
   );
 }

@@ -1,8 +1,14 @@
 import {
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
+  approveSettlementReversalSchema,
   directSettlementSchema,
+  requestSettlementReversalSchema,
+  settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
+  settlementParamsSchema,
+  settlementReversalParamsSchema,
+  settlementReversalsQuerySchema,
   settlementRequestSchema
 } from "@flowledger/shared";
 import { Router } from "express";
@@ -10,19 +16,26 @@ import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import {
   postBatchSettlementRequests,
-  postSettlementRequest
+  postSettlementRequest,
+  postSettlementReversal
 } from "./controllers/create.controller.js";
-import { getDebts } from "./controllers/read.controller.js";
+import { deleteSettlementController } from "./controllers/delete.controller.js";
+import { getApprovalPreview, getDebts, getSettlementReversals } from "./controllers/read.controller.js";
 import {
   postApproveSettlement,
+  postApproveSettlementReversal,
   postBatchApproveSettlements,
+  postCancelSettlementReversal,
   postRejectSettlement,
+  postRejectSettlementReversal,
   postSettle
 } from "./controllers/update.controller.js";
 
 /** Router for `/debts` — listing debts and creating/settling settlement requests. */
 export const debtsRouter = Router();
-/** Router for `/settlements` — approving and rejecting settlement requests. */
+/** Router for `/settlement-reversals` — listing and deciding settlement reversal attempts. */
+export const settlementReversalsRouter = Router();
+/** Router for `/settlements` — approving, rejecting and deleting settlement requests. */
 export const settlementsRouter = Router();
 
 debtsRouter.get("/", asyncHandler(getDebts));
@@ -45,6 +58,12 @@ debtsRouter.post(
   asyncHandler(postSettle)
 );
 
+settlementsRouter.get(
+  "/:id/approval-preview",
+  validate(settlementApprovalPreviewQuerySchema, "query"),
+  asyncHandler(getApprovalPreview)
+);
+
 settlementsRouter.post(
   "/approve/batch",
   validate(batchSettlementApprovalSchema),
@@ -57,4 +76,27 @@ settlementsRouter.post(
   asyncHandler(postApproveSettlement)
 );
 
+settlementsRouter.post(
+  "/:id/reversal",
+  validate(settlementParamsSchema, "params"),
+  validate(requestSettlementReversalSchema),
+  asyncHandler(postSettlementReversal)
+);
+
 settlementsRouter.post("/:id/reject", asyncHandler(postRejectSettlement));
+
+settlementsRouter.delete(
+  "/:id",
+  validate(settlementParamsSchema, "params"),
+  asyncHandler(deleteSettlementController)
+);
+
+settlementReversalsRouter.get("/", validate(settlementReversalsQuerySchema, "query"), asyncHandler(getSettlementReversals));
+settlementReversalsRouter.post(
+  "/:id/approve",
+  validate(settlementReversalParamsSchema, "params"),
+  validate(approveSettlementReversalSchema),
+  asyncHandler(postApproveSettlementReversal)
+);
+settlementReversalsRouter.post("/:id/reject", validate(settlementReversalParamsSchema, "params"), asyncHandler(postRejectSettlementReversal));
+settlementReversalsRouter.post("/:id/cancel", validate(settlementReversalParamsSchema, "params"), asyncHandler(postCancelSettlementReversal));

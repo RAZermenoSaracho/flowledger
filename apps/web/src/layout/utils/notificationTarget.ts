@@ -48,7 +48,25 @@ export function notificationTarget(notification: Notification) {
       if (settlementRequestId) {
         params.set("settlementId", settlementRequestId);
       }
-      params.set("tab", "pending");
+      params.set("tab", "settlementRequests");
+      params.set("settlementSub", "forMe");
+    }
+    return `${routes.debts}?${params.toString()}`;
+  }
+
+  if (
+    notification.type === "settlement_reversal_requested" ||
+    notification.type === "settlement_reversal_approved" ||
+    notification.type === "settlement_reversal_rejected" ||
+    notification.type === "settlement_reversal_cancelled"
+  ) {
+    const participantId = metadataString(metadata, "participantId");
+    if (participantId) params.set("debtId", participantId);
+    if (notification.type === "settlement_reversal_requested") {
+      const reversalId = metadataString(metadata, "reversalId");
+      if (reversalId) params.set("reversalId", reversalId);
+      params.set("tab", "reversalRequests");
+      params.set("reversalSub", "forMe");
     }
     return `${routes.debts}?${params.toString()}`;
   }
@@ -59,6 +77,13 @@ export function notificationTarget(notification: Notification) {
     notification.type === "shared_expense_rejected"
   ) {
     const sharedExpenseId = metadataString(metadata, "sharedExpenseId");
+    if (
+      notification.type === "shared_expense_updated" &&
+      !sharedExpenseId &&
+      !metadataString(metadata, "participantId")
+    ) {
+      return routes.debts;
+    }
     params.set("tab", "awaiting");
     if (sharedExpenseId) params.set("sharedExpenseId", sharedExpenseId);
     return `${routes.debts}?${params.toString()}`;
@@ -94,9 +119,8 @@ export function notificationTarget(notification: Notification) {
 
   const transactionId =
     metadataString(metadata, "transactionId") ||
-    metadataString(metadata, "debtorTransactionId") ||
-    metadataString(metadata, "creditorTransactionId");
-  if (transactionId) return `${routes.transactions}/${transactionId}`;
+    metadataString(metadata, "debtorTransactionId");
+  if (transactionId) return `${routes.transactions}/${encodeURIComponent(transactionId)}`;
 
   const groupId = metadataString(metadata, "groupId");
   if (groupId) {

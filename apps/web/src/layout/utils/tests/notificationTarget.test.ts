@@ -57,7 +57,7 @@ describe("notificationTarget", () => {
       metadata: { settlementRequestId: "sr-1", participantId: "participant-1" }
     });
     expect(notificationTarget(notification)).toBe(
-      "/debts?debtId=participant-1&settlementId=sr-1&tab=pending"
+      "/debts?debtId=participant-1&settlementId=sr-1&tab=settlementRequests&settlementSub=forMe"
     );
   });
 
@@ -93,6 +93,10 @@ describe("notificationTarget", () => {
     );
   });
 
+  it("opens plain /debts for a shared_expense_updated notification without ids", () => {
+    expect(notificationTarget(makeNotification({ type: "shared_expense_updated", metadata: {} }))).toBe("/debts");
+  });
+
   it("links invitation, update and rejection notifications to the awaiting tab for that shared expense", () => {
     for (const type of ["shared_expense_invited", "shared_expense_updated", "shared_expense_rejected"] as const) {
       const notification = makeNotification({ type, metadata: { sharedExpenseId: "se-1", participantId: "p-1" } });
@@ -123,7 +127,15 @@ describe("notificationTarget", () => {
     expect(notificationTarget(notification)).toBe("/transactions/tx-1");
   });
 
-  it("falls back to debtorTransactionId, then creditorTransactionId, for the generic case", () => {
+  it("URL-encodes the transaction id in the generic route", () => {
+    const notification = makeNotification({
+      type: unhandledType,
+      metadata: { transactionId: "a/b?c" }
+    });
+    expect(notificationTarget(notification)).toBe("/transactions/a%2Fb%3Fc");
+  });
+
+  it("falls back to debtorTransactionId for the generic case and ignores a creditor transaction id", () => {
     const debtor = makeNotification({
       type: unhandledType,
       metadata: { debtorTransactionId: "tx-debtor" }
@@ -134,7 +146,7 @@ describe("notificationTarget", () => {
       type: unhandledType,
       metadata: { creditorTransactionId: "tx-creditor" }
     });
-    expect(notificationTarget(creditor)).toBe("/transactions/tx-creditor");
+    expect(notificationTarget(creditor)).toBeNull();
   });
 
   it("falls back to a group detail link for the generic case", () => {
@@ -179,5 +191,30 @@ describe("notificationTarget", () => {
 
   it("falls back to the accounts list when a card reminder has no accountId", () => {
     expect(notificationTarget(makeNotification({ type: "credit_card_period_paid", metadata: {} }))).toBe("/accounts");
+  });
+});
+
+describe("reversal notification targets", () => {
+  it("opens the Reversal Requests tab from a requested notification", () => {
+    const target = notificationTarget(
+      makeNotification({
+        type: "settlement_reversal_requested",
+        metadata: { participantId: "debt", reversalId: "rev" }
+      })
+    );
+    expect(target).toContain("tab=reversalRequests");
+    expect(target).toContain("reversalSub=forMe");
+    expect(target).toContain("reversalId=rev");
+    expect(target).toContain("debtId=debt");
+  });
+
+  it.each([
+    "settlement_reversal_approved",
+    "settlement_reversal_rejected",
+    "settlement_reversal_cancelled"
+  ] as const)("routes %s to debts", (type) => {
+    expect(
+      notificationTarget(makeNotification({ type, metadata: {} }))
+    ).toMatch(/^\/debts/);
   });
 });

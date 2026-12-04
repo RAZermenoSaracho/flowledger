@@ -231,8 +231,8 @@ describe("/v1 group, shared-expense and settlement routes", () => {
     expect(list.body.blocks).toHaveLength(1);
     expect((await call(c, "get", "/v1/users/blocks", undefined, 200)).body.blocks).toEqual([]);
     await call(a, "delete", `/v1/users/blocks/${c.userId}`, {}, 204, "user.unblock");
-    for (const method of ["put", "delete"] as const) await call(a, method, `/v1/shared-expenses/${id}`, {}, 404);
-    await request(app).delete(`/shared-expenses/${id}`).set(bearer(a.jwt)).expect(204);
+    await call(c, "delete", `/v1/shared-expenses/${id}`, undefined, 404, "sharedExpense.delete");
+    await call(a, "delete", `/v1/shared-expenses/${id}`, undefined, 204, "sharedExpense.delete");
     await request(app).delete(`/transactions/${tx.id}`).set(bearer(a.jwt)).expect(204);
     await prisma.notification.deleteMany({ where: { userId: c.userId } });
   });
@@ -325,8 +325,8 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).toMatchObject({ status: "approved" });
       expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: debtId } })).paidAmount)).toBe(40);
 
-      await call(a, "post", `/v1/settlements/${requestId}/approve`, approval, 404, "settlement.approve");
-      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 404, "settlement.reject");
+      await call(a, "post", `/v1/settlements/${requestId}/approve`, approval, 409, "settlement.approve");
+      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 409, "settlement.reject");
     });
 
     it("lets the creditor reject a pending request without creating transactions", async () => {
@@ -342,7 +342,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       const res = await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 200, "settlement.reject");
       expect(res.body.settlementRequest.status).toBe("rejected");
       expect(await prisma.transaction.count()).toBe(before[5].length);
-      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 404, "settlement.reject");
+      await call(a, "post", `/v1/settlements/${requestId}/reject`, undefined, 409, "settlement.reject");
     });
   });
 
@@ -419,6 +419,7 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       ["post", "/v1/groups"], ["put", "/v1/groups/x"], ["post", "/v1/groups/x/archive"], ["post", "/v1/groups/x/restore"],
       ["delete", "/v1/groups/x/members/y"], ["post", "/v1/shared-expenses"], ["post", "/v1/debts/x/settlement-request"],
       ["post", "/v1/settlements/x/approve"], ["post", "/v1/settlements/x/reject"],
+      ["put", "/v1/shared-expenses/x"], ["post", "/v1/debts/x/settle"], ["post", "/v1/debts/settlement-requests/batch"], ["post", "/v1/settlements/approve/batch"],
       ["get", "/v1/users/search?q=abc"], ["post", "/v1/groups/x/members"], ["post", "/v1/groups/x/categories"]
     ];
     it.each(routes)("%s %s requires a key", async (method, path) => {
@@ -431,8 +432,6 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       for (const [method, path] of [
         ["delete", `/v1/groups/${groupId}`],
         ["get", "/v1/users/username-availability?username=test"],
-        ["put", `/v1/shared-expenses/${sharedExpenseId}`], ["delete", `/v1/shared-expenses/${sharedExpenseId}`],
-        ["post", "/v1/debts/x/settle"], ["post", "/v1/debts/settlement-requests/batch"], ["post", "/v1/settlements/approve/batch"]
       ] as const) {
         const res = await request(app)[method](path).set(bearer(a.writeKey)).send({ userId: c.userId });
         expect(res.status, `${method} ${path}`).toBe(404);

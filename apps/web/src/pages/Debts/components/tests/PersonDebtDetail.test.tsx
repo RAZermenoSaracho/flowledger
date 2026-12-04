@@ -168,36 +168,93 @@ describe("PersonDebtDetail", () => {
     expect(props.onSubmitSettlement).toHaveBeenCalled();
   });
 
-  it("shows a waiting-for-approval message instead of the form when there's no available amount", () => {
-    const debt = makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60" });
+  it("explains inside the request form that approval automatically creates the transactions", () => {
+    const props = baseProps({ balance: makeBalance({ iOweThem: [makeDebt()], theyOweMe: [] }) });
+    renderWithProviders(<PersonDebtDetail {...props} />);
+    expect(screen.getByText(/two real transactions are created automatically/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is created until they approve/)).toBeInTheDocument();
+  });
+
+  it("collapses each request form by default", () => {
+    const props = baseProps({ balance: makeBalance({ iOweThem: [makeDebt()], theyOweMe: [] }) });
+    const { container } = renderWithProviders(<PersonDebtDetail {...props} />);
+    const details = container.querySelector("details")!;
+    expect(details).not.toHaveAttribute("open");
+    expect(within(details).getByText(/Request settlement · up to/)).toBeInTheDocument();
+  });
+
+  it("shows a partial pending request with its remainder and no form", () => {
+    const debt = makeDebt({
+      outstandingAmount: "60",
+      pendingSettlementAmount: "20",
+      settlementRequests: [
+        { id: "req-1", status: "pending", amount: "20", createdAt: "2026-11-01T12:00:00.000Z" } as Debt["settlementRequests"][number]
+      ]
+    });
     renderWithProviders(
       <PersonDebtDetail {...baseProps({ balance: makeBalance({ iOweThem: [debt], theyOweMe: [] }) })} />
     );
-    expect(
-      screen.getByText("A settlement request is waiting for approval.")
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Requested \$20\.00 on/)).toBeInTheDocument();
+    expect(screen.getByText(/Partial: \$40\.00 still outstanding after approval/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Amount (USD)")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Select Dinner split/ })).toBeDisabled();
   });
 
-  it("'Select All' selects only debts with available settlement amount", async () => {
+  it("shows a full pending request as covering the whole balance", () => {
+    const debt = makeDebt({
+      outstandingAmount: "60",
+      pendingSettlementAmount: "60",
+      settlementRequests: [
+        { id: "req-1", status: "pending", amount: "60", createdAt: "2026-11-01T12:00:00.000Z" } as Debt["settlementRequests"][number]
+      ]
+    });
+    renderWithProviders(
+      <PersonDebtDetail {...baseProps({ balance: makeBalance({ iOweThem: [debt], theyOweMe: [] }) })} />
+    );
+    expect(screen.getByText(/Covers the full outstanding balance/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Amount (USD)")).not.toBeInTheDocument();
+  });
+
+  it("shows no selection controls for debts the person owes me", () => {
+    renderWithProviders(<PersonDebtDetail {...baseProps({ balance: makeBalance() })} />);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("offers one select toggle that selects only requestable debts, then clears", async () => {
     const availableDebt = makeDebt({ id: "debt-1" });
     const waitingDebt = makeDebt({
       id: "debt-2",
       outstandingAmount: "60",
-      pendingSettlementAmount: "60"
+      pendingSettlementAmount: "20",
+      settlementRequests: [{ id: "req-2", status: "pending", amount: "20", createdAt: "" } as Debt["settlementRequests"][number]]
     });
     const user = userEvent.setup();
     const props = baseProps({
       balance: makeBalance({ iOweThem: [availableDebt, waitingDebt], theyOweMe: [] })
     });
-    renderWithProviders(<PersonDebtDetail {...props} />);
+    const { rerender } = renderWithProviders(<PersonDebtDetail {...props} />);
 
-    // Three "Select All" buttons exist: DebtTable's own (They Owe Me / I Owe
-    // Them) plus the batch-settlement section's — this is the latter, found
-    // via the <form> that also holds "Request Selected".
-    const batchForm = screen.getByRole("button", { name: "Request Selected" }).closest("form")!;
-    await user.click(within(batchForm).getByRole("button", { name: "Select All" }));
-
+    expect(screen.getAllByRole("button", { name: /select all|clear selection/i })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Select all" }));
     expect(props.selection.setWindow).toHaveBeenCalledWith([availableDebt.id], true);
+
+    const selected = baseProps({
+      balance: props.balance,
+      selection: makeSelection([availableDebt.id])
+    });
+    rerender(<PersonDebtDetail {...selected} />);
+    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(selected.selection.setWindow).toHaveBeenCalledWith([availableDebt.id], false);
+  });
+
+  it("announces a request confirmation and a server error", () => {
+    renderWithProviders(
+      <PersonDebtDetail
+        {...baseProps({ requestMessage: "Settlement request sent.", requestError: "Boom" })}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Settlement request sent.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Boom");
   });
 
   it("submits the batch-settlement form", async () => {

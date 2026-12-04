@@ -80,6 +80,7 @@ function makeDebtsResponse(overrides: Partial<DebtsResponse> = {}): DebtsRespons
     pendingSettlementRequests: [],
     approvedSettlementRequests: [],
     settledDebts: [],
+    reversalRequests: [],
     ...overrides
   };
 }
