@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { checkWorkflows } from '../check-workflows.mjs';
 
 const cases = [
+  ['flow mapping runner expression fails', 'checks.yml', 'b: { runs-on: "${{ vars.R }}", steps: [] }', true],
+  ['custom Ubuntu runner fails', 'checks.yml', 'runs-on: ubuntu-mybox', true],
+  ['escaped trigger fails', 'checks.yml', 'on: "pull_\\x72equest_target"', true],
+  ['Ubuntu ARM runner passes', 'checks.yml', 'runs-on: ubuntu-24.04-arm', false],
+  ['large macOS runner passes', 'checks.yml', 'runs-on: macos-14-xlarge', false],
   ['GitHub-hosted workflow passes', 'checks.yml', 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest', false],
   ['production self-hosted runner passes', 'deploy-prod.yml', 'runs-on: self-hosted', false],
   ['scalar self-hosted runner fails', 'checks.yml', 'runs-on: self-hosted', true],

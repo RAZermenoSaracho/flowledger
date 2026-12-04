@@ -19,7 +19,27 @@ function withoutComment(line) {
 
 function isHostedLabel(value) {
   const literal = value.trim().replace(/^(["'])(.*)\1$/, '$2');
-  return /^(ubuntu|windows|macos)-[a-z0-9.-]+$/i.test(literal);
+  return /^(?:ubuntu-(?:latest|2[0-9]\.04(?:-arm)?)|windows-(?:latest|20[0-9]{2}|11-arm)|macos-(?:latest|1[0-9]|2[0-9])(?:-large|-xlarge)?)$/i.test(literal);
+}
+
+function inlineRunnerValue(source) {
+  let quote = null;
+  const stack = [];
+  for (let i = 0; i < source.length; i += 1) {
+    const character = source[i];
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if ((character === ',' || character === '}') && !stack.length) {
+      return source.slice(0, i).trim() || null;
+    } else if (character === '[' || character === '{') {
+      stack.push(character);
+    } else if (character === ']' || character === '}') {
+      if (stack.pop() !== (character === ']' ? '[' : '{')) return null;
+    }
+  }
+  return null;
 }
 
 function isHostedRunner(value) {
@@ -34,6 +54,10 @@ function isHostedRunner(value) {
 export function checkWorkflows(files) {
   const errors = [];
   for (const { name, text } of files) {
+    if (basename(name) !== 'deploy-prod.yml'
+      && [...text.matchAll(/"(?:[^"\\]|\\[\s\S])*"/g)].some(([value]) => value.includes('\\'))) {
+      errors.push(`${name}: uses an escaped string; write it literally`);
+    }
     let runnerIndent = null;
     let runnerItems = 0;
     let prohibitedTrigger = false;
@@ -48,6 +72,11 @@ export function checkWorkflows(files) {
       }
       if (/\bpull_request_target\b/.test(line)) prohibitedTrigger = true;
       if (/self-hosted/i.test(line)) prohibitedRunner = true;
+      for (const occurrence of line.matchAll(/["']?runs-on["']?\s*:/g)) {
+        if (!line.slice(0, occurrence.index).trim()) continue;
+        const value = inlineRunnerValue(line.slice(occurrence.index + occurrence[0].length));
+        if (value === null || !isHostedRunner(value)) prohibitedRunner = true;
+      }
       const runner = line.match(/^\s*["']?runs-on["']?\s*:\s*(.*)$/);
       if (runner) {
         if (runnerIndent !== null && !runnerItems) prohibitedRunner = true;
