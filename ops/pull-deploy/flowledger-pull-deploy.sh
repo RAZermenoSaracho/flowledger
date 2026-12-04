@@ -44,7 +44,8 @@ log() { printf '%s %s\n' "$(ts)" "$*"; }
 g() {
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$CHECKOUT" \
     -c gpg.format=ssh -c gpg.ssh.program="$SSHKG" -c gpg.program=false -c gpg.x509.program=false \
-    -c gpg.ssh.allowedSignersFile="$ALLOWED_SIGNERS" -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+    -c gpg.ssh.allowedSignersFile="$ALLOWED_SIGNERS" -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+    -c core.sshCommand=ssh -c credential.helper= -c protocol.ext.allow=never "$@"
 }
 # recorded <tag>: prints "sha result" of the first log line for the tag.
 recorded() { awk -v t="$1" '$1 == t { print $2 " " $3; exit }' "$LOG"; }
