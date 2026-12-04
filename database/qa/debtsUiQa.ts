@@ -1,7 +1,8 @@
 /**
  * Idempotent seed/cleanup/status for the Debts module UI QA.
  * Usage (repo root): npx tsx database/qa/debtsUiQa.ts seed|cleanup|status [--dry-run]
- * Requires QA_BASE_URL, QA_DB_NAME and QA_VIEWER_USERNAME, and refuses to run unless DATABASE_URL is a local database named QA_DB_NAME. Everything is created through the API's
+ * Requires QA_BASE_URL, QA_DB_NAME and QA_VIEWER_USERNAME, and refuses to run unless DATABASE_URL
+ * is a local database named QA_DB_NAME. Everything is created through the API's
  * application services and tagged `[UI QA] `; QA users are `ui-qa-<role>@example.com`.
  */
 import bcrypt from "bcryptjs";
@@ -10,6 +11,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { indexQaUsers } from "./qaUsers.js";
 import { assertQaTarget, readQaConfig, type QaConfig } from "./qaTarget.js";
 import { QA_USER_KEYS, SCENARIOS, type AcctKey, type Scenario, type Who } from "./debtsUiQa.scenarios.js";
 
@@ -204,9 +206,9 @@ async function cleanup(app: App, dryRun: boolean): Promise<void> {
 /** Prints per-section counts and a markdown table of every scenario with ids resolved from the database. */
 async function status(app: App): Promise<void> {
   const { prisma } = app;
-  const ids = Object.fromEntries((await prisma.user.findMany({
+  const ids = indexQaUsers(await prisma.user.findMany({
     where: { OR: [{ username: config.viewerUsername }, { email: { startsWith: "ui-qa-", endsWith: "@example.com" } }] },
-    select: { id: true, username: true } })).map((u) => [u.username.replace("ui_qa_", ""), u.id])) as Record<Who, string>;
+    select: { id: true, username: true } }), config.viewerUsername);
   const rows: string[] = []; const perSection: Record<string, { found: number; total: number }> = {};
   for (const s of SCENARIOS) {
     const sec = (perSection[s.section] ??= { found: 0, total: 0 }); sec.total++;

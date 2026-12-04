@@ -27,6 +27,8 @@ describe("parseAllowedHosts", () => {
   });
 
   it.each([
+    [".com", "top-level domain suffix"],
+    [".dev", "top-level domain suffix"],
     ["*", "wildcard"],
     ["true", "true"],
     ["all", "all"],

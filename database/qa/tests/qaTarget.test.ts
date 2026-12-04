@@ -34,8 +34,34 @@ describe("assertQaTarget", () => {
     expect(() => assertQaTarget("postgresql://u@localhost/other", config)).toThrow(/db=other/);
   });
 
-  it("refuses a missing or invalid DATABASE_URL", () => {
-    expect(() => assertQaTarget(undefined, config)).toThrow(/DATABASE_URL/);
+  it.each([undefined, "", "invalid"])("refuses a missing or invalid DATABASE_URL: %j", (databaseUrl) => {
+    expect(() => assertQaTarget(databaseUrl, config)).toThrow(/DATABASE_URL/);
+  });
+
+  it.each(["127.0.0.2", "[::1]", "localhost.evil.com"])("refuses host %s", (host) => {
+    expect(() => assertQaTarget(`postgresql://u@${host}/qa_db`, config)).toThrow(/Refusing to run/);
+  });
+
+  it("refuses a percent-encoded production-looking database name", () => {
+    const databaseUrl = "postgresql://u@localhost/qa_%70rod";
+    expect(() => assertQaTarget(databaseUrl, config)).toThrow(/db=qa_prod/);
+    expect(() => assertQaTarget(databaseUrl, { ...config, dbName: "qa_prod" })).toThrow(/production/);
+  });
+
+  it("allows production-like password text and keeps it out of refusal messages", () => {
+    const password = "prod@private";
+    const credentials = `u:${encodeURIComponent(password)}`;
+    expect(assertQaTarget(`postgresql://${credentials}@localhost/qa_db`, config)).toEqual({ host: "localhost", db: "qa_db" });
+    for (const target of ["db.example.com/qa_db", "localhost/other", "localhost/qa_prod"]) {
+      const call = () => assertQaTarget(`postgresql://${credentials}@${target}`, config);
+      expect(call).toThrow(/Refusing to run/);
+      try {
+        call();
+      } catch (error) {
+        expect((error as Error).message).not.toContain(password);
+        expect((error as Error).message).not.toContain(encodeURIComponent(password));
+      }
+    }
   });
 
   it.each(["flowledger_prod", "FlowLedger_PROD_copy"])("refuses production-looking name %s", (dbName) => {
