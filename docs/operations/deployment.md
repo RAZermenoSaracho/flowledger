@@ -30,6 +30,10 @@ curl -fsS http://127.0.0.1:<api-port>/health/notification-worker
 
 Expect HTTP 200 and both the API and the worker online in the process manager. Staging uses the same commands from its own checkout, with its own process names and API port.
 
+## Web allowed hosts
+
+Set `WEB_ALLOWED_HOSTS` (comma-separated hostnames) in each environment's `.env` before deploying code that reads it; otherwise the web server accepts only localhost and IPs and every other request gets 403. Verify after the web restart with `curl -sI -H 'Host: <hostname>' http://127.0.0.1:<web-port>/` (200) and an unlisted Host (403).
+
 ## Backups
 
 Before any production deployment or migration, take a custom-format `pg_dump` of the production database, record the current production commit, save the process-manager state and write rollback notes. Staging is disposable and needs no backup before deployments, migrations, QA seeding or cleanup.

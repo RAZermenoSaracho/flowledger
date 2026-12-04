@@ -20,15 +20,15 @@ Verified: `REFRESH_TOKEN_COOKIE_DOMAIN` is optional, so a placeholder cannot bre
 ## Decisions
 
 1. **`WEB_ALLOWED_HOSTS`, not `VITE_ALLOWED_HOSTS`.** It is read in `vite.config.ts` via the existing `loadEnv` (like `WEB_PORT`), never needed in the client bundle, and `VITE_` signals client exposure. Alternative `VITE_ALLOWED_HOSTS` rejected for that reason; the owner may override.
-2. **Parsing helper** `parseAllowedHosts(value?: string): string[]` (split on comma, trim, drop empties) in `apps/web/vite.allowedHosts.ts`, beside the config (vite.config does not import from `src`); unit test in `apps/web/tests/vite.allowedHosts.test.ts`. Empty result yields `[]`, which keeps Vite's localhost/IP defaults. Set on `server.allowedHosts` (preview inherits).
+2. **Parsing helper** `parseAllowedHosts(raw?: string): string[]` in `apps/web/src/utils/allowedHosts.ts` (imported by `vite.config.ts`; unit test in `apps/web/src/utils/tests/allowedHosts.test.ts`, so the existing vitest include applies). Entries are trimmed, lowercased, deduplicated, empties dropped; plain hostnames and the leading-dot form are accepted. It throws naming the entry on wildcards (`*`, `true`, `all`), schemes, paths, ports, userinfo, inner whitespace and invalid hostname labels, so misconfiguration fails at startup. It never returns `true`; empty yields `[]`, which keeps Vite's localhost/IP defaults. The result is set explicitly on both `server.allowedHosts` and `preview.allowedHosts` (production uses `vite preview`, staging the dev server).
 3. **Fail-safe is explicit, not silent.** Unset means blocked public hosts; the operator step precedes deploy. No fallback to the old hostnames.
-4. **QA script:** all three values required, no defaults. Guard extracted to `database/qa/qaTarget.ts` (`assertQaTarget(databaseUrl, dbName)` and `readQaConfig(env)`) so it is testable. Rules: host in {localhost, 127.0.0.1}; database name equals `QA_DB_NAME`; `QA_DB_NAME` non-empty and not matching `/prod(uction)?$/i`. This keeps the current exact-match guard and adds a production-name deny. Hardcoded `razs` username replaced by `QA_VIEWER_USERNAME`.
+4. **QA script:** all three values required, no defaults. Guard extracted to `database/qa/qaTarget.ts` (`assertQaTarget(databaseUrl, dbName)` and `readQaConfig(env)`) so it is testable. Rules: host in {localhost, 127.0.0.1}; database name equals `QA_DB_NAME`; `QA_DB_NAME` non-empty and not containing `prod` (case-insensitive). This keeps the current exact-match guard and adds a production-name deny. Hardcoded `razs` username replaced by `QA_VIEWER_USERNAME`.
 5. **Spec:** MODIFIED `mcp-oauth` Client compatibility, host replaced by "the deployment's public API host (`PUBLIC_API_URL`)".
 
 ## Risks / Trade-offs
 
 - Forgetting the env var takes production/staging web offline (403) after restart. Mitigation: operator actions below, performed before deploy; rollback is setting the var and restarting the web service.
-- Local developers with a custom hostname must set `WEB_ALLOWED_HOSTS`; documented.
+- Local developers with a custom hostname must set `WEB_ALLOWED_HOSTS`; documented. A malformed value stops the web server at startup by design.
 
 ## Operator actions before deploy
 
@@ -41,5 +41,5 @@ Verified: `REFRESH_TOKEN_COOKIE_DOMAIN` is optional, so a placeholder cannot bre
 ## Open Questions
 
 - Variable name: `WEB_ALLOWED_HOSTS` vs `VITE_ALLOWED_HOSTS`?
-- Where should tests for `database/qa` run? `database/` has no vitest setup; options are a small `database/vitest.config.ts` plus a root `test` script entry, or moving the guard helper into an already-tested workspace.
+- Resolved: QA tests run through the already-installed vitest with `vitest run --root database` (root script `test:qa`, part of `npm run test`).
 - Is rewriting git history needed to drop old values? Assumed no (out of scope).

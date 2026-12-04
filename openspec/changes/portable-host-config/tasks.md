@@ -1,7 +1,7 @@
 ## 1. Web allowed hosts
 
-- [ ] 1.1 Add `parseAllowedHosts` in `apps/web/vite.allowedHosts.ts` and use it for `server.allowedHosts` from `env.WEB_ALLOWED_HOSTS` in `apps/web/vite.config.ts`. Verify: `npm run typecheck -w @flowledger/web`.
-- [ ] 1.2 Unit test (`apps/web/tests/vite.allowedHosts.test.ts`): unset, empty, whitespace, trailing comma, multiple hosts. Verify: `npm run test -w @flowledger/web`.
+- [ ] 1.1 Add `parseAllowedHosts` in `apps/web/src/utils/allowedHosts.ts` and use it for both `server.allowedHosts` and `preview.allowedHosts` from `env.WEB_ALLOWED_HOSTS` in `apps/web/vite.config.ts`. Verify: `npm run typecheck -w @flowledger/web`.
+- [ ] 1.2 Unit test (`apps/web/src/utils/tests/allowedHosts.test.ts`): unset, empty, whitespace, trailing comma, multiple hosts, dedupe and case, leading-dot form, and each malformed or wildcard class rejected. Verify: `npm run test -w @flowledger/web`.
 - [ ] 1.3 Local check: with `WEB_ALLOWED_HOSTS=app.example.com`, `vite preview` answers 200 for `Host: app.example.com` and 403 for another host; unset serves localhost only.
 
 ## 2. Config examples and docs
@@ -13,7 +13,7 @@
 ## 3. QA script
 
 - [ ] 3.1 Extract `readQaConfig` and `assertQaTarget` to `database/qa/qaTarget.ts`; make `debtsUiQa.ts` use them and remove the hardcoded URL, database name and `razs` username. Verify: `npx tsx database/qa/debtsUiQa.ts status` with no variables aborts naming them.
-- [ ] 3.2 Test the guard (`database/qa/tests/qaTarget.test.ts`): missing vars, remote host, db mismatch, production-looking name, valid local target. Wire a vitest config so the test runs in `npm run test`. Verify: test passes and fails when the guard is weakened.
+- [ ] 3.2 Test the guard (`database/qa/tests/qaTarget.test.ts`): missing vars, remote host, db mismatch, production-looking name, valid local target. Wired as `npm run test:qa` (`vitest run --root database`) inside `npm run test`. Verify: test passes and fails when the guard is weakened.
 
 ## 4. Spec and sweep
 
