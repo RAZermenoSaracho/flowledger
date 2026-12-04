@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: copy outside the repository, replace every __PLACEHOLDER__, keep it in --dry-run until the live switch. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.flowledger-pull-deploy</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__HOME__/scripts/flowledger-pull-deploy.sh</string>
+    <string>--dry-run</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>__HOME__</string>
+    <key>PATH</key>
+    <string>__NODE_BIN_DIR__:/usr/local/bin:/usr/bin:/bin</string>
+    <key>CHECKOUT</key>
+    <string>__PRODUCTION_CHECKOUT__</string>
+    <key>ALLOWED_SIGNERS</key>
+    <string>__HOME__/.config/flowledger-deploy/allowed_signers</string>
+    <key>STATE_DIR</key>
+    <string>__HOME__/.local/state/flowledger-deploy</string>
+    <key>DEPLOY_CMD</key>
+    <string>__HOME__/scripts/deploy-flowledger-prod.sh</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>120</integer>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>__HOME__/.local/state/flowledger-deploy/pull-deploy.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.local/state/flowledger-deploy/pull-deploy.err.log</string>
+</dict>
+</plist>

@@ -3,6 +3,8 @@ name: PR checks
 on:
   pull_request:
     branches: [razs_ai, main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -23,6 +25,12 @@ jobs:
           node-version: 22
       - name: Documentation references
         run: node scripts/check-docs.mjs
+      - name: Workflow policy
+        run: node scripts/check-workflows.mjs
+      - name: Script tests
+        run: node --test 'scripts/tests/*.test.mjs'
+      - name: Pull-deploy fixture test
+        run: bash ops/pull-deploy/tests/pull-deploy.test.sh
       - name: OpenSpec validation
         run: npx --yes @fission-ai/openspec@1.13.1 validate --all --no-interactive
 

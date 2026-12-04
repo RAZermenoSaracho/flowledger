@@ -59,6 +59,8 @@ Every folder declares who it is for and how sensitive it is:
 ### operations
 
 - [Deployment](operations/deployment.md): release trigger, deploy order, notification worker, backups.
+- [CI and runner security](operations/ci-security.md): threat model, repository settings, verification commands, residual risks.
+- [Pull-based deploy](operations/pull-deploy.md): signed-tag deploy poller, install, release, rollback, key rotation.
 
 ## Maintenance rules
 
