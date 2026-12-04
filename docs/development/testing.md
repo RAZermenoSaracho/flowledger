@@ -270,6 +270,17 @@ CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_a
 
 ---
 
+## Regression tests for bug fixes
+
+Mandatory policy. Every bug fix ships with a regression test that reproduces the original failure and fails before the fix whenever technically feasible, and that stays in the suite so the defect cannot silently return.
+
+- Reproduce first: write the failing test against the unfixed code, confirm it fails for the reported reason, then fix and confirm it passes.
+- Test externally observable behavior and invariants (HTTP responses, persisted state, rendered output, totals that must balance), not implementation details such as private calls or internal structure.
+- Typical regressions that need one: mobile horizontal overflow (responsive suite), duplicate settlement processing (idempotency), incorrect authorization (cross-user access), transaction and settlement data integrity (atomicity, balances), notification navigation (link targets), API contract regressions (REST `/v1` and MCP response shape and parity).
+- Frontend changes include responsive and overflow verification at appropriate viewports (320/375 px and desktop); a new route is added to the responsive route inventory.
+- Choose the layer that can express the failure: unit test for pure logic, integration test for cross-module flows and authorization, responsive suite for layout.
+- An exception (a failure that cannot be reproduced in automation) needs explicit owner approval, recorded in the task tracker, and the PR states how the fix was verified instead.
+
 ## What is intentionally not tested
 
 - Real bank/OAuth/exchange-rate provider APIs (Syncfy, Google, Binance, Frankfurter) — provider `*.client.ts` files are tested against recorded/mocked HTTP responses, never the live third-party service

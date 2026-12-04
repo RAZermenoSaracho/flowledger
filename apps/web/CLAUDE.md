@@ -2,7 +2,7 @@
 
 React + Vite SPA. The user-facing frontend for FlowLedger.
 
-See the root `CLAUDE.md` for monorepo-level constraints, secrets policy, and the workflow. Setup, commands, ports and environment variables: [Development guide](../../docs/development/README.md).
+See the root [`AGENTS.md`](../../AGENTS.md) for monorepo-level constraints, secrets policy, and the workflow. Setup, commands, ports and environment variables: [Development guide](../../docs/development/README.md).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Contains the Prisma schema (single source of truth for the data model), all migrations, and the demo seed script.
 
-See the root `CLAUDE.md` for monorepo-level constraints and the database change policy, and the [Development guide](../docs/development/README.md) for commands.
+See the root [`AGENTS.md`](../AGENTS.md) for monorepo-level constraints and the database change policy, and the [Development guide](../docs/development/README.md) for commands.
 
 ---
 

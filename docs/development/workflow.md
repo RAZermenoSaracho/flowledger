@@ -1,6 +1,6 @@
 # Development workflow
 
-How a change moves from idea to released, written for human contributors and coding agents alike. It is the canonical source for the rules summarized in the root [`CLAUDE.md`](../../CLAUDE.md). Setup and commands are in the [Development guide](README.md), test rules in [Testing](testing.md), comment and naming rules in [Code style](code-style.md), and release mechanics in [Deployment](../operations/deployment.md).
+How a change moves from idea to released, written for human contributors and coding agents alike. It is the canonical source for the rules summarized in the root [`AGENTS.md`](../../AGENTS.md). Setup and commands are in the [Development guide](README.md), test rules in [Testing](testing.md), comment and naming rules in [Code style](code-style.md), and release mechanics in [Deployment](../operations/deployment.md).
 
 This page is generic on purpose: the repository is public. Tracker identifiers, host details and personal tooling preferences live in untracked local files, never here.
 
@@ -26,7 +26,7 @@ One tracked task may map to several OpenSpec changes when each is independently 
 
 A behavior-changing pull request includes, **in the same PR**:
 
-1. Updated automated tests for every changed `controllers/`, `services/`, `utils/`, `hooks/` or `components/` file (see [Testing](testing.md)).
+1. Updated automated tests for every changed `controllers/`, `services/`, `utils/`, `hooks/` or `components/` file (see [Testing](testing.md)), including a regression test for every bug fix that fails before the fix whenever feasible ([policy](testing.md#regression-tests-for-bug-fixes)). Frontend changes include responsive and overflow verification at appropriate viewports.
 2. Updated canonical domain documentation under `docs/domains/`, `docs/architecture/` or `docs/integrations/` for the behavior that changed.
 3. Updated `docs/api/` when a REST, `/v1` or MCP contract changes (endpoint, field, error, tool).
 4. Updated `docs/operations/` when deployment, infrastructure, workers or environment variables change.
@@ -78,5 +78,6 @@ Pending work (defects, enhancements, technical debt, out-of-scope findings) is t
 
 ## Agent instruction files
 
-- Tracked instruction files (`CLAUDE.md`, the workspace `CLAUDE.md` files, `.claude/**`) must work on a fresh clone: no secrets, private hostnames, absolute machine paths, process-manager names, private tracker identifiers or personal orchestration preferences, and no dependency on an untracked file. Each rule is stated once and linked to its canonical page.
+- `AGENTS.md` is the single canonical, tool-neutral rule set. Root `CLAUDE.md` only imports it (`@AGENTS.md`) and adds Claude Code specifics; no rule is copied into it. Codex and other agents read `AGENTS.md` directly.
+- Tracked instruction files (`AGENTS.md`, `CLAUDE.md`, the workspace `CLAUDE.md` files, `.claude/**`) must work on a fresh clone: no secrets, private hostnames, absolute machine paths, process-manager names, private tracker identifiers or personal orchestration preferences, and no dependency on an untracked file. Each rule is stated once and linked to its canonical page.
 - Owner- and machine-specific instructions go in an untracked root `CLAUDE.local.md`, which is gitignored and must never be staged. It may or may not exist on a given clone.

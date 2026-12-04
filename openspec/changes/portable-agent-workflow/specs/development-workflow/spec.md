@@ -35,6 +35,39 @@ A behavior-changing PR SHALL include, in the same PR:
 - **WHEN** a PR adds or changes a `/v1` endpoint or an MCP tool
 - **THEN** the same PR updates the corresponding `docs/api/` page
 
+### Requirement: Regression test for every bug fix
+Every bug fix SHALL include a regression test that reproduces the original failure and fails before the fix whenever technically feasible, and that remains in the suite. The test SHALL assert externally observable behavior and invariants, not implementation details. Frontend changes SHALL include responsive and overflow verification at appropriate viewports. An exception SHALL require explicit owner approval recorded in the task tracker.
+
+#### Scenario: Bug fix PR
+- **WHEN** a PR fixes a defect
+- **THEN** it contains a test that fails against the pre-fix code and passes with the fix
+
+#### Scenario: Fix cannot be reproduced in automation
+- **WHEN** no automated reproduction is technically feasible
+- **THEN** the PR cites an owner-approved exception recorded in the tracker and states how the fix was verified
+
+#### Scenario: Layout defect
+- **WHEN** a fix addresses horizontal overflow or another responsive defect
+- **THEN** the regression is covered by the responsive suite at a mobile viewport
+
+### Requirement: Shared agent rules
+The portable engineering rules SHALL live in one root `AGENTS.md`, read natively by agents that support it. Root `CLAUDE.md` SHALL import it with `@AGENTS.md` and SHALL contain only Claude Code specifics. No rule text SHALL be duplicated between the two files, and `AGENTS.md` SHALL cover repository orientation, financial correctness and data integrity, security and authorization, API/`/v1`/MCP parity, UI quality and responsive behavior, testing and regression prevention, documentation maintenance, the OpenSpec workflow, task isolation, review gates and safe cleanup.
+
+#### Scenario: Two agents, one rule set
+- **WHEN** Claude Code and Codex start in the same clone
+- **THEN** both load the same rules from `AGENTS.md`
+
+#### Scenario: No divergent copy
+- **WHEN** a rule changes
+- **THEN** it is edited once in `AGENTS.md`, and `CLAUDE.md` needs no matching edit
+
+### Requirement: Definition of Done UI responsiveness
+Changes to web UI SHALL keep every page free of horizontal overflow at mobile and desktop widths, and a new web route SHALL be added to the responsive route inventory in the same PR.
+
+#### Scenario: New route
+- **WHEN** a PR adds a router path
+- **THEN** the route inventory includes it, and the responsive route-inventory test passes
+
 ### Requirement: Atomic PRs and task isolation
 Only one tracked task SHALL be in active implementation or staging acceptance at a time. PRs SHALL contain one coherent change and SHALL NOT bundle unrelated features or opportunistic refactors. Parallel agents SHALL work only on independent subtasks of the active task, and SHALL NOT edit the same files concurrently.
 
@@ -43,7 +76,7 @@ Only one tracked task SHALL be in active implementation or staging acceptance at
 - **THEN** no other task's changes are merged to the integration branch or deployed to staging
 
 ### Requirement: Portable tracked agent instructions
-Tracked agent instruction files (`CLAUDE.md` files and `.claude/**`, excluding vendored skills) SHALL work on a fresh clone. They SHALL NOT contain secrets, private hostnames, absolute machine paths, process-manager names, private tracker identifiers or personal orchestration preferences. They SHALL NOT require reading an untracked file. Each tracked instruction SHALL state a rule once and link to its canonical documentation page instead of restating it.
+Tracked agent instruction files (`AGENTS.md`, `CLAUDE.md` files and `.claude/**`, excluding vendored skills) SHALL work on a fresh clone. They SHALL NOT contain secrets, private hostnames, absolute machine paths, process-manager names, private tracker identifiers or personal orchestration preferences. They SHALL NOT require reading an untracked file. Each tracked instruction SHALL state a rule once and link to its canonical documentation page instead of restating it.
 
 #### Scenario: Fresh clone
 - **WHEN** an agent starts in a fresh clone without `CLAUDE.local.md`

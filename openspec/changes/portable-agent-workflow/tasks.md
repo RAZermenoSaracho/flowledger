@@ -30,6 +30,14 @@ Prerequisite: `docs-domain-architecture` is merged into the integration branch.
 - [x] 4.2 Verify every command in the local file against its source script or config, and run the non-destructive ones (`npm run lint`, `npm run typecheck`, `npm run docs:check`, `openspec validate --all`) to confirm they work.
 - [x] 4.3 Trim the duplicated session memory files to rationale plus pointer, and update the `MEMORY.md` index. Verify that no fact is lost, by comparing against the local file.
 
+## 4b. Refinement: shared rules and regression policy
+
+- [x] 4b.1 Verify agent instruction discovery for Codex and Claude Code from the vendor docs and record the sources in design D2a.
+- [x] 4b.2 Create `AGENTS.md` as the canonical rule set (with the new codebase-rule sections), reduce `CLAUDE.md` to a Claude header plus `@AGENTS.md`, and update references in `.claude/agents`, `.claude/commands` and the workspace `CLAUDE.md` files. Verify that `docs:check` passes and no rule text exists in both files.
+- [x] 4b.3 Add the regression-test policy to `AGENTS.md`, `docs/development/testing.md` (canonical), `docs/development/workflow.md`, `.claude/rules/testing.md`, `commands/fix-issue.md`, `commands/review.md` and `agents/code-reviewer.md`. Verify with grep that each names it.
+- [x] 4b.4 Add token/context optimization and OpenSpec orchestration preferences to `CLAUDE.local.md` (untracked, backed up first) pointing at `AGENTS.md`.
+- [x] 4b.5 Re-run the portability scan, `docs:check`, `openspec validate --all --strict`, lint and a fresh-clone check.
+
 ## 5. Verification and review
 
 - [x] 5.1 Do a fresh-clone check: clone the PR branch into a temporary directory, confirm that every instruction file's links resolve (`npm run docs:check`) and that there is no reference to an untracked file, then delete the temporary clone.

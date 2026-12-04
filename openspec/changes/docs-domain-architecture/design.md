@@ -89,7 +89,6 @@ docs/
     (workflow.md, code-style.md     added by portable-agent-workflow)
   operations/                       [operations, internal, generic only]
     deployment.md                   release trigger, migrate/build/restart order, worker, health, backup-before-migrate
-  PUBLIC_API.md                     one-line pointer to api/README.md (external links)
 ```
 
 Rationale:
@@ -170,7 +169,7 @@ Every fact in these documents is taken from existing specs or code, never invent
    - the 31 test comments.
 4. Convert backticked doc references in docs to real relative links where they act as navigation.
 5. Exclude `openspec/changes/archive/` from the check: it is immutable history.
-6. Keep only the `docs/PUBLIC_API.md` pointer stub. No other stubs, because nothing outside the repo is known to link to them.
+6. Keep no stubs, including for `docs/PUBLIC_API.md` (owner decision after verifying that nothing in the repo links to it).
 
 ### D6. Reference checker
 
@@ -207,7 +206,7 @@ Every fact in these documents is taken from existing specs or code, never invent
   - a reviewer checks that each source line range lands in exactly one target;
   - `docs:check` must pass.
 - **[Split pages lose surrounding context]** Mitigation: each new folder `README.md` gives an overview with links, and pages link to related pages.
-- **[External links to old paths break]** Mitigation: the `PUBLIC_API.md` stub. Other docs were never published.
+- **[External links to old paths break]** Accepted by owner decision: no stubs, including `PUBLIC_API.md`. The `docs/api/` pages carry its content.
 - **[Conflicts with in-flight work]** Mitigations:
   - task isolation means no other branch is active;
   - implement in one short window and rebase once.

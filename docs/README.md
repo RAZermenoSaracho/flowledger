@@ -60,10 +60,6 @@ Every folder declares who it is for and how sensitive it is:
 
 - [Deployment](operations/deployment.md): release trigger, deploy order, notification worker, backups.
 
-### Legacy path
-
-- [`PUBLIC_API.md`](PUBLIC_API.md): a pointer to [Public API](api/README.md), kept because external links may exist.
-
 ## Maintenance rules
 
 - **One canonical location per topic.** Describe each behavior, procedure or reference once; elsewhere (including the README and agent instruction files) link to it, or give a summary of at most three sentences with a link.

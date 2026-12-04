@@ -46,6 +46,13 @@ There are two further gaps:
   - host safety limits.
 - Trim the session memory files that become duplicates into pointers.
 
+## Refinement (owner request)
+
+- **Shared agent rules:** the portable rules move to a root `AGENTS.md` (canonical, read natively by Codex and other agents). `CLAUDE.md` becomes a short Claude Code header that imports it with `@AGENTS.md`, so Claude Code reads the identical rules and no copy diverges. Claude Code does not read `AGENTS.md` when a `CLAUDE.md` exists, hence the import.
+- **Codebase rules emphasized:** new sections on financial correctness and data integrity, security and authorization, API/`/v1`/MCP parity, UI quality and responsive behavior, and testing and regression prevention.
+- **Mandatory regression-test policy:** every bug fix includes a regression test that fails before the fix whenever feasible. Canonical page `docs/development/testing.md`, summarized in the workflow page, `.claude/rules/testing.md`, `fix-issue`, `review` and the `code-reviewer` agent.
+- **Personal workflow stays local:** token and context optimization and OpenSpec orchestration preferences go in `CLAUDE.local.md`, which points at `AGENTS.md` instead of duplicating rules.
+
 ## Capabilities
 
 ### New Capabilities
