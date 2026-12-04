@@ -1,14 +1,14 @@
 # apps/api — Claude Code Guide
 
-Express + TypeScript REST API. Runs on port 4000. Serves all FlowLedger data to the web app and processes provider webhooks.
+Express + TypeScript REST API. Serves all FlowLedger data to the web app and processes provider webhooks.
 
-See the root `CLAUDE.md` for monorepo-level constraints, secrets policy, and branch rules.
+See the root `CLAUDE.md` for monorepo-level constraints, secrets policy, and the workflow. Setup, commands, ports and environment variables: [Development guide](../../docs/development/README.md).
 
 ---
 
 ## Comment standard
 
-Full standard lives in root `CLAUDE.md`'s "Comment standard" section — read it before writing or editing any code here. Summary: every exported function/class/type/interface requires a `/** ... */` TSDoc block; an inline `//` is only for a genuinely non-obvious *why*; never narrate a fix or session ("fixed this", "this now correctly...") or restate the next line.
+Full standard: [`docs/development/code-style.md`](../../docs/development/code-style.md) — read it before writing or editing any code here. Summary: every exported function/class/type/interface requires a `/** ... */` TSDoc block; an inline `//` is only for a genuinely non-obvious *why*; never narrate a fix or session ("fixed this", "this now correctly...") or restate the next line.
 
 ---
 
@@ -185,24 +185,13 @@ Vitest, with three kinds of test living in different places — see `docs/develo
 - **Module route integration** (`<module>/tests/<module>.routes.test.ts`) — `supertest` against the exported `app` from `src/app.ts`, real Postgres via `@testcontainers/postgresql`.
 - **Cross-module integration/e2e** (`src/tests/integration/`, `src/tests/e2e/`) — same testcontainers Postgres, exercising 2+ modules or a full request flow through the real HTTP layer.
 
-```bash
-npm run test -w apps/api            # unit + integration + e2e
-npm run test:coverage -w apps/api   # with coverage report
-```
-
-Integration/e2e suites require Docker running locally. Unit tests never do.
+Commands and Docker requirements: [Development guide](../../docs/development/README.md) and [Testing](../../docs/development/testing.md).
 
 ---
 
 ## Environment variables
 
-All env vars are parsed and validated at startup by `src/config/env.ts` (Zod schema). Never read `process.env.*` directly — import from `config/env.ts`:
-
-```ts
-import { env } from '../config/env.js';
-```
-
-Adding a new env var: add it to the Zod schema in `env.ts` and document it in `.env.example`. If you only add it to `.env.example`, startup will fail.
+All variables are parsed and validated at startup by `src/config/env.ts` (Zod schema); the list is in the [Development guide](../../docs/development/README.md#environment-variables). Never read `process.env.*` directly; import `env` from `config/env.js`. A new variable goes in the Zod schema in `env.ts` and in `.env.example`; adding it only to `.env.example` makes startup fail.
 
 ---
 
@@ -218,16 +207,7 @@ import { asyncHandler } from './utils/asyncHandler.js'; // .js even though sourc
 
 ## How to build and run
 
-```bash
-# From repo root:
-npm run dev            # builds shared, then runs API with tsx (hot reload)
-npm run build          # tsc compile to dist/
-npm run typecheck      # type-check without emitting
-npm run test -w apps/api           # run API tests only
-npm run test:coverage -w apps/api  # with coverage report
-```
-
-API listens on `env.API_PORT` (default `4000`). Requires a running PostgreSQL instance and all vars in `.env`.
+See the [Development guide](../../docs/development/README.md#commands). The API listens on `env.API_PORT` and requires PostgreSQL and the variables in `.env`.
 
 ---
 
@@ -244,8 +224,8 @@ API listens on `env.API_PORT` (default `4000`). Requires a running PostgreSQL in
 - Add Syncfy-specific logic outside `src/modules/accounts/providers/syncfy/` — use `FinancialProviderAdapter` for new providers
 - Put business logic, filtering, sorting, or grouping in a controller or in the frontend — it belongs in a module's `read.service.ts` (or the relevant service file)
 - Use `prisma.$executeRaw` or raw SQL without explicit approval
-- Export a function, class, or type without a TSDoc comment, or write one that narrates a change instead of explaining current behavior (see root `CLAUDE.md`)
-- Define a type outside `types/`, a service function outside `services/`, or a controller handler outside `controllers/` — one file role per file (see root `CLAUDE.md`)
+- Export a function, class, or type without a TSDoc comment, or write one that narrates a change instead of explaining current behavior (see [code style](../../docs/development/code-style.md))
+- Define a type outside `types/`, a service function outside `services/`, or a controller handler outside `controllers/` — one file role per file (see [code style](../../docs/development/code-style.md))
 
 ---
 

@@ -15,7 +15,7 @@ Every folder declares who it is for and how sensitive it is:
 | [`architecture/`](#architecture) | internal developers | public-safe | System layout, data model, background jobs, security principles |
 | [`domains/`](#domains) | internal developers | public-safe | Product behavior and business rules, per domain |
 | [`integrations/`](#integrations) | internal developers | public-safe | Provider adapter, Syncfy, market data |
-| [`development/`](#development) | internal developers | public-safe, except [`manual-qa/debts-ui.md`](development/manual-qa/debts-ui.md) which is internal | Setup, commands, environment variables, testing, manual QA |
+| [`development/`](#development) | internal developers | public-safe, except [`manual-qa/debts-ui.md`](development/manual-qa/debts-ui.md) which is internal | Setup, commands, environment variables, workflow, code style, testing, manual QA |
 | [`operations/`](#operations) | operations | internal (generic only) | Release trigger, deploy order, worker operations, backups |
 
 ## Index
@@ -51,6 +51,8 @@ Every folder declares who it is for and how sensitive it is:
 ### development
 
 - [Development guide](development/README.md): prerequisites, setup, commands, environment variables.
+- [Workflow](development/workflow.md): branch model, OpenSpec gate, Definition of Done (tests and documentation), atomic PRs, review gates, release promotion, cleanup.
+- [Code style](development/code-style.md): comment standard, file-role structure, naming conventions.
 - [Testing](development/testing.md): test architecture, placement, coverage, Docker-backed suites, responsive suite.
 - [Debts UI QA](development/manual-qa/debts-ui.md): reusable manual QA guide for the Debts module.
 

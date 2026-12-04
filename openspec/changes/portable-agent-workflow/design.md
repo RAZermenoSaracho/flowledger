@@ -159,4 +159,4 @@ Facts move out of the memory files into this file. Each memory file then keeps o
 - **PR scope:** one docs and agent-instruction PR into `razs_ai`, merged after `docs-domain-architecture`. Verify with `docs:check`, lint, and a fresh-clone check (`git clone` into a temporary directory, then grep the tracked instruction files for private patterns).
 - **Local file and memory:** updated in the same window, outside git. Verify that `git status` shows nothing for them.
 - **Promotion:** docs-only with `[skip ci]` after owner acceptance.
-- **Rollback:** revert the merge. The previous local file is kept as `CLAUDE.local.md.bak-208` until acceptance.
+- **Rollback:** revert the merge. The previous local file is kept as a backup outside the repository until acceptance.

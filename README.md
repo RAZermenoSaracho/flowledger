@@ -71,4 +71,4 @@ Create a personal API key in the web app and call the `/v1` REST API, or connect
 
 ## Contributing
 
-Behavior changes start as an OpenSpec change under `openspec/changes/`. A change is done when its code, tests and documentation are updated together, and `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check` pass. Project conventions, the comment standard and the per-app structure are in [`CLAUDE.md`](CLAUDE.md).
+Behavior changes start as an OpenSpec change under `openspec/changes/`. A change is done when its code, tests and documentation are updated together, and `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check` pass. The full process is in the [development workflow](docs/development/workflow.md), the comment standard and naming in [code style](docs/development/code-style.md), and agent-facing project rules in [`CLAUDE.md`](CLAUDE.md).

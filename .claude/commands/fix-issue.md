@@ -3,7 +3,7 @@ description: Implement a described bug fix or feature following FlowLedger's con
 argument-hint: <issue description or task>
 ---
 
-Implement the following, on branch `razs_ai` (never `main`): $ARGUMENTS
+Implement the following on a branch or worktree created from `razs_ai` (never `main`), following the workflow in `docs/development/workflow.md` (the change must have an approved OpenSpec proposal first): $ARGUMENTS
 
 Before writing any code:
 1. Read root `CLAUDE.md` plus whichever of `apps/api/CLAUDE.md` / `apps/web/CLAUDE.md` / `database/CLAUDE.md` / `packages/shared/CLAUDE.md` applies to the area you're touching.
@@ -15,7 +15,8 @@ While implementing:
 - Validate all API input with a shared Zod schema from `packages/shared/src/schemas/` — add one there if it doesn't exist yet, don't inline it.
 - Scope every data query by `userId`.
 - Add or update the matching test per `.claude/rules/testing.md` / `docs/development/testing.md` for every changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file.
+- Update the documentation in the same change (Definition of Done in `docs/development/workflow.md`): the canonical domain page under `docs/domains/`, `docs/architecture/` or `docs/integrations/`; `docs/api/` when a REST, `/v1` or MCP contract changes; `docs/operations/` when deployment behavior changes; and `openspec/specs/` when requirements change. Then run `npm run docs:check`.
 
-Before considering the task done, run: `npm run typecheck`, `npm run lint`, `npm run test` (there is no CI gate to catch this later — see root CLAUDE.md's testing section). Fix anything they surface.
+Before considering the task done, run: `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check`. Pull-request CI does not run lint, the API or shared typecheck, or the unit and integration tests, so nothing else will catch these. Fix anything they surface.
 
 Report back what changed, file by file, and flag anything ambiguous in the task description that you had to make a judgment call on.
