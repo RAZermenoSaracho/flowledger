@@ -52,7 +52,7 @@ Relations: `authAccounts`, `accounts`, `categoryMemberships`, `transactions`, `p
 
 ### RefreshToken
 
-An opaque, rotating refresh token backing a user's session (see `docs/AUTH_FLOW.md`).
+An opaque, rotating refresh token backing a user's session (see [Authentication and sessions](../domains/identity/authentication.md)).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -152,7 +152,7 @@ The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `b
 
 Relations: `transactions` (from account), `transferDestinationTransactions` (to account in transfers), `providerAccounts`, `holdings`
 
-Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see `docs/DOMAIN_LOGIC.md`). Crypto accounts accept only crypto holdings; investment accounts accept all five kinds.
+Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept only crypto holdings; investment accounts accept all five kinds.
 
 ---
 
@@ -261,7 +261,7 @@ Key constraints:
 - `expenseOffsetCategoryId` only allowed on income transactions. Used for settlement payments received that offset an expense.
 - `sharedExpense` (one-to-one optional): transaction can have an attached shared expense.
 
-Relations: `relations` / `relatedBy` (TransactionRelation, not exposed by the read API; see DOMAIN_LOGIC), `sharedExpense`, `debtorSettlementRequest`, `creditorSettlementRequest`, `providerImportedTransaction`
+Relations: `relations` / `relatedBy` (TransactionRelation, not exposed by the read API; see [Corrections and relations](../domains/transactions/corrections-and-relations.md)), `sharedExpense`, `debtorSettlementRequest`, `creditorSettlementRequest`, `providerImportedTransaction`
 
 ---
 
@@ -377,7 +377,7 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 
 ### SettlementReversal
 
-One reversal attempt of an applied settlement (see DOMAIN_LOGIC). Rows are never reused and outlive the settlement.
+One reversal attempt of an applied settlement (see [Settlement hiding and reversal](../domains/sharing/settlement-hiding-and-reversal.md)). Rows are never reused and outlive the settlement.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -630,7 +630,7 @@ One liveness row per worker process; no model/run foreign keys.
 | `startedAt` | DateTime | Default `now()` |
 | `lastSeenAt` | DateTime | Default `now()`; refreshed every 15 s |
 
-Index: `lastSeenAt`. Removed on graceful shutdown; stale rows are deleted after 1 hour. Recovery fails in-flight runs when their worker has not been seen within 2 minutes. See `docs/NOTIFICATION_MODELS.md`.
+Index: `lastSeenAt`. Removed on graceful shutdown; stale rows are deleted after 1 hour. Recovery fails in-flight runs when their worker has not been seen within 2 minutes. See [Notification models](../domains/notifications/notification-models.md).
 
 ---
 

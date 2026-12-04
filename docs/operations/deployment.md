@@ -1,0 +1,41 @@
+# Deployment
+
+Generic release and operations notes. Host names, paths, process names and backup locations are deployment-specific and are deliberately not recorded in this repository.
+
+## Release trigger
+
+The repository contains no Dockerfile, process-manager configuration or compose file. A push to `main` runs the deploy workflow (`.github/workflows/deploy-prod.yml`) on a self-hosted runner, which invokes a deploy script that lives outside the repository and is not versioned here.
+
+- The workflow has no build or test gate of its own. Run `npm run typecheck`, `npm run lint` and `npm run test` before a change reaches `main`; the pull-request checks run only the docs check and the responsive suite.
+- Pushing to `main` is a real production deployment. Docs-only promotions use `[skip ci]` so they do not deploy.
+- Work happens on the integration branch; promoting it to `main` is a separate, explicit step.
+
+## Order
+
+The deploy script runs, in order: **migrate, build, API restart, worker restart**, then the web app, and finally persists the process list. The API and the notification worker are independent processes started from the same build. If the process manager has no worker process yet, the script registers one.
+
+## Notification worker
+
+- Entry point: `dist/worker.js`, built from `src/worker.ts` by the API build. Start it from the repository root with `npm run start:worker -w @flowledger/api`. It has no HTTP listener. Root `npm run dev` and `npm run start` run the API, the worker and the web app together.
+- Registration settings: a 15 second kill timeout and exponential restart backoff starting at 1 second.
+- Before starting, the worker checks schema readiness with `notificationRun.findFirst` and `notificationWorker.count`. Missing tables or columns (`P2021`/`P2022`) log `notification worker: schema not migrated` and the worker **exits 1**; the process supervisor restarts it with backoff. This is why the order above puts migrate first.
+- Health: `GET /health/notification-worker` on the API is unauthenticated. It returns **200 `{ "workers": n }`** when at least one worker was seen within 60 s, otherwise **503 `{ "workers": 0 }`**.
+- Start, stop or restart the worker independently of the API. Stopping it only pauses processing: the API keeps accepting ingests until queue backpressure applies. Restarting drains durable queued work; crashed in-flight work follows the [recovery rules](../domains/notifications/notification-models.md#lifecycle-and-recovery).
+
+## After a deployment
+
+```bash
+curl -fsS http://127.0.0.1:<api-port>/health/notification-worker
+```
+
+Expect HTTP 200 and both the API and the worker online in the process manager. Staging uses the same commands from its own checkout, with its own process names and API port.
+
+## Backups
+
+Before any production deployment or migration, take a custom-format `pg_dump` of the production database, record the current production commit, save the process-manager state and write rollback notes. Staging is disposable and needs no backup before deployments, migrations, QA seeding or cleanup.
+
+## Related
+
+- [Development guide](../development/README.md): environment variables and local commands.
+- [Notification models](../domains/notifications/notification-models.md): queue, recovery and ingest behavior.
+- [Syncfy integration](../integrations/syncfy.md): webhook route and availability gate to configure at the provider.

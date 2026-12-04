@@ -1,0 +1,24 @@
+# Groups
+
+Groups are the multi-user collaboration unit in FlowLedger. They replace the old "Household" concept — never introduce that term.
+
+- A Group has one owner (`ownerUserId`) and any number of members (`GroupMember`).
+- Groups own categories (`Category.groupId`). Group members can use these categories.
+- Transactions can be scoped to a group (`Transaction.groupId`). Group transactions appear in group reports.
+- Groups can be archived (soft delete).
+- Group admin: Group admins (members with role `admin`) can update, archive, restore or delete the group and add members and categories.
+- Delete guard: deleting a group or a group category returns 409 ("Other users have records in this group. Archive it instead." for a group, "Other users have records using this category. Archive it instead." for a category) while another user's transaction, imported transaction or settlement request references the group or category. The check and delete run in one Serializable transaction (a concurrent conflict is a 409 retry). Archive is the supported alternative on web, `/v1` and MCP; personal categories and the deleter's own references are unaffected.
+
+## Membership rules
+- Only group members can access group categories or create group-scoped transactions.
+- The `getGroupMembership()` helper in `groups/services/read.service.ts` enforces this in transaction and category operations.
+
+## Blocking
+
+Caller-scoped blocks are idempotent. Blocking rejects the blocker's proposed shares from the blocked owner, suppresses that sender's notifications, prevents invitations and hides both users from each other's search. Accepted obligations, payments, settlements and Group membership remain unchanged. Unblocking restores no rejected shares automatically.
+
+## Related pages
+
+- [Shared expenses](shared-expenses.md): participants, consent, ownership, edits, deletion and debt direction.
+- [Debts and settlements](debts-and-settlements.md): debts, settlement requests, approval, rejection, direct settlement and batches.
+- [Settlement hiding and reversal](settlement-hiding-and-reversal.md): hiding, reversing, and deleting shared expenses.
