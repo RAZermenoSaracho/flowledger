@@ -5,7 +5,7 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test — NOT run in this sandbox (no Docker), see
-// docs/TESTING.md. Exercises transactions + shared-expenses + debts +
+// docs/development/testing.md. Exercises transactions + shared-expenses + debts +
 // notifications together through the real HTTP layer, verifying that
 // creating a shared transaction produces a correctly-linked debt for the
 // participant and notifications for both sides, and that deleting the

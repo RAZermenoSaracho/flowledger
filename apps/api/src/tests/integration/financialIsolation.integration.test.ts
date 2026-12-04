@@ -5,7 +5,7 @@ import { signGoogleState } from "../../modules/auth/providers/google/utils/googl
 import { registerWithSession } from "../helpers/sessionCookies.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module isolation suite: needs Docker (see docs/TESTING.md). User A owns every record; user B (and C) are strangers.
+// Cross-module isolation suite: needs Docker (see docs/development/testing.md). User A owns every record; user B (and C) are strangers.
 // New user-data mounts in app.ts must add rows here.
 let app: Express;
 let prisma: typeof import("../../db/prisma.js").prisma;

@@ -1,6 +1,5 @@
-# Auth Flow
+# Authentication and sessions
 
----
 
 ## Overview
 
@@ -11,7 +10,6 @@ FlowLedger uses a short-lived JWT access token paired with an opaque, rotating r
 
 Both paths issue the same access+refresh token pair. There is no server-side session store beyond the `RefreshToken` table; the access token itself is stateless and validated on every request by the `requireAuth` middleware.
 
----
 
 ## Token model
 
@@ -24,11 +22,10 @@ Both paths issue the same access+refresh token pair. There is no server-side ses
 | Storage (frontend) | In-memory only (`tokenStore` in `apps/web/src/services/api.client.ts`) — never `localStorage`, cleared on page reload | httpOnly cookie — never touched by JS |
 | Sent as | `Authorization: Bearer <token>` header | Cookie, automatically attached by the browser (`credentials: "include"`) |
 
-Deliberately not persisting the access token means a page reload always starts with no token in memory; the frontend recovers a session via a silent `POST /auth/refresh` call that relies solely on the refresh cookie (see "Frontend session handling" below).
+Deliberately not persisting the access token means a page reload always starts with no token in memory; the frontend recovers a session via a silent `POST /auth/refresh` call that relies solely on the refresh cookie (see [Frontend session handling](#frontend-session-handling)).
 
 `apps/api/src/modules/auth/utils/tokens.ts` owns `signAccessToken`, `generateRefreshToken`, and `hashRefreshToken`.
 
----
 
 ## Refresh token cookie
 
@@ -57,7 +54,6 @@ A rejected refresh (401) expires only the presence cookie, never the refresh coo
 
 `RefreshToken.persistent` records the mode, and rotation copies it. Mobile browsers and session restore can keep session cookies indefinitely, so the server lifetime is the real limit on an unchecked session. `/auth/login` and Google sign-in take the checkbox value; omitted means persistent. Registration is always persistent.
 
----
 
 ## Email/Password Flow
 
@@ -87,7 +83,6 @@ Body: { email, password, keepLoggedIn? }
 3. Return 401 for invalid email or wrong password (same error to prevent user enumeration)
 4. Issue an access+refresh token pair, set the refresh token cookie, return `{ token, user }`
 
----
 
 ## Google OAuth Flow
 
@@ -124,7 +119,6 @@ GET /auth/google/callback?code=<code>&state=<state>
 
 `OAuthCallbackPage` reads `redirect` from the URL hash fragment and removes the fragment. The redirect carries no token: `AuthProvider`'s normal session restore calls `/auth/refresh` with the cookie the callback just set, and the page then navigates once to the destination. A 401 shows a sign-in error with a link to login; a network error or 5xx shows a connection message and keeps retrying.
 
----
 
 ## `POST /auth/refresh`
 
@@ -139,7 +133,7 @@ Controller: `apps/api/src/modules/auth/controllers/update.controller.ts`. Not be
 
 A token stays valid until its successor is first used, then it is rejected. That covers a response lost to a network drop or app suspension, however long the device takes to return, and parallel refreshes from several tabs. Siblings created this way expire on their own; no client holds them, because the cookie store keeps one value. There is no reuse alarm.
 
-The MCP OAuth server has its own rotation with a 30-second grace window (see below), which suits server clients that retry immediately.
+The MCP OAuth server has its own rotation with a 30-second grace window (see [MCP OAuth server](api-keys-and-oauth.md#mcp-oauth-server)), which suits server clients that retry immediately.
 
 ## `POST /auth/logout`
 
@@ -160,13 +154,12 @@ Requires auth. Mounted under `/auth` so the refresh cookie identifies the curren
 
 Access JWTs on other devices stay valid until they expire, up to `JWT_EXPIRES_IN`. API keys and MCP OAuth grants are managed separately and aren't revoked.
 
----
 
 ## Frontend session handling
 
 ### `tokenStore` (`apps/web/src/services/api.client.ts`)
 
-In-memory getter/setter/clearer for the access token only. Not persisted, by design — see "Token model" above. Versions before 2026-08-10 kept the token in `localStorage["flowledger.token"]`; `AuthProvider` deletes that entry on every load (`clearLegacyStoredToken` in `auth.client.ts`).
+In-memory getter/setter/clearer for the access token only. Not persisted, by design — see [Token model](#token-model). Versions before 2026-08-10 kept the token in `localStorage["flowledger.token"]`; `AuthProvider` deletes that entry on every load (`clearLegacyStoredToken` in `auth.client.ts`).
 
 ### `AuthProvider` (`apps/web/src/hooks/useAuth.tsx`)
 
@@ -178,7 +171,6 @@ Every authenticated request goes through `apiRequest`, which attaches `Authoriza
 
 Only a `401` from `/auth/refresh` ends the session: it clears the token and notifies `AuthProvider`, and route guards then redirect. A network error or other failure leaves the session in place, the caller sees the original error, and a later request can refresh.
 
----
 
 ## Connecting Google to an existing account
 
@@ -206,7 +198,6 @@ Limits are in `auth/utils/authRateLimits.ts`, and a 429 doesn't end a session be
 
 Presenting a refresh token revoked more than 60 seconds ago also revokes everything issued from it. Inside that minute it may be a request in flight during a rotation, so descendants stay valid. Issuing a token deletes the user's expired rows and keeps revoked unexpired ones, so a replay can still be recognized.
 
----
 
 ## `requireAuth` Middleware
 
@@ -238,13 +229,11 @@ The subject check matters because Prisma removes `undefined` from a `where`, so 
 
 The middleware is applied per-router, not globally. The `/providers/webhooks` and `/auth` routes are intentionally unauthenticated — `/auth/refresh` and `/auth/logout` in particular rely on the refresh cookie instead.
 
----
 
 ## User serialization
 
 The `publicUser()` utility in `utils/serialize.ts` strips `passwordHash` before returning user data in any response. This is applied everywhere a user object is returned: `/auth/register`, `/auth/login`, `/auth/refresh`, the Google callback, and `/auth/me`.
 
----
 
 ## Session endpoint
 
@@ -253,54 +242,6 @@ GET /auth/me
 ```
 
 Requires auth (access token). Fetches the current user from the database and returns the public user object. Used by the frontend after both a silent refresh and the OAuth callback to populate `user` in `AuthContext`.
-
----
-
-## Personal API keys
-
-Keys have the form `fl_` + 32 random bytes encoded as base64url. Only a SHA-256 hash is stored; the plaintext is returned once by `POST /users/me/api-keys`. `GET /users/me/api-keys` lists keys, and `DELETE /users/me/api-keys/:id` revokes one idempotently. These management routes use `requireAuth` and accept web JWTs only; an `fl_` key receives 401.
-
-`apps/api/src/middleware/credential.ts` exports `verifyCredential` (the `fl_` branch rejects unknown, revoked, or expired keys and JWTs), `requireCredential`, and `requireScope('read' | 'write')`. Write scope implies read; insufficient scope returns 403. `lastUsedAt` updates at most once every five minutes without blocking the request. Credential middleware is not yet mounted on any public route.
-
-`PUBLIC_API_URL` defaults to `http://localhost:${API_PORT}`. The app sets `trust proxy` to `1`; `apps/api/src/utils/rateLimit.ts` provides `createRateLimiter`, and `apps/api/src/utils/auditLog.ts` provides audit logging helpers.
-
----
-
-## MCP OAuth server
-
-FlowLedger is an OAuth 2.1 authorization server for `/mcp` (module `apps/api/src/modules/oauth/`), so ChatGPT and Claude Code can connect without a pasted key.
-
-- **Discovery** (API host): `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource` and `.../mcp`; a `/mcp` 401 carries `WWW-Authenticate: Bearer resource_metadata=...`. Endpoints are the SDK's root `/authorize`, `/token`, `/revoke`. No `/register`.
-- **Clients** are Client ID Metadata Documents only (`oauth/providers/cimd/`): the `client_id` is an https URL fetched with an SSRF-safe, DNS-pinned request (5 s, 64 KB, no redirects, every resolved address must be public; results cached 5 min). A document declaring `private_key_jwt` is accepted when it also lists `none`, and is treated as a public client.
-- **Flow**: `/authorize` (PKCE S256, `resource` must equal `${PUBLIC_API_URL}/mcp`, exact redirect or loopback with any port) redirects to `${WEB_APP_URL}/oauth/authorize?req=<10-minute signed JWT>`. The SPA calls `GET /oauth/authorize/context` and `POST /oauth/authorize/decision` (web JWT only); the decision binds the grant to the signed-in user and returns `redirect_uri?code&state&iss`. Read is always granted; write only if requested and ticked. Lifetime: 1d, 1m, 1y or never.
-- **Tokens**: 60 s single-use code (replay revokes the grant); `flo_` access token (1 h, never past the grant) and rotating `flr_` refresh token. Re-presenting the previous refresh token within 30 s of its rotation issues a fresh pair; later it revokes the grant. Refreshing never extends the grant.
-- **Verification**: `verifyCredential` checks the `flo_` token against the database on every request, so revocation is immediate. `/v1` passes `kinds: ["apiKey"]` and rejects OAuth tokens.
-- **Management**: `GET /users/me/oauth-grants` and `DELETE /users/me/oauth-grants/:id` (web JWT), or the client's `/revoke`.
-- Google login accepts a same-origin relative `redirect` up to 2048 characters (the consent URL), so a logged-out user returns to the consent page.
-- **Meta AI Muse.** Muse asks for a Client ID but hosts no client document, so FlowLedger serves one at `${PUBLIC_API_URL}/oauth/clients/meta-muse.json`. It is a public client with no secret, whose only redirect is `https://agent.meta.ai/api/hatch/oauth/callback`. The document's URL is Muse's Client ID, and the normal CIMD pipeline handles it: exact redirect match, PKCE S256, consent, scopes, rotation and revocation.
-  - Values to enter for production:
-    - MCP server URL: `https://api-flowledger.razs.dev/mcp`
-    - OAuth Client ID: `https://api-flowledger.razs.dev/oauth/clients/meta-muse.json`
-    - Client secret: none (public client)
-    - Authorization URL: `https://api-flowledger.razs.dev/authorize`
-    - Token URL: `https://api-flowledger.razs.dev/token`
-    - Scopes: `read write offline_access`. FlowLedger offers "Allow changes" on the consent page only when `write` is requested. Without it, the grant is read-only.
-    - Callback: `https://agent.meta.ai/api/hatch/oauth/callback`
-  - Staging uses the same values on `api-flowledger-dev.razs.dev`.
-  - Muse connectors must be submitted on platform.muse.ai and approved by Meta before users can add them.
-  - If Muse turns out to require a client secret or dynamic registration, it cannot connect. FlowLedger supports neither by design.
-- **Grok.** Grok.com connectors are a standard CIMD client (`https://grok.com/oauth/mcp-client.json`, public, redirect `https://grok.com/connectors-oauth-exchange-code/`) and need no FlowLedger change. The xAI API's remote MCP tool sends a caller-supplied token and does no OAuth flow, so use a personal API key there (see `docs/PUBLIC_API.md`).
-
----
-
-## OAuth providers implemented
-
-| Provider | Status |
-|---|---|
-| Google | Implemented |
-| GitHub | Not implemented (referenced in older docs but no code exists) |
-
----
 
 ## Security notes
 

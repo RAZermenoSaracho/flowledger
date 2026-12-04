@@ -7,11 +7,11 @@ FlowLedger's documentation is organized by file history rather than by audience 
 ## What Changes
 
 - Replace the flat `docs/*.md` files with a domain tree, defined in design.md:
-  - `docs/README.md`, an index that states each folder's audience;
+  - `docs/README.md`, an index that states each folder's audience and sensitivity (`public-safe` or `internal`);
   - `architecture/`;
   - `domains/{accounts,transactions,sharing,notifications,identity}/` and `domains/reports.md`;
   - `integrations/`;
-  - `api/`, the only public-developer folder;
+  - `api/`, the public-developer folder;
   - `development/`;
   - `operations/`, internal but generic.
 - Split, merge, move or retire every existing doc according to the file-by-file migration map in design.md. Content moves rather than being rewritten. The exceptions are stale statements fixed in place and the new documents listed in design.md.

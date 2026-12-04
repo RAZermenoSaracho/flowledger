@@ -61,7 +61,7 @@ Required env vars (see `.env.example` and `apps/api/src/config/env.ts` for full 
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` | Google OAuth |
 | `SYNCFY_API_KEY` | Syncfy API key (optional; disables Syncfy if absent) |
 | `SYNCFY_WEBHOOK_SIGNATURE_KEY` | HMAC key for webhook signature verification; required when `SYNCFY_API_KEY` is set |
-| `SYNCFY_AUTO_SYNC_ENABLED` | Global Syncfy availability switch: when false, all Syncfy operations (connect, resync, webhook processing, scheduler) are disabled; see `docs/PROVIDER_SYNC.md` |
+| `SYNCFY_AUTO_SYNC_ENABLED` | Global Syncfy availability switch: when false, all Syncfy operations (connect, resync, webhook processing, scheduler) are disabled; see `docs/integrations/syncfy.md` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push (VAPID) identity for browser notifications (optional; push is disabled unless all three are set) |
 | `NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL` | Notification run concurrency across workers (default `4`, integer `1–64`) |
 | `NOTIFICATION_PROCESSOR_MAX_CONCURRENT_PER_USER` | Per-user notification concurrency (default `2`, integer `1–64`, must be ≤ global); invalid limits prevent API/worker startup |
@@ -76,7 +76,7 @@ Required env vars (see `.env.example` and `apps/api/src/config/env.ts` for full 
 
 - **Provider abstraction layer** — All bank integrations go through `FinancialProviderAdapter` (`apps/api/src/modules/accounts/types/provider.types.ts`). Never hardcode Syncfy-specific logic outside `apps/api/src/modules/accounts/providers/syncfy/`. Providers live inside the module that owns their domain (e.g. Google OAuth under `auth/providers/google/`, Binance/Frankfurter under `currencies/providers/`) — see `apps/api/CLAUDE.md` for the full pattern.
 - **Imported transaction staging** — Provider transactions land in `ProviderImportedTransaction` (status `pending`) and only become user `Transaction` records after explicit review. This prevents accidental imports and preserves provider metadata.
-- **Short-lived JWT plus rotating refresh cookie** — Authenticated routes require `Authorization: Bearer <token>`, and `requireAuth` populates `req.user`. The access token lives only in memory; `/auth/*` renews it through an `HttpOnly` refresh cookie. See `docs/AUTH_FLOW.md`.
+- **Short-lived JWT plus rotating refresh cookie** — Authenticated routes require `Authorization: Bearer <token>`, and `requireAuth` populates `req.user`. The access token lives only in memory; `/auth/*` renews it through an `HttpOnly` refresh cookie. See `docs/domains/identity/authentication.md`.
 - **Shared Zod schemas** — All request validation uses schemas from `@flowledger/shared`. Backend and frontend share the same contracts.
 - **User ownership enforcement** — Every data query scopes by `userId`. There are no admin bypass patterns.
 - **Webhook signature enforcement** — Syncfy webhook events are HMAC-verified before processing. Never remove this check.
@@ -100,7 +100,7 @@ Required env vars (see `.env.example` and `apps/api/src/config/env.ts` for full 
 
 ## Testing
 
-Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with an identical config shape. Tests live in a `tests/` folder next to the code they cover — one test file per source file, same base name (`services/create.service.ts` → `services/tests/create.service.test.ts`). Module-level and cross-module tests have their own placement rules. Coverage thresholds are highest on `utils/` (pure business logic), moderate on `services/`/`hooks/`, and unenforced on thin wiring (`controllers/`, routes files). Full architecture, stack, and how-to-write-a-test examples: **`docs/TESTING.md`** — read it before adding or modifying any test.
+Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with an identical config shape. Tests live in a `tests/` folder next to the code they cover — one test file per source file, same base name (`services/create.service.ts` → `services/tests/create.service.test.ts`). Module-level and cross-module tests have their own placement rules. Coverage thresholds are highest on `utils/` (pure business logic), moderate on `services/`/`hooks/`, and unenforced on thin wiring (`controllers/`, routes files). Full architecture, stack, and how-to-write-a-test examples: **`docs/development/testing.md`** — read it before adding or modifying any test.
 
 **Known gap:** there is no CI workflow that runs lint/typecheck/test on pull requests — `.github/workflows/deploy-prod.yml` only deploys on push to `main`. Don't assume a PR has been machine-checked; run `npm run typecheck`, `npm run lint`, and `npm run test` yourself before considering a change done.
 
@@ -187,7 +187,7 @@ Vitest runs in every workspace (`apps/api`, `apps/web`, `packages/shared`) with 
 - Extend `FinancialProviderAdapter` for new providers — do not create parallel provider-specific systems.
 - Use "Group" terminology throughout — never introduce "Household".
 - All API input must be validated with shared Zod schemas.
-- Every new/changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file gets a matching test file under that folder's `tests/` — see `docs/TESTING.md`.
+- Every new/changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file gets a matching test file under that folder's `tests/` — see `docs/development/testing.md`.
 - See "Comment standard" and "File-role structure" below — both are required reading before writing or editing any code in this repo.
 
 ---
@@ -234,7 +234,7 @@ function resolveAccount(accountId: string | null) { ... }
 
 ## File-role structure
 
-A file's role is fixed by its location: types only in a module's `types.ts` file (or `types/` folder), services only in `services/` files, API clients only in `<module>.client.ts` files, controllers only in `controllers/` files, tests only in a `tests/` folder. Never define a type, a service function, a client call, a controller handler, or a test inline in a file of a different role — relocate it, even if it's small. See `apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` for the exact per-app layering these roles map to, including the full accepted folder structure for each app; see `docs/TESTING.md` for the testing-specific placement rules.
+A file's role is fixed by its location: types only in a module's `types.ts` file (or `types/` folder), services only in `services/` files, API clients only in `<module>.client.ts` files, controllers only in `controllers/` files, tests only in a `tests/` folder. Never define a type, a service function, a client call, a controller handler, or a test inline in a file of a different role — relocate it, even if it's small. See `apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` for the exact per-app layering these roles map to, including the full accepted folder structure for each app; see `docs/development/testing.md` for the testing-specific placement rules.
 
 ---
 
@@ -260,12 +260,12 @@ A file's role is fixed by its location: types only in a module's `types.ts` file
 
 | Doc | Contents |
 |---|---|
-| `docs/NOTIFICATION_MODELS.md` | Notification scripts, sandbox, queue, ingestion and worker deployment |
-| `docs/DATA_MODEL.md` | All Prisma models, relationships, enum values |
-| `docs/AUTH_FLOW.md` | JWT, Google OAuth, middleware, token storage |
-| `docs/PROVIDER_SYNC.md` | Syncfy integration, webhook security, auto-sync scheduler |
-| `docs/DOMAIN_LOGIC.md` | Groups, shared expenses, debts, settlements |
-| `docs/TESTING.md` | Test architecture, stack, coverage thresholds, how to write and run tests |
+| `docs/domains/notifications/notification-models.md` | Notification scripts, sandbox, queue, ingestion and worker deployment |
+| `docs/architecture/data-model.md` | All Prisma models, relationships, enum values |
+| `docs/domains/identity/authentication.md` | JWT, Google OAuth, middleware, token storage |
+| `docs/integrations/syncfy.md` | Syncfy integration, webhook security, auto-sync scheduler |
+| `docs/domains/sharing/README.md` | Groups, shared expenses, debts, settlements |
+| `docs/development/testing.md` | Test architecture, stack, coverage thresholds, how to write and run tests |
 | `apps/api/CLAUDE.md` | Backend module system, request lifecycle, provider pattern |
 | `apps/web/CLAUDE.md` | Frontend routing, page-module structure, shared components |
 | `database/CLAUDE.md` | Schema conventions, migration workflow |

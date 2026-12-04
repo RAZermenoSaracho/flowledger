@@ -9,7 +9,7 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test: needs Docker (see docs/TESTING.md). A real Pyodide sandbox run backs the notification-model path.
+// Cross-module integration test: needs Docker (see docs/development/testing.md). A real Pyodide sandbox run backs the notification-model path.
 let app: Express;
 let server: Server;
 let baseUrl: string;

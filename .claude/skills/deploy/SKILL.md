@@ -19,7 +19,7 @@ push to `main`
 
 ## Notification worker
 
-The API and notification worker are independent PM2 processes from the same build. Stopping the worker pauses processing; ingestion continues until queue capacity is reached. See [Notification Models — Deployment](../../../docs/NOTIFICATION_MODELS.md#deployment).
+The API and notification worker are independent PM2 processes from the same build. Stopping the worker pauses processing; ingestion continues until queue capacity is reached. See [Deployment](../../../docs/operations/deployment.md#notification-worker).
 
 `~/scripts/deploy-flowledger-prod.sh` (outside the repo) runs migrate → build → API restart → worker restart, then web and `pm2 save`. When PM2 has no `flowledger-prod-worker` yet it registers it instead:
 

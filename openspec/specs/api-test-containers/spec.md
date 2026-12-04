@@ -24,7 +24,7 @@ The repository, its docs, persistent configuration and the documented VM setup S
 - **THEN** within 2 minutes the Docker host lists zero testcontainers containers and zero volumes
 
 ### Requirement: Leftovers are documented
-`docs/TESTING.md` SHALL describe the lifetime cap, that Ryuk must stay enabled, and a read-only command that lists leftover testcontainers containers and volumes.
+`docs/development/testing.md` SHALL describe the lifetime cap, that Ryuk must stay enabled, and a read-only command that lists leftover testcontainers containers and volumes.
 
 #### Scenario: Listing leftovers
 - **WHEN** a developer runs the documented listing command

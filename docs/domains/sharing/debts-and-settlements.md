@@ -1,0 +1,74 @@
+# Debts and settlements
+
+## Debts
+
+The debt view (`GET /debts`) returns:
+
+- **iOwe** — accepted participations where `debtorUserId = userId` AND `outstandingAmount > 0`
+- **owedToMe** — accepted participations where `creditorUserId = userId` AND `outstandingAmount > 0`
+- **balances** — `iOwe`/`owedToMe` grouped by counterparty (`buildPersonBalances()` in `debts/utils/personBalances.ts`) into per-person summaries (`theyOweMeTotal`, `iOweThemTotal`, `netBalance`), sorted by largest absolute net balance first
+- **pendingSettlementRequests** — `SettlementRequest` where `status = "pending"` AND user is debtor or creditor
+- **approvedSettlementRequests** — approved requests where debtor is the current user (awaiting transaction registration)
+- **awaitingAcceptance** — proposed shares, excluded from totals
+- **rejectedShares** — rejected shares visible to the owner, excluded from totals
+- **settledDebts** — accepted participations with `outstandingAmount = 0`
+- **reversedSettlementDebts** — outstanding debts (also in `iOwe`/`owedToMe`) with at least one visible `reversed` settlement; a reversal makes the debt outstanding again, so `settledDebts` can never show it. The web "Settled History" tab lists these under "Reversed settlements"
+
+`outstandingAmount = shareAmount - paidAmount`, in the debt's own `currency` (inherited from the underlying transaction). `pendingSettlementAmount` = sum of pending settlement requests for a debt (cannot submit a new request that exceeds `outstanding - pending`).
+
+Each debt is also converted to the viewer's `preferredCurrency` at the live rate, returned as `outstandingAmountInPreferredCurrency` — `balances` totals are computed from this converted amount so debts in different currencies can be summed per counterparty.
+
+
+## Settlement workflow
+
+### Settlement request (debtor-initiated)
+
+1. Debtor calls `POST /debts/:participantId/settlement-request`
+2. Body: `{ amount, accountId, categoryId, accountAmount?, note?, paymentInfo? }`
+   - `accountId` — debtor's payment account (expense transaction will be created here)
+   - `categoryId` — debtor's expense category for the settlement
+3. Validates: outstanding balance > 0, amount ≤ outstanding - pending, no duplicate pending request
+4. Creates `SettlementRequest` with status `pending`
+5. Notifies creditor: `settlement_requested` notification
+
+### Settlement approval (creditor)
+
+`POST /settlements/:requestId/approve`
+
+Body: `{ accountId, categoryId, accountAmount?, expenseOffsetCategoryId? }`
+- `accountId` — creditor's income account
+- `categoryId` — creditor's income category
+- `expenseOffsetCategoryId` — optional; if the original transaction was an expense, this links the income to offset that expense category
+
+Approval always creates the debtor's expense and the creditor's income `Transaction` automatically; there is no optional or manual recording step. `planSettlementApproval` (`debts/services/settlementPlan.service.ts`) is the single validation/planning step shared by approval and `GET /settlements/:requestId/approval-preview` (REST and `/v1`, creditor only, read-only). The preview returns the creditor's own income Transaction in full and the debtor's expense only as role, amount, currency and "at approval" date rule, plus the debt before/after and `blockers` (`side: "you" | "requester"`, no ids); it never exposes the debtor's account, category or applied amount.
+
+Rate lookups run first, then one database transaction does the rest and rolls back as a whole on any failure:
+1. Re-runs the plan: direction still matches, the amount fits the remaining balance, the debtor's stored account and expense category and the creditor's account, category and offset category are active and owned (failures name the side, never ids; a debtor-side failure tells the creditor to reject and ask for a new request)
+2. Claims the request (compare-and-set `pending` to `approved`; a loser gets 409) and compare-and-sets `SharedExpenseParticipant.paidAmount += amount`, recalculating `status`
+3. Applied amounts are stated, never converted at a live rate: the debtor side uses `SettlementRequest.debtorAccountAmount` and the creditor side the approval's `accountAmount`, each required when that account's currency differs from the debt's `currency` (400 naming `accountAmount` otherwise) and equal to `amount` when it matches
+4. Creates the debtor transaction (`type = "expense"`, date = approval time, account/category from the request) and the creditor transaction (`type = "income"`, account/category from approval, `expenseOffsetCategoryId` if applicable), the paired `settlement_payment` `TransactionRelation` rows, and links both ids on the request
+5. Marks `SharedExpense.status = "settled"` when no participant is unpaid, in the same transaction
+6. Notifies the debtor (`settlement_approved`, with transaction IDs) in the same transaction
+
+A repeated approval of an approved request answers 409 "already approved"; concurrent approvals resolve to one winner (request and `paidAmount` compare-and-set, plus `@unique` transaction ids), so at most one pair exists. `POST /settlements/approve/batch` approves each entry as its own atomic approval and returns `results` per entry (`status: "approved"` with the settlement, or `"failed"` with `statusCode` and `error`), continuing after a failed entry. There is no MCP approve tool.
+
+Settlement request data returned to a user (`/debts`, `/v1/debts`, approve, request, reject, delete responses) contains only that user's own account, category and transaction references: the creditor never receives `debtorAccountId`, `debtorAccountAmount`, `debtorCategoryId` or `debtorTransactionId`, and the debtor never receives the `creditor*` equivalents (`withSettlementPrivacy`).
+
+### Rejection (creditor)
+
+`POST /settlements/:requestId/reject`
+
+1. Marks `SettlementRequest.status = "rejected"`
+2. Notifies debtor: `settlement_rejected` notification
+
+### Direct settlement (creditor)
+
+`POST /debts/:participantId/settle`
+
+Creditor manually marks the full debt as paid immediately (no settlement request flow), REST only. In one transaction it compare-and-sets `paidAmount` to the full `shareAmount` (status `paid`) and inserts an approved `SettlementRequest` for the outstanding amount with null accounts, categories and transaction ids, so the payment has a record that can be hidden or reversed later. Pending requests are left pending (they are never approved by a direct settle); a pending request that now exceeds the remaining balance fails approval with a 400 stating the remaining balance. The debtor is notified with `settlement_approved` and `settlement_payment_registration_needed` ("No transaction was created automatically and your account balances did not change; record the payment in your own ledger"). No `Transaction` or `TransactionRelation` is created, unlike request-based approval, which always creates both transactions; each user records a direct settlement in their own ledger if they want it to appear there. A manual (user-less) debtor has no user to own a request, so no row is recorded for it.
+
+Approval never exceeds the remaining debt: a request above the remaining balance returns 400 ("exceeds the remaining balance of X", with a distinct message when it is 0) and its amount is never adjusted. A concurrent approve and direct settle serialize on the participant row; the loser gets 409 and rolls back.
+
+### Batch requests and approvals
+
+`POST /debts/settlement-requests/batch` and `POST /settlements/approve/batch` accept an array of requests/approvals and process them sequentially, each reusing the single-item request/approval logic above.

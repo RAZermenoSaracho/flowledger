@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see docs/TESTING.md): converting an existing transaction to shared,
+// Cross-module integration test (needs Docker, see docs/development/testing.md): converting an existing transaction to shared,
 // consent (accept/reject/re-proposal), accepted-only counting in debts, the settlement-sensitive guards on every
 // entry point, duplicate conversion, and Group data never reaching a participant outside the Group.
 let app: Express;

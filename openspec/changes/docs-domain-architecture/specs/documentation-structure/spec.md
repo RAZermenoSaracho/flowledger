@@ -7,7 +7,7 @@ Defines where FlowLedger documentation lives, which audience each part serves, a
 ## ADDED Requirements
 
 ### Requirement: Documentation index
-The repository SHALL provide `docs/README.md` as the single documentation index. It SHALL list every Markdown document under `docs/`, grouped by folder, and SHALL state each folder's audience: public-developer, internal-developer, or operations.
+The repository SHALL provide `docs/README.md` as the single documentation index. It SHALL list every Markdown document under `docs/`, grouped by folder, and SHALL state each folder's audience (public-developer, internal-developer, or operations) and sensitivity (`public-safe` or `internal`), and per file wherever a file differs from its folder.
 
 #### Scenario: Every document is indexed
 - **WHEN** a Markdown file exists anywhere under `docs/`
@@ -15,17 +15,21 @@ The repository SHALL provide `docs/README.md` as the single documentation index.
 
 #### Scenario: Audience is discoverable
 - **WHEN** a reader opens `docs/README.md`
-- **THEN** each top-level `docs/` folder is shown with exactly one audience
+- **THEN** each top-level `docs/` folder is shown with exactly one audience and one sensitivity
 
 ### Requirement: Audience separation
-Public-developer documentation SHALL live only under `docs/api/`. Documentation under `docs/operations/` and every other tracked file SHALL NOT contain secrets, credentials, private hostnames, absolute machine paths, process-manager names or personal infrastructure details. Owner-specific operational detail SHALL live only in untracked local files.
+Documentation SHALL be classified by sensitivity, not only by folder. `public-safe` documents contain no internal infrastructure and could be published as they are. `internal` documents are repository-only. Domain, architecture and API documents SHALL be written public-safe. The public-developer reference lives in `docs/api/`; other public-safe documents are allowed elsewhere. `docs/operations/` is `internal` but generic. No tracked file SHALL contain secrets, credentials, private hostnames, absolute machine paths, process-manager names, private IP addresses, backup locations or personal infrastructure details. Owner-specific operational detail SHALL live only in untracked local files.
 
 #### Scenario: Public folder is allowlistable
 - **WHEN** a publishing tool includes only `docs/api/`
 - **THEN** it contains all public API and MCP reference content and no internal design or operations content
 
+#### Scenario: Sensitivity is declared
+- **WHEN** a reader opens `docs/README.md`
+- **THEN** every folder shows `public-safe` or `internal`, and any file that differs from its folder is called out
+
 #### Scenario: Operations docs stay generic
-- **WHEN** `docs/operations/` is searched for private domains, home-directory paths or process names
+- **WHEN** `docs/operations/` is searched for private domains, home-directory paths, IP addresses or process names
 - **THEN** no match is found
 
 ### Requirement: One canonical location per topic
@@ -50,7 +54,7 @@ Product behavior documentation SHALL be organized under `docs/domains/<domain>/`
 - **THEN** every script exists
 
 ### Requirement: Automated documentation reference check
-`npm run docs:check` SHALL exit non-zero when any tracked Markdown file outside `openspec/changes/archive/` and vendored skill folders contains a relative link to a missing file, or when any tracked file contains a backticked `docs/...` path that does not exist. The pull-request checks workflow SHALL run it.
+`npm run docs:check` SHALL exit non-zero when any tracked Markdown file outside `openspec/changes/` and vendored skill folders contains a relative link to a missing file, or when any tracked file contains a backticked `docs/...` path that does not exist. The pull-request checks workflow SHALL run it.
 
 #### Scenario: Broken link fails the check
 - **WHEN** a Markdown file links to `docs/domains/missing.md`

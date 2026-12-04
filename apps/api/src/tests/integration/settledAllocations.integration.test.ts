@@ -8,7 +8,7 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see docs/TESTING.md): settled allocations are immutable, extra amounts
+// Cross-module integration test (needs Docker, see docs/development/testing.md): settled allocations are immutable, extra amounts
 // come in as additional allocation lines with their own consent, accept/reject can target one allocation (web, /v1
 // and MCP), and concurrent settlement requests/approvals cannot overpay.
 let app: Express;

@@ -132,13 +132,13 @@ Every terminal update is guarded by run ID, `processing` status and claiming wor
 
 - **Never started:** queued rows survive crashes and restarts and are claimed when capacity returns.
 - **In flight at crash:** never automatically re-executed. Workers heartbeat every 15 s; maintenance runs at startup and every minute. Processing runs without a worker seen within 2 minutes become `failed` / `worker_lost`, with no transaction. A late worker cannot commit through the terminal guard. Lost runs can occupy capacity until recovery. Worker rows unseen for 1 hour are removed.
-- **Graceful shutdown:** SIGTERM/SIGINT stop claims, abort executing sandbox children and requeue those runs with cleared ownership/start time. Runs already creating a transaction finish. Shutdown waits at most 10 s, removes the worker row and disconnects Prisma; unfinished processing runs use crash recovery. PM2's 15 s kill timeout allows this drain.
+- **Graceful shutdown:** SIGTERM/SIGINT stop claims, abort executing sandbox children and requeue those runs with cleared ownership/start time. Runs already creating a transaction finish. Shutdown waits at most 10 s, removes the worker row and disconnects Prisma; unfinished processing runs use crash recovery. The worker's 15 s process kill timeout (see [Deployment](../../operations/deployment.md#notification-worker)) allows this drain.
 
 To resend a terminal failure, use a new idempotency key or a new text/time bucket; repeating the old key returns the old run.
 
 ## Credit card reminders
 
-The same maintenance timer (startup and every minute) also calls `runCreditCardReminders()` (`notifications/services/creditCardReminders.service.ts`). A failure there is logged by code only and never stops the worker or the other maintenance steps. Notifications use a `(userId, dedupeKey)` unique key with `skipDuplicates`, so several workers or restarts leave one notification per event. It evaluates all configured cards each run; pre-filtering by the date windows is the upgrade path when card counts grow. See `docs/DOMAIN_LOGIC.md`.
+The same maintenance timer (startup and every minute) also calls `runCreditCardReminders()` (`notifications/services/creditCardReminders.service.ts`). A failure there is logged by code only and never stops the worker or the other maintenance steps. Notifications use a `(userId, dedupeKey)` unique key with `skipDuplicates`, so several workers or restarts leave one notification per event. It evaluates all configured cards each run; pre-filtering by the date windows is the upgrade path when card counts grow. See [Credit cards](../accounts/credit-cards.md).
 
 ## Retention
 
@@ -167,41 +167,3 @@ curl -X POST 'http://127.0.0.1:4000/v1/notification-models/MODEL_ID/notification
 | `404` | Missing, foreign or inactive model |
 | `429` | Queue capacity (`Retry-After: 60`) or `/v1` rate limit |
 | `503` | Database/queue unavailable; ingest not acknowledged |
-
-## Deployment
-
-The worker entry is **`dist/worker.js`**, built from `src/worker.ts` by the API build. Start from the repo root with `npm run start:worker -w @flowledger/api`. It has no HTTP listener. Root `npm run dev` and `npm run start` run API, worker and web together.
-
-Before starting, the worker checks schema readiness with `notificationRun.findFirst` and `notificationWorker.count`. Missing tables/columns (`P2021`/`P2022`) log `notification worker: schema not migrated` and **exit 1**. PM2 restarts with backoff. Deploy in order **migrate → build → API → worker**.
-
-`GET /health/notification-worker` on the API is unauthenticated: **200 `{ "workers": n }`** when at least one worker was seen within 60 s, otherwise **503 `{ "workers": 0 }`**.
-
-`~/scripts/deploy-flowledger-prod.sh` (outside the repo) restarts `flowledger-prod-worker` right after `flowledger-prod-api`, or registers it with this command when PM2 has no such process yet, then runs `pm2 save`:
-
-```bash
-cd ~/production/flowledger/apps/api && pm2 start npm --name flowledger-prod-worker --kill-timeout 15000 --exp-backoff-restart-delay 1000 -- run start:worker
-```
-
-After deploy:
-
-```bash
-curl -fsS http://127.0.0.1:4000/health/notification-worker
-pm2 status
-```
-
-Expect HTTP 200 and both API and worker online. Staging uses the same commands from its checkout with its own process name (for example `flowledger-dev-worker`) and API port.
-
-Start, stop or restart the worker independently with `pm2 start|stop|restart flowledger-prod-worker`; inspect `pm2 logs flowledger-prod-worker`. Stopping the worker only pauses processing: the API keeps accepting ingests until backpressure applies. Restarting drains durable queued work; crashed in-flight work follows the recovery rules above.
-
-## MCP tools
-
-The MCP server exposes the REST model functionality, calling the same services (no second rule engine; scripts still run only in the sandbox).
-
-- Read: `list_notification_model_queue`, `list_notification_model_logs`, `list_notification_models`, `get_notification_model`, `list_notification_library` (optional `modelId`), `validate_notification_code`, `parse_notification_rules`, `test_notification_model`.
-- Write (`write` scope; audited as `mcp.<tool>`): `create_notification_model`, `update_notification_model`, `delete_notification_model`, `publish_notification_model`, `install_notification_model`, `update_notification_model_from_source`.
-
-`list_notification_model_queue` and `list_notification_model_logs` are read-only tools for an owned model `id`. Queue lists `queued|processing` runs oldest first by `receivedAt`, with text truncated to 80 characters. Logs lists `completed|skipped|failed` runs newest first by `finishedAt`; text is `null` after 7-day retention. `reason` is the skip reason or error, and `transactionId` links to `get_transaction`. Both accept filters `status`, `receivedFrom`, `receivedTo`, `page`, and `pageSize` (maximum 100). `test_notification_model` previews never appear in either list.
-
-- `test_notification_model` is a dry run: it persists no run and creates no transaction. Real ingestion is only via the model's ingest endpoint, which is not an MCP tool.
-- `create`/`update` accept either `code` or visual `rules` (mutually exclusive). `rules` are converted with `generateNotificationCode`, the same call the web Form editor uses, so the saved code is byte-identical.
-- An installed copy starts with empty bindings; set them with `update_notification_model` using ids from `list_accounts` / `list_categories` / `list_groups`. `visibility: "private"` unpublishes.

@@ -1,33 +1,6 @@
-# Provider Sync Architecture
+# Syncfy integration
 
----
-
-## Provider abstraction
-
-FlowLedger uses a `FinancialProviderAdapter` interface (`apps/api/src/modules/accounts/types/provider.types.ts`) that any bank integration must implement. This allows future providers (Plaid, Belvo, MX, open banking APIs) to be added without touching shared business logic.
-
-The adapter defines optional capabilities:
-
-| Capability | Method | Used for |
-|---|---|---|
-| Institution list | `listInstitutions()` | Show available banks |
-| Connector list | `listConnectors()` | Show regional connectors |
-| User creation | `createUser()` | Create a provider-side user |
-| Session creation | `createSession()` | Get a provider session token |
-| Connection flow | `createConnectionFlow()` | Launch the provider widget/OAuth |
-| Webhook handling | `handleWebhook()` | Process incoming events |
-| Account fetch | `fetchAccounts()` | Pull accounts for a credential |
-| Transaction fetch | `fetchTransactions()` | Pull transactions |
-| Account normalize | `normalizeAccount()` | Map raw payload to internal type |
-| Transaction normalize | `normalizeTransaction()` | Map raw payload to internal type |
-
-Adapters are registered in `providerRegistry.ts`. Currently only `"syncfy"` is registered.
-
----
-
-## Syncfy integration
-
-### User lifecycle
+## User lifecycle
 
 Each FlowLedger user maps to a Syncfy user. The mapping is stored in `UserAuthAccount` with `provider = "syncfy"`.
 
@@ -39,7 +12,7 @@ On first connection:
 4. If not found, calls `POST /v1/users` to create a Syncfy user with `id_external = FlowLedger userId`
 5. Saves mapping in `UserAuthAccount`
 
-### Connection flow (widget)
+## Connection flow (widget)
 
 1. Frontend calls `POST /providers/connections` with `{ provider: "syncfy" }`
 2. API creates a Syncfy session (`POST /v1/sessions`) and returns `{ token, widget: { scriptUrl, styleUrl, config } }`
@@ -47,9 +20,9 @@ On first connection:
 4. Widget handles bank credential entry — FlowLedger never sees bank credentials
 5. On widget completion, Syncfy calls the configured webhook URL with a `credentials.refreshed` event
 
-Since the webhook is processed asynchronously (see "Event processing" below), the frontend polls `GET /providers/connections/:id/status` — returns the connection's current `status`/sync fields, its account/imported-transaction counts, and its most recent `ProviderWebhookEvent` — to detect when the widget's connection has finished syncing.
+Since the webhook is processed asynchronously (see [Event processing](#event-processing-async-fire-and-forget)), the frontend polls `GET /providers/connections/:id/status` — returns the connection's current `status`/sync fields, its account/imported-transaction counts, and its most recent `ProviderWebhookEvent` — to detect when the widget's connection has finished syncing.
 
-### Manual resync flow
+## Manual resync flow
 
 After a user re-authenticates via the widget (`setEntrypointCredential(idCredential)`):
 
@@ -66,13 +39,11 @@ For connections needing reconnect (`setEntrypointUpdateCredential(idCredential)`
 
 The same `POST /providers/syncfy/credentials/:providerCredentialId/refresh` endpoint handles both resync and reconnect. The widget entrypoint choice is made on the frontend.
 
-### Connection resync (by connection ID)
+## Connection resync (by connection ID)
 
 `POST /providers/connections/:id/resync` — used by the accounts page to trigger a full resync of a connection. Also calls `resyncSyncfyConnection()`.
 
 `POST /providers/accounts/:id/resync` — a per-account convenience route: resolves the `ProviderAccount`'s owning `ProviderConnection` and resyncs that whole connection (`resyncProviderAccount()` in `providerConnections.update.service.ts`). It does not resync only that one account.
-
----
 
 ## Webhook processing
 
@@ -152,7 +123,6 @@ When storing endpoint paths in `ProviderConnection.rawData.syncfyRefreshMetadata
 
 `/syncfy/webhook` — deprecated. Does not process events. Returns a deprecation notice. Configure Syncfy to send events to `/providers/webhooks/syncfy`.
 
----
 
 ## Availability gate
 
@@ -176,7 +146,7 @@ The scheduler is created and started in `server.ts` on boot.
 
 | Env var | Default | Description |
 |---|---|---|
-| `SYNCFY_AUTO_SYNC_ENABLED` | `false` | Global availability switch for the whole Syncfy integration (see "Availability gate" below), including this scheduler. `true`/`1` enable; `false`/`0`/empty/unset disable (case-insensitive); any other value fails startup |
+| `SYNCFY_AUTO_SYNC_ENABLED` | `false` | Global availability switch for the whole Syncfy integration (see [Availability gate](#availability-gate)), including this scheduler. `true`/`1` enable; `false`/`0`/empty/unset disable (case-insensitive); any other value fails startup |
 | `SYNCFY_AUTO_SYNC_INTERVAL_MINUTES` | `60` | How often to run |
 | `SYNCFY_AUTO_SYNC_JOB_TIMEOUT_MS` | `120000` (2 min) | Per-job timeout |
 | `SYNCFY_AUTO_SYNC_CONCURRENCY` | `1` | Jobs processed in parallel |
@@ -199,7 +169,6 @@ The scheduler is created and started in `server.ts` on boot.
 
 `shouldMarkSyncfyManualReconnect(error)` — returns `true` if the error message matches patterns like `mfa`, `otp`, `unauthorized`, `403`, `expired`, etc. When true, the connection and all its accounts are marked `status: "reconnect_required"`, `requiresManualReconnect: true`. This removes them from the auto-sync queue until the user manually reconnects.
 
----
 
 ## Data flow summary
 
@@ -218,16 +187,3 @@ User reviews at /transactions?tab=imported
   ↓  POST /transactions/imported/:id/import
 Transaction ← created, ProviderImportedTransaction.transactionId set, status: processed
 ```
-
----
-
-## Market data providers (read-only, no FinancialProviderAdapter)
-
-Frankfurter and Binance are lightweight external clients — they don't implement `FinancialProviderAdapter` and aren't registered in `providerRegistry.ts`. Beyond listing supported currencies for display, together they back `getExchangeRate(from, to)` in `apps/api/src/modules/currencies/services/read.service.ts`, the single live currency-conversion function used throughout the app: transaction `exchangeRate`/`amountInPreferredCurrency` (`docs/DOMAIN_LOGIC.md` → Transactions → Currency), account balance conversion, report currency conversion, and settlement currency conversion (`docs/DOMAIN_LOGIC.md` → Reports, Debts, Settlement workflow).
-
-| Provider | Module | Purpose | Cache TTL |
-|---|---|---|---|
-| **Frankfurter** | `apps/api/src/modules/currencies/providers/frankfurter/` | Fiat currency list (`GET .../currencies`); direct fiat→fiat rate lookup (`GET .../latest?from=&to=`) | 24 hours (list) / 5 minutes (rate, per currency pair) |
-| **Binance** | `apps/api/src/modules/currencies/providers/binance/` | Crypto base asset list, derived from ticker symbols; USDT-quoted price per asset (`GET .../ticker/price`) | 1 hour (derived crypto list) / 1 minute (raw ticker prices, shared by both uses) |
-
-`getExchangeRate()`'s bridging logic: if both currencies are fiat, the rate comes straight from Frankfurter. If either side is a crypto asset, each side's USD value is resolved independently (fiat via Frankfurter, crypto via its Binance USDT price — treating USDT/USD as 1) and the rate is `usdPerFrom / usdPerTo`. A crypto asset with no Binance quote makes `getExchangeRate()` throw `HttpError(502)` rather than silently degrading; only the currency *list* endpoints degrade gracefully (log and return `[]`) on upstream failure. Both list results and the `/rate` lookup are served to the frontend via `GET /currencies` and `GET /currencies/rate` (no auth required).

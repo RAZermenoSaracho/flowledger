@@ -73,7 +73,7 @@ Supporting:
 - **`TransactionRelation`** — directed link between two transactions (used for settlement payment pairs)
 - **`Notification`** — in-app notifications
 
-Full model details: `docs/DATA_MODEL.md`
+Full model details: `docs/architecture/data-model.md`
 
 ---
 
@@ -93,6 +93,6 @@ Full model details: `docs/DATA_MODEL.md`
 | File | Why |
 |---|---|
 | `prisma/schema.prisma` | The authoritative data model — read this before any schema or query work |
-| `docs/DATA_MODEL.md` | Full field-by-field documentation for every model and enum |
+| `docs/architecture/data-model.md` | Full field-by-field documentation for every model and enum |
 | `prisma/migrations/migration_lock.toml` | Confirms the active migration provider — should always be `postgresql` |
 | `seed.ts` | Understand what demo data exists before writing queries that assume a clean DB |

@@ -78,7 +78,7 @@ docs/
     README.md                       provider adapter and the import staging model
     syncfy.md                       lifecycle, widget, webhooks, availability gate, scheduler
     market-data.md                  Binance, Frankfurter, Twelve Data
-  api/                              [public-developer]  the only public folder
+  api/                              [public-developer, public-safe]  the public-developer reference
     README.md                       authentication, querying, errors and limits, decimal strings
     rest-v1.md                      /v1 endpoints, create transaction, holdings, contributions
     mcp.md                          MCP tools (personal, group, notification models), Grok example
@@ -155,9 +155,9 @@ Alternatives considered:
 
 Every fact in these documents is taken from existing specs or code, never invented.
 
-### D4. Audience model
+### D4. Audience and sensitivity model
 
-The audience is declared per folder in `docs/README.md`, not per file, so no front-matter noise is needed. #152 can allowlist `docs/api/` for publishing. `operations/` is internal and generic (see the spec): the repository is public, so owner hostnames, paths, PM2 names and backup locations go only to the untracked local instructions.
+`docs/README.md` declares, per folder (and per file where it differs), both an audience and a sensitivity: `public-safe` (no internal infrastructure, could be published as is) or `internal` (repository-only). No front-matter is needed. `architecture/`, `domains/`, `integrations/` and `api/` are written public-safe. `development/` is public-safe except where noted. `operations/` is `internal` but generic. #152 can allowlist `docs/api/` for publishing, and may later add other public-safe folders. The repository is public, so owner hostnames, paths, process-manager names, IP addresses and backup locations go only to the untracked local instructions.
 
 ### D5. Reference migration
 
@@ -177,7 +177,7 @@ The audience is declared per folder in `docs/README.md`, not per file, so no fro
 `scripts/check-docs.mjs` uses only the Node standard library and is roughly 60 lines.
 
 **What it checks:**
-- It walks `git ls-files '*.md'` plus source comments, skipping the vendored skill folders, `openspec/changes/archive/` and `node_modules`.
+- It walks tracked and untracked-unignored text files (Markdown plus source comments), skipping the vendored skill folders, `openspec/changes/` (archived history and active plans that name not-yet-existing paths) and `node_modules`.
 - It resolves relative `](path)` targets, ignoring anchors.
 - It resolves backticked `docs/...` paths.
 
@@ -185,7 +185,7 @@ The audience is declared per folder in `docs/README.md`, not per file, so no fro
 
 **Wiring:**
 - the root script `docs:check`;
-- one step in `pr-checks.yml`, before the responsive job steps, which is cheap and needs no build.
+- a separate lightweight `docs` job in `pr-checks.yml` (ubuntu, no install, no build) that runs `node scripts/check-docs.mjs` and `npx --yes @fission-ai/openspec@1.13.1 validate --all --no-interactive`. The existing responsive job is unchanged.
 
 **Alternatives:** lychee and markdown-link-check were rejected because they add a dependency and network checks, and external URLs are not the problem here.
 

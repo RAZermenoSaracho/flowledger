@@ -1,11 +1,11 @@
 # Testing
 
-Standing rule — condensed checklist. Full architecture, stack rationale, coverage thresholds, and how-to-write-a-test examples live in `docs/TESTING.md`; read that before adding or modifying any test, this file is only the quick-recall version.
+Standing rule — condensed checklist. Full architecture, stack rationale, coverage thresholds, and how-to-write-a-test examples live in `docs/development/testing.md`; read that before adding or modifying any test, this file is only the quick-recall version.
 
 ## Before writing any test
 
 1. Locate the source file's `tests/` folder (sibling, same base name) — don't invent a new location.
-2. Check whether this is a **unit test** (mirrors one source file), a **module-level test** (whole-module route wiring, lives in the module's root `tests/`), or a **cross-module integration/e2e test** (`src/tests/integration/` or `src/tests/e2e/`) — placement differs per kind, see `docs/TESTING.md`.
+2. Check whether this is a **unit test** (mirrors one source file), a **module-level test** (whole-module route wiring, lives in the module's root `tests/`), or a **cross-module integration/e2e test** (`src/tests/integration/` or `src/tests/e2e/`) — placement differs per kind, see `docs/development/testing.md`.
 3. Confirm you're using the right mocking layer for the kind of test (see table below) — don't mix them.
 
 ## Placement cheat sheet

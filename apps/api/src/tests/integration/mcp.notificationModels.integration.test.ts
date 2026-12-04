@@ -9,7 +9,7 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Needs Docker (see docs/TESTING.md). Real Pyodide sandbox: every sandbox call costs a few seconds.
+// Needs Docker (see docs/development/testing.md). Real Pyodide sandbox: every sandbox call costs a few seconds.
 vi.hoisted(() => {
   process.env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL = "2";
   process.env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_PER_USER = "1";
