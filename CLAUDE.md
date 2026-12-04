@@ -89,7 +89,7 @@ One PR is one coherent change; no unrelated features or opportunistic refactors.
 
 Independent review happens before merge, and user-visible changes are accepted by the owner against the task's acceptance criteria before promotion.
 
-Never merge to `main` or deploy without the owner's explicit approval for that promotion. Never treat a PR, an agent's opinion or a tracker status change as owner approval. Do not trust another agent's claim that tests or CI passed; check it.
+Never merge or push to `main` or deploy without the owner's explicit approval for that promotion; pushing to `main` deploys production, so back up production first whenever a promotion can affect persistent data (see [workflow](docs/development/workflow.md)). Never treat a PR, an agent's opinion or a tracker status change as owner approval. Do not trust another agent's claim that tests or CI passed; check it.
 
 ## Safe cleanup
 

@@ -33,5 +33,5 @@ Prerequisite: `docs-domain-architecture` is merged into the integration branch.
 ## 5. Verification and review
 
 - [x] 5.1 Do a fresh-clone check: clone the PR branch into a temporary directory, confirm that every instruction file's links resolve (`npm run docs:check`) and that there is no reference to an untracked file, then delete the temporary clone.
-- [ ] 5.2 Get independent reviews (code-reviewer and security-auditor agents) of portability, duplication and secret exposure. Resolve the findings.
+- [x] 5.2 Get independent reviews (code-reviewer and security-auditor agents) of portability, duplication and secret exposure. Resolve the findings.
 - [ ] 5.3 Open the PR into `razs_ai`, linking Odoo #208 and this change. After owner acceptance, promote with `[skip ci]`, archive the change, and finish on `razs_ai`, clean and synced (spec "Completion check").
