@@ -2,9 +2,9 @@
 description: Review the current diff against FlowLedger's specific conventions and constraints
 ---
 
-Review the pending changes (`git diff` against the merge base with `main`, plus any staged/unstaged changes) against FlowLedger's own conventions — this is narrower and more repo-specific than a generic code review. Check every changed file for:
+Review the pending changes (`git diff` against the merge base with `razs_ai`, plus any staged/unstaged changes) against FlowLedger's own conventions — this is narrower and more repo-specific than a generic code review. Check every changed file for:
 
-**Ownership & security (root CLAUDE.md constraints)**
+**Ownership & security (root AGENTS.md constraints)**
 - Every Prisma query touching user data scopes by `userId` in the `where` clause, not a load-then-check in JS.
 - No `passwordHash`, OAuth secret, provider API key, or webhook signature key appears in a response, log line, or error message.
 - The Syncfy webhook HMAC check (`accounts/providers/syncfy/syncfy.webhookSecurity.ts`) is untouched or, if touched, still enforced.
@@ -17,8 +17,16 @@ Review the pending changes (`git diff` against the merge base with `main`, plus 
 - No comment violates the "never write" list in `.claude/rules/code-style.md` (fix narration, restating the next line, no-op explanations, re-explaining something documented elsewhere).
 
 **Testing**
+- A bug fix includes a regression test that reproduces the original failure (it should fail without the fix) and asserts observable behavior, not implementation. Missing one is blocking unless the task records an owner-approved exception. Frontend changes show responsive/overflow verification.
 - Every new/changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file has a matching test under its `tests/` folder, same base name.
 - The test uses the right mocking layer for its kind (see `.claude/rules/testing.md`) — service unit tests never hit a real DB, web component tests go through `msw`, not a mocked `.client.ts`.
+
+**Documentation (Definition of Done, `docs/development/workflow.md`)**
+- A behavior change updates the canonical domain page under `docs/domains/`, `docs/architecture/` or `docs/integrations/` in the same diff.
+- A REST, `/v1` or MCP contract change updates the matching `docs/api/` page.
+- A deployment, worker or environment-variable change updates `docs/operations/` (and `docs/development/README.md` for variables).
+- Changed requirements update `openspec/specs/` (or the active change's specs).
+- `npm run docs:check` passes. A behavior change with no docs update is blocking unless the task records an owner-approved deferral.
 
 **Module-specific conventions**
 - `apps/api` changes: `asyncHandler()` wraps every controller, `serialize()` is called before `res.json()`, no inline Zod schema in a routes file, no `process.env.*` read directly.

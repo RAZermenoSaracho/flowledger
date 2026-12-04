@@ -2,7 +2,7 @@
 
 TypeScript package that exports Zod schemas, inferred types, and constants shared between `apps/api` and `apps/web`. It is the single contract layer — both apps import from `@flowledger/shared`.
 
-See the root `CLAUDE.md` for monorepo-level constraints and branch rules.
+See the root [`AGENTS.md`](../../AGENTS.md) for monorepo-level constraints and the workflow. Commands: [Development guide](../../docs/development/README.md).
 
 ---
 
@@ -51,16 +51,7 @@ The package is a workspace dependency (`"@flowledger/shared": "*"` in each app's
 
 The shared package must be compiled before either app can run. It compiles to ESM (tsc output in `dist/`).
 
-```bash
-# Build shared only:
-npm run build -w packages/shared
-
-# Or from repo root (builds everything in order):
-npm run build
-
-# Dev mode (root dev script builds shared first, then runs apps):
-npm run dev
-```
+Build with `npm run build -w packages/shared` (the root `dev` and `build` scripts build it first); see the [Development guide](../../docs/development/README.md#commands).
 
 If you change a schema or type and the apps aren't picking it up, rebuild shared.
 
@@ -101,12 +92,8 @@ If you change a schema or type and the apps aren't picking it up, rebuild shared
 
 ## Testing
 
-Vitest. Each `src/schemas/<domain>.ts` gets a sibling `src/schemas/tests/<domain>.test.ts` covering `.parse()`/`.safeParse()` on valid and invalid input for every schema in that file. `constants/` and `types/` are excluded from coverage (static data / types, not logic) and don't need dedicated test files. Coverage target: ~90–95% on `schemas/` (schema-validation edge cases are cheap to get wrong and expensive to get wrong silently). Full architecture: `docs/TESTING.md`.
+Vitest. Each `src/schemas/<domain>.ts` gets a sibling `src/schemas/tests/<domain>.test.ts` covering `.parse()`/`.safeParse()` on valid and invalid input for every schema in that file. `constants/` and `types/` are excluded from coverage (static data / types, not logic) and don't need dedicated test files. Coverage target: ~90–95% on `schemas/` (schema-validation edge cases are cheap to get wrong and expensive to get wrong silently). Full architecture: [Testing](../../docs/development/testing.md).
 
-```bash
-npm run test -w packages/shared            # run shared tests only
-npm run test:coverage -w packages/shared   # with coverage report
-```
 
 ---
 
@@ -128,4 +115,4 @@ npm run test:coverage -w packages/shared   # with coverage report
 | `src/schemas/common.ts` | Shared schema primitives used across many domain schemas |
 | `src/constants/index.ts` | All shared enum constants — check before adding a new one |
 | `src/types/index.ts` | All shared TypeScript types and how they relate to constants |
-| `docs/TESTING.md` | Test architecture, coverage thresholds, how to write a schema test |
+| `docs/development/testing.md` | Test architecture, coverage thresholds, how to write a schema test |

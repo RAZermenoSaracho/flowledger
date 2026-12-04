@@ -1,0 +1,53 @@
+# Reports
+
+Located: `apps/api/src/modules/reports/services/read.service.ts`, `reports/utils/reportCurrency.ts`, `reports/utils/categoryChartRows.ts`, and `transactions/utils/transactionCalculations.ts`.
+
+## Report currency
+
+Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`, `convertAmount()` in `reportCurrency.ts` for the cashflow report). Every report response includes the resolved `currency` alongside its figures.
+
+## Summary
+
+- `totalGrossIncome` — sum of all income transactions
+- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`)
+- `totalGrossExpenses` — sum of all expense transactions
+- `totalExpenseReimbursements` — sum of income transactions that have `expenseOffsetCategoryId`
+- `totalNetExpenses` = `totalGrossExpenses - totalExpenseReimbursements`
+- `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`)
+- `reportIncome` / `reportExpenses` — `filters.amountMode` (`"net"`, the default, or `"gross"`) selects between the net and gross totals above
+- `reportBalance` = `reportIncome - reportExpenses`
+
+Transfers are excluded from all summary calculations.
+
+## Category report
+
+Groups transactions by `(categoryId, type, executionCurrency)`, then collapses to `targetCurrency`. Separately aggregates:
+- Expense reimbursements per expense category (from income transactions with `expenseOffsetCategoryId`)
+- Income offset amounts per income category (from income transactions with `expenseOffsetCategoryId`)
+
+Net expense = gross expense - reimbursements. Net income = gross income - income offsets. `filters.amountMode` selects which figure each row displays and which rows are included (`prepareCategoryChartRows()` in `categoryChartRows.ts` — e.g. in `"gross"` mode a category with only reimbursements and no gross expense is dropped). Rows are chart-ready: sorted by displayed total descending, with a display color/label attached.
+
+## Monthly cashflow
+
+`calculateMonthlyCashflow(transactions, filters?)` in `transactionCalculations.ts` — a pure function operating on whatever `amount` it's given. The caller (`getMonthlyCashflowReport()`) first converts every transaction's `amount` from its own `executionCurrency` to `targetCurrency` (`convertAmount()`), so the amounts this function sums are already in the report's target currency.
+
+Groups by `YYYY-MM` in `filters.timeZone` (default UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
+- `grossIncome` — sum of income
+- `incomeOffsets` — income with `expenseOffsetCategoryId`
+- `netIncome` = `grossIncome - incomeOffsets`
+- `grossExpenses` — sum of expenses
+- `expenseReimbursements` — income with matching `expenseOffsetCategoryId` (filtered by `filters.categoryIds`)
+- `netExpenses` = `grossExpenses - expenseReimbursements`
+- `income` = `grossIncome` (alias)
+- `expenses` = `grossExpenses` (alias)
+- `balance` = `grossIncome - grossExpenses`
+
+The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `filters.amountMode` the same way as the summary report. Transfers are excluded from cashflow. Category filters apply to both `categoryId` and `expenseOffsetCategoryId`.
+
+## Financial overview
+
+`GET /reports/financial-overview?timeZone=` (`reports/services/financialOverview.service.ts`), shown in the Profile General tab. Both metrics are in the user's `preferredCurrency` (USD fallback) and are computed independently: a failure in one returns `{ status: "error" }` for it while the other is still returned.
+
+- **Net worth (estimate)** = values of non-archived accounts + outstanding amounts owed to me − outstanding amounts I owe. Investment and crypto accounts always use their holdings aggregate, including zero when empty (see [Holdings and valuations](accounts/holdings.md)); other accounts use their transaction-derived balance. A holding without a value is listed in `excluded` as `<account> · <code or name>` and makes the result partial; the account's known subtotal still counts. Only **accepted** shares count (`isCountedShare()`); proposed shares are reported as `awaitingAcceptance` (a count) and are never added. Items whose exchange rate is unavailable are left out and listed in `excluded`, with `partial: true`.
+- **Savings rate** = (net income − net expenses) / net income × 100 for the previous complete calendar month in `timeZone`, using the monthly-cashflow net figures. Statuses: `ok`, `no_data` (no income/expense rows that month), `unavailable_income` (net income ≤ 0) and `unavailable_rate` (a conversion failed).
+- `disclosures` explain the estimate: `archived_balance_excluded`, `rates_missing`, `past_month_current_rates` (past months converted at current rates), `cross_currency_effects`, `investment_without_holdings` (`investment`/`crypto` accounts without holdings count as zero), `synced_balances` and `crypto_usdt_as_usd` (a counted holding uses a Binance USDT quotation, converted as USDT = USD).

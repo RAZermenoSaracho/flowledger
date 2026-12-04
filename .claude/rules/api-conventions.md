@@ -1,6 +1,6 @@
 # API conventions (apps/api)
 
-Standing rule — condensed checklist for backend work. Full detail (module system, providers, request lifecycle) lives in `apps/api/CLAUDE.md`; read that before any non-trivial backend change.
+Canonical page: [`apps/api/CLAUDE.md`](../../apps/api/CLAUDE.md) (module system, providers, request lifecycle); read it before any non-trivial backend change. Security rationale: [`docs/architecture/security.md`](../../docs/architecture/security.md). This is the condensed checklist. A contract change also updates `docs/api/` in the same PR (see [workflow](../../docs/development/workflow.md#definition-of-done)).
 
 ## Module layering
 

@@ -3,7 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// End-to-end test — NOT run in this sandbox (no Docker), see docs/TESTING.md.
+// End-to-end test — NOT run in this sandbox (no Docker), see docs/development/testing.md.
 // Walks a full request-response flow a real client would make: register,
 // log in, set up an account/category, record a transaction, read it back
 // via the list/summary/report endpoints, refresh the session, and log out.

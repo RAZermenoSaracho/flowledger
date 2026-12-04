@@ -2,7 +2,7 @@
 
 Contains the Prisma schema (single source of truth for the data model), all migrations, and the demo seed script.
 
-See the root `CLAUDE.md` for monorepo-level constraints and the database change policy.
+See the root [`AGENTS.md`](../AGENTS.md) for monorepo-level constraints and the database change policy, and the [Development guide](../docs/development/README.md) for commands.
 
 ---
 
@@ -49,31 +49,9 @@ After any `schema.prisma` change: run `prisma:migrate` (creates the migration SQ
 
 ---
 
-## Data model overview
+## Data model
 
-Central entity: **`User`** — all data cascades on delete from `User`.
-
-Core financial entities:
-- **`Account`** — a financial account (manual or linked to a provider account)
-- **`Category`** — personal (`groupId = null`) or group-scoped
-- **`Transaction`** — income / expense / transfer; scoped to a user and optionally a group and account
-- **`Group`** / `GroupMember` — multi-user collaboration unit (never "Household")
-
-Shared expense flow:
-- **`SharedExpense`** → **`SharedExpenseParticipant`** → **`SettlementRequest`**
-
-Provider integration:
-- **`ProviderConnection`** — a bank credential established via Syncfy
-- **`ProviderAccount`** — a bank account imported from the provider; links to a user `Account` once confirmed
-- **`ProviderImportedTransaction`** — staged transaction pending user review; becomes a `Transaction` on import
-- **`ProviderWebhookEvent`** — audit log for all incoming webhook events (deduplication via `(provider, providerEventId)`)
-
-Supporting:
-- **`UserAuthAccount`** — OAuth provider mappings (Google, Syncfy user ID)
-- **`TransactionRelation`** — directed link between two transactions (used for settlement payment pairs)
-- **`Notification`** — in-app notifications
-
-Full model details: `docs/DATA_MODEL.md`
+See [`docs/architecture/data-model.md`](../docs/architecture/data-model.md) for every model, relationship and enum; `prisma/schema.prisma` stays the source of truth.
 
 ---
 
@@ -93,6 +71,6 @@ Full model details: `docs/DATA_MODEL.md`
 | File | Why |
 |---|---|
 | `prisma/schema.prisma` | The authoritative data model — read this before any schema or query work |
-| `docs/DATA_MODEL.md` | Full field-by-field documentation for every model and enum |
+| `docs/architecture/data-model.md` | Full field-by-field documentation for every model and enum |
 | `prisma/migrations/migration_lock.toml` | Confirms the active migration provider — should always be `postgresql` |
 | `seed.ts` | Understand what demo data exists before writing queries that assume a clean DB |

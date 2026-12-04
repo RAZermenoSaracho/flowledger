@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test: needs Docker (see docs/TESTING.md).
+// Cross-module integration test: needs Docker (see docs/development/testing.md).
 let app: Express;
 
 beforeAll(async () => {
