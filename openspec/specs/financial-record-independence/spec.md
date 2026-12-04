@@ -57,7 +57,7 @@ A shared expense whose original transaction was deleted SHALL stay visible to it
 
 ### Requirement: Deleting a settlement transaction never reverses the settlement
 
-Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear only that user's side of the request link and set `linkedTransactionDeletedAt` in the same transaction (direct-settle requests and rows created before this change keep it null). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversal is a separate explicit operation (#197). Status: approved principle C.
+Deleting a transaction created by an approved settlement SHALL remove only the deleter's transaction and clear only that user's side of the request link and set `linkedTransactionDeletedAt` in the same transaction (direct-settle requests and rows created before this change keep it null). Request status, `paidAmount`, the share, and the other user's transaction, link and balances SHALL be unchanged, in either deletion order, and no debt SHALL be recreated. The API SHALL expose `debtorTransactionDeleted` and `creditorTransactionDeleted`, and the UI SHALL show "Linked transaction deleted". Reversing a settlement is the separate, explicit "Delete settlement" operation, which never touches transactions. Status: approved principle C.
 
 #### Scenario: Debtor deletes first, creditor second
 - **WHEN** the debtor deletes their settlement transaction and later the creditor deletes theirs
@@ -107,22 +107,6 @@ Deleting a group or a group category SHALL be refused with 409 and the message "
 - **WHEN** a user edits other fields of a transaction whose category is archived
 - **THEN** the save succeeds, the request does not carry `categoryId`, and the stored category is unchanged
 
-### Requirement: Deleting a shared expense requires that no other user holds an accepted stake
-
-`DELETE /shared-expenses/:id`, owner unshare and owner removal of a participant SHALL, atomically with its guard (Serializable transaction, P2034 mapped to 409), succeed only when every other participant's share is `proposed` or `rejected` with `paidAmount = 0` and no pending or approved settlement request; otherwise the response SHALL be 409 with an actionable message and nothing changes. A participant SHALL be able to reject only a `proposed` share. Participants of a deletable expense SHALL be notified. REST, `/v1` and MCP SHALL behave identically. Status: owner-approved (OD2).
-
-#### Scenario: Only proposed and rejected shares
-- **WHEN** the owner deletes an expense whose other shares are proposed or rejected
-- **THEN** the response is 2xx, the expense and shares are deleted and participants are notified
-
-#### Scenario: Accepted, partial or paid share
-- **WHEN** the owner deletes an expense with any accepted, partially paid or fully paid share
-- **THEN** the response is 409, nothing changes, and the message says accepted or paid shares must be reversed first
-
-#### Scenario: Detached expense with proposed share stays actionable
-- **WHEN** the origin transaction is deleted while a share is proposed
-- **THEN** the participant can still accept or reject it
-
 ### Requirement: User-facing errors are actionable and id-free
 
 Every expected refusal in these operations SHALL be a 400, 404 or 409 whose message explains what happened and what to do, SHALL contain no database ids, and SHALL NOT be a generic 500, identically on web, `/v1` and MCP.
@@ -149,3 +133,43 @@ The web delete confirmation for a transaction SHALL be titled "Delete transactio
 #### Scenario: Delete from the list or the detail page
 - **WHEN** the user chooses Delete on a transaction in the list or on its detail page
 - **THEN** the confirmation dialog shows the title, message and the two actions above, Cancel deletes nothing, and "Delete transaction" deletes the transaction
+
+### Requirement: Settlement and shared-expense deletion never touch transactions
+
+Transactions are the only records of real money movement. Hiding a settlement, deleting a shared expense and direct settle SHALL NOT create, modify or delete any `Transaction` or `TransactionRelation` of any user. The only exception is an approved settlement reversal, which MAY delete a party's own automatic settlement transaction when it is verified and that party explicitly consented (see `settlement-reversal`). Existing automatic transaction creation on approval is unchanged. Tests SHALL compare both users' transactions and relations before and after, one shared service per operation SHALL serve web, REST, `/v1` and MCP, and account balances SHALL be derived only from Transactions.
+
+#### Scenario: Transactions unchanged
+- **WHEN** a settlement is hidden or a shared expense is deleted
+- **THEN** every `Transaction` and `TransactionRelation` of both users has the same ids and counts as before
+
+#### Scenario: Consented removal only
+- **WHEN** a reversal is approved
+- **THEN** only transactions whose owner consented and that passed verification are deleted
+
+### Requirement: Direct settle records an approved settlement
+
+`settleDebtDirectly` SHALL, in the same transaction as the `paidAmount` compare-and-set, insert an approved `SettlementRequest` for the outstanding amount with null account, category and transaction ids, and SHALL notify the debtor. It SHALL NOT change pending requests; they stay pending. A pending request whose amount exceeds the remaining balance SHALL fail approval with 400 stating the remaining balance (a distinct message when it is 0), change no amount and create no transaction. Direct settle SHALL NOT approve pending requests and remains REST-only. Approval SHALL never exceed the remaining debt and SHALL never adjust the amount; concurrent conflicts SHALL return 409.
+
+#### Scenario: Pending request survives direct settle
+- **WHEN** a pending request exists and the creditor settles the debt directly
+- **THEN** the request stays pending, one approved row exists for the outstanding amount, and no transaction is created
+
+#### Scenario: Approving after direct settle
+- **WHEN** the creditor approves that pending request
+- **THEN** the response is 400 naming the remaining balance, and nothing changes
+
+#### Scenario: Concurrent approve and direct settle
+- **WHEN** approval and direct settle run concurrently
+- **THEN** exactly one succeeds, the other gets 409 and rolls back, and `paidAmount` never exceeds the share
+
+### Requirement: The owner can delete a shared expense without touching transactions
+
+Only the owner SHALL delete a shared expense (`DELETE /shared-expenses/:id`, `DELETE /v1/shared-expenses/:id`, MCP `delete_shared_expense`), regardless of accepted, partially paid or fully paid shares or settlements. The delete SHALL be atomic and Serializable; the cascade SHALL remove only participants and requests; every `Transaction` SHALL remain. Participants SHALL be notified through `shared_expense_updated` with counts in the message and without `sharedExpenseId`, `participantId` or `transactionId` metadata. Another user SHALL get 404. Status: owner-approved (2026-11-30).
+
+#### Scenario: Expense with paid shares
+- **WHEN** the owner deletes an expense with accepted and fully paid shares
+- **THEN** the response is 2xx, the expense, participants and requests are gone, all transactions of both users remain, and participants are notified with counts
+
+#### Scenario: Non-owner
+- **WHEN** a participant deletes the expense id
+- **THEN** the response is 404 and nothing changes

@@ -30,7 +30,7 @@ APPROVED. #197 and #204 merged into this branch; API and web phases implemented.
 
 ## 6. Docs and staging
 - [x] 6.1 `docs/DOMAIN_LOGIC.md` (approval flow, request-based vs direct settle), `docs/PUBLIC_API.md`.
-- [ ] 6.2 Run the staging checklist from Odoo #202 and record results; no production deploy without owner acceptance.
+- [x] 6.2 Run the staging checklist from Odoo #202 and record results; no production deploy without owner acceptance.
 
 ## 7. Archive
-- [ ] 7.1 Sync deltas into `openspec/specs/` on archive.
+- [x] 7.1 Sync deltas into `openspec/specs/` on archive.

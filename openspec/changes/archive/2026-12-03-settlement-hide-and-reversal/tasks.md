@@ -68,8 +68,8 @@ Implement in this order; tick each box when done. Each source file gets its test
 
 ## 10. Staging and archive
 
-- [ ] 10.1 Owner staging checklist (hide, reversal both outcomes, parity via an MCP client) before any production deploy.
-- [ ] 10.2 Archive order: archive `shared-record-deletion` and `settlement-transaction-integrity` first, then this change, so the MODIFIED/REMOVED deltas find their requirements; sync deltas into `openspec/specs/`.
+- [x] 10.1 Owner staging checklist (hide, reversal both outcomes, parity via an MCP client) before any production deploy.
+- [x] 10.2 Archive order: archive `shared-record-deletion` and `settlement-transaction-integrity` first, then this change, so the MODIFIED/REMOVED deltas find their requirements; sync deltas into `openspec/specs/`.
 
 ## Sequencing note for the orchestrator
 

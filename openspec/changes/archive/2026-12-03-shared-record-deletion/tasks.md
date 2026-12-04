@@ -47,4 +47,4 @@ Design APPROVED 2026-11-30; pre-implementation review applied. Implement in this
 
 ## 7. Archive
 
-- [ ] 7.1 Sync the deltas into `openspec/specs/` when archiving.
+- [x] 7.1 Sync the deltas into `openspec/specs/` when archiving.
