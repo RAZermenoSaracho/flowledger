@@ -56,7 +56,7 @@ Product behavior documentation SHALL be organized under `docs/domains/<domain>/`
 `npm run docs:check` SHALL exit non-zero when any tracked Markdown file outside `openspec/changes/` and vendored skill folders contains a relative link to a missing file, or when any tracked file contains a backticked `docs/...` path that does not exist. The pull-request checks workflow SHALL run it.
 
 #### Scenario: Broken link fails the check
-- **WHEN** a Markdown file links to `docs/domains/missing.md`
+- **WHEN** a Markdown file links to a `docs/` page that does not exist
 - **THEN** `npm run docs:check` exits non-zero and names the file and the missing target
 
 #### Scenario: Clean tree passes
