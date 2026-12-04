@@ -8,11 +8,11 @@
 
 ## 2. Repo changes, this repository (implemented in the #211 PR)
 
-- [ ] 2.1 `deploy-prod.yml`: job guard (push, `refs/heads/main`, canonical repository), `permissions: contents: read`, `concurrency` without cancel; `runs-on` unchanged. Verify: actionlint-free YAML review and, after promotion, a successful deploy run.
-- [ ] 2.2 `pr-checks.yml`: also run on `push` to `main` (GitHub-hosted) so the host can require checks on the exact commit; add the workflow policy check. Verify: PR checks pass.
+- [x] 2.1 `deploy-prod.yml`: job guard (push, `refs/heads/main`, canonical repository), `permissions: contents: read`, `concurrency` without cancel; `runs-on` unchanged. Verify: actionlint-free YAML review and, after promotion, a successful deploy run. Pending after promotion: a successful deploy run on the next release.
+- [x] 2.2 `pr-checks.yml`: also run on `push` to `main` (GitHub-hosted) so the host can require checks on the exact commit; add the workflow policy check. Verify: PR checks pass. Pending after promotion: PR checks pass in GitHub CI (the workflow policy step needs task 2.3 files).
 - [ ] 2.3 `scripts/check-workflows.mjs` with a test: fails on `pull_request_target` anywhere and on `self-hosted` outside `deploy-prod.yml`. Verify: test fails on bad fixtures, passes on the repo.
-- [ ] 2.4 `ops/pull-deploy/`: poller script (verification rules of the spec, `--dry-run`, `--once`, `--rollback <tag>`), launchd plist template with placeholders, and a fixture test that builds a local origin, signs tags with throwaway SSH keys and asserts every spec scenario. Run it in GitHub-hosted CI. Verify: test passes; it fails if the signature check is removed.
-- [ ] 2.5 Docs: `docs/operations/ci-security.md` (threat model, settings, verification) and `docs/operations/pull-deploy.md` (install, dry run, live switch, rollback, key rotation); link from `docs/operations/deployment.md` and `docs/README.md`. Verify: `npm run docs:check`.
+- [x] 2.4 `ops/pull-deploy/`: poller script (verification rules of the spec, `--dry-run`, `--once`, `--rollback <tag>`), launchd plist template with placeholders, and a fixture test that builds a local origin, signs tags with throwaway SSH keys and asserts every spec scenario. Run it in GitHub-hosted CI. Verify: test passes; it fails if the signature check is removed. Verified locally: all spec scenarios pass and the test fails with the signature check disabled; GitHub-hosted CI run pending.
+- [x] 2.5 Docs: `docs/operations/ci-security.md` (threat model, settings, verification) and `docs/operations/pull-deploy.md` (install, dry run, live switch, rollback, key rotation); link from `docs/operations/deployment.md` and `docs/README.md`. Verify: `npm run docs:check`.
 
 ## 3. Migration (owner-approved host steps; see design.md)
 

@@ -36,6 +36,8 @@ Before any production deployment or migration, take a custom-format `pg_dump` of
 
 ## Related
 
+- [CI and runner security](ci-security.md): threat model and repository settings for the production host.
+- [Pull-based deploy](pull-deploy.md): the signed-tag deploy that replaces the self-hosted runner.
 - [Development guide](../development/README.md): environment variables and local commands.
 - [Notification models](../domains/notifications/notification-models.md): queue, recovery and ingest behavior.
 - [Syncfy integration](../integrations/syncfy.md): webhook route and availability gate to configure at the provider.
