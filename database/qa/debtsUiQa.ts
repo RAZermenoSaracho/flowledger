@@ -1,7 +1,7 @@
 /**
- * Staging-only, idempotent seed/cleanup/status for the Debts module UI QA.
+ * Idempotent seed/cleanup/status for the Debts module UI QA.
  * Usage (repo root): npx tsx database/qa/debtsUiQa.ts seed|cleanup|status [--dry-run]
- * Refuses to run unless DATABASE_URL is localhost / flowledger_staging. Everything is created through the API's
+ * Requires QA_BASE_URL, QA_DB_NAME and QA_VIEWER_USERNAME, and refuses to run unless DATABASE_URL is a local database named QA_DB_NAME. Everything is created through the API's
  * application services and tagged `[UI QA] `; QA users are `ui-qa-<role>@example.com`.
  */
 import bcrypt from "bcryptjs";
@@ -10,16 +10,17 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertQaTarget, readQaConfig, type QaConfig } from "./qaTarget.js";
 import { QA_USER_KEYS, SCENARIOS, type AcctKey, type Scenario, type Who } from "./debtsUiQa.scenarios.js";
 
 const PREFIX = "[UI QA] ";
-const BASE_URL = "https://flowledger-dev.razs.dev";
+let config: QaConfig;
 const CREDENTIALS_FILE = path.join(homedir(), ".flowledger-ui-qa-credentials");
 const USAGE = `Usage: npx tsx database/qa/debtsUiQa.ts <seed|cleanup|status> [--dry-run]
   seed     create QA users, accounts, categories and scenarios (idempotent)
   cleanup  delete only [UI QA] records and ui-qa-*@example.com users (--dry-run prints counts only)
   status   print per-section counts and the scenario table with direct URLs
-Requires DATABASE_URL = localhost / flowledger_staging and an existing user with username 'razs'.`;
+Requires QA_BASE_URL, QA_DB_NAME, QA_VIEWER_USERNAME and DATABASE_URL = localhost / QA_DB_NAME; the viewer user must exist.`;
 
 type Actor = { id: string; accounts: Record<AcctKey, string>; shared: string; reimb: string; label: string };
 const ACCOUNT_DEFS: Record<AcctKey, { name: string; type: "checking" | "cash" | "savings"; currency: string }> = {
@@ -28,21 +29,14 @@ const ACCOUNT_DEFS: Record<AcctKey, { name: string; type: "checking" | "cash" | 
   eur: { name: `${PREFIX}Savings EUR`, type: "savings", currency: "EUR" }
 };
 
-/** Aborts unless DATABASE_URL points at the local `flowledger_staging` database; prints the db name (never credentials). */
-function assertStaging(): void {
+/** Loads `.env`, reads the QA target and aborts unless DATABASE_URL is the local `QA_DB_NAME` database; prints host and db name (never credentials). */
+function loadTarget(): QaConfig {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   if (existsSync(path.join(root, ".env"))) process.loadEnvFile(path.join(root, ".env"));
-  let url: URL;
-  try {
-    url = new URL(process.env.DATABASE_URL ?? "");
-  } catch {
-    throw new Error("DATABASE_URL is missing or not a valid URL");
-  }
-  const db = decodeURIComponent(url.pathname.slice(1));
-  if (db !== "flowledger_staging" || !["localhost", "127.0.0.1"].includes(url.hostname)) {
-    throw new Error(`Refusing to run: host=${url.hostname} db=${db}; need localhost + flowledger_staging`);
-  }
-  console.log(`Target database: ${db} @ ${url.hostname}`);
+  const qa = readQaConfig(process.env);
+  const { host, db } = assertQaTarget(process.env.DATABASE_URL, qa);
+  console.log(`Target database: ${db} @ ${host}`);
+  return qa;
 }
 
 /** Merges `email -> password` into the 0600 credentials file outside the repo. */
@@ -52,7 +46,7 @@ function saveCredential(email: string, password: string): void {
   chmodSync(CREDENTIALS_FILE, 0o600);
 }
 
-/** Loads Prisma and the application services (after env is loaded and the staging guard has passed). */
+/** Loads Prisma and the application services (after env is loaded and the QA target guard has passed). */
 async function loadApp() {
   const m = "../../apps/api/src/modules";
   const [{ prisma }, tx, accounts, categories, shared, debtsCreate, debtsUpdate] = await Promise.all([
@@ -71,9 +65,9 @@ type App = Awaited<ReturnType<typeof loadApp>>;
 /** Finds the primary viewer and creates any missing QA user, returning each actor's id, label and QA account/category ids. */
 async function ensureActors(app: App): Promise<Record<Who, Actor>> {
   const { prisma } = app;
-  const razs = await prisma.user.findUnique({ where: { username: "razs" } });
-  if (!razs) throw new Error("Primary viewer (username 'razs') not found; aborting");
-  const users: Record<string, { id: string; label: string }> = { razs: { id: razs.id, label: "razs" } };
+  const viewer = await prisma.user.findUnique({ where: { username: config.viewerUsername } });
+  if (!viewer) throw new Error("Primary viewer (QA_VIEWER_USERNAME) not found; aborting");
+  const users: Record<string, { id: string; label: string }> = { viewer: { id: viewer.id, label: config.viewerUsername } };
   for (const key of QA_USER_KEYS) {
     const email = `ui-qa-${key}@example.com`;
     const name = `${PREFIX}${key[0]!.toUpperCase()}${key.slice(1)}`;
@@ -163,14 +157,14 @@ async function seed(app: App): Promise<void> {
 /** Collects every QA-linked id set, prints counts, and (unless `dryRun`) deletes them in FK-safe order. */
 async function cleanup(app: App, dryRun: boolean): Promise<void> {
   const { prisma } = app;
-  const razs = await prisma.user.findUnique({ where: { username: "razs" }, select: { id: true } });
-  if (!razs) throw new Error("Primary viewer (username 'razs') not found; aborting");
+  const viewer = await prisma.user.findUnique({ where: { username: config.viewerUsername }, select: { id: true } });
+  if (!viewer) throw new Error("Primary viewer (QA_VIEWER_USERNAME) not found; aborting");
   const qaUsers = await prisma.user.findMany({
     where: { email: { startsWith: "ui-qa-", endsWith: "@example.com" } }, select: { id: true } });
   const qaIds = qaUsers.map((u) => u.id);
   const tagged = { startsWith: PREFIX };
   const sharedExpenses = await prisma.sharedExpense.findMany({
-    where: { OR: [{ ownerUserId: { in: qaIds } }, { ownerUserId: razs.id, title: tagged }] },
+    where: { OR: [{ ownerUserId: { in: qaIds } }, { ownerUserId: viewer.id, title: tagged }] },
     select: { id: true, transactionId: true, participants: { select: { id: true } } } });
   const seIds = sharedExpenses.map((x) => x.id);
   const participantIds = sharedExpenses.flatMap((x) => x.participants.map((p) => p.id));
@@ -179,29 +173,29 @@ async function cleanup(app: App, dryRun: boolean): Promise<void> {
     select: { id: true, debtorTransactionId: true, creditorTransactionId: true } });
   const requestIds = requests.map((r) => r.id);
   const settlementTxIds = requests.flatMap((r) => [r.debtorTransactionId, r.creditorTransactionId]).filter((x): x is string => !!x);
-  const razsTxWhere = { userId: razs.id, OR: [{ name: tagged }, { id: { in: settlementTxIds } }] };
+  const viewerTxWhere = { userId: viewer.id, OR: [{ name: tagged }, { id: { in: settlementTxIds } }] };
   const linkIds = [...seIds, ...participantIds, ...requestIds, ...sharedExpenses.map((x) => x.transactionId), ...settlementTxIds];
-  const notifWhere = { userId: razs.id, OR: ["sharedExpenseId", "participantId", "settlementRequestId", "transactionId"]
+  const notifWhere = { userId: viewer.id, OR: ["sharedExpenseId", "participantId", "settlementRequestId", "transactionId"]
     .flatMap((key) => linkIds.map((id) => ({ metadata: { path: [key], equals: id } }))) };
   const qaCategoryWhere = { name: tagged, groupId: null,
-    users: { some: { userId: { in: [razs.id, ...qaIds] } }, every: { userId: { in: [razs.id, ...qaIds] } } } };
+    users: { some: { userId: { in: [viewer.id, ...qaIds] } }, every: { userId: { in: [viewer.id, ...qaIds] } } } };
   const counts = {
     "QA users": qaIds.length, "shared expenses": seIds.length, "settlement requests": requestIds.length,
-    "razs transactions (tagged + settlement)": await prisma.transaction.count({ where: razsTxWhere }),
-    "razs notifications linked to QA records": linkIds.length ? await prisma.notification.count({ where: notifWhere }) : 0,
-    "razs accounts": await prisma.account.count({ where: { userId: razs.id, name: tagged } }),
+    "viewer transactions (tagged + settlement)": await prisma.transaction.count({ where: viewerTxWhere }),
+    "viewer notifications linked to QA records": linkIds.length ? await prisma.notification.count({ where: notifWhere }) : 0,
+    "viewer accounts": await prisma.account.count({ where: { userId: viewer.id, name: tagged } }),
     "QA categories": await prisma.category.count({ where: qaCategoryWhere }),
-    "razs groups": await prisma.group.count({ where: { ownerUserId: razs.id, name: tagged } })
+    "viewer groups": await prisma.group.count({ where: { ownerUserId: viewer.id, name: tagged } })
   };
   console.table(counts);
   if (dryRun) return console.log("--dry-run: nothing deleted.");
   await prisma.$transaction(async (tx) => {
     if (linkIds.length) await tx.notification.deleteMany({ where: notifWhere });
     await tx.sharedExpense.deleteMany({ where: { id: { in: seIds } } });
-    await tx.transaction.deleteMany({ where: razsTxWhere });
-    await tx.account.deleteMany({ where: { userId: razs.id, name: tagged } });
+    await tx.transaction.deleteMany({ where: viewerTxWhere });
+    await tx.account.deleteMany({ where: { userId: viewer.id, name: tagged } });
     await tx.category.deleteMany({ where: qaCategoryWhere });
-    await tx.group.deleteMany({ where: { ownerUserId: razs.id, name: tagged } });
+    await tx.group.deleteMany({ where: { ownerUserId: viewer.id, name: tagged } });
     await tx.user.deleteMany({ where: { id: { in: qaIds } } });
   }, { timeout: 60_000 });
   console.log("Cleanup complete.");
@@ -211,7 +205,7 @@ async function cleanup(app: App, dryRun: boolean): Promise<void> {
 async function status(app: App): Promise<void> {
   const { prisma } = app;
   const ids = Object.fromEntries((await prisma.user.findMany({
-    where: { OR: [{ username: "razs" }, { email: { startsWith: "ui-qa-", endsWith: "@example.com" } }] },
+    where: { OR: [{ username: config.viewerUsername }, { email: { startsWith: "ui-qa-", endsWith: "@example.com" } }] },
     select: { id: true, username: true } })).map((u) => [u.username.replace("ui_qa_", ""), u.id])) as Record<Who, string>;
   const rows: string[] = []; const perSection: Record<string, { found: number; total: number }> = {};
   for (const s of SCENARIOS) {
@@ -220,19 +214,19 @@ async function status(app: App): Promise<void> {
       include: { sharedExpense: { include: { participants: true } } } }) : null;
     if (tx) sec.found++;
     const se = tx?.sharedExpense;
-    const mine = se?.participants.find((p) => p.userId === ids.razs);
-    const counter = s.owner === "razs" ? se?.participants.find((p) => p.userId) ?? se?.participants[0] : undefined;
+    const mine = se?.participants.find((p) => p.userId === ids.viewer);
+    const counter = s.owner === "viewer" ? se?.participants.find((p) => p.userId) ?? se?.participants[0] : undefined;
     const pending = se ? await prisma.settlementRequest.findFirst({ where: { sharedExpenseParticipant: { sharedExpenseId: se.id }, status: "pending" } }) : null;
     const debtId = mine?.id ?? se?.participants.find((p) => !p.userId)?.id ?? counter?.id;
-    const personKey = s.owner === "razs" ? (counter?.userId ?? `participant:${counter?.id}`) : ids[s.owner];
+    const personKey = s.owner === "viewer" ? (counter?.userId ?? `participant:${counter?.id}`) : ids[s.owner];
     const url: Record<string, string | null | undefined> = {
       balance: personKey && `/debts/balances/${personKey}`, se: se && `/debts/shared-expenses/${se.id}`,
       // Transactions are owner-scoped, so only the owning viewer can open one.
-      tx: tx && s.owner === (s.viewer ?? "razs") && `/transactions/${tx.id}?tab=sharing`, pending: pending && `/debts?tab=pending&settlementId=${pending.id}`,
+      tx: tx && s.owner === (s.viewer ?? "viewer") && `/transactions/${tx.id}?tab=sharing`, pending: pending && `/debts?tab=pending&settlementId=${pending.id}`,
       awaiting: se && `/debts?tab=awaiting&sharedExpenseId=${se.id}`, settled: debtId && `/debts?tab=settled&debtId=${debtId}` };
-    const links = s.links.map((k) => (url[k] ? `[${k}](${BASE_URL}${url[k]})` : null)).filter(Boolean).join(" ");
+    const links = s.links.map((k) => (url[k] ? `[${k}](${config.baseUrl}${url[k]})` : null)).filter(Boolean).join(" ");
     const cell = (t: string) => t.replace(/\|/g, "\\|");
-    rows.push(`| ${s.section} | ${cell(s.name)} | ${cell(s.expected)} | ${cell(s.feature)} | ${tx ? links : "NOT SEEDED"} | ${s.viewer ? `ui-qa-${s.viewer}@example.com` : "razs"} |`);
+    rows.push(`| ${s.section} | ${cell(s.name)} | ${cell(s.expected)} | ${cell(s.feature)} | ${tx ? links : "NOT SEEDED"} | ${s.viewer ? `ui-qa-${s.viewer}@example.com` : "viewer"} |`);
   }
   console.log("Per-section QA scenario counts (found/total):");
   console.table(Object.fromEntries(Object.entries(perSection).map(([k, v]) => [k, `${v.found}/${v.total}`])));
@@ -246,7 +240,12 @@ if (!["seed", "cleanup", "status"].includes(command ?? "")) {
   console.log(USAGE);
   process.exit(command === "--help" || command === "-h" ? 0 : 1);
 }
-assertStaging();
+try {
+  config = loadTarget();
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(1);
+}
 const app = await loadApp();
 try {
   if (command === "seed") await seed(app);
