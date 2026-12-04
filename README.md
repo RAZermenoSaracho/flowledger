@@ -316,7 +316,7 @@ Stock/ETF quote variables (Twelve Data; optional):
 - SECURITIES_QUOTE_REFRESH_MINUTES (default 60), SECURITIES_QUOTE_CLOSED_RECHECK_MINUTES (default 240)
 - TWELVE_DATA_CREDITS_PER_MINUTE (default 6), TWELVE_DATA_CREDITS_PER_DAY (default 600)
 
-Browser push notifications are optional: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (a `mailto:` or https URL; generate keys with `npx web-push generate-vapid-keys`). Without all three the Profile toggle reports push as unavailable. Support matrix: `openspec/changes/browser-push-notifications/design.md`.
+Browser push notifications are optional: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (a `mailto:` or https URL; generate keys with `npx web-push generate-vapid-keys`). Without all three the Profile toggle reports push as unavailable. Push covers every notification type with a generic payload (no amounts or names); clicking it opens the related record, and on mobile the bell opens the full-page `/notifications` view. Behavior: `openspec/specs/browser-push-notifications/spec.md`; support matrix: the archived `browser-push-notifications` design under `openspec/changes/archive/`.
 
 When enabled, the API starts a Syncfy scheduler on boot. It queues active
 Syncfy provider connections with linked accounts, processes them with the

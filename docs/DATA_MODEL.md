@@ -435,7 +435,7 @@ In-app notification for a user.
 
 ### PushSubscription
 
-One browser/device Web Push subscription (see `openspec/changes/browser-push-notifications`). Deleted with its user.
+One browser/device Web Push subscription (see `openspec/specs/browser-push-notifications`). Deleted with its user.
 
 | Field | Type | Notes |
 |---|---|---|

@@ -14,3 +14,7 @@ The MCP server SHALL register for every credential: `list_groups`, `list_shared_
 #### Scenario: Forbidden operations absent
 - **WHEN** a write credential lists tools
 - **THEN** no group-delete tool and no tool taking an acting user id exists
+
+#### Scenario: Delete tools
+- **WHEN** a write credential lists tools
+- **THEN** `delete_settlement` and `delete_shared_expense` are present with `destructiveHint: true`, and calling them behaves like the REST routes (`delete_settlement` hides the settlement for the caller only, `delete_shared_expense` is owner-only, otherwise not found)

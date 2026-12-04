@@ -1,4 +1,4 @@
-Status: DRAFT, awaiting owner approval of the plan (Odoo #197, owner decisions in chatter 2694, 2695, 2710 of 2026-11-30). Not implemented. Supersedes the settlement-delete semantics of `shared-record-deletion` (D5 and the "creditor can delete an applied settlement" requirement); the rest of that change (direct-settle row, shared-expense delete) is kept.
+Status: IMPLEMENTED and accepted by the owner (Odoo #197, owner decisions in chatter 2694, 2695, 2710 of 2026-11-30). Supersedes the settlement-delete semantics of `shared-record-deletion` (D5 and the "creditor can delete an applied settlement" requirement); the rest of that change (direct-settle row, shared-expense delete) is kept.
 
 ## Why
 

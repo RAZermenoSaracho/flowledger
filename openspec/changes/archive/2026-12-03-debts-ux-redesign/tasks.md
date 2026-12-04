@@ -14,5 +14,5 @@
 
 ## 4. Verification
 
-- [ ] 4.1 `npm run typecheck`, `npm run lint`, `npm run test`; manual staging pass on desktop and 375px mobile (creditor and debtor accounts).
-- [ ] 4.2 Sync deltas into `openspec/specs/debts-views` on archive; update `docs/DOMAIN_LOGIC.md` Debts section if wording changes.
+- [x] 4.1 `npm run typecheck`, `npm run lint`, `npm run test`; manual staging pass on desktop and 375px mobile (creditor and debtor accounts).
+- [x] 4.2 Sync deltas into `openspec/specs/debts-views` on archive; update `docs/DOMAIN_LOGIC.md` Debts section if wording changes.
