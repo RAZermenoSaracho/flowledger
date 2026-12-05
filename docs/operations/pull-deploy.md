@@ -18,7 +18,7 @@ Environment variables (see the script header for defaults): `CHECKOUT` (required
 2. **Allowed signers (host).** Create `~/.config/flowledger-deploy/allowed_signers` outside any checkout, mode 600, one line `* namespaces="git" <contents of flowledger-release.pub>`.
 3. **Tag ruleset.** Create the `prod-*` tag ruleset described in [CI and runner security](ci-security.md).
 4. **Dry run (completed).** The job ran with `--dry-run` against its own clone and state directory until its decisions matched the real deploys.
-5. **Live switch (completed).** The deploy script honours `DEPLOY_SHA`, `--dry-run` was removed from the plist, the job points `CHECKOUT` at the production checkout, and `deploy-prod.yml` was removed in the same release.
+5. **Live switch (completed).** The deploy script honours `DEPLOY_SHA`, `--dry-run` was removed from the installed plist (the repository template keeps it as the safe default), the job points `CHECKOUT` at the production checkout, and `deploy-prod.yml` was removed in the same release.
 6. **Runner retirement.** After the first live deploy of a new signed tag is verified, unregister and uninstall the runner; `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` then prints `0`.
 
 The installed plist sets `HOME`, a `PATH` that includes node, pm2 and `pg_dump`, `CHECKOUT`, `STATE_DIR` and a `HEALTH_CMD` that curls the API health endpoints with retries, because launchd starts jobs with a minimal environment; `ALLOWED_SIGNERS` and `DEPLOY_CMD` keep their defaults.
@@ -50,4 +50,4 @@ Add the new public key line to `allowed_signers`, sign the next release with it,
 
 ## Uninstall
 
-`launchctl bootout gui/$(id -u) <plist>`, delete the plist, the copied script and `$STATE_DIR`. Deploys then return to the manual procedure in [Deployment](deployment.md).
+`launchctl bootout gui/$(id -u) <plist>`, delete the plist, the copied script and `$STATE_DIR`. Production then has no automatic deploy path. An emergency manual deploy on the host: check out the exact SHA in the production checkout, then run the host deploy script with `DEPLOY_SHA=<sha>` exported (it refuses when `HEAD` differs).
