@@ -16,7 +16,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/transactions` | read | paginated, see [Querying and pagination](README.md#querying-and-pagination) |
 | GET | `/transactions/summary` | read | same `query` as the list |
 | GET | `/transactions/:id` | read | `404` if not yours |
-| POST | `/transactions` | write | `201`, body as in the web API |
+| POST | `/transactions` | write | `201`, body as in the web API; a `groupId` you are not a member of answers `404`, identical to a nonexistent group (also MCP `create_transaction`) |
 | PUT | `/transactions/:id` | write | body as in the web API |
 | DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
 | DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: no guards, its transactions are kept but lose their account link (a transfer loses that leg's account), imported-transaction and provider-account links are cleared |

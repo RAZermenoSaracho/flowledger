@@ -261,6 +261,15 @@ describe("MCP group tools", () => {
     expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: debtId } })).toBe(1);
   });
 
+  it("answers a transaction naming a foreign or random groupId with the same error", async () => {
+    const args = (id: string) => ({ name: "Dinner", amount: "10", type: "expense", date: "2024-02-01", accountId: c.accountId, groupId: id });
+    const foreign = await call(c.write, "create_transaction", args(groupId));
+    const random = await call(c.write, "create_transaction", args("00000000-0000-4000-8000-000000000000"));
+    expect(foreign.isError).toBe(true);
+    expect(foreign.content[0].text).toMatch(/not found/i);
+    expect(foreign.content).toEqual(random.content);
+  });
+
   it("allows self-leave and admin removal only", async () => {
     expect((await call(b.write, "remove_group_member", { groupId, userId: a.userId })).isError).toBe(true);
     expect((await call(c.write, "remove_group_member", { groupId, userId: b.userId })).isError).toBe(true);
