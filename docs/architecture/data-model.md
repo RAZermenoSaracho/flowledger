@@ -38,7 +38,7 @@ Core user record. All user-owned data cascades on delete.
 | `id` | String (cuid) | PK |
 | `name` | String | Display name |
 | `nickname` | String? | Optional public, non-unique, searchable nickname (1–40 trimmed characters); null when cleared; no controls or leading @ |
-| `email` | String | Unique, used for login |
+| `email` | String | Unique, used for login. Stored trimmed and lowercase (shared `emailSchema`); case-insensitive uniqueness is enforced by the raw-SQL unique index `User_email_lower_key` on `lower(email)`, which Prisma does not model |
 | `passwordHash` | String? | Null for OAuth-only users |
 | `avatarUrl` | String? | URL to avatar image |
 | `planType` | String | Default `"free"` |

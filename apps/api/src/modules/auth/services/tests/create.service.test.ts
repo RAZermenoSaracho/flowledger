@@ -89,6 +89,24 @@ describe("registerUser username collisions", () => {
   });
 });
 
+describe("registerUser email race", () => {
+  it("maps an email unique violation from the database to a 409", async () => {
+    vi.mocked(bcrypt.hash).mockResolvedValue("h" as never);
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("dup", {
+        code: "P2002",
+        clientVersion: "x",
+        meta: { target: "User_email_lower_key" }
+      })
+    );
+
+    await expect(
+      registerUser({ name: "A", email: "a@example.com", password: "longenough" })
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+});
+
 describe("registerUser", () => {
   it("throws a 409 when the email is already registered", async () => {
     prismaMock.user.findUnique.mockResolvedValue({ id: "existing" } as never);

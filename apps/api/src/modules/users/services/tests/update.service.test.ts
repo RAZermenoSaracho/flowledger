@@ -115,6 +115,17 @@ describe("updateEmail", () => {
     expectNothingChanged();
   });
 
+  it("maps a database email unique violation to a 409", async () => {
+    user();
+    vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+    prismaMock.user.findFirst.mockResolvedValue(null);
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "x" })
+    );
+
+    await expect(updateEmail("user-1", input)).rejects.toMatchObject({ statusCode: 409 });
+  });
+
   it("updates the email and revokes other sessions in one transaction, keeping this device", async () => {
     user();
     vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
