@@ -3,10 +3,10 @@ import { FormEvent, useState } from "react";
 import * as groupsClient from "../../../services/groups.client";
 import { searchUsers } from "../../../services/users.client";
 import { deleteOrOfferArchive } from "../../../utils/blockedDelete";
-import type { Group } from "../../../types/groups.types";
+import type { Group, GroupMember } from "../../../types/groups.types";
 
 /**
- * State and handlers for creating a group and for the immediate group actions (add member,
+ * State and handlers for creating a group and for the immediate group actions (add member, set member role,
  * archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
  * group's id; `onLeave` runs after the group is archived or deleted.
  */
@@ -53,6 +53,12 @@ export function useGroupManagement({
   const addMember = useMutation({
     mutationFn: (userId: string) =>
       groupsClient.addGroupMember(selectedGroupId!, userId),
+    onSuccess: refreshSelectedGroup
+  });
+
+  const setMemberRole = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: GroupMember["role"] }) =>
+      groupsClient.updateGroupMemberRole(selectedGroupId!, userId, role),
     onSuccess: refreshSelectedGroup
   });
 
@@ -115,6 +121,7 @@ export function useGroupManagement({
     refreshSelectedGroup,
     createGroup,
     addMember,
+    setMemberRole,
     archiveGroup,
     restoreGroup,
     deleteGroup,

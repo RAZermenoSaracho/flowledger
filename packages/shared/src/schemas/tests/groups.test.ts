@@ -4,6 +4,7 @@ import {
   groupMemberSchema,
   groupSchema,
   groupsQueryParamSchema,
+  updateGroupMemberRoleSchema,
   updateGroupSchema
 } from "../groups.js";
 
@@ -58,5 +59,14 @@ describe("groupCategorySchema", () => {
     expect(
       groupCategorySchema.safeParse({ name: "Rent", type: "expense" }).success
     ).toBe(true);
+  });
+});
+
+describe("updateGroupMemberRoleSchema", () => {
+  it("accepts admin and member only", () => {
+    expect(updateGroupMemberRoleSchema.safeParse({ role: "admin" }).success).toBe(true);
+    expect(updateGroupMemberRoleSchema.safeParse({ role: "member" }).success).toBe(true);
+    expect(updateGroupMemberRoleSchema.safeParse({ role: "owner" }).success).toBe(false);
+    expect(updateGroupMemberRoleSchema.safeParse({}).success).toBe(false);
   });
 });
