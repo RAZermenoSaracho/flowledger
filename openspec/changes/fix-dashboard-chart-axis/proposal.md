@@ -9,8 +9,8 @@ The Dashboard monthly cashflow chart renders raw numbers on its Y axis, so large
 
 ## Capabilities
 
-### Modified Capabilities
-- `financial-overview`: adds a compact money Y-axis label requirement for Dashboard and Reports charts (closest existing capability; none owns the dashboard).
+### New Capabilities
+- `dashboard`: compact money Y-axis labels on the Dashboard monthly cashflow chart that never overflow at large values.
 
 ## Impact
 
