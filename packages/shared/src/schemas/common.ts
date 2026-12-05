@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const idSchema = z.string().min(1);
 
-/** A datetime with `Z` or an offset, or a bare `YYYY-MM-DD` date meaning that UTC calendar day. `new Date()` reads both as UTC instants. */
+/** A datetime with `Z` or an offset, or a bare `YYYY-MM-DD` date: a local calendar day in the request's effective time zone (profile zone, else UTC). */
 export const dateStringSchema = z
   .string()
   .datetime({ offset: true })

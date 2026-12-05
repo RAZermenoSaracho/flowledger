@@ -12,6 +12,7 @@ import {
 import { getOrCreateSyncfyUserForFlowLedgerUser } from "./services/read.service.js";
 import { processSyncfyWebhookEvent } from "./services/create.service.js";
 import { markSyncfyWebhookEventFailed } from "./services/update.service.js";
+import { syncfyTransactionInstant } from "./utils/syncfyDates.js";
 import {
   assertSyncfyAvailable,
   isSyncfyAvailable
@@ -211,6 +212,9 @@ export const syncfyProvider: FinancialProviderAdapter<SyncfyWebhookEventInput> =
         rawData: normalized.rawData
       };
     },
+
+    resolveTransactionInstant: (row, timeZone) =>
+      syncfyTransactionInstant(row, timeZone),
 
     normalizeTransaction: ({ transaction, fallbackCredentialId }) => {
       const normalized = normalizeSyncfyTransaction(

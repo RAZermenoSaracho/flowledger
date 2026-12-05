@@ -6,7 +6,7 @@ import {
   updateAccountSchema
 } from "./accounts.js";
 import { categorySchema } from "./categories.js";
-import { optionalDateStringSchema } from "./common.js";
+import { optionalDateStringSchema, timeZoneSchema } from "./common.js";
 import { currencyRateQuerySchema } from "./currencies.js";
 import {
   approveSettlementReversalFieldsSchema,
@@ -27,6 +27,7 @@ export const transactionSearchFilterSchema = z
   .object({
     dateFrom: optionalDateStringSchema,
     dateTo: optionalDateStringSchema,
+    timeZone: timeZoneSchema.optional(),
     accountId: z.string().min(1).optional(),
     categoryId: z.string().min(1).optional(),
     text: z.string().trim().min(1).max(100).optional(),
