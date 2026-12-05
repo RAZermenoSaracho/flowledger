@@ -28,6 +28,8 @@ import {
 import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletion.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
+import { localizeBareDateCondition } from "../utils/dateConditions.js";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 
 const transactionsSieve = createSieve(prisma.transaction, {
   maxPageSize: MAX_TRANSACTION_PAGE_SIZE
@@ -169,26 +171,27 @@ function classificationCondition(
 async function expandVirtualConditions(
   node: RawWhereNode | undefined,
   userId: string,
-  cache: SettlementIdsCache
+  cache: SettlementIdsCache,
+  timeZone: string
 ): Promise<WhereInput<TransactionRecord> | undefined> {
   if (!node) return undefined;
 
   if ("and" in node) {
     const children = await Promise.all(
-      node.and.map((child) => expandVirtualConditions(child, userId, cache))
+      node.and.map((child) => expandVirtualConditions(child, userId, cache, timeZone))
     );
     return { and: children.filter((child) => child !== undefined) };
   }
 
   if ("or" in node) {
     const children = await Promise.all(
-      node.or.map((child) => expandVirtualConditions(child, userId, cache))
+      node.or.map((child) => expandVirtualConditions(child, userId, cache, timeZone))
     );
     return { or: children.filter((child) => child !== undefined) };
   }
 
   if ("not" in node) {
-    const inner = await expandVirtualConditions(node.not, userId, cache);
+    const inner = await expandVirtualConditions(node.not, userId, cache, timeZone);
     return inner ? { not: inner } : undefined;
   }
 
@@ -204,6 +207,9 @@ async function expandVirtualConditions(
     );
   }
 
+  const localized = localizeBareDateCondition(node, timeZone);
+  if (localized !== node) return expandVirtualConditions(localized, userId, cache, timeZone);
+
   return node as WhereInput<TransactionRecord>;
 }
 
@@ -212,7 +218,10 @@ async function buildTransactionsWhere(
   input: TransactionsQueryInput
 ): Promise<WhereInput<TransactionRecord>> {
   const cache: SettlementIdsCache = {};
-  const expandedWhere = await expandVirtualConditions(input.where, userId, cache);
+  const timeZone = /"\d{4}-\d{2}-\d{2}"/.test(JSON.stringify(input.where ?? null))
+    ? await resolveEffectiveTimeZone(userId)
+    : "UTC";
+  const expandedWhere = await expandVirtualConditions(input.where, userId, cache, timeZone);
   const userCondition: WhereInput<TransactionRecord> = {
     field: "userId",
     op: "=",

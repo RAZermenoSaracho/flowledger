@@ -248,6 +248,40 @@ describe("getMonthlyCashflowReport", () => {
     expect(utc.cashflow.map((row) => row.month)).toEqual(["2026-06"]);
   });
 
+  it("buckets by the profile zone when the request names none, and by UTC when the profile has none", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([
+      {
+        date: new Date("2026-06-01T03:00:00.000Z"),
+        type: "income",
+        amount: new Prisma.Decimal(100),
+        executionCurrency: "USD",
+        categoryId: "salary",
+        expenseOffsetCategoryId: null
+      }
+    ] as never);
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(100));
+
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: "America/Mexico_City" } as never);
+    const profile = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: null } as never);
+    const none = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(profile.cashflow.map((row) => row.month)).toEqual(["2026-05"]);
+    expect(none.cashflow.map((row) => row.month)).toEqual(["2026-06"]);
+  });
+
+  it("filters a bare dateTo by the local day of the effective zone", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([] as never);
+
+    await getMonthlyCashflowReport("user-1", { currency: "USD", dateTo: "2026-11-05", timeZone: "America/Mexico_City" });
+
+    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ date: { lt: new Date("2026-11-06T06:00:00.000Z") } })
+      })
+    );
+  });
+
   it("uses reportIncome/reportExpenses matching the requested amountMode", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([
       {
