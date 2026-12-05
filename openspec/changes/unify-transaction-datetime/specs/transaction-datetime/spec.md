@@ -59,7 +59,7 @@ Report and transaction-search APIs SHALL include `dateFrom` and exclude a dateti
 
 ### Requirement: Reports and grouping use the client timezone
 
-Monthly cashflow reports SHALL accept an optional IANA `timeZone`, defaulting to the effective time zone, and SHALL bucket each transaction by its calendar month in that zone. Invalid timezones SHALL be rejected. The web app SHALL send the device's timezone, and transaction-page month grouping SHALL use the month of the displayed date. Credit-card statement periods SHALL keep using the account's `billingTimeZone`.
+Monthly cashflow reports SHALL accept an optional IANA `timeZone`, defaulting to the effective time zone, and SHALL bucket each transaction by its calendar month in that zone. Invalid timezones SHALL be rejected. The web app SHALL send its effective zone (profile zone when set, else device), and transaction-page month grouping SHALL use the month of the displayed date. Credit-card statement periods SHALL keep using the account's `billingTimeZone`.
 
 #### Scenario: Negative offset at a month boundary
 
@@ -93,7 +93,7 @@ Monthly cashflow reports SHALL accept an optional IANA `timeZone`, defaulting to
 
 ### Requirement: Local date and time display
 
-The transaction list, detail, and group views SHALL display `Transaction.date` as date and time in the device's timezone, with no exception for provider-imported or midnight or noon values. The detail and edit views SHALL show a timezone indicator; a list row SHALL show it only when the device zone differs from the profile zone. Timestamps that are not transaction dates SHALL keep their existing display.
+The transaction list, detail, and group views SHALL display `Transaction.date` as date and time in the effective zone, with no exception for provider-imported or midnight or noon values. The displayed date and time and the date-time input SHALL show a subtle timezone indicator. New transactions SHALL default to the current local date and time. Timestamps that are not transaction dates SHALL keep their existing display.
 
 #### Scenario: Negative offset
 
@@ -120,7 +120,7 @@ The transaction list, detail, and group views SHALL display `Transaction.date` a
 
 ### Requirement: Effective time zone
 
-Every server-side conversion between a local date or time and a UTC instant SHALL use one effective time zone: the request's `timeZone` when present, otherwise the user's profile `timeZone`, otherwise `UTC`. The profile `timeZone` SHALL be an optional IANA name, settable through the web profile, `/v1`, and MCP preferences, and never inferred silently after it is set. Changing it SHALL NOT change any stored instant.
+Every server-side conversion between a local date or time and a UTC instant SHALL use one effective time zone: the request's `timeZone` when present, otherwise the user's profile `timeZone`, otherwise `UTC`. The profile `timeZone` SHALL be an optional IANA name, settable through the web profile, `/v1`, and MCP preferences. The web SHALL initialize it from the browser zone only while it is empty and SHALL NOT overwrite a set value silently. The web SHALL use the profile zone when set, otherwise the browser zone, and send it as the request `timeZone`. Changing it SHALL NOT change any stored instant.
 
 #### Scenario: Request zone wins
 
@@ -158,22 +158,27 @@ Local-to-UTC conversion SHALL resolve a nonexistent local time forward by the ga
 
 ### Requirement: Provider dates map to a local instant
 
-A provider transaction date at exactly `12:00:00.000Z`, which Syncfy uses for a date with no execution time, SHALL become 12:00 local on that UTC calendar date in the importing user's effective time zone when the imported row becomes a transaction. A provider instant with any other time SHALL be stored unchanged. `ProviderImportedTransaction.transactionDate` SHALL keep the provider's value. The mapping SHALL live in the provider module and SHALL NOT add a stored field.
+When a provider payload is date-only, the importing user's transaction SHALL be stored at 12:00 local on that calendar date in the effective time zone (profile zone, else UTC). For Syncfy, a payload is date-only when `dt_transaction` is a Unix-seconds value at exactly `12:00:00Z` and no other time-of-day field is present. Any other payload SHALL be stored at its provider instant unchanged. `ProviderImportedTransaction.transactionDate` SHALL keep the provider's value. The mapping SHALL live in the provider module and SHALL NOT add a stored field.
 
-#### Scenario: Noon date imported at UTC-6
+#### Scenario: Date-only payload at UTC-6
 
-- **WHEN** a pending row with `transactionDate` `2026-06-04T12:00:00.000Z` is imported for a user in `America/Mexico_City`
+- **WHEN** a pending Syncfy row with `dt_transaction` `1780574400` is imported for a user in `America/Mexico_City`
 - **THEN** the transaction stores `2026-06-04T18:00:00.000Z`
 
-#### Scenario: Noon date imported at UTC+13
+#### Scenario: Date-only payload at UTC+13
 
 - **WHEN** the same row is imported for a user in `Pacific/Tongatapu`
 - **THEN** the transaction stores `2026-06-03T23:00:00.000Z`, which displays as June 4
 
-#### Scenario: Provider supplies a real time
+#### Scenario: Genuine timestamp
 
-- **WHEN** a row with `transactionDate` `2026-06-04T18:00:00.000Z` is imported in any zone
+- **WHEN** a Syncfy row with `dt_transaction` `1780596000` (`18:00:00Z`) is imported in any zone
 - **THEN** the transaction stores `2026-06-04T18:00:00.000Z`
+
+#### Scenario: Noon in milliseconds is not date-only
+
+- **WHEN** a Syncfy row carries a noon instant as a millisecond timestamp
+- **THEN** the transaction stores that instant unchanged
 
 ## REMOVED Requirements
 

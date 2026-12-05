@@ -28,15 +28,15 @@ Precedence, highest first:
 2. **Profile zone** `User.timeZone` (nullable IANA name). Serves API/MCP clients that send no zone and background work (Syncfy import mapping, which has no request).
 3. **UTC**. Last resort for a user with neither. Responses never hide this: instants are returned as UTC ISO strings, so a client can see exactly what was stored.
 
-*Recommendation:* add the profile field. Without it, an MCP assistant that omits `timeZone` silently gets UTC and Syncfy mapping has no zone at all, which reproduces this bug for the worker path. Cost: one nullable column, one validation (reuse `timeZoneSchema`), one profile control. The web fills it once, on the first session where it is null, from the device zone (shown and editable in Profile, never silently overwritten afterwards). Rejected: per-request header only (MCP has no headers; tool arguments are the parity-safe form); account-level zones (the card `billingTimeZone` already covers the one real case).
+The profile field is added (owner-approved). The web fills it once, on the first session where it is null, from the browser zone; it is shown and editable in profile settings and never silently overwritten afterwards. Rejected: per-request header only (MCP has no headers; tool arguments are the parity-safe form); account-level zones (the card `billingTimeZone` already covers the one real case).
 
-*Web precedence:* the web keeps using the device zone for entry, display and filters (native `Date`, no new dependency) and sends it explicitly. Making the profile zone win in the browser is an option requiring Intl-based conversion in the web; not recommended now.
+*Web precedence (owner-approved):* the web uses the profile zone when `User.timeZone` is set and the browser (device) zone otherwise, for entry, display, filters and month grouping, and sends it explicitly as the request `timeZone`. Because the profile zone can differ from the device zone, the web converts with the same Intl-based `zonedTime` helper as the API instead of native local `Date` arithmetic. New transactions default to the current local date and time in that zone; entering a time is never mandatory.
 
 *Zone changes:* stored instants never change. Changing the profile or travelling changes only how instants are displayed and which local day or month they fall in. Closed months in reports can legitimately shift for a user who moves zone; the zone used is part of the request, so a report is reproducible by sending the same `timeZone`.
 
 ### Local-to-UTC conversion
 
-A new `apps/api/src/utils/zonedTime.ts` exposes `zonedLocalToUtc(local: {y,m,d,hh,mm}, timeZone)` and `localDayStartUtc(day, timeZone)`, extracted from the offset helpers in `accounts/utils/creditCardCycle.ts` (`zoneOffsetMs`, `zoneFields`). It uses `Intl.DateTimeFormat` only, no dependency. Credit-card code then imports it, giving the extraction a real second consumer.
+A single `zonedTime` util (in `packages/shared`, because both the API and the web convert, and credit-card code is a third consumer) exposes `zonedLocalToUtc(local: {y,m,d,hh,mm}, timeZone)` and `localDayStartUtc(day, timeZone)`, extracted from the offset helpers in `accounts/utils/creditCardCycle.ts` (`zoneOffsetMs`, `zoneFields`). It uses `Intl.DateTimeFormat` only, no dependency. Credit-card code then imports it.
 
 DST rules, fixed and tested:
 
@@ -64,7 +64,7 @@ Report bucketing already takes `timeZone`; only its default changes from `UTC` t
 
 ### Display
 
-The web shows every transaction date as local date and time, and the detail and edit views show a subtle zone indicator (`GMT-6` or the zone abbreviation from `Intl.DateTimeFormat` `timeZoneName: "short"`). List rows show it only when the displayed zone differs from the user's profile zone, to keep rows compact. The edit picker already prefills from the stored instant.
+The web shows every transaction date as date and time in the effective zone (profile zone when set, else device), with a subtle zone indicator (`GMT-6` or the abbreviation from `Intl.DateTimeFormat` `timeZoneName: "short"`) next to the displayed date and time and under the date-time input. The edit picker prefills from the stored instant in that zone. The noon heuristic is removed: under L1 an existing row is shown as the instant it holds, so its date is correct in every zone within 12 hours of the writer's, and the heuristic hid only the time label; keeping it would be a second display semantics and it cannot be applied to new imports (their mapped instant is 12:00 local, not UTC noon).
 
 ### Syncfy mapping
 
@@ -72,13 +72,13 @@ Evidence in the repo: `dt_transaction` is a Unix timestamp read by `unixTimestam
 
 Mapping, without inventing time and without a new field:
 
-- Ingestion is unchanged: `ProviderImportedTransaction.transactionDate` keeps the provider's instant, the provider fact.
-- A Syncfy-specific helper (`accounts/providers/syncfy/utils/`) `providerDateToInstant(raw: Date, timeZone)`: if `raw` is exactly `12:00:00.000Z`, it is a calendar date; return 12:00 local on `raw`'s UTC calendar date in `timeZone`. Otherwise return `raw` unchanged, so a payload that does carry a real time is never altered.
-- Called where an imported row becomes a `Transaction` (`transactions/services/create.service.ts:171`), through the adapter contract (`FinancialProviderAdapter` gains one optional method, defaulting to identity), with the user's profile zone (the review request's `timeZone` if present). The noon detection lives only in the Syncfy provider module, not in generic transaction code and not in the web.
-- The imported-row list shows the provider instant's UTC calendar date for noon rows and the full instant otherwise (display rule in the same Syncfy helper exposed in the API response is avoided; the web formats `transactionDate` as a date-time like any other and the noon row shows 6:00 AM at UTC-6). Owner decision point: if showing that is unacceptable for review rows, the API can return the mapped instant as a computed value, which still adds no stored field.
-- Contract tests with committed fixtures: a Syncfy payload with `dt_transaction` = `1780574400` (2026-06-04T12:00:00Z) and one with a real time (`1780596000`, 2026-06-04T18:00:00Z). Assert normalization output, then mapped instants for UTC-6 (`2026-06-04T18:00:00Z`), UTC (`2026-06-04T12:00:00Z`), UTC+13 (`2026-06-03T23:00:00Z`) and `America/Los_Angeles` across a DST transition (2026-03-08, 12:00 local is `19:00Z`; 2026-03-07 is `20:00Z`), and that a real-time instant is unchanged in all zones.
+- Ingestion is unchanged: `ProviderImportedTransaction.transactionDate` keeps the provider's instant and `rawData` keeps the payload.
+- **Gate (criterion).** Evidence: Syncfy's transaction payload carries exactly one transaction time field, `dt_transaction`, plus `dt_refresh` (sync time) and an empty `extra`; no field carries an execution time, and every inspected `dt_transaction` is whole Unix seconds at exactly `12:00:00Z`. The mapping applies only when the raw payload satisfies all of: the row's provider is Syncfy; `rawData.dt_transaction` is a number in Unix **seconds** (not milliseconds) whose instant is exactly `12:00:00Z`; and no other time-of-day field is present (`rawData.extra` carries no time). Any payload that does not meet this, including a noon instant with millisecond precision or another source field, is a genuine timestamp and is stored unchanged. The gate reads payload field semantics (the field, its unit and the absence of any time-bearing sibling), not the resulting instant alone. Limitation, documented in `docs/integrations/syncfy.md`: Syncfy publishes no formal statement that `dt_transaction` is date-only, so the criterion is evidence-based and a real execution time exactly at 12:00:00Z in seconds cannot be told apart.
+- A Syncfy helper in `accounts/providers/syncfy/utils/`, `providerDateToInstant(rawData, timeZone)`, returns 12:00 local on the payload date in `timeZone` when the gate holds, else the payload instant. `FinancialProviderAdapter` gains one optional method (default identity) so the noon logic lives only in the Syncfy module, never in generic transaction code or the web. It is called where an imported row becomes a `Transaction`, with the user's profile zone, else UTC (the review request's `timeZone` wins when present).
+- The imported-row list formats `transactionDate` like any other instant; no computed field is added.
+- Contract tests with committed fixtures: a date-only payload (`dt_transaction` `1780574400`, 2026-06-04T12:00:00Z), a genuine-timestamp payload (`1780596000`, 18:00Z), a noon payload in milliseconds, and a noon payload with a time-bearing sibling. Assert mapped instants for UTC-6 (`2026-06-04T18:00:00Z`), UTC (`2026-06-04T12:00:00Z`), UTC+13 (`2026-06-03T23:00:00Z`) and `America/Los_Angeles` across a DST transition (2026-03-08 12:00 local is `19:00Z`; 2026-03-07 is `20:00Z`), and that non-date-only payloads are unchanged in all zones.
 
-The 12:00 for date-only provider rows is a convention; it is the one deliberately approximate time in the model and is documented as such in `docs/integrations/syncfy.md`. If the owner wants imports to carry no time at all, that is precisely the rejected date-only model, so it is not offered.
+The 12:00 for date-only provider rows is a convention, the one deliberately approximate time in the model, documented as such. Carrying no time at all is the rejected date-only model.
 
 ### Legacy data
 
@@ -91,13 +91,7 @@ Ambiguity: `Transaction.date` values that could mean "a date" cannot be distingu
 | Web-entered real instants | minute precision, seconds from prior value or 0 | Not by value; can coincide with midnight or noon UTC at UTC-zone users |
 | Settlement, reversal, notification-derived | `new Date()` with milliseconds | Practically never exactly midnight or noon |
 
-Options:
-
-- **L1 (recommended default): no migration.** Old rows are read as the instants they hold. Date-correct for every row in UTC and positive zones up to the displayed instant; midnight rows show the previous evening at negative offsets, noon Syncfy rows show 6:00 AM at UTC-6. Deterministic, loses nothing, adds no layer, matches the pre-production policy of not carrying compatibility for incorrect-behavior test records. New and edited rows are correct.
-- **L2: owner-approved scoped rewrite or reset.** First a read-only inspection (staging, then production) counting rows with `date` exactly at `T00:00:00.000Z` and linked noon rows, per user. The owner then approves one exact operation: either (a) a reset of those test rows (AGENTS.md allows it, owner approval and a documented scope required), or (b) an update that sets linked-noon rows and `T00:00:00.000Z` rows to 12:00 local in a stated zone for the stated users, in one database transaction with before/after fingerprints. (b) risks rewriting a genuine midnight entry and needs a stated zone for each user (hence a stated source for it), so (a) or leaving rows is safer. Backups follow the production-only backup rule.
-- **L3: marker column (e.g. `dateOnly` or a provenance enum).** Would let old rows be displayed without a time, but it is the dual-semantics model the owner rejected; listed only for completeness with the cost that every query, report and API contract then handles two kinds of row. Not recommended.
-
-No migration file, backfill script or runtime heuristic is part of the default plan. The web noon heuristic is deleted.
+Decision (owner-approved): **L1, no migration.** Old rows are read as the instants they hold. Their date is correct in every zone within 12 hours of the writer's; midnight rows show the previous evening at negative offsets and noon Syncfy rows show a mid-morning time at UTC-6. No migration file, backfill, rewrite or runtime heuristic is added. Limitations are documented in the transactions domain page. A later reset or rewrite (L2) or a marker column (L3, the rejected dual model) is out of scope and would need separate owner approval of the exact operation.
 
 ## Test strategy
 
@@ -108,7 +102,7 @@ Zone matrix **UTC-6** (`America/Mexico_City`, no DST), **UTC**, **UTC+13** (`Pac
 - Filters: bare `dateFrom`/`dateTo` local-day bounds for `/v1`, MCP and reports; a transaction at 23:30 local is in its day in every zone, and a month-end transaction lands in the right monthly bucket.
 - Imported day search uses the zone, not server-local time.
 - Syncfy contract tests as above, with committed fixtures under the provider's `tests/` folder.
-- Web `dateTime.test.ts`: heuristic removal, display plus indicator, request value for create/edit; responsive/overflow check for the new profile control and the indicator (320, 375, desktop).
+- Web `dateTime.test.ts` and `zonedTime` tests: heuristic removal, profile-zone vs device-zone precedence, display plus indicator, request value for create/edit; responsive/overflow check for the new profile control and the indicator (320, 375, desktop).
 - Integration (testcontainers): `/v1` and MCP create with bare date and zones, read back and filter in two zones.
 - Regression test that fails first: bare `2026-11-05` at `America/Mexico_City` is listed under November 5 and in the November bucket for `timeZone` Mexico City and UTC+13 viewers' day filters.
 
@@ -121,4 +115,4 @@ Zone matrix **UTC-6** (`America/Mexico_City`, no DST), **UTC**, **UTC+13** (`Pac
 
 ## Migration Plan
 
-Additive migration for `User.timeZone` only. Deploy order: shared/API first (new optional fields are backward compatible), then web. Rollback: revert the PRs; the nullable column is harmless. Historical rows: per the L1/L2/L3 decision.
+Additive migration for `User.timeZone` only. One PR. Deploy order inside it: API and migration first (new optional fields are backward compatible), then web. Rollback: revert the PR; the nullable column is harmless. Historical rows: L1, untouched.
