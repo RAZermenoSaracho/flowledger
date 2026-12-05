@@ -13,7 +13,7 @@ describe("deleteAccountHandler", () => {
     vi.mocked(deleteAccount).mockResolvedValue(undefined);
     const res = mockResponse();
 
-    await deleteAccountHandler(mockRequest({ params: { id: "acc-1" }, query: { confirm: true } }), res);
+    await deleteAccountHandler(mockRequest({ params: { id: "acc-1" }, query: { confirm: true } as never }), res);
 
     expect(deleteAccount).toHaveBeenCalledWith("user-1", "acc-1", true);
     expect(res.status).toHaveBeenCalledWith(204);

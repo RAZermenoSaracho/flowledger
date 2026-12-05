@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import type { Account } from "../../../types/accounts.types";
@@ -69,10 +69,6 @@ function renderPage(id = "acc-1") {
     { route: `/accounts/${id}`, withAuth: true }
   );
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 describe("AccountDetailPage", () => {
   it("renders the account with directly editable fields and no Edit button", async () => {
@@ -411,7 +407,7 @@ describe("AccountDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("deletes after confirmation and returns to the list", async () => {
+  it("deletes an unreferenced account at once and returns to the list", async () => {
     mockAccounts([makeAccount()]);
     server.use(
       http.delete(
@@ -426,8 +422,61 @@ describe("AccountDetailPage", () => {
       await screen.findByRole("button", { name: "Record actions" })
     );
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(window.confirm).toHaveBeenCalled();
     expect(await screen.findByText("Accounts list")).toBeInTheDocument();
+  });
+
+  it("asks for the typed name when the account is referenced, then deletes with confirm=true", async () => {
+    mockAccounts([makeAccount({ name: "Main" })]);
+    const confirms: (string | null)[] = [];
+    server.use(
+      http.delete(`${API_URL}/accounts/acc-1`, ({ request }) => {
+        const confirm = new URL(request.url).searchParams.get("confirm");
+        confirms.push(confirm);
+        return confirm === "true"
+          ? new HttpResponse(null, { status: 204 })
+          : HttpResponse.json(
+              { message: "This account has transactions or holdings.", transactionCount: 4, holdingCount: 2 },
+              { status: 409 }
+            );
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("dialog", { name: "Delete account?" })).toBeInTheDocument();
+    expect(screen.getByText(/4 transactions are kept/)).toBeInTheDocument();
+    expect(screen.getByText(/2 holdings are deleted/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete account" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/Type Main to confirm/), "Main");
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    expect(await screen.findByText("Accounts list")).toBeInTheDocument();
+    expect(confirms).toEqual([null, "true"]);
+  });
+
+  it("archives instead from the delete dialog without deleting", async () => {
+    mockAccounts([makeAccount()]);
+    let archived = false;
+    server.use(
+      http.delete(`${API_URL}/accounts/acc-1`, () =>
+        HttpResponse.json({ message: "refused", transactionCount: 1, holdingCount: 0 }, { status: 409 })
+      ),
+      http.post(`${API_URL}/accounts/acc-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ account: makeAccount({ isArchived: true }) });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Archive instead" }));
+    await waitFor(() => expect(archived).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete account?" })).not.toBeInTheDocument());
+    expect(screen.queryByText("Accounts list")).not.toBeInTheDocument();
   });
 
   it("renders a credit card whose API payload has numeric card amounts", async () => {

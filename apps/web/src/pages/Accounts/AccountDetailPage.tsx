@@ -22,10 +22,12 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
+import { ApiError } from "../../services/api.client";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
 import { NetContributions } from "./components/NetContributions";
+import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
 import { HoldingsTab } from "./components/HoldingsTab";
 import { HoldingsValueSummary } from "./components/HoldingsValueSummary";
 import { AccountTypeSections } from "./components/AccountTypeSections";
@@ -42,6 +44,9 @@ import {
   billingPeriodField
 } from "./utils/billingPeriodFilter";
 import "@syncfy/authentication-widget/dist/syncfy-authentication-widget.css";
+
+/** Counts of records an account delete would detach or remove, from the 409 body of an unconfirmed delete. */
+type DeleteRefs = { transactionCount: number; holdingCount: number };
 
 /**
  * Account Form View. At `/accounts/:id`: tabs General (editable fields, type sections, sync panel), Transactions
@@ -98,6 +103,7 @@ export function AccountDetailPage() {
   // The Transactions tab's SearchBar reads its domain once on mount: an external URL change (period link,
   // back/forward) remounts it, while removing the period chip only clears the URL and keeps the other filters.
   const [periodListKey, setPeriodListKey] = useState(0);
+  const [deleteRefs, setDeleteRefs] = useState<DeleteRefs | null>(null);
   const periodClearedBySearch = useRef(false);
   const lastPeriodKey = useRef(periodKey);
   useEffect(() => {
@@ -169,14 +175,27 @@ export function AccountDetailPage() {
     };
   }
 
+  /** Deletes unreferenced accounts at once; a 409 opens the typed confirmation dialog with the reported counts. */
+  async function requestDelete() {
+    try {
+      await actions.deleteAccount.mutateAsync(false);
+      navigate(routes.accounts);
+    } catch (error) {
+      const body = error instanceof ApiError && error.status === 409 ? (error.body as DeleteRefs) : null;
+      if (body && typeof body.transactionCount === "number") {
+        setDeleteRefs({ transactionCount: body.transactionCount, holdingCount: body.holdingCount });
+      }
+    }
+  }
+
   async function confirmDelete() {
-    if (!account) return;
-    const confirmed = window.confirm(
-      `Delete "${account.name}" permanently? This cannot be undone. Related financial data may also be deleted or disconnected from this account.`
-    );
-    if (!confirmed) return;
-    await actions.deleteAccount.mutateAsync();
+    await actions.deleteAccount.mutateAsync(true);
     navigate(routes.accounts);
+  }
+
+  async function archiveInstead() {
+    await actions.archiveAccount.mutateAsync();
+    setDeleteRefs(null);
   }
 
   const { values } = draft;
@@ -386,7 +405,7 @@ export function AccountDetailPage() {
                 <ActionMenuItem
                   variant="danger"
                   disabled={actions.deleteAccount.isPending}
-                  onClick={confirmDelete}
+                  onClick={requestDelete}
                 >
                   Delete
                 </ActionMenuItem>
@@ -395,6 +414,17 @@ export function AccountDetailPage() {
           }
         />
       </Card>
+      {account && deleteRefs ? (
+        <DeleteAccountDialog
+          accountName={account.name}
+          transactionCount={deleteRefs.transactionCount}
+          holdingCount={deleteRefs.holdingCount}
+          pending={actions.deleteAccount.isPending || actions.archiveAccount.isPending}
+          onConfirm={confirmDelete}
+          onArchive={archiveInstead}
+          onCancel={() => setDeleteRefs(null)}
+        />
+      ) : null}
     </div>
   );
 }

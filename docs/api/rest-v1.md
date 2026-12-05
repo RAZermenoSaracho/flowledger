@@ -19,7 +19,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/transactions` | write | `201`, body as in the web API |
 | PUT | `/transactions/:id` | write | body as in the web API |
 | DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
-| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: no guards, its transactions are kept but lose their account link (a transfer loses that leg's account), imported-transaction and provider-account links are cleared |
+| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but lose their account link (a transfer loses that leg's account), its holdings are deleted, imported-transaction and provider-account links are cleared. An account referenced by transactions (either transfer leg) or holdings is refused with `409` and `{ message, transactionCount, holdingCount }` unless the request carries `?confirm=true`; an unreferenced account deletes without it. The count and delete are one atomic step. Prefer `POST /accounts/:id/archive` |
 | DELETE | `/categories/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but become uncategorized; group categories need group admin |
 | POST | `/accounts` | write | `201` |
 | PUT | `/accounts/:id` | write | partial body |
