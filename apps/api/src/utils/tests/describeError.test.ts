@@ -28,6 +28,24 @@ describe("describeError", () => {
     expect(out).not.toContain("secret");
   });
 
+  it("never keeps a message line shaped like a stack frame", () => {
+    const out = JSON.stringify(describeError(new Error("bad\n    at secret (token.js:1:1)")));
+    expect(out).not.toContain("secret");
+  });
+
+  it("returns no frames when the stack is missing", () => {
+    const error = new Error("x");
+    error.stack = undefined;
+    expect(describeError(error).frames).toEqual([]);
+  });
+
+  it("drops an unsafe name or code", () => {
+    const error = Object.assign(new Error("x"), { name: "bob@example.com", code: "user bob@example.com" });
+    const summary = describeError(error);
+    expect(summary.name).toBe("Error");
+    expect(summary.code).toBeUndefined();
+  });
+
   it("reports the HTTP status of an HttpError", () => {
     expect(describeError(new HttpError(502, "bad body: token=abc")).status).toBe(502);
   });

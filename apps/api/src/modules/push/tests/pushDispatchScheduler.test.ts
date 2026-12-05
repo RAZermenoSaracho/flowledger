@@ -33,4 +33,18 @@ describe("startPushDispatchScheduler", () => {
     vi.advanceTimersByTime(60_000);
     expect(dispatchPendingPushes).toHaveBeenCalledTimes(1);
   });
+
+  it("logs a sanitized summary without the error message when a tick fails", async () => {
+    vi.useFakeTimers();
+    vi.mocked(isPushEnabled).mockReturnValue(true);
+    vi.mocked(dispatchPendingPushes).mockRejectedValue(new Error("secret user@x.io"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const stop = startPushDispatchScheduler();
+    await vi.advanceTimersByTimeAsync(15_000);
+    stop();
+
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("secret");
+    expect(spy).toHaveBeenCalledWith("Push dispatch failed", expect.objectContaining({ name: "Error" }));
+  });
 });
