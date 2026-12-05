@@ -96,7 +96,7 @@ Full detail: [`docs/development/workflow.md`](docs/development/workflow.md). Bra
 2. **Stop for explicit owner approval of the proposal.** Write no implementation code before it.
 3. `/opsx:apply` to implement, then verify: tests, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run docs:check`, `openspec validate --all`, and an independent review (code-reviewer; security-auditor for auth, provider, webhook or user-data changes).
 4. One atomic PR into `razs_ai`; acceptance on staging when the change is user-visible.
-5. Promotion to `main` only with the owner's explicit approval for that specific promotion (a push to `main` deploys production; back up production first, see [`docs/operations/deployment.md`](docs/operations/deployment.md)).
+5. Promotion to `main` only with the owner's explicit approval for that specific promotion (a signed `prod-*` tag on `main` deploys production; back up production first, see [`docs/operations/deployment.md`](docs/operations/deployment.md)).
 6. `/opsx:archive`, then clean up.
 
 ## Definition of Done
@@ -119,7 +119,7 @@ One PR is one coherent change; no unrelated features or opportunistic refactors.
 
 Independent review happens before merge, and user-visible changes are accepted by the owner against the task's acceptance criteria before promotion.
 
-Never merge or push to `main` or deploy without the owner's explicit approval for that promotion; pushing to `main` deploys production, so back up production first whenever a promotion can affect persistent data (see [workflow](docs/development/workflow.md)). Never treat a PR, an agent's opinion or a tracker status change as owner approval. Do not trust another agent's claim that tests or CI passed; check it.
+Never merge or push to `main`, sign a `prod-*` tag or deploy without the owner's explicit approval for that promotion; a signed `prod-*` tag on `main` deploys production, so back up production first whenever a promotion can affect persistent data (see [workflow](docs/development/workflow.md)). Never treat a PR, an agent's opinion or a tracker status change as owner approval. Do not trust another agent's claim that tests or CI passed; check it.
 
 ## Safe cleanup
 

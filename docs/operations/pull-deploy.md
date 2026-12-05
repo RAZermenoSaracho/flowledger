@@ -1,6 +1,6 @@
 # Pull-based deploy
 
-The production host deploys a revision only when the owner has signed a `prod-*` tag for it. A launchd interval job polls the public repository over HTTPS; no GitHub job runs on the host, no port is opened and no token is stored. Rationale: [CI and runner security](ci-security.md). Release flow and backups: [Deployment](deployment.md).
+The production host deploys a revision only when the owner has signed a `prod-*` tag for it. A launchd interval job polls the public repository over HTTPS; no GitHub job runs on the host, no port is opened and no token is stored. This is the only production deploy path: the self-hosted runner and `deploy-prod.yml` are retired, and a merge or push to `main` never deploys. Rationale: [CI and runner security](ci-security.md). Release flow and backups: [Deployment](deployment.md).
 
 Reference implementation: `ops/pull-deploy/` (`flowledger-pull-deploy.sh`, a launchd plist template, and a fixture test that signs tags with throwaway keys). The host runs a reviewed copy installed outside the checkout, so a later commit cannot change the verifier that guards it.
 
@@ -17,9 +17,11 @@ Environment variables (see the script header for defaults): `CHECKOUT` (required
 1. **Signing key (owner machine, not the host).** `ssh-keygen -t ed25519 -f ~/.ssh/flowledger-release -C flowledger-release`, then `git config gpg.format ssh` and `git config user.signingkey ~/.ssh/flowledger-release.pub` for the clone used to tag releases.
 2. **Allowed signers (host).** Create `~/.config/flowledger-deploy/allowed_signers` outside any checkout, mode 600, one line `* namespaces="git" <contents of flowledger-release.pub>`.
 3. **Tag ruleset.** Create the `prod-*` tag ruleset described in [CI and runner security](ci-security.md).
-4. **Dry run.** Install the script outside every checkout (mode 500) and the plist template outside the repository, replace every `__PLACEHOLDER__`, keep `--dry-run` in `ProgramArguments`, then load it with `launchctl bootstrap gui/$(id -u) <plist>`. Point the dry-run job at its own clone and `STATE_DIR` with `DEPLOY_CMD=/usr/bin/false`, so its fetches never race a runner deploy in the production checkout and its state never seeds the live job; the live switch points `CHECKOUT` at the production checkout. The log shows `DRY-RUN would deploy ...` or `REJECT ...` decisions; compare them with the real deploys of the next releases.
-5. **Live switch (owner approval).** Change the deploy script to honour `DEPLOY_SHA`, remove `--dry-run` from the plist, reload it (`launchctl bootout` then `bootstrap`), and remove `deploy-prod.yml` in the same release so only one mechanism deploys. Verify `/health`, `/health/notification-worker`, the migration count and the data fingerprint.
-6. **Retire the runner.** After one successful pull deploy, unregister and uninstall the runner; `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` prints `0`.
+4. **Dry run (completed).** The job ran with `--dry-run` against its own clone and state directory until its decisions matched the real deploys.
+5. **Live switch (completed).** The deploy script honours `DEPLOY_SHA`, `--dry-run` was removed from the plist, the job points `CHECKOUT` at the production checkout, and `deploy-prod.yml` was removed in the same release.
+6. **Runner retirement.** After the first live deploy of a new signed tag is verified, unregister and uninstall the runner; `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` then prints `0`.
+
+The installed plist sets `HOME`, a `PATH` that includes node, pm2 and `pg_dump`, `CHECKOUT`, `STATE_DIR` and a `HEALTH_CMD` that curls the API health endpoints with retries, because launchd starts jobs with a minimal environment; `ALLOWED_SIGNERS` and `DEPLOY_CMD` keep their defaults.
 
 ## Release
 
@@ -30,7 +32,13 @@ git tag -s prod-YYYYMMDD-N <sha> -m "release notes"
 git push origin prod-YYYYMMDD-N
 ```
 
-Within one interval the host logs `DEPLOY`, then `OK` or `FAILED`. Logs are the launchd `StandardOutPath` and `StandardErrorPath` files; the decision history is `$STATE_DIR/deployed.log`. A `REJECT` line names the failed rule; `WAIT` means checks are missing, pending or failed and the next cycle retries.
+Within one interval (2 minutes) the host logs `DEPLOY`, then `OK` or `FAILED`. State and logs live in `$HOME/.local/state/flowledger-deploy/`: `deployed.log` (decision history), `pull-deploy.log` (stdout) and `pull-deploy.err.log` (stderr). A `REJECT` line names the failed rule; `WAIT` means checks are missing, pending or failed and the next cycle retries.
+
+A rejected or failed tag is recorded once and never retried. Fix the cause on `main`, then sign a new tag with a new name; never move or delete a tag (the tag ruleset forbids it).
+
+## Pausing deploys
+
+`launchctl bootout gui/$(id -u)/<label>` stops the poller (`<label>` is the plist `Label`). Re-enable with `launchctl bootstrap gui/$(id -u) <plist>`. On the next cycle the newest tag that passes every rule deploys; older tags signed while paused are then rejected as non-descendants.
 
 ## Rollback
 

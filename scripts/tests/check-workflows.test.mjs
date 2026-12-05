@@ -9,7 +9,7 @@ const cases = [
   ['Ubuntu ARM runner passes', 'checks.yml', 'runs-on: ubuntu-24.04-arm', false],
   ['large macOS runner passes', 'checks.yml', 'runs-on: macos-14-xlarge', false],
   ['GitHub-hosted workflow passes', 'checks.yml', 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest', false],
-  ['production self-hosted runner passes', 'deploy-prod.yml', 'runs-on: self-hosted', false],
+  ['former production self-hosted runner workflow fails', 'deploy-prod.yml', 'runs-on: self-hosted', true],
   ['scalar self-hosted runner fails', 'checks.yml', 'runs-on: self-hosted', true],
   ['inline runner list fails', 'checks.yml', 'runs-on: [self-hosted, linux]', true],
   ['block runner list fails', 'checks.yml', 'runs-on:\n  - self-hosted\n  - linux', true],

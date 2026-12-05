@@ -7,7 +7,7 @@ This page is generic on purpose: the repository is public. Tracker identifiers, 
 ## Branch model
 
 - `razs_ai` is the integration branch. All work lands there through pull requests.
-- `main` is the release branch. A push to `main` triggers a production deployment, so it only receives approved promotions of `razs_ai`.
+- `main` is the release branch. A signed `prod-*` tag on `main` triggers a production deployment, so `main` only receives approved promotions of `razs_ai`.
 - Work on a short-lived branch (or worktree) created from `razs_ai`. Never commit directly to `main`.
 
 ## Planning gate (OpenSpec first)
