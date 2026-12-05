@@ -1,6 +1,6 @@
 # CI and runner security
 
-Why untrusted code must never run on the production host, the settings that enforce it, and how to verify them. The deploy mechanism that replaces the runner is described in [Pull-based deploy](pull-deploy.md); the release flow is in [Deployment](deployment.md). Requirements: `openspec/specs/ci-runner-security/spec.md` once the change `harden-production-runner` is archived.
+Why untrusted code must never run on the production host, the settings that enforce it, and how to verify them. The production deploy mechanism (which replaced the retired self-hosted runner) is described in [Pull-based deploy](pull-deploy.md); the release flow is in [Deployment](deployment.md). Requirements: `openspec/specs/ci-runner-security/spec.md` once the change `harden-production-runner` is archived.
 
 ## Threat model
 
@@ -13,10 +13,9 @@ The repositories are public and a self-hosted runner executes workflow code as t
 
 ## Controls in this repository
 
-- `scripts/check-workflows.mjs` runs in GitHub-hosted PR CI (`npm run workflows:check`) and fails on any `pull_request_target` and on `self-hosted` outside `deploy-prod.yml`.
-- `deploy-prod.yml` has `permissions: contents: read`, a non-cancelling `concurrency` group and a job guard: push event, `refs/heads/main`, canonical repository.
+- `scripts/check-workflows.mjs` runs in GitHub-hosted PR CI (`npm run workflows:check`) and fails on any `pull_request_target` and on `self-hosted` or any non-literal, non-GitHub-hosted runner label in every workflow.
+- No workflow uses a self-hosted runner and `deploy-prod.yml` is removed: a push or merge to `main` never reaches the host. Production deploys only through an owner-signed `prod-*` tag verified by the host-side poller ([Pull-based deploy](pull-deploy.md)).
 - `pr-checks.yml` also runs on push to `main`, so the check runs the pull-based deploy requires exist on the exact commit. All its jobs use GitHub-hosted runners.
-- The target state removes `deploy-prod.yml` and the runner; see [Pull-based deploy](pull-deploy.md).
 
 ## Repository settings (owner, every repository with a runner on the host)
 
@@ -48,4 +47,4 @@ Zero required approvals is deliberate: a sole maintainer cannot approve their ow
 - Custom-label routing to a self-hosted runner; the runner allowlist (and removing the runner) mitigates it.
 - Tampering: the check runs from the PR's own code, so a PR can edit it. Repository settings and removing the runner are the primary controls.
 - `workflow_run` triggers, which are not blocked.
-- The triggers of `deploy-prod.yml`, which are not asserted by the check.
+- Workflow triggers other than `pull_request_target`, which are not asserted by the check.

@@ -35,7 +35,7 @@ jobs:
         run: npx --yes @fission-ai/openspec@1.13.1 validate --all --no-interactive
 
   responsive:
-    # GitHub-hosted runner on purpose (pinned to 24.04, the newest image Playwright 1.56 supports): never the self-hosted production runner used by deploy-prod.yml.
+    # GitHub-hosted runner on purpose (pinned to 24.04, the newest image Playwright 1.56 supports): never a self-hosted runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

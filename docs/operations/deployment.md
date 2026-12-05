@@ -4,10 +4,18 @@ Generic release and operations notes. Host names, paths, process names and backu
 
 ## Release trigger
 
-The repository contains no Dockerfile, process-manager configuration or compose file. A push to `main` runs the deploy workflow (`.github/workflows/deploy-prod.yml`) on a self-hosted runner, which invokes a deploy script that lives outside the repository and is not versioned here.
+The repository contains no Dockerfile, process-manager configuration or compose file. Production deploys through the signed-tag pull deployer described in [Pull-based deploy](pull-deploy.md): a launchd job on the host verifies an owner-signed `prod-*` tag and runs a deploy script that lives outside the repository and is not versioned here. A merge or push to `main` does not deploy.
 
-- The workflow has no build or test gate of its own. Run `npm run typecheck`, `npm run lint` and `npm run test` before a change reaches `main`; the pull-request checks run only the docs check and the responsive suite.
-- Pushing to `main` is a real production deployment. Promotions run CI by default; skipping the deploy with `[skip ci]` requires explicit owner approval for that promotion.
+- Release steps: merge to `main` through a pull request, wait for the checks on the merge commit to pass, back up production (see Backups), then the owner signs and pushes the tag from the owner machine:
+
+  ```bash
+  git tag -s prod-YYYYMMDD-N <sha> -m "release notes"
+  git push origin prod-YYYYMMDD-N
+  ```
+
+  The host deploys within a few minutes. Rollback, pausing and logs: [Pull-based deploy](pull-deploy.md).
+- The deployer gates on the signature, `main` ancestry and the CI checks of the commit, not on lint or unit tests. Run `npm run typecheck`, `npm run lint` and `npm run test` before a change reaches `main`; the pull-request checks run only the docs check and the responsive suite.
+- Pushing a signed `prod-*` tag is a real production deployment, and tags are immutable and creatable only by repository admins. Promotions run CI by default; `[skip ci]` requires explicit owner approval because the deployer waits for the checks.
 - Work happens on the integration branch; promoting it to `main` is a separate, explicit step.
 
 ## Order
@@ -41,7 +49,7 @@ Before any production deployment or migration, take a custom-format `pg_dump` of
 ## Related
 
 - [CI and runner security](ci-security.md): threat model and repository settings for the production host.
-- [Pull-based deploy](pull-deploy.md): the signed-tag deploy that replaces the self-hosted runner.
+- [Pull-based deploy](pull-deploy.md): the signed-tag production deploy: release, rollback, pausing and logs.
 - [Development guide](../development/README.md): environment variables and local commands.
 - [Notification models](../domains/notifications/notification-models.md): queue, recovery and ingest behavior.
 - [Syncfy integration](../integrations/syncfy.md): webhook route and availability gate to configure at the provider.
