@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Link } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import { Button } from "../../../components/Button";
@@ -90,11 +91,11 @@ export function ImportedTransactionCard({
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold">{transaction.description}</p>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ring-1 ${importedStatusClass(
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${importedStatusClass(
               transaction.status
             )}`}
           >
-            {transaction.status}
+            {formatEnumLabel(transaction.status)}
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

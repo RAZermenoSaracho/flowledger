@@ -33,7 +33,7 @@ describe("sharedExpenseGroupKey", () => {
   it("groups by status", () => {
     expect(sharedExpenseGroupKey(makeSharedExpense({ status: "settled" }), "status")).toEqual({
       key: "settled",
-      label: "settled"
+      label: "Settled"
     });
   });
 

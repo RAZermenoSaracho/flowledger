@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Link } from "react-router-dom";
 import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
@@ -31,7 +32,7 @@ export function SharedExpenseListItem({
         title={<p className="truncate font-semibold">{sharedExpense.title}</p>}
         subtitle={
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {sharedExpense.status} ·{" "}
+            {formatEnumLabel(sharedExpense.status)} ·{" "}
             {splitDirectionLabel(sharedExpense, currentUserId)} ·{" "}
             <span className="font-semibold text-ink dark:text-slate-100">
               {formatSharedExpenseTotal(sharedExpense)}

@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { ReactNode } from "react";
 import type { SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
@@ -37,7 +38,7 @@ export function SettlementRequestCard({
             </p>
           </div>
         </div>
-        <p className="text-sm font-semibold">{request.status}</p>
+        <p className="text-sm font-semibold">{formatEnumLabel(request.status)}</p>
       </div>
       {request.note ? (
         <p className="mt-2 rounded-md bg-slate-50 p-2 text-sm dark:bg-slate-950">

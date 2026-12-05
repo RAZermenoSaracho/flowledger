@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useNavigate } from "react-router-dom";
 import { AddRecordButton } from "../../../components/AddRecordButton";
 import { ListView } from "../../../components/ListView";
@@ -19,7 +20,7 @@ export function sharedExpenseGroupKey(
   groupById: string
 ) {
   if (groupById === "status") {
-    return { key: sharedExpense.status, label: sharedExpense.status };
+    return { key: sharedExpense.status, label: formatEnumLabel(sharedExpense.status) };
   }
   return { key: "", label: "" };
 }

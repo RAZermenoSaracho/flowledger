@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { AccountType } from "@flowledger/shared";
 
 const dateTime = new Intl.DateTimeFormat("en-US", {
@@ -13,9 +14,9 @@ export function formatDateTime(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? "Unknown" : dateTime.format(date);
 }
 
-/** Formats a status code for display, replacing underscores with spaces. */
+/** Formats a status code as a capitalized label, falling back to "Unknown". */
 export function formatStatus(value: string | null | undefined) {
-  return value ? value.replace("_", " ") : "unknown";
+  return value ? formatEnumLabel(value) : "Unknown";
 }
 
 const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {

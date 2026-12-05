@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../../components/Button";
 import { Card } from "../../../components/Card";
@@ -207,9 +208,9 @@ export function AddAccountCard({
                           <span className="block truncate font-semibold">
                             {providerAccount.name}
                           </span>
-                          <span className="block text-sm capitalize text-slate-500 dark:text-slate-400">
+                          <span className="block break-words text-sm text-slate-500 dark:text-slate-400">
                             {[
-                              providerAccount.type.replace("_", " "),
+                              formatEnumLabel(providerAccount.type),
                               providerAccount.currency,
                               providerAccount.institutionName
                             ]

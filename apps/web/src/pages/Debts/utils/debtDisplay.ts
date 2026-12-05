@@ -1,3 +1,4 @@
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { Debt, PersonBalance, SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { compare, isNonZero, isPositive, subtract } from "../../../utils/money";
@@ -112,14 +113,14 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
   }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}` : ""}`;
 }
 
-/** Derives a "settled" / "request pending (partial|full)" / raw status label for a debt, from the same pending request {@link requestCoverage} uses. */
+/** Derives a "Settled" / "Settlement pending (partial|full)" / humanized status label for a debt, from the same pending request {@link requestCoverage} uses. */
 export function statusLabel(debt: Debt) {
-  if (!isPositive(debt.outstandingAmount, debt.currency)) return "settled";
+  if (!isPositive(debt.outstandingAmount, debt.currency)) return "Settled";
   const pending = pendingRequestFor(debt);
   if (pending) {
-    return requestCoverage(debt, pending).full ? "request pending (full)" : "request pending (partial)";
+    return requestCoverage(debt, pending).full ? "Settlement pending (full)" : "Settlement pending (partial)";
   }
-  return debt.status;
+  return formatEnumLabel(debt.status);
 }
 
 /**
