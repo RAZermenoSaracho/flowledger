@@ -2,6 +2,7 @@ import {
   fetchFrankfurterCurrencies,
   fetchFrankfurterRate
 } from "../frankfurter.client.js";
+import { describeError } from "../../../../../utils/describeError.js";
 
 type FiatCurrency = { code: string; name: string; type: "fiat" };
 
@@ -33,7 +34,7 @@ export async function getFiatCurrencies(): Promise<FiatCurrency[]> {
     cache = { data, fetchedAt: now };
     return data;
   } catch (err) {
-    console.error("Failed to fetch fiat currencies from Frankfurter:", err);
+    console.error("Failed to fetch fiat currencies from Frankfurter:", describeError(err));
     return [];
   }
 }

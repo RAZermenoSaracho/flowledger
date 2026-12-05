@@ -65,10 +65,12 @@ describe("issueRefreshToken cleanup", () => {
 
   it("still returns the token when the delete fails", async () => {
     prismaMock.refreshToken.create.mockResolvedValue({} as never);
-    prismaMock.refreshToken.deleteMany.mockRejectedValue(new Error("db down"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    prismaMock.refreshToken.deleteMany.mockRejectedValue(new Error("db down for alice@example.com"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(issueRefreshToken("user-1", true)).resolves.toMatchObject({ persistent: true });
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("alice@example.com");
   });
 });
 
