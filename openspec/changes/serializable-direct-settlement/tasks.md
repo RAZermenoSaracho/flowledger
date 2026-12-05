@@ -6,10 +6,15 @@
 
 ## 2. Implementation
 
-- [x] 2.1 Wrap `settleDebtDirectly` and `approveSettlement` in `runSerializable` and move the `settled` update into the direct-settle transaction.
-- [x] 2.2 Update the unit tests; add an integration test racing settle/settle and settle/approve with `Promise.all`.
+- [x] 2.1 Wrap `settleDebtDirectly` and `approveSettlement` in `runSerializable` in `update.service.ts` and move the `settled` update into the direct-settle transaction.
+- [x] 2.2 Update the unit tests for the changed services.
+- [x] 2.3 Add an integration test racing settle/settle and settle/approve with `Promise.all`.
 
-## 3. Documentation and verification
+## 3. Documentation and specs
 
-- [x] 3.1 Update `docs/domains/sharing/debts-and-settlements.md` and `docs/api/rest-v1.md`.
-- [x] 3.2 Run typecheck, lint, the touched test files, `npm run docs:check` and `openspec validate --all --strict`.
+- [x] 3.1 Update `docs/api/rest-v1.md` and `docs/domains/sharing/debts-and-settlements.md`.
+- [x] 3.2 Add the spec delta under `specs/`.
+
+## 4. Verification
+
+- [x] 4.1 Run typecheck, lint, the touched test files (31 files, 291 tests passed, including the integration tests), `npm run docs:check` and `openspec validate --all --strict`.

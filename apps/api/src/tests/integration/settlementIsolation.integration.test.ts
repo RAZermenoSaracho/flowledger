@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
-// Cross-module integration test (needs Docker, see CLAUDE.local.md): concurrent direct settlement and approval of one
+// Needs Docker (docs/development/testing.md): concurrent direct settlement and approval of one
 // debt against a real Postgres. Creditor A shares a 100 expense with debtor B (share 40).
 vi.mock("../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 240_000 });
