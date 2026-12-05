@@ -10,7 +10,7 @@ The Dashboard monthly cashflow chart renders raw numbers on its Y axis, so large
 ## Capabilities
 
 ### Modified Capabilities
-- `dark-theme`: adds a chart axis label requirement (the capability that already governs chart axes).
+- `financial-overview`: adds a compact money Y-axis label requirement for Dashboard and Reports charts (closest existing capability; none owns the dashboard).
 
 ## Impact
 
