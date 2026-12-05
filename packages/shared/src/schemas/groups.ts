@@ -22,10 +22,16 @@ export const groupMemberSchema = z.object({
   userId: z.string().min(1)
 });
 
+/** Body of `PATCH /groups/:id/members/:userId`: the member's new role. */
+export const updateGroupMemberRoleSchema = z.object({
+  role: z.enum(["admin", "member"])
+});
+
 export const groupCategorySchema = categorySchema;
 
 export type GroupInput = z.infer<typeof groupSchema>;
 export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;
 export type GroupsQueryParam = z.infer<typeof groupsQueryParamSchema>;
 export type GroupMemberInput = z.infer<typeof groupMemberSchema>;
+export type UpdateGroupMemberRoleInput = z.infer<typeof updateGroupMemberRoleSchema>;
 export type GroupCategoryInput = z.infer<typeof groupCategorySchema>;
