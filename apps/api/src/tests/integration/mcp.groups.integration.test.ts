@@ -266,7 +266,7 @@ describe("MCP group tools", () => {
     const foreign = await call(c.write, "create_transaction", args(groupId));
     const random = await call(c.write, "create_transaction", args("00000000-0000-4000-8000-000000000000"));
     expect(foreign.isError).toBe(true);
-    expect(foreign.content[0].text).toMatch(/not found/i);
+    expect(foreign.content[0]?.text).toMatch(/not found/i);
     expect(foreign.content).toEqual(random.content);
   });
 
