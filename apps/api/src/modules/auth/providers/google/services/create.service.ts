@@ -3,6 +3,7 @@ import { env } from "../../../../../config/env.js";
 import { prisma } from "../../../../../db/prisma.js";
 import { HttpError } from "../../../../../utils/httpError.js";
 import { Prisma } from "@prisma/client";
+import { emailSchema } from "@flowledger/shared";
 import { isUsernameConflict, withGeneratedUsername } from "../../../../users/utils/generateUsername.js";
 import { issueRefreshToken } from "../../../services/create.service.js";
 import type { GoogleLinkResult, GoogleProfile } from "../types/google.types.js";
@@ -49,17 +50,20 @@ export function buildGoogleAuthUrl(
 }
 
 async function findOrCreateGoogleUser(profile: GoogleProfile) {
-  try {
-    return await createOrFindGoogleUser(profile);
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002" &&
-      !isUsernameConflict(error)
-    ) {
-      throw new HttpError(409, emailTakenMessage);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await createOrFindGoogleUser(profile);
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2002" ||
+        isUsernameConflict(error)
+      ) {
+        throw error;
+      }
+      // A concurrent callback for the same identity may have just committed; one re-run finds it.
+      if (attempt >= 2) throw new HttpError(409, emailTakenMessage);
     }
-    throw error;
   }
 }
 
@@ -192,7 +196,8 @@ export async function handleGoogleCallback(input: {
 
 async function fetchGoogleProfile(code: string) {
   const googleTokens = await exchangeGoogleCode(code);
-  return verifyGoogleIdentity(googleTokens.id_token, googleTokens.access_token);
+  const profile = await verifyGoogleIdentity(googleTokens.id_token, googleTokens.access_token);
+  return { ...profile, email: emailSchema.parse(profile.email) };
 }
 
 async function prepareLink(
