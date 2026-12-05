@@ -256,7 +256,7 @@ describe("handleGoogleCallback", () => {
 
     expect(tx.user.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { email: { equals: "ADA@example.com", mode: "insensitive" } }
+        where: { email: { equals: "ada@example.com", mode: "insensitive" } }
       })
     );
     expect(tx.user.create).not.toHaveBeenCalled();
