@@ -13,6 +13,7 @@ export function updateProfile(body: {
   name?: string;
   email?: string;
   preferredCurrency?: string | null;
+  timeZone?: string | null;
   username?: string;
   identityVisibility?: IdentityVisibility;
 }) {

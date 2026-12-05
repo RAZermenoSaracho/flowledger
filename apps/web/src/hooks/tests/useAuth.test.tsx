@@ -10,6 +10,7 @@ import { getToken } from "../../services/auth.client";
 import { renderWithProviders } from "../../tests/utils/renderWithProviders";
 import { server } from "../../tests/mocks/server";
 import type { User } from "../../types/users.types";
+import { activeTimeZone, setProfileTimeZone } from "../../utils/dateTime";
 import { AuthProvider, useAuth } from "../useAuth";
 
 const API_URL = "http://localhost:4000";
@@ -22,6 +23,7 @@ const testUser: User = {
   identityVisibility: "username_only", nickname: null,
   planType: "free",
   mobileSidebarSide: "left",
+  timeZone: "America/Mexico_City",
   createdAt: "2024-01-01T00:00:00.000Z",
   updatedAt: "2024-01-01T00:00:00.000Z"
 };
@@ -77,6 +79,63 @@ describe("useAuth", () => {
     await waitFor(() =>
       expect(screen.getByTestId("user-email")).toHaveTextContent("jane@example.com")
     );
+  });
+
+  it("uses the profile zone for dates once the session is restored", async () => {
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "refreshed-token", user: { ...testUser, timeZone: "Pacific/Tongatapu" } })
+      )
+    );
+
+    renderWithProviders(<Consumer />, { withAuth: true });
+
+    await waitFor(() => expect(activeTimeZone()).toBe("Pacific/Tongatapu"));
+    setProfileTimeZone(null);
+  });
+
+  it("initializes an empty profile zone from the device once, without touching a set one", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "refreshed-token", user: { ...testUser, timeZone: null } })
+      ),
+      http.patch(`${API_URL}/users/me`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ user: { ...testUser, timeZone: "UTC" } });
+      })
+    );
+
+    renderWithProviders(<Consumer />, { withAuth: true });
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({
+      name: "Jane Doe",
+      email: "jane@example.com",
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    });
+    await waitFor(() => expect(activeTimeZone()).toBe("UTC"));
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("does not write the profile when a zone is already set", async () => {
+    let patched = false;
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "refreshed-token", user: testUser })
+      ),
+      http.patch(`${API_URL}/users/me`, () => {
+        patched = true;
+        return HttpResponse.json({ user: testUser });
+      })
+    );
+
+    renderWithProviders(<Consumer />, { withAuth: true });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("user-email")).toHaveTextContent("jane@example.com")
+    );
+    expect(patched).toBe(false);
   });
 
   it("removes a legacy stored token on mount and still restores the session", async () => {

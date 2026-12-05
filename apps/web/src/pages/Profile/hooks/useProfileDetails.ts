@@ -16,6 +16,7 @@ const EMPTY_PROFILE: ProfileDraft = {
   nickname: "",
   identityVisibility: "username_only",
   preferredCurrency: "",
+  timeZone: "",
   avatarFile: null
 };
 const AVAILABILITY_DEBOUNCE_MS = 400;
@@ -49,6 +50,7 @@ export function useProfileDetails() {
             nickname: user.nickname ?? "",
             identityVisibility: user.identityVisibility,
             preferredCurrency: user.preferredCurrency ?? "",
+            timeZone: user.timeZone ?? "",
             avatarFile: null
           }
         : null,
@@ -82,6 +84,7 @@ export function useProfileDetails() {
           email,
           ...(changedKeys.includes("nickname") ? { nickname: nicknameSchema.parse(values.nickname) } : {}),
           preferredCurrency: values.preferredCurrency || null,
+          ...(changedKeys.includes("timeZone") ? { timeZone: values.timeZone || null } : {}),
           ...(changedKeys.includes("username") ? { username: values.username.trim() } : {}),
           ...(changedKeys.includes("identityVisibility")
             ? { identityVisibility: values.identityVisibility }
