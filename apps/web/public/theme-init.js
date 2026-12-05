@@ -1,4 +1,4 @@
-/* global window, document */
+/* global window */
 /* Applies the saved theme before first paint. Keep the storage key and logic in sync with src/hooks/useTheme.tsx. */
 (function () {
   var dark = false;
