@@ -19,15 +19,15 @@ Every repository with a runner on the production host SHALL require owner approv
 
 ### Requirement: Untrusted events never target the production host
 
-No workflow SHALL use `pull_request_target`, and no workflow other than the deploy workflow SHALL use a `self-hosted` runner. A policy check in GitHub-hosted PR CI SHALL fail when either rule is broken.
+No workflow SHALL use `pull_request_target`, and no workflow SHALL use a `self-hosted` runner. A policy check in GitHub-hosted PR CI SHALL fail when either rule is broken.
 
 #### Scenario: Pull request adds a self-hosted job
-- **WHEN** a pull request adds or edits a workflow, other than the deploy workflow, that uses `self-hosted`
+- **WHEN** a pull request adds or edits a workflow that uses `self-hosted`
 - **THEN** the workflow policy check fails
 
-#### Scenario: Deploy guarded against other refs and repositories
-- **WHEN** the deploy workflow starts for an event other than `push`, a ref other than `main`, or a repository other than the canonical one
-- **THEN** the deploy job is skipped
+#### Scenario: A merge to main does not deploy
+- **WHEN** a commit is pushed or merged to `main`
+- **THEN** no workflow runs on the production host, and production changes only after an owner-signed `prod-*` tag for that commit is verified by the host poller
 
 ### Requirement: Workflows use least-privilege tokens
 
