@@ -92,11 +92,11 @@ describe("assertGroupRelations", () => {
   });
 
   it("still rejects a non-member for an unchanged group", async () => {
-    getGroupMembershipMock.mockRejectedValue(new HttpError(400, "Group does not exist for this user"));
+    getGroupMembershipMock.mockRejectedValue(new HttpError(404, "Group not found"));
 
     await expect(
       assertGroupRelations("user-1", { groupId: "group-1", groupUnchanged: true })
-    ).rejects.toMatchObject({ statusCode: 400 });
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("delegates category validation to assertCategory", async () => {
