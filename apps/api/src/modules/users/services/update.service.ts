@@ -28,7 +28,7 @@ const avatarContentTypes = new Set([
 ]);
 
 /**
- * Updates a user's name, public nickname, preferred currency, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
+ * Updates a user's name, public nickname, preferred currency, time zone, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
  * @throws 409 addressed to `username` when another user holds it; the unique constraint decides concurrent claims.
  */
 export async function updateProfile(
@@ -50,6 +50,7 @@ export async function updateProfile(
         ...(input.preferredCurrency !== undefined
           ? { preferredCurrency: input.preferredCurrency }
           : {}),
+        ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
         ...(input.username !== undefined ? { username: input.username } : {}),
         ...(input.identityVisibility !== undefined
           ? { identityVisibility: input.identityVisibility }
