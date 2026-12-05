@@ -1,6 +1,6 @@
 # CI and runner security
 
-Why untrusted code must never run on the production host, the settings that enforce it, and how to verify them. The production deploy mechanism (which replaced the retired self-hosted runner) is described in [Pull-based deploy](pull-deploy.md); the release flow is in [Deployment](deployment.md). Requirements: `openspec/specs/ci-runner-security/spec.md` once the change `harden-production-runner` is archived.
+Why untrusted code must never run on the production host, the settings that enforce it, and how to verify them. The production deploy mechanism (which replaced the retired self-hosted runner) is described in [Pull-based deploy](pull-deploy.md); the release flow is in [Deployment](deployment.md). Requirements: `openspec/specs/ci-runner-security/spec.md`.
 
 ## Threat model
 

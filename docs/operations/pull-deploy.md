@@ -19,7 +19,7 @@ Environment variables (see the script header for defaults): `CHECKOUT` (required
 3. **Tag ruleset.** Create the `prod-*` tag ruleset described in [CI and runner security](ci-security.md).
 4. **Dry run (completed).** The job ran with `--dry-run` against its own clone and state directory until its decisions matched the real deploys.
 5. **Live switch (completed).** The deploy script honours `DEPLOY_SHA`, `--dry-run` was removed from the installed plist (the repository template keeps it as the safe default), the job points `CHECKOUT` at the production checkout, and `deploy-prod.yml` was removed in the same release.
-6. **Runner retirement.** After the first live deploy of a new signed tag is verified, unregister and uninstall the runner; `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` then prints `0`.
+6. **Runner retired (completed).** After the first live deploy of a new signed tag was verified, the runner was unregistered and uninstalled; `gh api repos/RAZermenoSaracho/flowledger/actions/runners -q .total_count` prints `0`.
 
 The installed plist sets `HOME`, a `PATH` that includes node, pm2 and `pg_dump`, `CHECKOUT`, `STATE_DIR` and a `HEALTH_CMD` that curls the API health endpoints with retries, because launchd starts jobs with a minimal environment; `ALLOWED_SIGNERS` and `DEPLOY_CMD` keep their defaults.
 

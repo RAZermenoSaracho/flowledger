@@ -1,7 +1,7 @@
 # portable-configuration Specification
 
 ## Purpose
-TBD - created by archiving change portable-host-config. Update Purpose after archive.
+Keeps tracked files free of owner-specific hosts and settings: deployment-specific values such as the web allowed hosts and the cookie domain come from each environment's configuration.
 
 ## Requirements
 
