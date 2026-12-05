@@ -93,7 +93,7 @@ Monthly cashflow reports SHALL accept an optional IANA `timeZone`, defaulting to
 
 ### Requirement: Local date and time display
 
-The transaction list, detail, and group views SHALL display `Transaction.date` as date and time in the effective zone, with no exception for provider-imported or midnight or noon values. The displayed date and time and the date-time input SHALL show a subtle timezone indicator. New transactions SHALL default to the current local date and time. Timestamps that are not transaction dates SHALL keep their existing display.
+The transaction list, detail, and group views SHALL display `Transaction.date` as date and time in the effective zone, with no exception for provider-imported or midnight or noon values. The displayed date and time and the date-time input SHALL show a subtle timezone indicator. New transactions SHALL default to the current local date and time. Other timestamps formatted by the same helper (settlement and reversal times) SHALL use the same effective zone.
 
 #### Scenario: Negative offset
 
