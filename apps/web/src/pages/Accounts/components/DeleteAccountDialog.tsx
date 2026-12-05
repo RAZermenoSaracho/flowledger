@@ -1,8 +1,8 @@
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 
 /**
- * Typed-name confirmation for deleting an account that transactions or holdings still reference. States the
- * consequences with the server-reported counts and offers archiving as the safer alternative.
+ * Typed-name confirmation shown before every account delete request. States the consequences with the
+ * account's reference counts and offers archiving as the safer alternative.
  */
 export function DeleteAccountDialog({
   accountName,

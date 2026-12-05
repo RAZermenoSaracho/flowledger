@@ -98,7 +98,7 @@ Investment accounts accept `crypto`, `fiat`, `stock`, `etf`, and `other`; crypto
 
 Fiat uses cash at par. Crypto uses Binance automatically unless manually priced. Stock, ETF and other require a manual price with its currency on create; it cannot be cleared. Only crypto accepts `manualUnitPrice: null` to resume automatic pricing. Manual prices convert through the existing exchange rates. Cash and the USDT identity quote have no valuation timestamp.
 
-`GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
+Every account in `GET /accounts` includes `transactionCount`, the transactions referencing it as either transfer leg (the web delete dialog shows it; `DELETE` still enforces the confirmation). `GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
 
 Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules.
 

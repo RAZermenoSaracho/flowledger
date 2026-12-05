@@ -124,7 +124,7 @@ function expandVirtualConditions(
   return node as WhereInput<AccountListRecord>;
 }
 
-/** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), provider sync summaries, native transfer `contributions` (null for non-holding types), and `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types). */
+/** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), `transactionCount` (transactions referencing the account as either transfer leg; with `holdingsValuation.holdingCount` it is the delete impact the web confirmation dialog shows), provider sync summaries, native transfer `contributions` (null for non-holding types), and `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types). */
 export async function listAccounts(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<AccountsQueryInput>(rawQuery, "accounts");
   const expandedWhere = expandVirtualConditions(input.where);
@@ -169,6 +169,9 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
   return accountsWithBalances.map((account) => ({
     ...accountListItemWithSyncSummary(account),
     holdingsValuation: holdingsValuations.get(account.id) ?? null,
+    transactionCount: transactions.filter(
+      (t) => t.accountId === account.id || t.transferToAccountId === account.id
+    ).length,
     contributions: account.type === "investment" || account.type === "crypto"
       ? calculateAccountContributions(account.id, account.currency, transactions)
       : null

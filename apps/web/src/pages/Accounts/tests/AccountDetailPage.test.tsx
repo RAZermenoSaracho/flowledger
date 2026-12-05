@@ -407,37 +407,21 @@ describe("AccountDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("deletes an unreferenced account at once and returns to the list", async () => {
-    mockAccounts([makeAccount()]);
-    server.use(
-      http.delete(
-        `${API_URL}/accounts/acc-1`,
-        () => new HttpResponse(null, { status: 204 })
-      )
-    );
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.click(
-      await screen.findByRole("button", { name: "Record actions" })
-    );
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(await screen.findByText("Accounts list")).toBeInTheDocument();
-  });
-
-  it("asks for the typed name when the account is referenced, then deletes with confirm=true", async () => {
-    mockAccounts([makeAccount({ name: "Main" })]);
+  it.each([
+    ["an unreferenced account", {}, /0 transactions are kept/, /0 holdings are deleted/],
+    [
+      "a referenced account",
+      { transactionCount: 4, type: "investment" as const, holdingsValuation: { currency: "USD", value: "1.00", status: "complete", missingCount: 0, holdingCount: 2 } },
+      /4 transactions are kept/,
+      /2 holdings are deleted/
+    ]
+  ])("never deletes %s before the typed-name dialog is confirmed", async (_label, overrides, txText, holdText) => {
+    mockAccounts([makeAccount({ name: "Main", ...overrides } as Partial<Account>)]);
     const confirms: (string | null)[] = [];
     server.use(
       http.delete(`${API_URL}/accounts/acc-1`, ({ request }) => {
-        const confirm = new URL(request.url).searchParams.get("confirm");
-        confirms.push(confirm);
-        return confirm === "true"
-          ? new HttpResponse(null, { status: 204 })
-          : HttpResponse.json(
-              { message: "This account has transactions or holdings.", transactionCount: 4, holdingCount: 2 },
-              { status: 409 }
-            );
+        confirms.push(new URL(request.url).searchParams.get("confirm"));
+        return new HttpResponse(null, { status: 204 });
       })
     );
     const user = userEvent.setup();
@@ -446,23 +430,26 @@ describe("AccountDetailPage", () => {
     await user.click(await screen.findByRole("button", { name: "Record actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(await screen.findByRole("dialog", { name: "Delete account?" })).toBeInTheDocument();
-    expect(screen.getByText(/4 transactions are kept/)).toBeInTheDocument();
-    expect(screen.getByText(/2 holdings are deleted/)).toBeInTheDocument();
+    expect(screen.getByText(txText)).toBeInTheDocument();
+    expect(screen.getByText(holdText)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete account" })).toBeDisabled();
+    expect(confirms).toEqual([]);
 
     await user.type(screen.getByLabelText(/Type Main to confirm/), "Main");
     await user.click(screen.getByRole("button", { name: "Delete account" }));
     expect(await screen.findByText("Accounts list")).toBeInTheDocument();
-    expect(confirms).toEqual([null, "true"]);
+    expect(confirms).toEqual(["true"]);
   });
 
   it("archives instead from the delete dialog without deleting", async () => {
     mockAccounts([makeAccount()]);
     let archived = false;
+    let deleted = false;
     server.use(
-      http.delete(`${API_URL}/accounts/acc-1`, () =>
-        HttpResponse.json({ message: "refused", transactionCount: 1, holdingCount: 0 }, { status: 409 })
-      ),
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
       http.post(`${API_URL}/accounts/acc-1/archive`, () => {
         archived = true;
         return HttpResponse.json({ account: makeAccount({ isArchived: true }) });
@@ -476,6 +463,7 @@ describe("AccountDetailPage", () => {
     await user.click(await screen.findByRole("button", { name: "Archive instead" }));
     await waitFor(() => expect(archived).toBe(true));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete account?" })).not.toBeInTheDocument());
+    expect(deleted).toBe(false);
     expect(screen.queryByText("Accounts list")).not.toBeInTheDocument();
   });
 
