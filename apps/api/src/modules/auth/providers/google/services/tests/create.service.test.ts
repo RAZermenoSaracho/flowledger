@@ -316,6 +316,38 @@ describe("handleGoogleCallback", () => {
     );
   });
 
+  it("maps an email unique violation from the database to a 409", async () => {
+    verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
+    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    exchangeGoogleCodeMock.mockResolvedValue({} as never);
+    verifyGoogleIdentityMock.mockResolvedValue({
+      providerAccountId: "google-sub-4",
+      email: "race@example.com",
+      name: "Race",
+      picture: undefined
+    });
+    const tx = {
+      userAuthAccount: { findUnique: vi.fn().mockResolvedValue(null) },
+      user: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError("dup", {
+            code: "P2002",
+            clientVersion: "x",
+            meta: { target: "User_email_lower_key" }
+          })
+        )
+      }
+    };
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+
+    await expect(
+      handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "auth-code" })
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+
   it("retries the whole transaction with a new username when the generated one collides", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
     parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
