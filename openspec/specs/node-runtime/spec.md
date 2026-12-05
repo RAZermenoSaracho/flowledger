@@ -1,7 +1,7 @@
 # node-runtime Specification
 
 ## Purpose
-TBD - created by archiving change stabilize-host-node-builds. Update Purpose after archive.
+Pins the Node major version used to build, test and run FlowLedger to one the build host supports, so builds and tests run clean and identically everywhere.
 
 ## Requirements
 

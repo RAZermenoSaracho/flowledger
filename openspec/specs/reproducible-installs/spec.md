@@ -1,7 +1,7 @@
 # reproducible-installs Specification
 
 ## Purpose
-TBD - created by archiving change track-package-lock. Update Purpose after archive.
+Makes dependency installs reproducible by tracking the root lockfile and installing from it exactly in every environment.
 
 ## Requirements
 
