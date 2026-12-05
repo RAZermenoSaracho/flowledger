@@ -1,10 +1,12 @@
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { ModalDialog } from "./ModalDialog";
 
 /**
  * Confirmation modal for a destructive action; Escape or Cancel dismisses it. With `requireText`, Confirm stays
  * disabled until the user types that exact text into the input, for actions that deserve a deliberate check.
+ * `body` may be rich content; `secondaryAction` adds a safer alternative button (e.g. "Archive instead") beside Cancel.
  */
 export function ConfirmDialog({
   title,
@@ -12,14 +14,16 @@ export function ConfirmDialog({
   confirmLabel,
   pending,
   requireText,
+  secondaryAction,
   onConfirm,
   onCancel
 }: {
   title: string;
-  body: string;
+  body: ReactNode;
   confirmLabel: string;
   pending?: boolean;
   requireText?: string;
+  secondaryAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -30,7 +34,7 @@ export function ConfirmDialog({
 
   return (
     <ModalDialog titleId={titleId} title={title} onCancel={onCancel}>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</p>
+      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</div>
       {requireText !== undefined ? (
         <div className="mt-3">
           <label htmlFor={inputId} className="block text-sm">
@@ -50,6 +54,11 @@ export function ConfirmDialog({
         <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
           {confirmLabel}
         </Button>
+        {secondaryAction ? (
+          <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={secondaryAction.onClick}>
+            {secondaryAction.label}
+          </Button>
+        ) : null}
         <Button type="button" variant="secondary" className="min-h-11" onClick={onCancel}>
           Cancel
         </Button>

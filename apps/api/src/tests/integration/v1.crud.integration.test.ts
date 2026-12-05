@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
+import { ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE } from "@flowledger/shared";
 import { auditLog } from "../../utils/auditLog.js";
 
 vi.mock("../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
@@ -60,7 +61,7 @@ async function write(actor: Actor, method: "post" | "put" | "delete", path: stri
   vi.mocked(auditLog).mockClear();
   const res = await request(app)[method](path).set(bearer(readOnly ? actor.readKey : actor.writeKey)).send(body);
   expect(res.status, `${method} ${path}: ${JSON.stringify(res.body)}`).toBe(status);
-  const [, , resource, id, action] = path.split("/");
+  const [, , resource, id, action] = path.split("?")[0]!.split("/");
   const singular = resource === "accounts" ? "account" : resource === "categories" ? "category" : "transaction";
   const operation = action ?? (method === "delete" ? "delete" : method === "put" ? "update" : "create");
   expect(auditLog).toHaveBeenCalledTimes(1);
@@ -232,14 +233,32 @@ describe("/v1 CRUD integration", () => {
       const transfer = await prisma.transaction.create({ data: { userId: c.userId, name: "Move", amount: 10, accountAmount: "10", destinationAmount: "10",
         amountInPreferredCurrency: 10, type: "transfer", date: new Date("2024-01-16"), accountId: c.accountId, transferToAccountId: secondId } });
 
-      await write(c, "delete", `/v1/accounts/${c.accountId}`, {}, 204);
+      const refused = await write(c, "delete", `/v1/accounts/${c.accountId}`, {}, 409);
+      expect(refused.body).toMatchObject({ message: ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE, transactionCount: 2, holdingCount: 0 });
+      expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(1);
+      await write(c, "delete", `/v1/accounts/${c.accountId}?confirm=false`, {}, 409);
+      await write(c, "delete", `/v1/accounts/${c.accountId}?confirm=maybe`, {}, 400);
+      expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(1);
+
+      await write(c, "delete", `/v1/accounts/${c.accountId}?confirm=true`, {}, 204);
       expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(0);
       expect(await prisma.transaction.findUniqueOrThrow({ where: { id: c.transactionId } })).toMatchObject({ accountId: null });
       expect(await prisma.transaction.findUniqueOrThrow({ where: { id: transfer.id } })).toMatchObject({ accountId: null, transferToAccountId: secondId });
 
-      await write(c, "delete", `/v1/accounts/${secondId}`, {}, 204);
+      await write(c, "delete", `/v1/accounts/${secondId}?confirm=true`, {}, 204);
       expect(await prisma.transaction.findUniqueOrThrow({ where: { id: transfer.id } })).toMatchObject({ accountId: null, transferToAccountId: null });
       await write(c, "delete", `/v1/accounts/${c.accountId}`, {}, 404);
+    });
+
+    it("deletes an unreferenced account without confirmation and refuses a read key even with confirm", async () => {
+      const c = await createActor();
+      const empty = await request(app).post("/accounts").set(bearer(c.jwt)).send({ name: "Empty", type: "checking" });
+      const emptyId = empty.body.account.id as string;
+
+      await write(c, "delete", `/v1/accounts/${c.accountId}?confirm=true`, {}, 403, true);
+      expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(1);
+      await write(c, "delete", `/v1/accounts/${emptyId}`, {}, 204);
+      expect(await prisma.account.count({ where: { id: emptyId } })).toBe(0);
     });
 
     it("deletes a category with 204; its transactions survive uncategorized", async () => {

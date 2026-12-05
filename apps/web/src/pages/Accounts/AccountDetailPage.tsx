@@ -26,6 +26,7 @@ import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
 import { NetContributions } from "./components/NetContributions";
+import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
 import { HoldingsTab } from "./components/HoldingsTab";
 import { HoldingsValueSummary } from "./components/HoldingsValueSummary";
 import { AccountTypeSections } from "./components/AccountTypeSections";
@@ -98,6 +99,7 @@ export function AccountDetailPage() {
   // The Transactions tab's SearchBar reads its domain once on mount: an external URL change (period link,
   // back/forward) remounts it, while removing the period chip only clears the URL and keeps the other filters.
   const [periodListKey, setPeriodListKey] = useState(0);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const periodClearedBySearch = useRef(false);
   const lastPeriodKey = useRef(periodKey);
   useEffect(() => {
@@ -170,13 +172,13 @@ export function AccountDetailPage() {
   }
 
   async function confirmDelete() {
-    if (!account) return;
-    const confirmed = window.confirm(
-      `Delete "${account.name}" permanently? This cannot be undone. Related financial data may also be deleted or disconnected from this account.`
-    );
-    if (!confirmed) return;
-    await actions.deleteAccount.mutateAsync();
+    await actions.deleteAccount.mutateAsync(true);
     navigate(routes.accounts);
+  }
+
+  async function archiveInstead() {
+    await actions.archiveAccount.mutateAsync();
+    setConfirmingDelete(false);
   }
 
   const { values } = draft;
@@ -386,7 +388,7 @@ export function AccountDetailPage() {
                 <ActionMenuItem
                   variant="danger"
                   disabled={actions.deleteAccount.isPending}
-                  onClick={confirmDelete}
+                  onClick={() => setConfirmingDelete(true)}
                 >
                   Delete
                 </ActionMenuItem>
@@ -395,6 +397,17 @@ export function AccountDetailPage() {
           }
         />
       </Card>
+      {account && confirmingDelete ? (
+        <DeleteAccountDialog
+          accountName={account.name}
+          transactionCount={account.transactionCount ?? 0}
+          holdingCount={account.holdingsValuation?.holdingCount ?? 0}
+          pending={actions.deleteAccount.isPending || actions.archiveAccount.isPending}
+          onConfirm={confirmDelete}
+          onArchive={archiveInstead}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      ) : null}
     </div>
   );
 }
