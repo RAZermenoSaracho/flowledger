@@ -1,5 +1,6 @@
 import { fetchBinanceTickerPrices } from "../binance.client.js";
 import { extractBaseAsset } from "../utils/extractBaseAsset.js";
+import { describeError } from "../../../../../utils/describeError.js";
 
 type CryptoCurrency = { code: string; name: string; type: "crypto" };
 
@@ -33,7 +34,7 @@ export async function getCryptoCurrencies(): Promise<CryptoCurrency[]> {
     cache = { data, fetchedAt: now };
     return data;
   } catch (err) {
-    console.error("Failed to fetch crypto currencies from Binance:", err);
+    console.error("Failed to fetch crypto currencies from Binance:", describeError(err));
     return [];
   }
 }

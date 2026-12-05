@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ParseError, QueryValidationError } from "datasieve";
 import { ZodError } from "zod";
+import { describeError } from "../../../utils/describeError.js";
 import { HttpError } from "../../../utils/httpError.js";
 import { serialize } from "../../../utils/serialize.js";
 
@@ -23,7 +24,7 @@ export function fail(error: unknown): CallToolResult {
   } else if (error instanceof ZodError) {
     message = `Validation failed: ${JSON.stringify(error.flatten())}`;
   } else {
-    console.error(error);
+    console.error("MCP tool failed", describeError(error));
   }
 
   return { isError: true, content: [{ type: "text", text: message }] };

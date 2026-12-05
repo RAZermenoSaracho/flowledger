@@ -22,6 +22,8 @@ In API responses, logs or documentation:
 - Syncfy tokens
 - Bank usernames, passwords, OTPs, security answers, card numbers or account login identifiers
 
+Caught errors are never logged as raw objects: Prisma and HTTP-client messages embed request values (emails, arguments, bodies). Server code logs `describeError(error)` (`apps/api/src/utils/describeError.ts`), which keeps only the error name, string `code`, `HttpError` status, a route template and stack frames, never the message, Prisma `meta`, `cause` or request data.
+
 ## Related controls
 
 - Sessions: short-lived in-memory access token, rotating `HttpOnly` refresh cookie. [Authentication and sessions](../domains/identity/authentication.md).
