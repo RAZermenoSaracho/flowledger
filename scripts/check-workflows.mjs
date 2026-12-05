@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { resolve, basename } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 function withoutComment(line) {
@@ -50,12 +50,11 @@ function isHostedRunner(value) {
   return isHostedLabel(value);
 }
 
-/** Checks triggers and allowlists literal GitHub-hosted runner labels except in deploy-prod.yml. */
+/** Checks triggers and allowlists literal GitHub-hosted runner labels in every workflow. */
 export function checkWorkflows(files) {
   const errors = [];
   for (const { name, text } of files) {
-    if (basename(name) !== 'deploy-prod.yml'
-      && [...text.matchAll(/"(?:[^"\\]|\\[\s\S])*"/g)].some(([value]) => value.includes('\\'))) {
+    if ([...text.matchAll(/"(?:[^"\\]|\\[\s\S])*"/g)].some(([value]) => value.includes('\\'))) {
       errors.push(`${name}: uses an escaped string; write it literally`);
     }
     let runnerIndent = null;
@@ -95,8 +94,8 @@ export function checkWorkflows(files) {
     }
     if (runnerIndent !== null && !runnerItems) prohibitedRunner = true;
     if (prohibitedTrigger) errors.push(`${name}: pull_request_target trigger is prohibited`);
-    if (prohibitedRunner && basename(name) !== 'deploy-prod.yml') {
-      errors.push(`${name}: only literal GitHub-hosted runner labels are allowed outside deploy-prod.yml`);
+    if (prohibitedRunner) {
+      errors.push(`${name}: only literal GitHub-hosted runner labels are allowed`);
     }
   }
   return errors;

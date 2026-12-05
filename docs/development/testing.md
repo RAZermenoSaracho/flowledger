@@ -266,7 +266,7 @@ A failure prints the route, variant, viewport and an element descriptor (tag, ro
 
 **Exceptions:** intentional horizontal scroll containers live in one list, `responsive/allowlist.ts` (selector plus reason): containers carrying a `data-testid="scroll-x-*"` (underline tab strip, search chips, code blocks), the code editor, charts. Every control inside such a container must still be reachable by scrolling it into view. The suite also fails when a money amount wraps mid-token. Add an entry only for deliberate scrolling, never to silence a layout bug.
 
-CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-24.04` runner (never the self-hosted production runner), with the web typecheck and the inventory unit test. The same workflow has a separate lightweight `docs` job (no install, no build) that runs `npm run docs:check` (`node scripts/check-docs.mjs`) and `openspec validate --all`.
+CI: `.github/workflows/pr-checks.yml` runs this on every pull request to `razs_ai` or `main` on a GitHub-hosted `ubuntu-24.04` runner (never a self-hosted runner), with the web typecheck and the inventory unit test. The same workflow has a separate lightweight `docs` job (no install, no build) that runs `npm run docs:check` (`node scripts/check-docs.mjs`) and `openspec validate --all`.
 
 ---
 
