@@ -120,7 +120,7 @@ The transaction list, detail, and group views SHALL display `Transaction.date` a
 
 ### Requirement: Effective time zone
 
-Every server-side conversion between a local date or time and a UTC instant SHALL use one effective time zone: the request's `timeZone` when present, otherwise the user's profile `timeZone`, otherwise `UTC`. The profile `timeZone` SHALL be an optional IANA name, settable through the web profile, `/v1`, and MCP preferences. The web SHALL initialize it from the browser zone only while it is empty and SHALL NOT overwrite a set value silently. The web SHALL use the profile zone when set, otherwise the browser zone, and send it as the request `timeZone`. Changing it SHALL NOT change any stored instant.
+Every server-side conversion between a local date or time and a UTC instant SHALL use one effective time zone: the request's `timeZone` when present, otherwise the user's profile `timeZone`, otherwise `UTC`. The profile `timeZone` SHALL be an optional IANA name, settable through the web profile, `/v1`, and MCP preferences. The web SHALL initialize it from the browser zone through a dedicated endpoint (`PUT /users/me/default-time-zone`) that the server applies only while the stored zone is null, so a set value is never overwritten by initialization. The web SHALL use the profile zone when set, otherwise the browser zone, and send it as the request `timeZone`. Changing it SHALL NOT change any stored instant.
 
 #### Scenario: Request zone wins
 

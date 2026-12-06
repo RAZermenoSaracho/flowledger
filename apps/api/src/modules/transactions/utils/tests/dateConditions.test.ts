@@ -28,6 +28,19 @@ describe("localizeBareDateCondition", () => {
     });
   });
 
+  it("localizes bare dates inside between, in and notIn lists", () => {
+    const day = (op: string, value: string) => ({ field: "date", op, value });
+    expect(localizeBareDateCondition({ field: "date", op: "between", value: ["2026-11-05", "2026-11-06"] }, MX)).toEqual({
+      and: [day(">=", "2026-11-05T06:00:00.000Z"), day("<", "2026-11-07T06:00:00.000Z")]
+    });
+    expect(localizeBareDateCondition({ field: "date", op: "in", value: ["2026-11-05"] }, "UTC")).toEqual({
+      or: [{ and: [day(">=", "2026-11-05T00:00:00.000Z"), day("<", "2026-11-06T00:00:00.000Z")] }]
+    });
+    expect(localizeBareDateCondition({ field: "date", op: "notIn", value: ["2026-11-05"] }, "UTC")).toEqual({
+      and: [{ or: [day("<", "2026-11-05T00:00:00.000Z"), day(">=", "2026-11-06T00:00:00.000Z")] }]
+    });
+  });
+
   it("leaves datetimes, other fields and other operators untouched", () => {
     const datetime = { field: "date", op: "<=", value: "2026-11-05T06:00:00.000Z" };
     const other = { field: "createdAt", op: ">=", value: "2026-11-05" };

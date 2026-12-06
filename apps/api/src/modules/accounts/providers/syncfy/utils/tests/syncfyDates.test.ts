@@ -23,6 +23,12 @@ describe("isSyncfyDateOnlyPayload", () => {
   });
 });
 
+describe("isSyncfyDateOnlyPayload empty extra", () => {
+  it.each([[null], [undefined], [{}], [[]]])("treats extra %j as empty", (extra) => {
+    expect(isSyncfyDateOnlyPayload({ ...fixtures.dateOnly, extra })).toBe(true);
+  });
+});
+
 describe("syncfyTransactionInstant", () => {
   it("normalizes the provider fact unchanged", () => {
     expect(normalizeSyncfyTransaction(fixtures.dateOnly).transactionDate.toISOString()).toBe("2026-06-04T12:00:00.000Z");

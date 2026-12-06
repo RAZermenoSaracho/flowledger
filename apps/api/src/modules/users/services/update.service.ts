@@ -1,4 +1,5 @@
 import type {
+  InitUserTimeZoneInput,
   UpdateUserEmailInput,
   UpdateUserPasswordInput,
   UpdateUserPlanInput,
@@ -192,6 +193,15 @@ export async function updatePlan(userId: string, input: UpdateUserPlanInput) {
     where: { id: userId },
     data: { planType: input.planType }
   });
+}
+
+/** Sets the profile time zone only when none is stored (atomic, so a concurrent explicit edit always wins), then returns the current user. */
+export async function initTimeZone(userId: string, input: InitUserTimeZoneInput) {
+  await prisma.user.updateMany({
+    where: { id: userId, timeZone: null },
+    data: { timeZone: input.timeZone }
+  });
+  return prisma.user.findUniqueOrThrow({ where: { id: userId } });
 }
 
 /** Updates which side of the screen a user's mobile sidebar opens from. */

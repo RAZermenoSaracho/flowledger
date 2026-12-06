@@ -100,7 +100,7 @@ describe("useAuth", () => {
       http.post(`${API_URL}/auth/refresh`, () =>
         HttpResponse.json({ token: "refreshed-token", user: { ...testUser, timeZone: null } })
       ),
-      http.patch(`${API_URL}/users/me`, async ({ request }) => {
+      http.put(`${API_URL}/users/me/default-time-zone`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ user: { ...testUser, timeZone: "UTC" } });
       })
@@ -109,11 +109,7 @@ describe("useAuth", () => {
     renderWithProviders(<Consumer />, { withAuth: true });
 
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toEqual({
-      name: "Jane Doe",
-      email: "jane@example.com",
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
-    });
+    expect(bodies[0]).toEqual({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     await waitFor(() => expect(activeTimeZone()).toBe("UTC"));
     expect(bodies).toHaveLength(1);
   });
@@ -124,7 +120,7 @@ describe("useAuth", () => {
       http.post(`${API_URL}/auth/refresh`, () =>
         HttpResponse.json({ token: "refreshed-token", user: testUser })
       ),
-      http.patch(`${API_URL}/users/me`, () => {
+      http.put(`${API_URL}/users/me/default-time-zone`, () => {
         patched = true;
         return HttpResponse.json({ user: testUser });
       })

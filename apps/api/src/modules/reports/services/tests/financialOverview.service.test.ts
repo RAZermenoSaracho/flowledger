@@ -362,6 +362,17 @@ describe("savings rate", () => {
     expect((await overview("UTC")).savingsRate).toEqual({ status: "no_data", month: "2026-10" });
   });
 
+  it("falls back to the profile zone when the request names none", async () => {
+    const lateOctober = tx({ type: "income", amount: dec(100), date: new Date("2026-11-01T03:00:00Z") });
+    seed({ transactions: [lateOctober] });
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: "America/Mexico_City" } as never);
+    expect((await getFinancialOverview("user-1", undefined, NOW)).savingsRate).toMatchObject({
+      status: "ok",
+      month: "2026-10"
+    });
+    prismaMock.user.findUnique.mockReset();
+  });
+
   it("selects the previous year's December in January", async () => {
     seed({});
     const result = await getFinancialOverview("user-1", "UTC", new Date("2027-01-05T00:00:00Z"));

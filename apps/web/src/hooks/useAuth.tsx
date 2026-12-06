@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,14 +41,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const initializedZoneFor = useRef<string | null>(null);
 
-  // Assigned during render so children never format a date with the previous user's zone.
-  setProfileTimeZone(user?.timeZone);
+  // Layout effect so the zone is set before paint and children never format with the previous user's zone.
+  useLayoutEffect(() => {
+    setProfileTimeZone(user?.timeZone);
+  }, [user?.timeZone]);
 
   useEffect(() => {
     if (!user || user.timeZone || initializedZoneFor.current === user.id) return;
     initializedZoneFor.current = user.id;
     usersClient
-      .updateProfile({ name: user.name, email: user.email, timeZone: deviceTimeZone() })
+      .initDefaultTimeZone(deviceTimeZone())
       .then((response) => setUser((current) => (current?.id === user.id ? response.user : current)))
       .catch(() => {});
   }, [user]);

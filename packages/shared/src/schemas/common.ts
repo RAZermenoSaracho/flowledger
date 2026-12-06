@@ -10,7 +10,7 @@ export const dateStringSchema = z
 
 export const optionalDateStringSchema = dateStringSchema.optional();
 
-/** An IANA timezone name the runtime recognizes, such as `America/Mexico_City`. */
+/** A time zone the runtime's `Intl` accepts: an IANA name such as `America/Mexico_City`, or a fixed offset such as `+05:00`. */
 export const timeZoneSchema = z.string().refine((value) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -18,7 +18,7 @@ export const timeZoneSchema = z.string().refine((value) => {
   } catch {
     return false;
   }
-}, "Invalid IANA time zone");
+}, "Invalid time zone");
 
 /** A native money amount as an exact decimal string: up to 20 integer and 18 fraction digits, no exponent. Numbers are rejected so no float ever carries a balance. */
 export const decimalAmountSchema = z

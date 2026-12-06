@@ -20,6 +20,11 @@ export function updateProfile(body: {
   return apiRequest<{ user: User }>("/users/me", { method: "PATCH", body });
 }
 
+/** Offers the device time zone; the server stores it only when the profile has none. */
+export function initDefaultTimeZone(timeZone: string) {
+  return apiRequest<{ user: User }>("/users/me/default-time-zone", { method: "PUT", body: { timeZone } });
+}
+
 /** Uploads a new avatar image. */
 export function uploadAvatar(file: File) {
   const formData = new FormData();

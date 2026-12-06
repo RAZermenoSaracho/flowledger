@@ -218,9 +218,7 @@ async function buildTransactionsWhere(
   input: TransactionsQueryInput
 ): Promise<WhereInput<TransactionRecord>> {
   const cache: SettlementIdsCache = {};
-  const timeZone = /"\d{4}-\d{2}-\d{2}"/.test(JSON.stringify(input.where ?? null))
-    ? await resolveEffectiveTimeZone(userId)
-    : "UTC";
+  const timeZone = await resolveEffectiveTimeZone(userId);
   const expandedWhere = await expandVirtualConditions(input.where, userId, cache, timeZone);
   const userCondition: WhereInput<TransactionRecord> = {
     field: "userId",

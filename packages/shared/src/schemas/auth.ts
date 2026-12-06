@@ -83,6 +83,9 @@ export const updateUserPlanSchema = z.object({
   planType: z.enum(PLAN_TYPES)
 });
 
+/** Body of `PUT /users/me/default-time-zone`: the device zone offered when the profile has none. Never overwrites an existing zone. */
+export const initUserTimeZoneSchema = z.object({ timeZone: timeZoneSchema });
+
 export const updateUserSidebarSideSchema = z.object({
   mobileSidebarSide: z.enum(MOBILE_SIDEBAR_SIDES)
 });
@@ -104,6 +107,7 @@ export type UpdateUserPlanInput = z.infer<typeof updateUserPlanSchema>;
 export type UpdateUserSidebarSideInput = z.infer<
   typeof updateUserSidebarSideSchema
 >;
+export type InitUserTimeZoneInput = z.infer<typeof initUserTimeZoneSchema>;
 export type UserSearchQuery = z.infer<typeof userSearchQuerySchema>;
 
 /** Optional body of `POST /auth/logout`: the signing-out device's push endpoint, so only that device's subscription is removed. An invalid or non-allowlisted value is ignored so logout never fails because of it. */
