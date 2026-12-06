@@ -158,7 +158,7 @@ export function PersonDebtDetail({
           <ConfirmDialog
             title="Settle directly?"
             body={`Record that ${displayPerson(balance)} paid you ${formatMoney(settling.outstandingAmount, settling.currency)} for ${debtTitle(settling)}? No transaction is created.${pendingRequestFor(settling) ? " Their pending settlement request stays pending." : ""}`}
-            confirmLabel="Settle directly"
+            confirmLabel="Confirm settlement"
             pending={isActing}
             onCancel={() => setSettling(null)}
             onConfirm={() => {

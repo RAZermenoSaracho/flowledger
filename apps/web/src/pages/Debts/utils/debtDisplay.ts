@@ -154,7 +154,6 @@ export function availableSettlementAmount(debt: Debt): string {
     : "0";
 }
 
-
 /** Whether the viewer can settle the debt directly: they are its creditor and something is still outstanding. */
 export function canSettleDirectly(debt: Debt, viewerUserId?: string | null) {
   return (

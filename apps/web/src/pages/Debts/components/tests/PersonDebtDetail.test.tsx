@@ -284,7 +284,7 @@ describe("PersonDebtDetail", () => {
       ).toBeInTheDocument();
       expect(props.onSettleDirectly).not.toHaveBeenCalled();
 
-      await user.click(screen.getByRole("button", { name: "Settle directly" }));
+      await user.click(screen.getByRole("button", { name: "Confirm settlement" }));
       expect(props.onSettleDirectly).toHaveBeenCalledWith(props.balance.theyOweMe[0]);
     });
 
