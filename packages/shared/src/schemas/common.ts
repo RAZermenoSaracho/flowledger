@@ -11,7 +11,7 @@ export const dateStringSchema = z
 export const optionalDateStringSchema = dateStringSchema.optional();
 
 /** A time zone the runtime's `Intl` accepts: an IANA name such as `America/Mexico_City`, or a fixed offset such as `+05:00`. */
-export const timeZoneSchema = z.string().refine((value) => {
+export const timeZoneSchema = z.string().max(64).refine((value) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
     return true;
