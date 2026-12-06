@@ -112,6 +112,7 @@ function baseProps(overrides: Partial<Parameters<typeof PersonDebtDetail>[0]> = 
     categoryOptionsFor: () => [makeCategory()],
     onSubmitSettlement: vi.fn(async () => {}),
     onSubmitBatchSettlement: vi.fn(async () => {}),
+    onSettleDirectly: vi.fn(async () => {}),
     ...overrides
   };
 }
@@ -269,5 +270,65 @@ describe("PersonDebtDetail", () => {
     await user.click(screen.getByRole("button", { name: "Request Selected" }));
 
     expect(props.onSubmitBatchSettlement).toHaveBeenCalled();
+  });
+
+  describe("settle directly", () => {
+    it("confirms, then settles the creditor's debt without creating a transaction", async () => {
+      const user = userEvent.setup();
+      const props = baseProps({ viewerUserId: "user-1" });
+      renderWithProviders(<PersonDebtDetail {...props} />);
+
+      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
+      expect(
+        screen.getByText("Record that Sam (@sam) paid you $60.00 for Dinner split? No transaction is created.")
+      ).toBeInTheDocument();
+      expect(props.onSettleDirectly).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Settle directly" }));
+      expect(props.onSettleDirectly).toHaveBeenCalledWith(props.balance.theyOweMe[0]);
+    });
+
+    it("cancel closes the dialog without settling", async () => {
+      const user = userEvent.setup();
+      const props = baseProps({ viewerUserId: "user-1" });
+      renderWithProviders(<PersonDebtDetail {...props} />);
+
+      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(props.onSettleDirectly).not.toHaveBeenCalled();
+    });
+
+    it("says a pending request stays pending", async () => {
+      const user = userEvent.setup();
+      const debt = makeDebt({
+        pendingSettlementAmount: "20",
+        settlementRequests: [
+          { id: "req-1", status: "pending", amount: "20", createdAt: "2026-11-01T12:00:00.000Z" } as Debt["settlementRequests"][number]
+        ]
+      });
+      renderWithProviders(
+        <PersonDebtDetail
+          {...baseProps({ viewerUserId: "user-1", balance: makeBalance({ theyOweMe: [debt] }) })}
+        />
+      );
+
+      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
+      expect(screen.getByText(/Their pending settlement request stays pending/)).toBeInTheDocument();
+    });
+
+    it("is hidden for the debtor and for a fully paid debt", () => {
+      const { rerender } = renderWithProviders(<PersonDebtDetail {...baseProps({ viewerUserId: "user-2" })} />);
+      expect(screen.queryByRole("button", { name: /Settle directly/ })).not.toBeInTheDocument();
+
+      const paid = makeDebt({ outstandingAmount: "0" });
+      rerender(
+        <PersonDebtDetail
+          {...baseProps({ viewerUserId: "user-1", balance: makeBalance({ theyOweMe: [paid] }) })}
+        />
+      );
+      expect(screen.queryByRole("button", { name: /Settle directly/ })).not.toBeInTheDocument();
+    });
   });
 });

@@ -22,3 +22,8 @@
 ## 4. Verification
 
 - [x] 4.1 Run typecheck, lint, the touched test files (31 files, 291 tests passed, including the integration tests), `npm run docs:check` and `openspec validate --all --strict`.
+
+## 5. Web entry point
+
+- [x] 5.1 Add a "Settle directly" button with a confirmation dialog to the creditor's "They Owe Me" debts in the person debt detail, wired to `settleDebtDirectly` through `useDebtSettlementWorkflow`; cover it with component, hook and util tests.
+- [x] 5.2 Document the web path in `docs/domains/sharing/debts-and-settlements.md` and add the spec scenarios.

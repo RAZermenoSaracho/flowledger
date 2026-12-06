@@ -77,6 +77,7 @@ export function PersonDebtDetailPage() {
             updateDraft={workflow.updateDraft}
             categoryOptionsFor={workflow.categoryOptionsFor}
             onSubmitSettlement={workflow.submitSettlement}
+            onSettleDirectly={workflow.submitSettleDirectly}
             onSubmitBatchSettlement={(event) =>
               workflow.submitBatchSettlement(event, selectedIOweThem)
             }

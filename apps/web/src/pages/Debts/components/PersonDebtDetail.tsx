@@ -1,5 +1,6 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "../../../components/Button";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { SelectField, TextInput } from "../../../components/FormField";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
@@ -10,6 +11,8 @@ import type { SettlementDraft } from "../types/debts.types";
 import { formatTransactionDate } from "../../../utils/dateTime";
 import {
   availableSettlementAmount,
+  canSettleDirectly,
+  debtTitle,
   displayPerson,
   isRequestable,
   pendingRequestFor,
@@ -36,7 +39,8 @@ export function PersonDebtDetail({
   updateDraft,
   categoryOptionsFor,
   onSubmitSettlement,
-  onSubmitBatchSettlement
+  onSubmitBatchSettlement,
+  onSettleDirectly
 }: {
   balance: PersonBalance;
   summaryCurrency: string;
@@ -60,7 +64,10 @@ export function PersonDebtDetail({
   categoryOptionsFor: (debt: Debt) => Category[];
   onSubmitSettlement: (event: FormEvent, debt: Debt) => Promise<void>;
   onSubmitBatchSettlement: (event: FormEvent) => Promise<void>;
+  /** Records the debt as paid directly (creditor only); resolves once the request finished, failures are surfaced via `requestError`. */
+  onSettleDirectly: (debt: Debt) => Promise<void>;
 }) {
+  const [settling, setSettling] = useState<Debt | null>(null);
   const selectableIOweThem = balance.iOweThem.filter(isRequestable);
   const selectableIdsIOweThem = selectableIOweThem.map((debt) => debt.id);
   const allSelected =
@@ -132,7 +139,34 @@ export function PersonDebtDetail({
           viewerUserId={viewerUserId}
           highlightedDebtId={highlightedDebtId}
           emptyText="This person does not owe you on any open debt records."
+          renderAction={(debt) =>
+            canSettleDirectly(debt, viewerUserId) ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={isActing}
+                aria-label={`Settle directly: ${debtTitle(debt)}`}
+                onClick={() => setSettling(debt)}
+              >
+                Settle directly
+              </Button>
+            ) : null
+          }
         />
+        {settling ? (
+          <ConfirmDialog
+            title="Settle directly?"
+            body={`Record that ${displayPerson(balance)} paid you ${formatMoney(settling.outstandingAmount, settling.currency)} for ${debtTitle(settling)}? No transaction is created.${pendingRequestFor(settling) ? " Their pending settlement request stays pending." : ""}`}
+            confirmLabel="Settle directly"
+            pending={isActing}
+            onCancel={() => setSettling(null)}
+            onConfirm={() => {
+              const debt = settling;
+              void onSettleDirectly(debt).finally(() => setSettling(null));
+            }}
+          />
+        ) : null}
 
         <div className="grid gap-3">
           <div className="min-w-0 flex flex-col justify-between gap-2 lg:flex-row lg:items-end">

@@ -10,3 +10,14 @@ Direct settlement and settlement approval SHALL each run in one Serializable tra
 #### Scenario: Direct settlement races an approval
 - **WHEN** the creditor settles a debt while approving a pending full-amount request for it
 - **THEN** exactly one succeeds, the other gets 409, `paidAmount` equals the applied amount and the expense status is consistent
+
+### Requirement: The web app offers direct settlement to the creditor
+The person debt detail SHALL show a "Settle directly" action on each debt the viewer is owed and that has an outstanding amount. It SHALL ask for confirmation, call the direct-settlement endpoint, refresh the debts and report success or the API's error message. It SHALL NOT appear for the debtor or for a fully paid debt.
+
+#### Scenario: Creditor settles directly from the web
+- **WHEN** the creditor opens a person's debt page, activates "Settle directly" on a debt and confirms
+- **THEN** the debt is settled without creating a transaction and the page shows a confirmation
+
+#### Scenario: Debtor does not see the action
+- **WHEN** the debtor views the same debt
+- **THEN** no "Settle directly" action is shown
