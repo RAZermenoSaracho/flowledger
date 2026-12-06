@@ -111,7 +111,7 @@ describe("ImportedTransactionCard", () => {
   it("renders the description, status badge, and amount", () => {
     renderWithProviders(<ImportedTransactionCard {...baseProps()} />);
     expect(screen.getByText("Coffee shop")).toBeInTheDocument();
-    expect(screen.getByText("pending")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getByText("-$5.50")).toHaveClass("text-coral");
   });
 

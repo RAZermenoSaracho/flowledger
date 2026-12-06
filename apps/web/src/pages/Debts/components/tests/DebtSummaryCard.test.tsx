@@ -44,7 +44,7 @@ describe("DebtSummaryCard", () => {
     expect(screen.getByText("Dinner split")).toBeInTheDocument();
     expect(screen.getByText(/Jane \(@jane\) · expense split · \$40\.00 settled of \$100\.00/)).toBeInTheDocument();
     expect(screen.getByText("$60.00")).toBeInTheDocument();
-    expect(screen.getByText("partial")).toBeInTheDocument();
+    expect(screen.getByText("Partial")).toBeInTheDocument();
   });
 
   it("applies highlight styling when isHighlighted is true", () => {
@@ -54,6 +54,6 @@ describe("DebtSummaryCard", () => {
 
   it("shows 'settled' status once outstandingAmount is 0", () => {
     renderWithProviders(<DebtSummaryCard debt={makeDebt({ outstandingAmount: "0" })} />);
-    expect(screen.getByText("settled")).toBeInTheDocument();
+    expect(screen.getByText("Settled")).toBeInTheDocument();
   });
 });

@@ -26,18 +26,18 @@ describe("formatDateTime", () => {
 });
 
 describe("formatStatus", () => {
-  it("replaces the first underscore with a space", () => {
-    expect(formatStatus("pending_review")).toBe("pending review");
+  it("capitalizes and replaces every underscore", () => {
+    expect(formatStatus("pending_manual_review")).toBe("Pending manual review");
   });
 
-  it("returns 'unknown' for null/undefined/empty", () => {
-    expect(formatStatus(null)).toBe("unknown");
-    expect(formatStatus(undefined)).toBe("unknown");
-    expect(formatStatus("")).toBe("unknown");
+  it("returns 'Unknown' for null/undefined/empty", () => {
+    expect(formatStatus(null)).toBe("Unknown");
+    expect(formatStatus(undefined)).toBe("Unknown");
+    expect(formatStatus("")).toBe("Unknown");
   });
 
-  it("passes through a value with no underscore unchanged", () => {
-    expect(formatStatus("active")).toBe("active");
+  it("capitalizes a value with no underscore", () => {
+    expect(formatStatus("active")).toBe("Active");
   });
 });
 

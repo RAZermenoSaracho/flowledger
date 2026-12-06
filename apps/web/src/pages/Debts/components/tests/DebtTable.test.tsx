@@ -65,7 +65,7 @@ describe("DebtTable", () => {
     expect(screen.getByText("They Owe Me")).toBeInTheDocument();
     expect(screen.getByText("Dinner split")).toBeInTheDocument();
     expect(screen.getByText("$60.00")).toBeInTheDocument();
-    expect(screen.getByText("partial")).toBeInTheDocument();
+    expect(screen.getByText("Partial")).toBeInTheDocument();
   });
 
   it("shows emptyText when there are no debts", () => {
