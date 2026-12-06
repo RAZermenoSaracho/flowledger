@@ -535,4 +535,34 @@ describe("useDebtSettlementWorkflow — request feedback", () => {
     expect(result.current.requestMessage).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["debts"] });
   });
+
+  it("settles a debt directly, confirms and refetches debts", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settle`, () => HttpResponse.json({ debt: makeDebt() }))
+    );
+    const { result } = renderWorkflow();
+
+    await act(async () => {
+      await result.current.submitSettleDirectly(makeDebt());
+    });
+
+    expect(result.current.requestMessage).toMatch(/No transaction was created/);
+    expect(result.current.requestError).toBeNull();
+  });
+
+  it("exposes the server message when settling directly fails", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settle`, () =>
+        HttpResponse.json({ message: "This share has not been accepted" }, { status: 400 })
+      )
+    );
+    const { result } = renderWorkflow();
+
+    await act(async () => {
+      await result.current.submitSettleDirectly(makeDebt());
+    });
+
+    expect(result.current.requestError).toBe("This share has not been accepted");
+    expect(result.current.requestMessage).toBeNull();
+  });
 });
