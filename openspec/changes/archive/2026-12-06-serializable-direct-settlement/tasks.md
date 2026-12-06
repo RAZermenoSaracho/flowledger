@@ -32,3 +32,7 @@
 
 - [x] 6.1 Show "They Owe Me" and "I Owe Them" as tabs (shared `Tabs`) in the person debt detail, and replace the narrow "Select" column header with a "Select all" checkbox over the selectable rows.
 - [x] 6.2 Run the touched web tests, web typecheck, lint, `npm run docs:check` and `openspec validate --all --strict`.
+
+## 7. Closure
+
+- [x] 7.1 Right-align "Settle Selected" on desktop in the "They Owe Me" tab action bar, keeping the mobile layout and behavior unchanged.
