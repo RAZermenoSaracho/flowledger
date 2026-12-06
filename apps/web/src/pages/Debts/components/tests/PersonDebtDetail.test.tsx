@@ -114,6 +114,7 @@ function baseProps(overrides: Partial<Parameters<typeof PersonDebtDetail>[0]> = 
     onSubmitSettlement: vi.fn(async () => {}),
     onSubmitBatchSettlement: vi.fn(async () => {}),
     onSettleSelected: vi.fn(async () => {}),
+    onTabChange: vi.fn(),
     ...overrides
   };
 }
@@ -289,6 +290,16 @@ describe("PersonDebtDetail", () => {
       await user.click(screen.getByRole("tab", { name: /I Owe Them/ }));
       expect(screen.getByText("Taxi")).toBeInTheDocument();
       expect(screen.queryByText("Dinner split")).not.toBeInTheDocument();
+    });
+
+    it("notifies the caller when the tab changes", async () => {
+      const user = userEvent.setup();
+      const props = baseProps({
+        balance: makeBalance({ theyOweMe: [makeDebt()], iOweThem: [makeDebt({ id: "debt-b" })] })
+      });
+      renderWithProviders(<PersonDebtDetail {...props} />);
+      await user.click(screen.getByRole("tab", { name: /I Owe Them/ }));
+      expect(props.onTabChange).toHaveBeenCalled();
     });
 
     it("defaults to I Owe Them when only that side has debts", () => {

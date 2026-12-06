@@ -23,7 +23,7 @@ import type { ListSelection } from "../../../types/common.types";
 import { AccountAmountField } from "./AccountAmountField";
 import { DebtTable } from "./DebtTable";
 
-/** Per-person debt breakdown with collapsible settlement request forms. */
+/** Per-person debt breakdown shown as "They Owe Me" / "I Owe Them" tabs. "They Owe Me" supports selecting debts and settling them directly in bulk (with a per-debt partial-failure summary); "I Owe Them" has collapsible settlement request forms and a batch request. */
 export function PersonDebtDetail({
   balance,
   summaryCurrency,
@@ -43,7 +43,8 @@ export function PersonDebtDetail({
   categoryOptionsFor,
   onSubmitSettlement,
   onSubmitBatchSettlement,
-  onSettleSelected
+  onSettleSelected,
+  onTabChange
 }: {
   balance: PersonBalance;
   summaryCurrency: string;
@@ -73,6 +74,8 @@ export function PersonDebtDetail({
   onSubmitBatchSettlement: (event: FormEvent) => Promise<void>;
   /** Records the debts as paid directly (creditor only), one call each; resolves once every call finished, per-debt failures are reported through `bulkSettleResult`. */
   onSettleSelected: (debts: Debt[]) => Promise<void>;
+  /** Called when the active tab changes so the caller can clear selection and stale run results. */
+  onTabChange: () => void;
 }) {
   const [confirmingSettle, setConfirmingSettle] = useState(false);
   const [activeTab, setActiveTab] = useState(
@@ -147,39 +150,16 @@ export function PersonDebtDetail({
         </p>
       ) : null}
 
-      {bulkSettleResult ? (
-        <div role="status" className="mt-4 text-sm">
-          <p
-            className={`rounded-md p-2 ${
-              bulkSettleResult.failures.length === 0
-                ? "bg-mint text-pine dark:bg-emerald-950 dark:text-emerald-300"
-                : "font-semibold"
-            }`}
-          >
-            {bulkSettleResult.settledIds.length} settled
-            {bulkSettleResult.failures.length > 0
-              ? `, ${bulkSettleResult.failures.length} failed`
-              : ". No transactions were created."}
-          </p>
-          {bulkSettleResult.failures.length > 0 ? (
-            <ul className="mt-1 list-disc pl-5 text-coral dark:text-red-400">
-              {bulkSettleResult.failures.map((failure) => (
-                <li key={failure.debtId}>
-                  {failure.title}: {failure.message}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
       <div className="mt-5">
         <Tabs
           label="Debt direction"
           idPrefix="person-debts-"
           compact
           activeId={activeTab}
-          onSelect={setActiveTab}
+          onSelect={(tab) => {
+            setActiveTab(tab);
+            onTabChange();
+          }}
           tabs={[
             {
               id: "theyOweMe",
@@ -187,6 +167,31 @@ export function PersonDebtDetail({
               badge: balance.theyOweMe.length,
               content: (
                 <div className="grid gap-3">
+                  {bulkSettleResult ? (
+                    <div role="status" className="text-sm">
+                      <p
+                        className={`rounded-md p-2 ${
+                          bulkSettleResult.failures.length === 0
+                            ? "bg-mint text-pine dark:bg-emerald-950 dark:text-emerald-300"
+                            : "font-semibold"
+                        }`}
+                      >
+                        {bulkSettleResult.settledIds.length} settled
+                        {bulkSettleResult.failures.length > 0
+                          ? `, ${bulkSettleResult.failures.length} failed`
+                          : ". No transactions were created."}
+                      </p>
+                      {bulkSettleResult.failures.length > 0 ? (
+                        <ul className="mt-1 list-disc pl-5 text-coral dark:text-red-400">
+                          {bulkSettleResult.failures.map((failure) => (
+                            <li key={failure.debtId}>
+                              {failure.title}: {failure.message}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div className="flex min-w-0 flex-col justify-between gap-2 lg:flex-row lg:items-end">
                     <div>
                       <h3 className="text-sm font-semibold uppercase text-slate-500 dark:text-slate-400">
@@ -201,7 +206,7 @@ export function PersonDebtDetail({
                       <Button
                         type="button"
                         variant="secondary"
-                        className="w-full"
+                        className="w-full lg:hidden"
                         disabled={selectableTheyOweMe.length === 0 || isActing}
                         onClick={() =>
                           selection.setWindow(
@@ -244,7 +249,7 @@ export function PersonDebtDetail({
                               ? " Pending settlement requests on them stay pending."
                               : ""}
                           </p>
-                          <ul className="mt-2 list-disc pl-5">
+                          <ul className="mt-2 max-h-60 list-disc overflow-y-auto pl-5">
                             {selectedTheyOweMe.map((debt) => (
                               <li key={debt.id}>
                                 {debtTitle(debt)} ·{" "}
@@ -293,7 +298,7 @@ export function PersonDebtDetail({
                       <Button
                         type="button"
                         variant="secondary"
-                        className="w-full"
+                        className="w-full lg:hidden"
                         disabled={selectableIOweThem.length === 0}
                         onClick={() =>
                           selection.setWindow(

@@ -141,7 +141,7 @@ export const scenarios: Scenario[] = [
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {
       await page.getByRole("tab", { name: /They Owe Me/ }).click();
-      await page.getByRole("button", { name: "Select all" }).click();
+      await page.locator('button:visible:has-text("Select all"), input[aria-label="Select all"]:visible').first().click();
       await page.getByRole("button", { name: "Settle Selected" }).click();
       await page.getByRole("dialog").waitFor();
     }

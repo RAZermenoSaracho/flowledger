@@ -581,4 +581,26 @@ describe("useDebtSettlementWorkflow — request feedback", () => {
     expect(result.current.debtSelection.isSelected("debt-1")).toBe(false);
     expect(result.current.debtSelection.isSelected("debt-2")).toBe(true);
   });
+
+  it("hides the run summary once the selection changes or is reset", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settle`, () => HttpResponse.json({ debt: makeDebt() })),
+      http.post(`${API_URL}/debts/debt-2/settle`, () =>
+        HttpResponse.json({ message: "No remaining balance" }, { status: 400 })
+      )
+    );
+    const { result } = renderWorkflow();
+    const debts = [makeDebt(), makeDebt({ id: "debt-2" })];
+    act(() => result.current.debtSelection.setWindow(["debt-1", "debt-2"], true));
+    await act(async () => {
+      await result.current.submitSettleDirectlyBatch(debts);
+    });
+    expect(result.current.bulkSettleResult).not.toBeNull();
+
+    act(() => result.current.debtSelection.toggle("debt-2", ["debt-2"]));
+    expect(result.current.bulkSettleResult).toBeNull();
+
+    act(() => result.current.resetDebtFeedback());
+    expect(result.current.debtSelection.count).toBe(0);
+  });
 });
