@@ -202,7 +202,7 @@ export function PersonDebtDetail({
                         {selectedTheyOweMeTotal}
                       </p>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid gap-2 sm:grid-cols-2 lg:ml-auto lg:grid-cols-1">
                       <Button
                         type="button"
                         variant="secondary"
