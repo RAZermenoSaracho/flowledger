@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Direct settlement and approval are isolated against concurrent writers
-Direct settlement and settlement approval SHALL each run in one Serializable transaction, including the shared expense's `settled` status update. When a concurrent approval, direct settlement, reversal approval or expense deletion wins the race, the loser SHALL answer `409` (or `404` when the debt no longer exists) asking the caller to retry, and SHALL leave no partial writes. After every race `paidAmount` SHALL equal the sum of applied settlements and the expense status SHALL be `settled` if and only if no participant is unpaid.
+Direct settlement and settlement approval SHALL each run in one Serializable transaction, including the shared expense's `settled` status update. A serialization failure or deadlock SHALL be retried automatically (up to 3 attempts) before it surfaces. When a concurrent approval, direct settlement, reversal approval or expense deletion wins the race, the loser SHALL answer `409` (or `404` when the debt no longer exists) (after the automatic retries are exhausted or the retried guard fails) asking the caller to retry, and SHALL leave no partial writes. After every race `paidAmount` SHALL equal the sum of applied settlements and the expense status SHALL be `settled` if and only if no participant is unpaid.
 
 #### Scenario: Two concurrent direct settlements
 - **WHEN** the creditor settles one debt twice concurrently
