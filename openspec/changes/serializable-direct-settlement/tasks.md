@@ -15,6 +15,10 @@
 - [x] 3.1 Update `docs/api/rest-v1.md` and `docs/domains/sharing/debts-and-settlements.md`.
 - [x] 3.2 Add the spec delta under `specs/`.
 
+## 3b. Transient conflict retry
+
+- [x] 3b.1 Retry serialization failures and deadlocks up to 3 attempts via the opt-in `runSerializable` option `{ retry: true }`, enabled only for callers that re-read everything they validate inside the transaction (direct settle, approval, shared-expense delete, transaction delete); other callers keep an immediate 409 (false-positive 409s from predicate locks failed `recordIndependence` intermittently); unit-test the retry and give-up paths.
+
 ## 4. Verification
 
 - [x] 4.1 Run typecheck, lint, the touched test files (31 files, 291 tests passed, including the integration tests), `npm run docs:check` and `openspec validate --all --strict`.
