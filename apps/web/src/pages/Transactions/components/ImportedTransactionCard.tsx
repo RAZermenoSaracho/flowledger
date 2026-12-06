@@ -1,4 +1,3 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Link } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import { Button } from "../../../components/Button";
@@ -6,6 +5,7 @@ import { SelectField } from "../../../components/FormField";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
 import { formatMoney } from "../../../utils/currency";
 import type { ImportedTransactionCardProps } from "../types/transactions.types";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Derives income/expense from an imported transaction's signed amount, or null if it's exactly zero. */
 export function importedTransactionType(

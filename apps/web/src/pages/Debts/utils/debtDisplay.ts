@@ -1,9 +1,9 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { Debt, PersonBalance, SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { compare, isNonZero, isPositive, subtract } from "../../../utils/money";
 import { formatPublicUser } from "../../../utils/publicUser";
 import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Shared expense title for a debt. */
 export function debtTitle(debt: Debt) {

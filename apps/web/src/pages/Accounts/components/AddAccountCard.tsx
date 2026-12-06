@@ -1,4 +1,3 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../../components/Button";
 import { Card } from "../../../components/Card";
@@ -7,6 +6,7 @@ import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
 import { UnavailableActionTooltip } from "./UnavailableActionTooltip";
 import type { useAccountProviderSync } from "../hooks/useAccountProviderSync";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /**
  * Add account card, rendered only while `sync.isFormOpen`. With `sync.addMode` null it offers Manual account (opens

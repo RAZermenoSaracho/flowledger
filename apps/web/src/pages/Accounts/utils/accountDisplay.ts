@@ -1,5 +1,5 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { AccountType } from "@flowledger/shared";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 const dateTime = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",

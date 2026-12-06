@@ -1,4 +1,3 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useNavigate } from "react-router-dom";
 import { AddRecordButton } from "../../../components/AddRecordButton";
 import { ListView } from "../../../components/ListView";
@@ -13,6 +12,7 @@ import {
   SHARED_EXPENSE_SORTABLE_FIELDS
 } from "../utils/sharedExpenseSearchFields";
 import { SharedExpenseListItem } from "./SharedExpenseListItem";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Derives the group key/label for a shared expense under a chosen group-by field. */
 export function sharedExpenseGroupKey(

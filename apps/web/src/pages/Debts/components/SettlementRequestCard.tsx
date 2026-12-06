@@ -1,9 +1,9 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { ReactNode } from "react";
 import type { SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatPublicUser } from "../../../utils/publicUser";
 import { hasDeletedLinkedTransaction, LINKED_TRANSACTION_DELETED_LABEL } from "../utils/debtDisplay";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Card displaying one settlement request's amount, note, and status. */
 export function SettlementRequestCard({

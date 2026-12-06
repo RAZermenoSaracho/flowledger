@@ -1,4 +1,3 @@
-import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Link } from "react-router-dom";
 import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
@@ -6,6 +5,7 @@ import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatSharedExpenseTotal } from "../../../utils/sharedExpenseOrigin";
 import { splitDirectionLabel } from "../utils/sharedExpenseDisplay";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** One row in the shared expenses list, showing split direction and participant status; the whole card links to the Shared Expense view. */
 export function SharedExpenseListItem({
