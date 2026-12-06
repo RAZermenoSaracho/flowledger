@@ -130,9 +130,20 @@ export const scenarios: Scenario[] = [
     name: "person debt: settlement request form expanded",
     url: "/debts/balances/user%3Auser-ana",
     open: async (page) => {
+      await page.getByRole("tab", { name: /I Owe Them/ }).click();
       const summary = page.locator("summary", { hasText: "Request settlement" }).first();
       await summary.click();
       await expect(summary.locator("xpath=..")).toHaveAttribute("open", "");
+    }
+  },
+  {
+    name: "person debt: settle selected confirmation",
+    url: "/debts/balances/user%3Auser-ana",
+    open: async (page) => {
+      await page.getByRole("tab", { name: /They Owe Me/ }).click();
+      await page.locator('button:visible:has-text("Select all"), input[aria-label="Select all"]:visible').first().click();
+      await page.getByRole("button", { name: "Settle Selected" }).click();
+      await page.getByRole("dialog").waitFor();
     }
   },
   {

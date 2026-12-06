@@ -536,33 +536,71 @@ describe("useDebtSettlementWorkflow — request feedback", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["debts"] });
   });
 
-  it("settles a debt directly, confirms and refetches debts", async () => {
+  it("settles every selected debt directly and clears them from the selection", async () => {
     server.use(
-      http.post(`${API_URL}/debts/debt-1/settle`, () => HttpResponse.json({ debt: makeDebt() }))
+      http.post(`${API_URL}/debts/debt-1/settle`, () => HttpResponse.json({ debt: makeDebt() })),
+      http.post(`${API_URL}/debts/debt-2/settle`, () => HttpResponse.json({ debt: makeDebt() }))
     );
     const { result } = renderWorkflow();
+    const debts = [makeDebt(), makeDebt({ id: "debt-2" })];
+    act(() => result.current.debtSelection.setWindow(["debt-1", "debt-2"], true));
 
     await act(async () => {
-      await result.current.submitSettleDirectly(makeDebt());
+      await result.current.submitSettleDirectlyBatch(debts);
     });
 
-    expect(result.current.requestMessage).toMatch(/No transaction was created/);
-    expect(result.current.requestError).toBeNull();
+    expect(result.current.bulkSettleResult).toEqual({ settledIds: ["debt-1", "debt-2"], failures: [] });
+    expect(result.current.debtSelection.count).toBe(0);
   });
 
-  it("exposes the server message when settling directly fails", async () => {
+  it("reports a partial failure and keeps the failed debt selected", async () => {
+    const calls: string[] = [];
     server.use(
-      http.post(`${API_URL}/debts/debt-1/settle`, () =>
-        HttpResponse.json({ message: "This share has not been accepted" }, { status: 400 })
+      http.post(`${API_URL}/debts/debt-1/settle`, () => {
+        calls.push("debt-1");
+        return HttpResponse.json({ debt: makeDebt() });
+      }),
+      http.post(`${API_URL}/debts/debt-2/settle`, () => {
+        calls.push("debt-2");
+        return HttpResponse.json({ message: "This share has not been accepted" }, { status: 400 });
+      })
+    );
+    const { result } = renderWorkflow();
+    const debts = [makeDebt(), makeDebt({ id: "debt-2" })];
+    act(() => result.current.debtSelection.setWindow(["debt-1", "debt-2"], true));
+
+    await act(async () => {
+      await result.current.submitSettleDirectlyBatch(debts);
+    });
+
+    expect(calls).toEqual(["debt-1", "debt-2"]);
+    expect(result.current.bulkSettleResult).toEqual({
+      settledIds: ["debt-1"],
+      failures: [{ debtId: "debt-2", title: "Dinner split", message: "This share has not been accepted" }]
+    });
+    expect(result.current.debtSelection.isSelected("debt-1")).toBe(false);
+    expect(result.current.debtSelection.isSelected("debt-2")).toBe(true);
+  });
+
+  it("hides the run summary once the selection changes or is reset", async () => {
+    server.use(
+      http.post(`${API_URL}/debts/debt-1/settle`, () => HttpResponse.json({ debt: makeDebt() })),
+      http.post(`${API_URL}/debts/debt-2/settle`, () =>
+        HttpResponse.json({ message: "No remaining balance" }, { status: 400 })
       )
     );
     const { result } = renderWorkflow();
-
+    const debts = [makeDebt(), makeDebt({ id: "debt-2" })];
+    act(() => result.current.debtSelection.setWindow(["debt-1", "debt-2"], true));
     await act(async () => {
-      await result.current.submitSettleDirectly(makeDebt());
+      await result.current.submitSettleDirectlyBatch(debts);
     });
+    expect(result.current.bulkSettleResult).not.toBeNull();
 
-    expect(result.current.requestError).toBe("This share has not been accepted");
-    expect(result.current.requestMessage).toBeNull();
+    act(() => result.current.debtSelection.toggle("debt-2", ["debt-2"]));
+    expect(result.current.bulkSettleResult).toBeNull();
+
+    act(() => result.current.resetDebtFeedback());
+    expect(result.current.debtSelection.count).toBe(0);
   });
 });

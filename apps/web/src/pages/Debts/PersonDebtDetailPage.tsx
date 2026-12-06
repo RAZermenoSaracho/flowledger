@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
@@ -8,7 +8,11 @@ import { useAuth } from "../../hooks/useAuth";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { PersonDebtDetail } from "./components/PersonDebtDetail";
 import { useDebtsData } from "./hooks/useDebtsData";
-import { displayPerson, isRequestable } from "./utils/debtDisplay";
+import {
+  canSettleDirectly,
+  displayPerson,
+  isRequestable
+} from "./utils/debtDisplay";
 import { isHighlightAbsent } from "./utils/highlightPresence";
 
 /**
@@ -31,9 +35,25 @@ export function PersonDebtDetailPage() {
   const selectedIOweThem = useMemo(
     () =>
       (balance?.iOweThem ?? []).filter(
-        (debt) => workflow.debtSelection.isSelected(debt.id) && isRequestable(debt)
+        (debt) =>
+          workflow.debtSelection.isSelected(debt.id) && isRequestable(debt)
       ),
     [balance?.iOweThem, workflow.debtSelection]
+  );
+
+  const { resetDebtFeedback } = workflow;
+  useEffect(() => {
+    resetDebtFeedback();
+  }, [personKey, resetDebtFeedback]);
+
+  const selectedTheyOweMe = useMemo(
+    () =>
+      (balance?.theyOweMe ?? []).filter(
+        (debt) =>
+          workflow.debtSelection.isSelected(debt.id) &&
+          canSettleDirectly(debt, auth.user?.id)
+      ),
+    [balance?.theyOweMe, workflow.debtSelection, auth.user?.id]
   );
 
   useScrollToHighlight(
@@ -42,7 +62,11 @@ export function PersonDebtDetailPage() {
   );
   const isHighlightMissing =
     !debtsQuery.isFetching &&
-    isHighlightAbsent(debtsQuery.data, { debtId: highlightedDebtId, settlementId: null, reversalId: null });
+    isHighlightAbsent(debtsQuery.data, {
+      debtId: highlightedDebtId,
+      settlementId: null,
+      reversalId: null
+    });
 
   return (
     <Card>
@@ -67,6 +91,9 @@ export function PersonDebtDetailPage() {
             viewerUserId={auth.user?.id}
             selection={workflow.debtSelection}
             selectedIOweThem={selectedIOweThem}
+            selectedTheyOweMe={selectedTheyOweMe}
+            bulkSettleResult={workflow.bulkSettleResult}
+            onTabChange={workflow.resetDebtFeedback}
             accounts={accounts}
             isActing={workflow.isActing}
             highlightedDebtId={highlightedDebtId}
@@ -77,7 +104,7 @@ export function PersonDebtDetailPage() {
             updateDraft={workflow.updateDraft}
             categoryOptionsFor={workflow.categoryOptionsFor}
             onSubmitSettlement={workflow.submitSettlement}
-            onSettleDirectly={workflow.submitSettleDirectly}
+            onSettleSelected={workflow.submitSettleDirectlyBatch}
             onSubmitBatchSettlement={(event) =>
               workflow.submitBatchSettlement(event, selectedIOweThem)
             }

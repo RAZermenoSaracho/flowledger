@@ -97,6 +97,7 @@ function baseProps(overrides: Partial<Parameters<typeof PersonDebtDetail>[0]> = 
     summaryCurrency: "USD",
     selection: makeSelection(),
     selectedIOweThem: [],
+    selectedTheyOweMe: [],
     accounts: [makeAccount()],
     isActing: false,
     draftFor: (debt: Debt) => ({
@@ -112,7 +113,8 @@ function baseProps(overrides: Partial<Parameters<typeof PersonDebtDetail>[0]> = 
     categoryOptionsFor: () => [makeCategory()],
     onSubmitSettlement: vi.fn(async () => {}),
     onSubmitBatchSettlement: vi.fn(async () => {}),
-    onSettleDirectly: vi.fn(async () => {}),
+    onSettleSelected: vi.fn(async () => {}),
+    onTabChange: vi.fn(),
     ...overrides
   };
 }
@@ -216,11 +218,6 @@ describe("PersonDebtDetail", () => {
     expect(screen.queryByLabelText("Amount (USD)")).not.toBeInTheDocument();
   });
 
-  it("shows no selection controls for debts the person owes me", () => {
-    renderWithProviders(<PersonDebtDetail {...baseProps({ balance: makeBalance() })} />);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  });
-
   it("offers one select toggle that selects only requestable debts, then clears", async () => {
     const availableDebt = makeDebt({ id: "debt-1" });
     const waitingDebt = makeDebt({
@@ -272,35 +269,71 @@ describe("PersonDebtDetail", () => {
     expect(props.onSubmitBatchSettlement).toHaveBeenCalled();
   });
 
-  describe("settle directly", () => {
-    it("confirms, then settles the creditor's debt without creating a transaction", async () => {
+  describe("tabs", () => {
+    it("shows one table at a time and defaults to They Owe Me when it has debts", async () => {
       const user = userEvent.setup();
-      const props = baseProps({ viewerUserId: "user-1" });
-      renderWithProviders(<PersonDebtDetail {...props} />);
+      const owed = makeDebt({ id: "debt-a" });
+      const owing = makeDebt({
+        id: "debt-b",
+        sharedExpense: { ...makeDebt().sharedExpense, id: "se-2", title: "Taxi" }
+      });
+      renderWithProviders(
+        <PersonDebtDetail
+          {...baseProps({ balance: makeBalance({ theyOweMe: [owed], iOweThem: [owing] }) })}
+        />
+      );
+      expect(screen.getByRole("tablist", { name: "Debt direction" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /They Owe Me/ })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByText("Dinner split")).toBeInTheDocument();
+      expect(screen.queryByText("Taxi")).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
-      expect(
-        screen.getByText("Record that Sam (@sam) paid you $60.00 for Dinner split? No transaction is created.")
-      ).toBeInTheDocument();
-      expect(props.onSettleDirectly).not.toHaveBeenCalled();
-
-      await user.click(screen.getByRole("button", { name: "Confirm settlement" }));
-      expect(props.onSettleDirectly).toHaveBeenCalledWith(props.balance.theyOweMe[0]);
+      await user.click(screen.getByRole("tab", { name: /I Owe Them/ }));
+      expect(screen.getByText("Taxi")).toBeInTheDocument();
+      expect(screen.queryByText("Dinner split")).not.toBeInTheDocument();
     });
 
-    it("cancel closes the dialog without settling", async () => {
+    it("notifies the caller when the tab changes", async () => {
       const user = userEvent.setup();
-      const props = baseProps({ viewerUserId: "user-1" });
+      const props = baseProps({
+        balance: makeBalance({ theyOweMe: [makeDebt()], iOweThem: [makeDebt({ id: "debt-b" })] })
+      });
       renderWithProviders(<PersonDebtDetail {...props} />);
-
-      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(props.onSettleDirectly).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("tab", { name: /I Owe Them/ }));
+      expect(props.onTabChange).toHaveBeenCalled();
     });
 
-    it("says a pending request stays pending", async () => {
+    it("defaults to I Owe Them when only that side has debts", () => {
+      renderWithProviders(
+        <PersonDebtDetail
+          {...baseProps({ balance: makeBalance({ theyOweMe: [], iOweThem: [makeDebt()] }) })}
+        />
+      );
+      expect(screen.getByRole("tab", { name: /I Owe Them/ })).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
+  describe("settle selected (They Owe Me)", () => {
+    it("select-all header checkbox selects only settlable rows", async () => {
+      const user = userEvent.setup();
+      const paid = makeDebt({ id: "debt-paid", outstandingAmount: "0" });
+      const open = makeDebt({ id: "debt-open" });
+      const props = baseProps({
+        viewerUserId: "user-1",
+        balance: makeBalance({ theyOweMe: [open, paid] })
+      });
+      renderWithProviders(<PersonDebtDetail {...props} />);
+
+      await user.click(screen.getByRole("checkbox", { name: "Select all" }));
+      expect(props.selection.setWindow).toHaveBeenCalledWith(["debt-open"], true);
+    });
+
+    it("hides row selection for the debtor", () => {
+      renderWithProviders(<PersonDebtDetail {...baseProps({ viewerUserId: "user-2" })} />);
+      expect(screen.getByRole("checkbox", { name: /Select Dinner split/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Settle Selected" })).toBeDisabled();
+    });
+
+    it("lists the selected debts in the confirmation and settles them on confirm", async () => {
       const user = userEvent.setup();
       const debt = makeDebt({
         pendingSettlementAmount: "20",
@@ -308,27 +341,56 @@ describe("PersonDebtDetail", () => {
           { id: "req-1", status: "pending", amount: "20", createdAt: "2026-11-01T12:00:00.000Z" } as Debt["settlementRequests"][number]
         ]
       });
-      renderWithProviders(
-        <PersonDebtDetail
-          {...baseProps({ viewerUserId: "user-1", balance: makeBalance({ theyOweMe: [debt] }) })}
-        />
-      );
+      const props = baseProps({
+        viewerUserId: "user-1",
+        balance: makeBalance({ theyOweMe: [debt] }),
+        selection: makeSelection([debt.id]),
+        selectedTheyOweMe: [debt]
+      });
+      renderWithProviders(<PersonDebtDetail {...props} />);
 
-      await user.click(screen.getByRole("button", { name: "Settle directly: Dinner split" }));
-      expect(screen.getByText(/Their pending settlement request stays pending/)).toBeInTheDocument();
+      expect(screen.getByText("1 selected · $60.00")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Settle Selected" }));
+      expect(screen.getByText(/Record that these debts were paid to you\? No transactions are created\./)).toBeInTheDocument();
+      expect(screen.getByText(/Pending settlement requests on them stay pending/)).toBeInTheDocument();
+      expect(screen.getByText("Dinner split · $60.00")).toBeInTheDocument();
+      expect(props.onSettleSelected).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Confirm settlement" }));
+      expect(props.onSettleSelected).toHaveBeenCalledWith([debt]);
     });
 
-    it("is hidden for the debtor and for a fully paid debt", () => {
-      const { rerender } = renderWithProviders(<PersonDebtDetail {...baseProps({ viewerUserId: "user-2" })} />);
-      expect(screen.queryByRole("button", { name: /Settle directly/ })).not.toBeInTheDocument();
+    it("cancel closes the dialog without settling", async () => {
+      const user = userEvent.setup();
+      const debt = makeDebt();
+      const props = baseProps({
+        viewerUserId: "user-1",
+        selection: makeSelection([debt.id]),
+        selectedTheyOweMe: [debt]
+      });
+      renderWithProviders(<PersonDebtDetail {...props} />);
 
-      const paid = makeDebt({ outstandingAmount: "0" });
-      rerender(
+      await user.click(screen.getByRole("button", { name: "Settle Selected" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(props.onSettleSelected).not.toHaveBeenCalled();
+    });
+
+    it("reports a partial run: settled count plus each failed debt with its message", () => {
+      renderWithProviders(
         <PersonDebtDetail
-          {...baseProps({ viewerUserId: "user-1", balance: makeBalance({ theyOweMe: [paid] }) })}
+          {...baseProps({
+            bulkSettleResult: {
+              settledIds: ["debt-1"],
+              failures: [{ debtId: "debt-2", title: "Taxi", message: "No remaining balance" }]
+            }
+          })}
         />
       );
-      expect(screen.queryByRole("button", { name: /Settle directly/ })).not.toBeInTheDocument();
+      expect(screen.getByText("1 settled, 1 failed")).toBeInTheDocument();
+      expect(screen.getByText("Taxi: No remaining balance")).toBeInTheDocument();
+      expect(screen.queryByText(/No transactions were created/)).not.toBeInTheDocument();
     });
   });
 });
