@@ -25,5 +25,10 @@
 
 ## 5. Web entry point
 
-- [x] 5.1 Add a "Settle directly" button with a confirmation dialog to the creditor's "They Owe Me" debts in the person debt detail, wired to `settleDebtDirectly` through `useDebtSettlementWorkflow`; cover it with component, hook and util tests.
+- [x] 5.1 Replace the per-row "Settle directly" button with selection and a "Settle Selected" bulk action (confirmation dialog listing the debts) on the creditor's "They Owe Me" debts in the person debt detail, calling `settleDebtDirectly` once per debt, sequentially, through `useDebtSettlementWorkflow` and reporting partial failures; cover it with component, hook and util tests.
 - [x] 5.2 Document the web path in `docs/domains/sharing/debts-and-settlements.md` and add the spec scenarios.
+
+## 6. Person detail tabs and bulk settlement
+
+- [x] 6.1 Show "They Owe Me" and "I Owe Them" as tabs (shared `Tabs`) in the person debt detail, and replace the narrow "Select" column header with a "Select all" checkbox over the selectable rows.
+- [x] 6.2 Run the touched web tests, web typecheck, lint, `npm run docs:check` and `openspec validate --all --strict`.

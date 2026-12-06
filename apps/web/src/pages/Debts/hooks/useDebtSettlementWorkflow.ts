@@ -7,16 +7,17 @@ import type { Category } from "../../../types/categories.types";
 import type { Debt, SettlementRequest } from "../../../types/debts.types";
 import type { Group } from "../../../types/groups.types";
 import type {
+  BulkSettleResult,
   SettlementApprovalDraft,
   SettlementDraft
 } from "../types/debts.types";
 import { amountPrecisionError } from "../../../utils/currency";
 import { compare, isPositive } from "../../../utils/money";
 import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
-import { availableSettlementAmount } from "../utils/debtDisplay";
+import { availableSettlementAmount, debtTitle } from "../utils/debtDisplay";
 
 /**
- * State and handlers for creating settlement requests, settling a debt directly as its creditor, and approving/rejecting incoming ones.
+ * State and handlers for creating settlement requests, settling debts directly as their creditor (sequentially, reporting partial failures in `bulkSettleResult`), and approving/rejecting incoming ones.
  * `debtSelection` (person detail debts) and `approvalSelection` (pending approvals) are `useListSelection`
  * instances; successful batch mutations drop the settled ids from them.
  */
@@ -37,6 +38,8 @@ export function useDebtSettlementWorkflow({
     Record<string, SettlementApprovalDraft>
   >({});
   const [requestMessage, setRequestMessage] = useState<string | null>(null);
+  const [bulkSettleResult, setBulkSettleResult] =
+    useState<BulkSettleResult | null>(null);
   const debtSelection = useListSelection({ resetKey: "debts" });
   const approvalSelection = useListSelection({ resetKey: "approvals" });
 
@@ -113,13 +116,29 @@ export function useDebtSettlementWorkflow({
     },
     onError: refreshDebts
   });
-  const settleDirectly = useMutation({
-    mutationFn: (debtId: string) => debtsClient.settleDebtDirectly(debtId),
-    onSuccess: async () => {
-      setRequestMessage("Debt settled directly. No transaction was created.");
-      await queryClient.invalidateQueries({ queryKey: ["debts"] });
+  const settleDirectlyBatch = useMutation({
+    mutationFn: async (debts: Debt[]): Promise<BulkSettleResult> => {
+      const settledIds: string[] = [];
+      const failures: BulkSettleResult["failures"] = [];
+      for (const debt of debts) {
+        try {
+          await debtsClient.settleDebtDirectly(debt.id);
+          settledIds.push(debt.id);
+        } catch (error) {
+          failures.push({
+            debtId: debt.id,
+            title: debtTitle(debt),
+            message: error instanceof Error ? error.message : "Could not settle this debt"
+          });
+        }
+      }
+      return { settledIds, failures };
     },
-    onError: refreshDebts
+    onSuccess: async (result) => {
+      debtSelection.setWindow(result.settledIds, false);
+      setBulkSettleResult(result);
+      await refreshDebts();
+    }
   });
   const approveSettlement = useMutation({
     mutationFn: ({
@@ -301,7 +320,7 @@ export function useDebtSettlementWorkflow({
   async function submitSettlement(event: FormEvent, debt: Debt) {
     event.preventDefault();
     setRequestMessage(null);
-    settleDirectly.reset();
+    setBulkSettleResult(null);
     requestBatchSettlement.reset();
     await requestSettlement
       .mutateAsync({ debtId: debt.id, draft: draftFor(debt) })
@@ -320,18 +339,20 @@ export function useDebtSettlementWorkflow({
       return;
     }
     setRequestMessage(null);
-    settleDirectly.reset();
+    setBulkSettleResult(null);
     requestSettlement.reset();
     await requestBatchSettlement
       .mutateAsync({ selectedDebts: selectedIOweThem })
       .catch(() => undefined);
   }
 
-  async function submitSettleDirectly(debt: Debt) {
+  /** Settles each debt in order, one atomic server call at a time; a failure never stops the rest and failed debts stay selected. */
+  async function submitSettleDirectlyBatch(debts: Debt[]) {
     setRequestMessage(null);
+    setBulkSettleResult(null);
     requestSettlement.reset();
     requestBatchSettlement.reset();
-    await settleDirectly.mutateAsync(debt.id).catch(() => undefined);
+    await settleDirectlyBatch.mutateAsync(debts);
   }
 
   async function submitBatchApproval(requests: SettlementRequest[]) {
@@ -346,18 +367,18 @@ export function useDebtSettlementWorkflow({
   const isActing =
     requestSettlement.isPending ||
     requestBatchSettlement.isPending ||
-    settleDirectly.isPending ||
+    settleDirectlyBatch.isPending ||
     approveSettlement.isPending ||
     approveBatchSettlements.isPending ||
     rejectSettlement.isPending;
 
   const requestError =
-    (requestSettlement.error ?? requestBatchSettlement.error ?? settleDirectly.error)
-      ?.message ?? null;
+    (requestSettlement.error ?? requestBatchSettlement.error)?.message ?? null;
 
   return {
     requestMessage,
     requestError,
+    bulkSettleResult,
     debtSelection,
     approvalSelection,
     isActing,
@@ -371,7 +392,7 @@ export function useDebtSettlementWorkflow({
     updateApprovalDraft,
     submitSettlement,
     submitBatchSettlement,
-    submitSettleDirectly,
+    submitSettleDirectlyBatch,
     submitBatchApproval,
     approveSettlement,
     approveBatchSettlements,

@@ -8,7 +8,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { PersonDebtDetail } from "./components/PersonDebtDetail";
 import { useDebtsData } from "./hooks/useDebtsData";
-import { displayPerson, isRequestable } from "./utils/debtDisplay";
+import { canSettleDirectly, displayPerson, isRequestable } from "./utils/debtDisplay";
 import { isHighlightAbsent } from "./utils/highlightPresence";
 
 /**
@@ -34,6 +34,16 @@ export function PersonDebtDetailPage() {
         (debt) => workflow.debtSelection.isSelected(debt.id) && isRequestable(debt)
       ),
     [balance?.iOweThem, workflow.debtSelection]
+  );
+
+  const selectedTheyOweMe = useMemo(
+    () =>
+      (balance?.theyOweMe ?? []).filter(
+        (debt) =>
+          workflow.debtSelection.isSelected(debt.id) &&
+          canSettleDirectly(debt, auth.user?.id)
+      ),
+    [balance?.theyOweMe, workflow.debtSelection, auth.user?.id]
   );
 
   useScrollToHighlight(
@@ -67,6 +77,8 @@ export function PersonDebtDetailPage() {
             viewerUserId={auth.user?.id}
             selection={workflow.debtSelection}
             selectedIOweThem={selectedIOweThem}
+            selectedTheyOweMe={selectedTheyOweMe}
+            bulkSettleResult={workflow.bulkSettleResult}
             accounts={accounts}
             isActing={workflow.isActing}
             highlightedDebtId={highlightedDebtId}
@@ -77,7 +89,7 @@ export function PersonDebtDetailPage() {
             updateDraft={workflow.updateDraft}
             categoryOptionsFor={workflow.categoryOptionsFor}
             onSubmitSettlement={workflow.submitSettlement}
-            onSettleDirectly={workflow.submitSettleDirectly}
+            onSettleSelected={workflow.submitSettleDirectlyBatch}
             onSubmitBatchSettlement={(event) =>
               workflow.submitBatchSettlement(event, selectedIOweThem)
             }

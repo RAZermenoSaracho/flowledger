@@ -11,13 +11,17 @@ Direct settlement and settlement approval SHALL each run in one Serializable tra
 - **WHEN** the creditor settles a debt while approving a pending full-amount request for it
 - **THEN** exactly one succeeds, the other gets 409, `paidAmount` equals the applied amount and the expense status is consistent
 
-### Requirement: The web app offers direct settlement to the creditor
-The person debt detail SHALL show a "Settle directly" action on each debt the viewer is owed and that has an outstanding amount. It SHALL ask for confirmation, call the direct-settlement endpoint, refresh the debts and report success or the API's error message. It SHALL NOT appear for the debtor or for a fully paid debt.
+### Requirement: The web app offers bulk direct settlement to the creditor
+The person debt detail SHALL show "They Owe Me" and "I Owe Them" as keyboard-accessible tabs (one table at a time, defaulting to "They Owe Me" when it has debts, each tab keeping its own selection and actions). In "They Owe Me" the viewer SHALL be able to select the debts they are owed that have an outstanding amount (per-row checkboxes and a "Select all" header checkbox over those rows only) and run "Settle Selected". After confirmation the web app SHALL call the direct-settlement endpoint once per selected debt, sequentially, refresh the debts, deselect the debts that settled, and report how many settled plus, for every failure, the debt title and the API's error message; failed debts SHALL stay selected, and a partial run SHALL NOT be presented as complete. Selection SHALL NOT be offered for the debtor or for a fully paid debt.
 
-#### Scenario: Creditor settles directly from the web
-- **WHEN** the creditor opens a person's debt page, activates "Settle directly" on a debt and confirms
-- **THEN** the debt is settled without creating a transaction and the page shows a confirmation
+#### Scenario: Creditor settles several debts from the web
+- **WHEN** the creditor opens a person's debt page, selects debts under "They Owe Me", activates "Settle Selected" and confirms
+- **THEN** each debt is settled without creating a transaction and the page shows "N settled"
 
-#### Scenario: Debtor does not see the action
+#### Scenario: One of the selected debts fails
+- **WHEN** two debts are selected and the server rejects one with a 400
+- **THEN** the page shows "1 settled, 1 failed" with the failed debt's title and the API message, and only the failed debt stays selected
+
+#### Scenario: Debtor cannot select debts to settle
 - **WHEN** the debtor views the same debt
-- **THEN** no "Settle directly" action is shown
+- **THEN** its selection checkbox is disabled and "Settle Selected" stays disabled
