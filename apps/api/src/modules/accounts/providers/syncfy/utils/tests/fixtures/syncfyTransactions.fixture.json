@@ -1,0 +1,46 @@
+{
+  "dateOnly": {
+    "id_transaction": "fx-date-only",
+    "id_credential": "cred-1",
+    "id_account": "acc-1",
+    "description": "Date-only payload",
+    "amount": -4.5,
+    "currency": "MXN",
+    "dt_transaction": 1780574400,
+    "dt_refresh": 1780600000,
+    "extra": null
+  },
+  "genuineTimestamp": {
+    "id_transaction": "fx-timestamp",
+    "id_credential": "cred-1",
+    "id_account": "acc-1",
+    "description": "Payload with a real time",
+    "amount": -4.5,
+    "currency": "MXN",
+    "dt_transaction": 1780596000,
+    "dt_refresh": 1780600000,
+    "extra": null
+  },
+  "noonMilliseconds": {
+    "id_transaction": "fx-noon-ms",
+    "id_credential": "cred-1",
+    "id_account": "acc-1",
+    "description": "Noon in milliseconds",
+    "amount": -4.5,
+    "currency": "MXN",
+    "dt_transaction": 1780574400000,
+    "dt_refresh": 1780600000,
+    "extra": null
+  },
+  "noonWithExtra": {
+    "id_transaction": "fx-noon-extra",
+    "id_credential": "cred-1",
+    "id_account": "acc-1",
+    "description": "Noon with extra data",
+    "amount": -4.5,
+    "currency": "MXN",
+    "dt_transaction": 1780574400,
+    "dt_refresh": 1780600000,
+    "extra": { "time": "09:15" }
+  }
+}

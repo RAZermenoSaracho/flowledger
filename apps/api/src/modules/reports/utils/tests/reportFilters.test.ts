@@ -43,6 +43,24 @@ describe("dateRangeWhere", () => {
     });
   });
 
+  it.each([
+    ["America/Mexico_City", "2026-11-05T06:00:00.000Z", "2026-11-06T06:00:00.000Z"],
+    ["UTC", "2026-11-05T00:00:00.000Z", "2026-11-06T00:00:00.000Z"],
+    ["Pacific/Tongatapu", "2026-11-04T11:00:00.000Z", "2026-11-05T11:00:00.000Z"]
+  ])("reads bare dates as local days in %s", (timeZone, gte, lt) => {
+    expect(dateRangeWhere({ dateFrom: "2026-11-05", dateTo: "2026-11-05", timeZone })).toEqual({
+      gte: new Date(gte),
+      lt: new Date(lt)
+    });
+  });
+
+  it("covers the 23-hour spring-forward day in Los Angeles", () => {
+    expect(dateRangeWhere({ dateFrom: "2026-03-08", dateTo: "2026-03-08", timeZone: "America/Los_Angeles" })).toEqual({
+      gte: new Date("2026-03-08T08:00:00.000Z"),
+      lt: new Date("2026-03-09T07:00:00.000Z")
+    });
+  });
+
   it("sets gte from dateFrom alone", () => {
     const result = dateRangeWhere({ dateFrom: "2024-01-01" });
     expect(result).toEqual({ gte: new Date("2024-01-01") });

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const idSchema = z.string().min(1);
 
-/** A datetime with `Z` or an offset, or a bare `YYYY-MM-DD` date meaning that UTC calendar day. `new Date()` reads both as UTC instants. */
+/** A datetime with `Z` or an offset, or a bare `YYYY-MM-DD` date: a local calendar day in the request's effective time zone (profile zone, else UTC). */
 export const dateStringSchema = z
   .string()
   .datetime({ offset: true })
@@ -10,15 +10,15 @@ export const dateStringSchema = z
 
 export const optionalDateStringSchema = dateStringSchema.optional();
 
-/** An IANA timezone name the runtime recognizes, such as `America/Mexico_City`. */
-export const timeZoneSchema = z.string().refine((value) => {
+/** A time zone the runtime's `Intl` accepts: an IANA name such as `America/Mexico_City`, or a fixed offset such as `+05:00`. */
+export const timeZoneSchema = z.string().max(64).refine((value) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
     return true;
   } catch {
     return false;
   }
-}, "Invalid IANA time zone");
+}, "Invalid time zone");
 
 /** A native money amount as an exact decimal string: up to 20 integer and 18 fraction digits, no exponent. Numbers are rejected so no float ever carries a balance. */
 export const decimalAmountSchema = z

@@ -23,7 +23,8 @@ const {
   updatePlan,
   updateProfile,
   updateSidebarSide,
-  uploadAvatar
+  uploadAvatar,
+  initTimeZone
 } = await import("../update.service.js");
 
 const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
@@ -64,6 +65,21 @@ describe("updateProfile", () => {
     expect(prismaMock.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: "Ada", preferredCurrency: "USD" } })
     );
+  });
+});
+
+describe("initTimeZone", () => {
+  it("writes only where the stored zone is null, so an existing zone is never overwritten", async () => {
+    prismaMock.user.updateMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "user-1", timeZone: "Asia/Tokyo" } as never);
+
+    const user = await initTimeZone("user-1", { timeZone: "UTC" });
+
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "user-1", timeZone: null },
+      data: { timeZone: "UTC" }
+    });
+    expect(user.timeZone).toBe("Asia/Tokyo");
   });
 });
 

@@ -9,12 +9,18 @@ const ok: ProfileDraft = {
   identityVisibility: "username_only",
   nickname: "",
   preferredCurrency: "",
+  timeZone: "",
   avatarFile: null
 };
 
 describe("validateProfile", () => {
   it("accepts a valid draft", () => {
     expect(validateProfile(ok)).toEqual({});
+  });
+
+  it("accepts an empty or IANA time zone and rejects anything else", () => {
+    expect(validateProfile({ ...ok, timeZone: "America/Mexico_City" })).toEqual({});
+    expect(validateProfile({ ...ok, timeZone: "Not/AZone" }).timeZone).toBeDefined();
   });
 
   it("rejects a blank name and a malformed email", () => {

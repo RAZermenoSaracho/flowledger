@@ -1,4 +1,4 @@
-import { usernameSchema } from "@flowledger/shared";
+import { timeZoneSchema, usernameSchema } from "@flowledger/shared";
 import type { FormErrors } from "../../../types/common.types";
 import type { ProfileDraft } from "../types/profile.types";
 
@@ -10,6 +10,7 @@ export function validateProfile(values: ProfileDraft, takenUsername: string | nu
   const errors: FormErrors = {};
   if (!values.name.trim()) errors.name = "Name is required";
   if (!/^\S+@\S+\.\S+$/.test(values.email.trim())) errors.email = "Enter a valid email address";
+  if (values.timeZone && !timeZoneSchema.safeParse(values.timeZone).success) errors.timeZone = "Enter a valid IANA time zone, such as America/Mexico_City";
   const username = usernameSchema.safeParse(values.username);
   if (!username.success) errors.username = username.error.issues[0]?.message ?? "Enter a valid username";
   else if (username.data === takenUsername) errors.username = "That username is taken";

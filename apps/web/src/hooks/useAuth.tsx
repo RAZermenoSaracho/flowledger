@@ -3,11 +3,15 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from "react";
 import * as authClient from "../services/auth.client";
+import * as usersClient from "../services/users.client";
+import { deviceTimeZone, setProfileTimeZone } from "../utils/dateTime";
 import { syncAppBadge } from "../utils/appBadge";
 import { getCurrentPushEndpoint, unsubscribeThisDevice } from "../utils/pushDevice";
 import type { User } from "../types/users.types";
@@ -35,6 +39,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [isSessionUnavailable, setIsSessionUnavailable] = useState(false);
   const queryClient = useQueryClient();
+  const initializedZoneFor = useRef<string | null>(null);
+
+  // Layout effect so the zone is set before paint and children never format with the previous user's zone.
+  useLayoutEffect(() => {
+    setProfileTimeZone(user?.timeZone);
+  }, [user?.timeZone]);
+
+  useEffect(() => {
+    if (!user || user.timeZone || initializedZoneFor.current === user.id) return;
+    initializedZoneFor.current = user.id;
+    usersClient
+      .initDefaultTimeZone(deviceTimeZone())
+      .then((response) => setUser((current) => (current?.id === user.id ? response.user : current)))
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;

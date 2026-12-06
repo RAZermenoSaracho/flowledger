@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  activeTimeZone,
   filterBoundInstant,
+  formatInputTimeZone,
+  formatTransactionTimeZone,
+  setProfileTimeZone,
   formatFilterValue,
   formatTransactionDate,
   formatValuationTime,
@@ -32,12 +36,9 @@ function dateTimeIn(zone: string, iso: string) {
   });
 }
 
-function dateIn(zone: string, iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { timeZone: zone });
-}
-
 afterEach(() => {
   vi.useRealTimers();
+  setProfileTimeZone(null);
   process.env.TZ = originalTz;
 });
 
@@ -61,48 +62,11 @@ describe.each(ZONES)("formatTransactionDate in %s", (zone) => {
     expect(formatTransactionDate({ date })).toBe(dateTimeIn(zone, date));
   });
 
-  it("shows no time when the linked provider date equals date at UTC noon", () => {
+  it("shows the time for every instant, including UTC noon and midnight", () => {
     useZone(zone);
-    const date = "2026-06-04T12:00:00.000Z";
-    const shown = formatTransactionDate({
-      date,
-      providerImportedTransaction: { transactionDate: date }
-    });
-    expect(shown).toBe(dateIn(zone, date));
-    expect(shown).not.toBe(dateTimeIn(zone, date));
-  });
-
-  it("shows the time for a manual transaction at UTC noon", () => {
-    useZone(zone);
-    const date = "2026-06-04T12:00:00.000Z";
-    expect(
-      formatTransactionDate({ date, providerImportedTransaction: null })
-    ).toBe(dateTimeIn(zone, date));
-    expect(formatTransactionDate({ date })).toBe(dateTimeIn(zone, date));
-  });
-
-  it("shows the time once an imported transaction's date was edited away from the provider value", () => {
-    useZone(zone);
-    const date = "2026-06-04T20:15:00.000Z";
-    expect(
-      formatTransactionDate({
-        date,
-        providerImportedTransaction: {
-          transactionDate: "2026-06-04T12:00:00.000Z"
-        }
-      })
-    ).toBe(dateTimeIn(zone, date));
-  });
-
-  it("shows the time for an imported transaction whose provider value is not UTC noon", () => {
-    useZone(zone);
-    const date = "2026-06-04T09:30:00.000Z";
-    expect(
-      formatTransactionDate({
-        date,
-        providerImportedTransaction: { transactionDate: date }
-      })
-    ).toBe(dateTimeIn(zone, date));
+    for (const date of ["2026-06-04T12:00:00.000Z", "2026-06-04T00:00:00.000Z"]) {
+      expect(formatTransactionDate({ date })).toBe(dateTimeIn(zone, date));
+    }
   });
 });
 
@@ -306,5 +270,50 @@ describe("formatFilterValue", () => {
   it("shows date and time for a time value in en-US", () => {
     useZone("America/Mexico_City");
     expect(formatFilterValue("2026-11-05T14:30")).toBe("11/5/2026, 2:30 PM");
+  });
+});
+
+describe("profile time zone precedence", () => {
+  it("uses the device zone until a profile zone is set, then the profile zone", () => {
+    useZone("America/Mexico_City");
+    expect(activeTimeZone()).toBe("America/Mexico_City");
+    setProfileTimeZone("Pacific/Tongatapu");
+    expect(activeTimeZone()).toBe("Pacific/Tongatapu");
+    setProfileTimeZone(null);
+    expect(activeTimeZone()).toBe("America/Mexico_City");
+  });
+
+  it("enters, converts and displays in the profile zone, not the device zone", () => {
+    useZone("America/Mexico_City");
+    setProfileTimeZone("Pacific/Tongatapu");
+    const stored = { date: "2026-11-05T23:30:00.000Z" };
+    expect(transactionDateInputValue(stored)).toBe("2026-11-06T12:30");
+    expect(transactionDateRequestValue("2026-11-06T12:30")).toBe("2026-11-05T23:30:00.000Z");
+    expect(formatTransactionDate(stored)).toBe(dateTimeIn("Pacific/Tongatapu", stored.date));
+    expect(localDayStartInstant("2026-11-06")).toBe("2026-11-05T11:00:00.000Z");
+    expect(filterBoundInstant("2026-11-06T12:30", "lower")).toBe("2026-11-05T23:30:00.000Z");
+  });
+
+  it("puts a first-of-month entry in the right month in UTC-6", () => {
+    useZone("UTC");
+    setProfileTimeZone("America/Mexico_City");
+    const request = transactionDateRequestValue("2026-11-01T00:30") as string;
+    expect(request).toBe("2026-11-01T06:30:00.000Z");
+    expect(transactionDateInputValue({ date: request }).slice(0, 7)).toBe("2026-11");
+  });
+});
+
+describe("zone indicator", () => {
+  it("labels the active zone at the instant", () => {
+    setProfileTimeZone("UTC");
+    expect(formatTransactionTimeZone("2026-11-05T12:00:00.000Z")).toMatch(/UTC|GMT/);
+    setProfileTimeZone("Pacific/Tongatapu");
+    expect(formatTransactionTimeZone("2026-11-05T12:00:00.000Z")).toBe("GMT+13");
+  });
+
+  it("falls back to now for an empty or partial input value", () => {
+    setProfileTimeZone("Pacific/Tongatapu");
+    expect(formatInputTimeZone("")).toBe("GMT+13");
+    expect(formatInputTimeZone("2026-11-05T12:00")).toBe("GMT+13");
   });
 });

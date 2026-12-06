@@ -133,6 +133,28 @@ describe("ProfileHeader", () => {
     );
   });
 
+  it("saves an edited time zone and rejects an invalid one", async () => {
+    mockBaseline();
+    let body: unknown;
+    server.use(
+      http.patch(`${API_URL}/users/me`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ user: { ...baseUser, timeZone: "Pacific/Tongatapu" } });
+      })
+    );
+    const user = userEvent.setup();
+    render();
+    const input = await screen.findByRole("combobox", { name: "Time zone" });
+    await waitFor(() => expect(input).toHaveValue("America/Mexico_City"));
+    await user.clear(input);
+    await user.type(input, "Not/AZone");
+    expect(await screen.findByText(/valid IANA time zone/)).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "Pacific/Tongatapu");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(body).toMatchObject({ timeZone: "Pacific/Tongatapu" }));
+  });
+
   it("asks for the current password on an email change, then replaces the token and saves the rest", async () => {
     mockBaseline();
     let emailBody: unknown;

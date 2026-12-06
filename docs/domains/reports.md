@@ -31,7 +31,7 @@ Net expense = gross expense - reimbursements. Net income = gross income - income
 
 `calculateMonthlyCashflow(transactions, filters?)` in `transactionCalculations.ts` — a pure function operating on whatever `amount` it's given. The caller (`getMonthlyCashflowReport()`) first converts every transaction's `amount` from its own `executionCurrency` to `targetCurrency` (`convertAmount()`), so the amounts this function sums are already in the report's target currency.
 
-Groups by `YYYY-MM` in `filters.timeZone` (default UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
+Groups by `YYYY-MM` in `filters.timeZone` (default: the profile zone, else UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
 - `grossIncome` — sum of income
 - `incomeOffsets` — income with `expenseOffsetCategoryId`
 - `netIncome` = `grossIncome - incomeOffsets`

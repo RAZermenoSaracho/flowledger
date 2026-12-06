@@ -137,6 +137,8 @@ model User {
   avatarUrl                    String?
   planType                     String                        @default("free")
   preferredCurrency            String?
+  /// IANA time zone used to interpret local dates when a request names none; null until set.
+  timeZone                     String?
   mobileSidebarSide            String                        @default("left")
   createdAt                    DateTime                      @default(now())
   updatedAt                    DateTime                      @updatedAt

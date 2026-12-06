@@ -8,7 +8,11 @@ import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { useRateSuggestion } from "../../../hooks/useRateSuggestion";
 import { formatMoney } from "../../../utils/currency";
-import { formatTransactionDate, transactionDateNowInputValue } from "../../../utils/dateTime";
+import {
+  formatTransactionDate,
+  formatInputTimeZone,
+  transactionDateNowInputValue
+} from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { TransactionDraft } from "../types/transactions.types";
 import { selectableCategories, selectableGroups } from "../utils/transactions";
@@ -248,6 +252,9 @@ export function TransactionDetailsFields({
             onChange={(event) => draft.setField("date", event.target.value)}
           />
         </EditableField>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Time zone: {formatInputTimeZone(values.date)}
+        </p>
         {/* The native picker's own reset control is browser-rendered and unreliable on some mobile browsers. */}
         <button
           type="button"

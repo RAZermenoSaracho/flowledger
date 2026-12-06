@@ -7,6 +7,7 @@ import {
 import {
   currencyCodeSchema,
   dateStringSchema,
+  timeZoneSchema,
   decimalAmountSchema,
   positiveDecimalAmountSchema
 } from "./common.js";
@@ -27,6 +28,8 @@ export const baseTransactionSchema =z.object({
   executionCurrency: currencyCodeSchema.optional(),
   type: z.enum(TRANSACTION_TYPES),
   date: dateStringSchema,
+  /** IANA zone that interprets a bare `date`; defaults to the profile zone, then UTC. Never stored. */
+  timeZone: timeZoneSchema.optional(),
   categoryId: z.string().min(1).optional().nullable(),
   expenseOffsetCategoryId: z.string().min(1).optional().nullable(),
   groupId: z.string().min(1).optional().nullable(),

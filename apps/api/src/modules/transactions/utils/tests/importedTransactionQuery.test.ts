@@ -47,6 +47,27 @@ describe("importedTransactionSearchWhere", () => {
     );
   });
 
+  it.each([
+    ["America/Mexico_City", "2026-11-05T06:00:00.000Z", "2026-11-06T06:00:00.000Z"],
+    ["UTC", "2026-11-05T00:00:00.000Z", "2026-11-06T00:00:00.000Z"],
+    ["Pacific/Tongatapu", "2026-11-04T11:00:00.000Z", "2026-11-05T11:00:00.000Z"],
+    ["America/Los_Angeles", "2026-11-05T08:00:00.000Z", "2026-11-06T08:00:00.000Z"]
+  ])("matches the local day in %s", (timeZone, from, to) => {
+    const clause = importedTransactionSearchWhere("2026-11-05", timeZone).OR?.find((c) => "transactionDate" in c) as {
+      transactionDate: { gte: Date; lt: Date };
+    };
+    expect(clause.transactionDate.gte.toISOString()).toBe(from);
+    expect(clause.transactionDate.lt.toISOString()).toBe(to);
+  });
+
+  it("spans the 25-hour fall-back day in Los Angeles", () => {
+    const clause = importedTransactionSearchWhere("2026-11-01", "America/Los_Angeles").OR?.find((c) => "transactionDate" in c) as {
+      transactionDate: { gte: Date; lt: Date };
+    };
+    expect(clause.transactionDate.gte.toISOString()).toBe("2026-11-01T07:00:00.000Z");
+    expect(clause.transactionDate.lt.toISOString()).toBe("2026-11-02T08:00:00.000Z");
+  });
+
   describe("under a non-UTC process timezone", () => {
     const originalTz = process.env.TZ;
 

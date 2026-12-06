@@ -43,6 +43,7 @@ Core user record. All user-owned data cascades on delete.
 | `avatarUrl` | String? | URL to avatar image |
 | `planType` | String | Default `"free"` |
 | `preferredCurrency` | String? | ISO 4217 code (e.g. `"MXN"`); null means no preference |
+| `timeZone` | String? | IANA zone that interprets bare local dates when a request names none; null until set (the web initializes it from the browser once). Precedence: request `timeZone`, then this, then UTC |
 | `mobileSidebarSide` | String | Default `"left"`; which side the mobile nav sidebar opens from |
 | `createdAt` / `updatedAt` | DateTime | Auto-managed |
 
