@@ -229,8 +229,9 @@ describe("updateBillingPeriodOverride", () => {
   });
 
   it("runs in a Serializable transaction and maps a serialization failure to 409", async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" });
-    prismaMock.$transaction.mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict);
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
     await expect(
       updateBillingPeriodOverride("user-1", "card-1", "2026-11", { closingDate: "2026-11-23" }, NOW)
     ).rejects.toMatchObject({ statusCode: 409 });

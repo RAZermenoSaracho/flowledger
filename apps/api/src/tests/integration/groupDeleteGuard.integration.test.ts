@@ -342,7 +342,7 @@ describe("group and group category delete guards", () => {
     expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
   });
 
-  it("retries and then refuses with the archive message and keeps everything when another member's record commits between the check and the delete", async () => {
+  it("answers 409 retry and keeps everything when another member's record commits between the check and the delete", async () => {
     const { groupId, categoryId } = await newGroup();
     const original = prisma.$transaction.bind(prisma) as (fn: unknown, opts: unknown) => Promise<unknown>;
     let created: { id: string } | undefined;
@@ -374,7 +374,7 @@ describe("group and group category delete guards", () => {
     spy.mockRestore();
 
     expect(res.status).toBe(409);
-    expect(res.body.message).toBe("Other users have records in this group. Archive it instead.");
+    expect(res.body.message).toBe("Records changed at the same time. Please retry");
     expect(await prisma.group.count({ where: { id: groupId } })).toBe(1);
     expect(await prisma.category.count({ where: { id: categoryId } })).toBe(1);
     expect(await prisma.transaction.findUniqueOrThrow({ where: { id: created!.id } })).toMatchObject({

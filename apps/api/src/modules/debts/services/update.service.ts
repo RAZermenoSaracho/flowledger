@@ -133,7 +133,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     }
 
     return { debt: updatedDebt };
-  }, "The debt changed while settling; please retry");
+  }, "The debt changed while settling; please retry", { retry: true });
 
   return { debt: await projectDebtForViewer(publicizeUsers(balanceDebt(withDebtSettlementDeletionFlags(result.debt))), userId) };
 }
@@ -245,7 +245,7 @@ export async function approveSettlement(
       tx.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: debt.id }, include: debtInclude })
     ]);
     return { settlementRequest, debt: updatedDebt };
-  }, "The debt changed while approving; please retry");
+  }, "The debt changed while approving; please retry", { retry: true });
 
   return projectDebtForViewer(
     publicizeUsers({

@@ -258,7 +258,7 @@ describe("updateAccount with billing period overrides", () => {
 
   it("maps a serialization failure on a cycle change to a 409", async () => {
     prismaMock.account.findFirst.mockResolvedValue(card as never);
-    prismaMock.$transaction.mockRejectedValue(
+    prismaMock.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
     );
 
