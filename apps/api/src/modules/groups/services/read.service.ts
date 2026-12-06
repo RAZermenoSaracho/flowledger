@@ -11,7 +11,7 @@ import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
 
 const groupsSieve = createSieve(prisma.group);
 
-/** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws if given but the user isn't a member. */
+/** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws a 404 (same as a missing group) if given but the user isn't a member. */
 export async function getGroupMembership(
   userId: string,
   groupId?: string | null
@@ -23,7 +23,7 @@ export async function getGroupMembership(
   });
 
   if (!member) {
-    throw new HttpError(400, "Group does not exist for this user");
+    throw notFound("Group");
   }
 
   return member;
