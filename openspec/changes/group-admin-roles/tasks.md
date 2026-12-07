@@ -16,6 +16,7 @@
 - [x] 3.2 Replace the inline role buttons with a per-row actions menu (Make admin, Make member, Remove member with confirmation) and add Leave group to the group actions menu for every member; component, page and responsive scenarios.
 
 - [x] 3.3 Present members as `ListView` of `RecordCard` rows (role subtitle, three-dot menu via new `RecordCard` `actionsDisplay="menu"`) instead of a table; component and `RecordCard` tests.
+- [x] 3.4 Align the Members tab with the categories layout: header count, search bar (client-side by name, username, role), green "+" Add member modal replacing the inline user search; component, mapper and responsive scenario.
 
 ## 4. Docs and verification
 
