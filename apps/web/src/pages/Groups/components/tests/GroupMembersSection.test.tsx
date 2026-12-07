@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -61,8 +61,9 @@ describe("GroupMembersSection", () => {
   it("renders each member by public identity and role, never an email", () => {
     renderSection(makeGroup());
     expect(screen.getByText("Jane (@jane)")).toBeInTheDocument();
-    expect(screen.getByText("member")).toBeInTheDocument();
+    expect(screen.getByText("Member")).toBeInTheDocument();
     expect(screen.queryByText(/@example\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("falls back to @username when the member shares no display name", () => {
@@ -145,6 +146,7 @@ describe("GroupMembersSection", () => {
 
     await openMenu(user);
     expect(screen.getByRole("menuitem", { name: "Remove member" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Make member" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "Make admin" }));
 
     await waitFor(() => expect(body).toEqual({ role: "admin" }));
@@ -161,6 +163,7 @@ describe("GroupMembersSection", () => {
     const user = userEvent.setup();
     renderSection(group);
 
+    expect(screen.getByText("Admin")).toBeInTheDocument();
     await openMenu(user);
     expect(screen.queryByRole("menuitem", { name: "Make admin" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "Make member" }));
@@ -200,7 +203,7 @@ describe("GroupMembersSection", () => {
     await user.click(screen.getByRole("menuitem", { name: "Remove member" }));
     expect(screen.getByText("Remove Jane (@jane) from Roommates?")).toBeInTheDocument();
     expect(removed).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Remove member" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove member" }));
 
     await waitFor(() => expect(removed).toBe(true));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -217,7 +220,7 @@ describe("GroupMembersSection", () => {
 
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Remove member" }));
-    await user.click(screen.getByRole("button", { name: "Remove member" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove member" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A group needs at least one admin.");
   });
@@ -239,7 +242,7 @@ describe("GroupMembersSection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Role refused.");
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Remove member" }));
-    await user.click(screen.getByRole("button", { name: "Remove member" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove member" }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Remove refused."));
   });
