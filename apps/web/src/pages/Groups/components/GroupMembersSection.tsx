@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { ActionMenu, ActionMenuItem } from "../../../components/ActionMenu";
 import { Button } from "../../../components/Button";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { TextInput } from "../../../components/FormField";
-import { RelatedList } from "../../../components/RelatedList";
+import { ListView } from "../../../components/ListView";
+import { RecordCard } from "../../../components/RecordCard";
 import { formatPublicUser } from "../../../utils/publicUser";
 import type { Group, GroupMember } from "../../../types/groups.types";
 import type { useGroupManagement } from "../hooks/useGroupManagement";
 
-/** Immediate-mode `RelatedList` of a group's members by public identity (never email) plus, for admins of an active group, a per-row action menu (Make admin, Make member, Remove member with confirmation) and a username search that adds a member on its own request. Leaving is a group-level action, so the viewer's own row never offers Remove member. */
+/** `ListView` of `RecordCard` rows, one per group member, by public identity (never email) with the role as subtitle plus, for admins of an active group, a three-dot actions menu per row (Make admin, Make member, Remove member with confirmation) and a username search that adds a member on its own request. Leaving is a group-level action, so the viewer's own row never offers Remove member. */
 export function GroupMembersSection({
   group,
   canManageActive,
@@ -24,65 +24,60 @@ export function GroupMembersSection({
 
   return (
     <section className="grid gap-4">
-      <RelatedList
+      <ListView
         title="Members"
-        rows={group.members}
+        items={group.members}
         rowKey={(member) => member.id}
         emptyText="No members."
-        columns={[
-          {
-            key: "member",
-            header: "Member",
-            cell: (member) => (
-              <span className="break-words font-medium">
-                {formatPublicUser(member.user)}
-              </span>
-            )
-          },
-          { key: "role", header: "Role", cell: (member) => member.role },
-          ...(canManageActive
-            ? [
-                {
-                  key: "actions",
-                  header: "Actions",
-                  cell: (member: GroupMember) => {
-                    const name = formatPublicUser(member.user);
-                    const canRemove = member.userId !== currentUserId;
-                    return (
-                      <ActionMenu label={`Actions for ${name}`}>
-                        {member.role === "admin" ? (
-                          <ActionMenuItem
-                            disabled={management.setMemberRole.isPending}
-                            onClick={() => {
-                              management.removeMember.reset();
-                              management.setMemberRole.mutate({ userId: member.userId, role: "member" });
-                            }}
-                          >
-                            Make member
-                          </ActionMenuItem>
-                        ) : (
-                          <ActionMenuItem
-                            disabled={management.setMemberRole.isPending}
-                            onClick={() => {
-                              management.removeMember.reset();
-                              management.setMemberRole.mutate({ userId: member.userId, role: "admin" });
-                            }}
-                          >
-                            Make admin
-                          </ActionMenuItem>
-                        )}
-                        {canRemove ? (
-                          <ActionMenuItem variant="danger" onClick={() => setRemoving(member)}>
-                            Remove member
-                          </ActionMenuItem>
-                        ) : null}
-                      </ActionMenu>
-                    );
-                  }
-                }
-              ]
-            : [])
-        ]}
+        renderItem={(member) => {
+          const name = formatPublicUser(member.user);
+          const canRemove = member.userId !== currentUserId;
+          const changeRole = (role: "admin" | "member") => {
+            management.removeMember.reset();
+            management.setMemberRole.mutate({ userId: member.userId, role });
+          };
+          return (
+            <RecordCard
+              title={<p className="break-words font-medium">{name}</p>}
+              subtitle={
+                <p className="text-slate-500 dark:text-slate-400">
+                  {member.role === "admin" ? "Admin" : "Member"}
+                </p>
+              }
+              actionsLabel={`Actions for ${name}`}
+              actionsDisplay="menu"
+              actions={
+                canManageActive
+                  ? [
+                      member.role === "admin"
+                        ? {
+                            key: "make-member",
+                            label: "Make member",
+                            disabled: management.setMemberRole.isPending,
+                            onClick: () => changeRole("member")
+                          }
+                        : {
+                            key: "make-admin",
+                            label: "Make admin",
+                            disabled: management.setMemberRole.isPending,
+                            onClick: () => changeRole("admin")
+                          },
+                      ...(canRemove
+                        ? [
+                            {
+                              key: "remove",
+                              label: "Remove member",
+                              variant: "danger" as const,
+                              onClick: () => setRemoving(member)
+                            }
+                          ]
+                        : [])
+                    ]
+                  : undefined
+              }
+            />
+          );
+        }}
       />
       {management.setMemberRole.error || management.removeMember.error ? (
         <p role="alert" className="break-words text-sm text-red-600 dark:text-red-400">
