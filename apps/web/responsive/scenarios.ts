@@ -188,6 +188,16 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group members: add member modal with search results",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Members" }).click();
+      await page.getByRole("button", { name: "Add member" }).click();
+      await page.getByRole("dialog").getByLabel("Find app user").fill("sam");
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
     name: "group: leave group confirmation dialog",
     url: "/groups/grp-1",
     open: async (page) => {

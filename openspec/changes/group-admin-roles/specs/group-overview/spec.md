@@ -20,6 +20,12 @@ A Group SHALL have one or more admins. In an active Group an admin SHALL be able
 
 In the web Group page members SHALL be listed as record cards (name and username, role as subtitle) rather than a table, and each member card SHALL offer a three-dot actions menu, only for admins of an active Group, with Make admin for a member, Make member for an admin, and Remove member (after confirmation) for any member other than the viewer. Any member SHALL be able to choose Leave group from the Group actions menu after confirmation; on success the viewer returns to the Groups list, and a last-admin refusal SHALL be shown and leave the page unchanged.
 
+The Members tab SHALL follow the Group categories layout: a header with the title and count, a search bar filtering members by name, username or role, and, for admins of an active Group only, a "+" button that opens an Add member modal containing the app-user search and add flow. Adding a member SHALL close the modal; Escape and Cancel SHALL close it without adding.
+
+#### Scenario: Admin adds a member from the modal
+- **WHEN** an admin chooses "+", searches for an app user and chooses Add member
+- **THEN** the member is added, the modal closes and the members list refreshes
+
 #### Scenario: Admin removes a member
 - **WHEN** an admin chooses Remove member for another member and confirms
 - **THEN** the member is removed and the members list refreshes

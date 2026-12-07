@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -105,7 +105,7 @@ describe("GroupDetailPage", () => {
     expect(screen.queryByLabelText("Find app user")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Members" }));
-    expect(screen.getByLabelText("Find app user")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Categories" }));
@@ -147,7 +147,7 @@ describe("GroupDetailPage", () => {
     await screen.findByText("Group summary");
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Members" }));
-    expect(screen.queryByLabelText("Find app user")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Record actions" }));
     expect(screen.getByRole("menuitem", { name: "Leave group" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
@@ -258,8 +258,11 @@ describe("GroupDetailPage", () => {
     await user.clear(name);
     await user.type(name, "Flat");
     await user.click(screen.getByRole("tab", { name: "Members" }));
+    await user.click(screen.getByRole("button", { name: "Add member" }));
     await user.type(screen.getByLabelText("Find app user"), "sam");
-    await user.click(await screen.findByRole("button", { name: "Add member" }));
+    await user.click(
+      await within(screen.getByRole("dialog")).findByRole("button", { name: "Add member" })
+    );
 
     await user.click(screen.getByRole("tab", { name: "General" }));
     await waitFor(() =>
