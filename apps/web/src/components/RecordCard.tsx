@@ -55,7 +55,7 @@ export function RecordCard({
   const hasActions = Boolean(actions && actions.length > 0);
   const cardRef = useRef<HTMLDivElement>(null);
   const actionsProbeRef = useRef<HTMLDivElement>(null);
-  const [fitsInline, setShowInlineActions] = useState(false);
+  const [fitsInline, setFitsInline] = useState(false);
   const showInlineActions = actionsDisplay === "auto" && fitsInline;
 
   useLayoutEffect(() => {
@@ -70,7 +70,7 @@ export function RecordCard({
       // Collapse into the menu once actions reach (not just exceed) the
       // threshold ratio of the card's width, so exactly that ratio counts as
       // "too wide to stay inline".
-      setShowInlineActions(
+      setFitsInline(
         cardWidth > 0 &&
           actionsWidth < cardWidth * INLINE_ACTIONS_MAX_WIDTH_RATIO
       );
