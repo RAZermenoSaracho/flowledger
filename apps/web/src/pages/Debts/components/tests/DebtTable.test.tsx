@@ -87,9 +87,35 @@ describe("DebtTable", () => {
     const props = baseProps({ debts: [makeDebt({ id: "a" }), makeDebt({ id: "b" })] });
     renderWithProviders(<DebtTable {...props} />);
 
-    await userEvent.click(screen.getAllByRole("checkbox")[1]!);
+    await userEvent.click(screen.getAllByRole("checkbox")[2]!);
 
     expect(props.selection.toggle).toHaveBeenCalledWith("b", ["a", "b"]);
+  });
+
+  it("selects only the selectable rows from the select-all header checkbox", async () => {
+    const props = baseProps({
+      debts: [makeDebt({ id: "a" }), makeDebt({ id: "b" })],
+      selectableDebts: [makeDebt({ id: "a" })]
+    });
+    renderWithProviders(<DebtTable {...props} />);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+
+    expect(props.selection.setWindow).toHaveBeenCalledWith(["a"], true);
+  });
+
+  it("shows the select-all checkbox as checked or indeterminate from the selection", () => {
+    const debts = [makeDebt({ id: "a" }), makeDebt({ id: "b" })];
+    const { rerender } = renderWithProviders(
+      <DebtTable {...baseProps({ debts, selection: makeSelection(["a"]) })} />
+    );
+    const header = screen.getByRole("checkbox", { name: "Select all" }) as HTMLInputElement;
+    expect(header.checked).toBe(false);
+    expect(header.indeterminate).toBe(true);
+
+    rerender(<DebtTable {...baseProps({ debts, selection: makeSelection(["a", "b"]) })} />);
+    expect(header.checked).toBe(true);
+    expect(header.indeterminate).toBe(false);
   });
 
   it("disables a debt's checkbox when it isn't in selectableDebts", () => {
