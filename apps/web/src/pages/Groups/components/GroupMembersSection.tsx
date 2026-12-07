@@ -179,7 +179,7 @@ export function GroupMembersSection({
                         className="w-full sm:w-auto"
                         disabled={management.addMember.isPending}
                         onClick={() =>
-                          management.addMember.mutate(user.id, { onSuccess: () => setIsAddOpen(false) })
+                          management.addMember.mutate(user.id, { onSuccess: closeAdd })
                         }
                       >
                         Add member
