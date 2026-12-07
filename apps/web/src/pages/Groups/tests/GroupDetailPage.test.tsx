@@ -157,7 +157,12 @@ describe("GroupDetailPage", () => {
   it("leaves the group after confirmation and returns to the overview", async () => {
     mock(makeGroup("member"));
     server.use(
-      http.delete(`${API_URL}/groups/group-1/members/user-1`, () => new HttpResponse(null, { status: 204 }))
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, () => {
+        server.use(
+          http.get(`${API_URL}/groups/:id`, () => HttpResponse.json({ message: "Group not found" }, { status: 404 }))
+        );
+        return new HttpResponse(null, { status: 204 });
+      })
     );
     const user = userEvent.setup();
     renderDetail();
@@ -168,6 +173,7 @@ describe("GroupDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Leave group" }));
 
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/));
+    expect(screen.queryByText("Group not found")).not.toBeInTheDocument();
   });
 
   it("stays on the page and shows the last-admin message when leaving is refused", async () => {

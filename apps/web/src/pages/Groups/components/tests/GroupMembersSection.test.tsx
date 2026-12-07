@@ -222,6 +222,28 @@ describe("GroupMembersSection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A group needs at least one admin.");
   });
 
+  it("shows the newest error when a remove is refused after a role change was refused", async () => {
+    server.use(
+      http.patch(`${API_URL}/groups/group-1/members/user-2`, () =>
+        HttpResponse.json({ message: "Role refused." }, { status: 409 })
+      ),
+      http.delete(`${API_URL}/groups/group-1/members/user-2`, () =>
+        HttpResponse.json({ message: "Remove refused." }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderSection(makeGroup());
+
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Make admin" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Role refused.");
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Remove member" }));
+    await user.click(screen.getByRole("button", { name: "Remove member" }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Remove refused."));
+  });
+
   it("hides the row menus when the viewer cannot manage the group", () => {
     renderSection(makeGroup(), false);
     expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();

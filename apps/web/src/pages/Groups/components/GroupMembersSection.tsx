@@ -53,18 +53,20 @@ export function GroupMembersSection({
                         {member.role === "admin" ? (
                           <ActionMenuItem
                             disabled={management.setMemberRole.isPending}
-                            onClick={() =>
-                              management.setMemberRole.mutate({ userId: member.userId, role: "member" })
-                            }
+                            onClick={() => {
+                              management.removeMember.reset();
+                              management.setMemberRole.mutate({ userId: member.userId, role: "member" });
+                            }}
                           >
                             Make member
                           </ActionMenuItem>
                         ) : (
                           <ActionMenuItem
                             disabled={management.setMemberRole.isPending}
-                            onClick={() =>
-                              management.setMemberRole.mutate({ userId: member.userId, role: "admin" })
-                            }
+                            onClick={() => {
+                              management.removeMember.reset();
+                              management.setMemberRole.mutate({ userId: member.userId, role: "admin" });
+                            }}
                           >
                             Make admin
                           </ActionMenuItem>
@@ -94,9 +96,10 @@ export function GroupMembersSection({
           confirmLabel="Remove member"
           pending={management.removeMember.isPending}
           onCancel={() => setRemoving(null)}
-          onConfirm={() =>
-            management.removeMember.mutate(removing.userId, { onSettled: () => setRemoving(null) })
-          }
+          onConfirm={() => {
+            management.setMemberRole.reset();
+            management.removeMember.mutate(removing.userId, { onSettled: () => setRemoving(null) });
+          }}
         />
       ) : null}
       {canManageActive ? (

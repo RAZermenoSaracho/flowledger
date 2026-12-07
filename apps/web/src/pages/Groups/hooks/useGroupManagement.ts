@@ -72,8 +72,9 @@ export function useGroupManagement({
     mutationFn: (userId: string) =>
       groupsClient.removeGroupMember(selectedGroupId!, userId),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["groups"] });
+      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
       onLeave?.();
+      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
     }
   });
 
