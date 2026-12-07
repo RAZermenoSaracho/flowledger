@@ -179,6 +179,24 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group members: open row actions menu",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Members" }).click();
+      await page.getByRole("button", { name: /^Actions for / }).last().click();
+      await page.getByRole("menuitem", { name: "Remove member" }).waitFor();
+    }
+  },
+  {
+    name: "group: leave group confirmation dialog",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Record actions" }).click();
+      await page.getByRole("menuitem", { name: "Leave group" }).click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
     name: "notifications bell: opens the full page below lg, the dropdown at lg and up",
     url: "/",
     open: async (page) => {

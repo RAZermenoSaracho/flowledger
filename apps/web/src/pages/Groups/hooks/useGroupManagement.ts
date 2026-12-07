@@ -7,8 +7,8 @@ import type { Group, GroupMember } from "../../../types/groups.types";
 
 /**
  * State and handlers for creating a group and for the immediate group actions (add member, set member role,
- * archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
- * group's id; `onLeave` runs after the group is archived or deleted.
+ * remove member, leave group, archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
+ * group's id; `onLeave` runs after the group is archived, deleted or left.
  */
 export function useGroupManagement({
   selectedGroupId,
@@ -60,6 +60,22 @@ export function useGroupManagement({
     mutationFn: ({ userId, role }: { userId: string; role: GroupMember["role"] }) =>
       groupsClient.updateGroupMemberRole(selectedGroupId!, userId, role),
     onSuccess: refreshSelectedGroup
+  });
+
+  const removeMember = useMutation({
+    mutationFn: (userId: string) =>
+      groupsClient.removeGroupMember(selectedGroupId!, userId),
+    onSuccess: refreshSelectedGroup
+  });
+
+  const leaveGroup = useMutation({
+    mutationFn: (userId: string) =>
+      groupsClient.removeGroupMember(selectedGroupId!, userId),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
+      onLeave?.();
+      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
+    }
   });
 
   const archiveGroup = useMutation({
@@ -122,6 +138,8 @@ export function useGroupManagement({
     createGroup,
     addMember,
     setMemberRole,
+    removeMember,
+    leaveGroup,
     archiveGroup,
     restoreGroup,
     deleteGroup,
