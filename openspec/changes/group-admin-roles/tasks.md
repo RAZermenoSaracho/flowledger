@@ -13,6 +13,8 @@
 
 - [x] 3.1 Client, mutation and Make admin / Make member control with surfaced errors; component and hook tests.
 
+- [x] 3.2 Replace the inline role buttons with a per-row actions menu (Make admin, Make member, Remove member with confirmation) and add Leave group to the group actions menu for every member; component, page and responsive scenarios.
+
 ## 4. Docs and verification
 
 - [x] 4.1 Update `docs/domains/sharing/README.md`, `docs/api/rest-v1.md`, `docs/api/mcp.md`.

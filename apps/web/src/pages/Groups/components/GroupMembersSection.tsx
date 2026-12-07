@@ -1,20 +1,27 @@
+import { useState } from "react";
+import { ActionMenu, ActionMenuItem } from "../../../components/ActionMenu";
 import { Button } from "../../../components/Button";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { TextInput } from "../../../components/FormField";
 import { RelatedList } from "../../../components/RelatedList";
 import { formatPublicUser } from "../../../utils/publicUser";
 import type { Group, GroupMember } from "../../../types/groups.types";
 import type { useGroupManagement } from "../hooks/useGroupManagement";
 
-/** Immediate-mode `RelatedList` of a group's members by public identity (never email) plus, for admins of an active group, a username search that adds a member on its own request. */
+/** Immediate-mode `RelatedList` of a group's members by public identity (never email) plus, for admins of an active group, a per-row action menu (Make admin, Make member, Remove member with confirmation) and a username search that adds a member on its own request. Leaving is a group-level action, so the viewer's own row never offers Remove member. */
 export function GroupMembersSection({
   group,
   canManageActive,
+  currentUserId,
   management
 }: {
   group: Group;
   canManageActive: boolean;
+  currentUserId?: string;
   management: ReturnType<typeof useGroupManagement>;
 }) {
+  const [removing, setRemoving] = useState<GroupMember | null>(null);
+
   return (
     <section className="grid gap-4">
       <RelatedList
@@ -39,20 +46,35 @@ export function GroupMembersSection({
                   key: "actions",
                   header: "Actions",
                   cell: (member: GroupMember) => {
-                    const nextRole = member.role === "admin" ? "member" : "admin";
+                    const name = formatPublicUser(member.user);
+                    const canRemove = member.userId !== currentUserId;
                     return (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="w-full sm:w-auto"
-                        aria-label={`${nextRole === "admin" ? "Make admin" : "Make member"}: ${formatPublicUser(member.user)}`}
-                        disabled={management.setMemberRole.isPending}
-                        onClick={() =>
-                          management.setMemberRole.mutate({ userId: member.userId, role: nextRole })
-                        }
-                      >
-                        {nextRole === "admin" ? "Make admin" : "Make member"}
-                      </Button>
+                      <ActionMenu label={`Actions for ${name}`}>
+                        {member.role === "admin" ? (
+                          <ActionMenuItem
+                            disabled={management.setMemberRole.isPending}
+                            onClick={() =>
+                              management.setMemberRole.mutate({ userId: member.userId, role: "member" })
+                            }
+                          >
+                            Make member
+                          </ActionMenuItem>
+                        ) : (
+                          <ActionMenuItem
+                            disabled={management.setMemberRole.isPending}
+                            onClick={() =>
+                              management.setMemberRole.mutate({ userId: member.userId, role: "admin" })
+                            }
+                          >
+                            Make admin
+                          </ActionMenuItem>
+                        )}
+                        {canRemove ? (
+                          <ActionMenuItem variant="danger" onClick={() => setRemoving(member)}>
+                            Remove member
+                          </ActionMenuItem>
+                        ) : null}
+                      </ActionMenu>
                     );
                   }
                 }
@@ -60,10 +82,22 @@ export function GroupMembersSection({
             : [])
         ]}
       />
-      {management.setMemberRole.error ? (
+      {management.setMemberRole.error || management.removeMember.error ? (
         <p role="alert" className="break-words text-sm text-red-600 dark:text-red-400">
-          {management.setMemberRole.error.message}
+          {(management.setMemberRole.error ?? management.removeMember.error)?.message}
         </p>
+      ) : null}
+      {removing ? (
+        <ConfirmDialog
+          title={`Remove ${formatPublicUser(removing.user)} from ${group.name}?`}
+          body="They lose access to the group and its categories."
+          confirmLabel="Remove member"
+          pending={management.removeMember.isPending}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() =>
+            management.removeMember.mutate(removing.userId, { onSettled: () => setRemoving(null) })
+          }
+        />
       ) : null}
       {canManageActive ? (
         <div className="grid gap-3">

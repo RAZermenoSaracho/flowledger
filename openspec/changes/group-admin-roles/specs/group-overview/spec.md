@@ -15,3 +15,19 @@ A Group SHALL have one or more admins. In an active Group an admin SHALL be able
 #### Scenario: Second admin allows leaving
 - **WHEN** a Group has two admins and one leaves
 - **THEN** the departure succeeds and the other remains admin
+
+### Requirement: Group members are managed from action menus
+
+In the web Group page each member row SHALL offer an actions menu, only for admins of an active Group, with Make admin for a member, Make member for an admin, and Remove member (after confirmation) for any member other than the viewer. Any member SHALL be able to choose Leave group from the Group actions menu after confirmation; on success the viewer returns to the Groups list, and a last-admin refusal SHALL be shown and leave the page unchanged.
+
+#### Scenario: Admin removes a member
+- **WHEN** an admin chooses Remove member for another member and confirms
+- **THEN** the member is removed and the members list refreshes
+
+#### Scenario: Member leaves
+- **WHEN** a member chooses Leave group and confirms
+- **THEN** they return to the Groups list
+
+#### Scenario: Last admin cannot leave from the menu
+- **WHEN** the only admin confirms Leave group
+- **THEN** the last-admin message is shown and the viewer stays on the Group page
