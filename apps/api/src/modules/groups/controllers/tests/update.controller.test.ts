@@ -4,13 +4,14 @@ import { mockRequest, mockResponse } from "../../../../tests/helpers/httpMocks.j
 vi.mock("../../services/update.service.js", () => ({
   archiveGroup: vi.fn(),
   restoreGroup: vi.fn(),
-  updateGroup: vi.fn()
+  updateGroup: vi.fn(),
+  updateGroupMemberRole: vi.fn()
 }));
 
-const { archiveGroup, restoreGroup, updateGroup } = await import(
+const { archiveGroup, restoreGroup, updateGroup, updateGroupMemberRole } = await import(
   "../../services/update.service.js"
 );
-const { postGroupArchive, postGroupRestore, putGroup } = await import(
+const { patchGroupMemberRole, postGroupArchive, postGroupRestore, putGroup } = await import(
   "../update.controller.js"
 );
 
@@ -56,5 +57,26 @@ describe("postGroupRestore", () => {
     await postGroupRestore(mockRequest({ params: { id: "group-1" } }), res);
 
     expect(restoreGroup).toHaveBeenCalledWith("user-1", "group-1");
+  });
+});
+
+describe("patchGroupMemberRole", () => {
+  it("sets the member's role for the caller", async () => {
+    vi.mocked(updateGroupMemberRole).mockResolvedValue({ id: "m1" } as never);
+    const res = mockResponse();
+
+    await patchGroupMemberRole(
+      mockRequest({ params: { id: "group-1", userId: "user-2" }, body: { role: "admin" } }),
+      res
+    );
+
+    expect(updateGroupMemberRole).toHaveBeenCalledWith("user-1", "group-1", "user-2", "admin");
+    expect(res.json).toHaveBeenCalledWith({ member: { id: "m1" } });
+  });
+
+  it("throws a 404 without both params", async () => {
+    await expect(
+      patchGroupMemberRole(mockRequest({ params: { id: "group-1" } }), mockResponse())
+    ).rejects.toThrow("Group not found");
   });
 });

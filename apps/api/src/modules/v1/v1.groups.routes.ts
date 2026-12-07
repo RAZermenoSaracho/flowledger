@@ -21,6 +21,7 @@ import {
   sharedExpenseParamsSchema,
   sharedExpenseSchema,
   sharedExpensesQueryParamSchema,
+  updateGroupMemberRoleSchema,
   updateGroupSchema,
   updateSharedExpenseSchema
 } from "@flowledger/shared";
@@ -43,7 +44,7 @@ import {
 import { postGroup, postGroupCategory, postGroupMember } from "../groups/controllers/create.controller.js";
 import { deleteGroupMember } from "../groups/controllers/delete.controller.js";
 import { getGroups } from "../groups/controllers/read.controller.js";
-import { postGroupArchive, postGroupRestore, putGroup } from "../groups/controllers/update.controller.js";
+import { patchGroupMemberRole, postGroupArchive, postGroupRestore, putGroup } from "../groups/controllers/update.controller.js";
 import { postBlock } from "../users/controllers/create.controller.js";
 import { deleteBlock } from "../users/controllers/delete.controller.js";
 import { userSearchLimiter } from "../users/utils/userRateLimits.js";
@@ -122,6 +123,13 @@ v1GroupsRouter.post(
   requireScope("write"),
   validate(groupCategorySchema),
   asyncHandler(postGroupCategory)
+);
+v1GroupsRouter.patch(
+  "/groups/:id/members/:userId",
+  auditV1Write("group.update_member_role"),
+  requireScope("write"),
+  validate(updateGroupMemberRoleSchema),
+  asyncHandler(patchGroupMemberRole)
 );
 v1GroupsRouter.delete(
   "/groups/:id/members/:userId",

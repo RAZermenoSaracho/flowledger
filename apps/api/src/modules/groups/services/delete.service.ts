@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
+import { assertNotLastAdmin } from "../utils/lastAdmin.js";
 import { assertNoOtherUserReferences, runGuardedDelete } from "./references.service.js";
 import { getGroupAdmin, getGroupMembership } from "./read.service.js";
 
@@ -34,25 +35,29 @@ export async function deleteGroup(userId: string, groupId: string) {
   });
 }
 
-/** Removes a member from a group and revokes their category access; a member may remove themself, otherwise `userId` must be a group admin. */
+/**
+ * Removes a member from a group and revokes their category access; a member may remove themself, otherwise `userId` must be a group admin.
+ * Refuses with 409 when the member is the last admin, in one Serializable transaction so concurrent departures cannot leave the group without an admin.
+ */
 export async function removeGroupMember(
   userId: string,
   groupId: string,
   memberUserId: string
 ) {
-  if (memberUserId !== userId) {
-    await getGroupAdmin(userId, groupId);
-  } else {
-    await getGroupMembership(userId, groupId);
-  }
+  await runSerializable(async (tx) => {
+    if (memberUserId !== userId) {
+      await getGroupAdmin(userId, groupId, tx);
+    } else {
+      await getGroupMembership(userId, groupId);
+    }
 
-  const member = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId, userId: memberUserId } }
-  });
-  if (!member) throw notFound("Group member");
+    const member = await tx.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: memberUserId } }
+    });
+    if (!member) throw notFound("Group member");
+    if (member.role === "admin") await assertNotLastAdmin(tx, groupId);
 
-  await prisma.$transaction(async (tx) => {
     await revokeGroupCategoriesFromUser(tx, groupId, memberUserId);
     await tx.groupMember.delete({ where: { id: member.id } });
-  });
+  }, "Group members changed at the same time. Please retry");
 }

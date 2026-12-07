@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { groupCategorySchema, groupMemberSchema } from "./groups.js";
+import { groupCategorySchema, groupMemberSchema, updateGroupMemberRoleSchema } from "./groups.js";
 
 /** Query of `GET /v1/users/search`: a username (exact, then prefix) of at least 3 characters and at most 10 results. */
 export const apiUserSearchQuerySchema = z.object({
@@ -15,3 +15,8 @@ export const addGroupMemberToolSchema = groupMemberSchema.extend({ groupId: z.st
 
 /** Input of the MCP `create_group_category` tool: the group and the REST category fields. */
 export const createGroupCategoryToolSchema = groupCategorySchema.extend({ groupId: z.string().min(1) }).strict();
+
+/** Input of the MCP `update_group_member_role` tool: the group, the member's user id and the new role. */
+export const updateGroupMemberRoleToolSchema = updateGroupMemberRoleSchema
+  .extend({ groupId: z.string().min(1), userId: z.string().min(1) })
+  .strict();

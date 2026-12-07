@@ -31,6 +31,7 @@ import {
   setArchivedToolSchema,
   settlementRequestSchema,
   sharedExpenseSchema,
+  updateGroupMemberRoleToolSchema,
   updateGroupSchema,
   updateGroupToolSchema
 } from "@flowledger/shared";
@@ -55,7 +56,7 @@ import {
 import { addGroupCategory, addGroupMember, createGroup } from "../../groups/services/create.service.js";
 import { removeGroupMember } from "../../groups/services/delete.service.js";
 import { getMemberGroup, listGroups } from "../../groups/services/read.service.js";
-import { archiveGroup, restoreGroup, updateGroup } from "../../groups/services/update.service.js";
+import { archiveGroup, restoreGroup, updateGroup, updateGroupMemberRole } from "../../groups/services/update.service.js";
 import { createSharedExpense } from "../../shared-expenses/services/create.service.js";
 import { deleteSharedExpense } from "../../shared-expenses/services/delete.service.js";
 import {
@@ -248,6 +249,22 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
         const { groupId, userId: target = userId } = removeGroupMemberToolSchema.parse(args);
         await removeGroupMember(userId, groupId, target);
         return { data: { removed: true, groupId, userId: target }, resourceId: groupId, status: 200 };
+      })
+  );
+
+  server.registerTool(
+    "update_group_member_role",
+    {
+      description:
+        "Promote a member to group admin (`role: \"admin\"`) or demote an admin to member (`role: \"member\"`). Group admins only. Affects another user's access to manage the group. The last remaining admin cannot be demoted. Confirm with the user before calling.",
+      inputSchema: updateGroupMemberRoleToolSchema.shape,
+      annotations: { idempotentHint: true }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.update_group_member_role", args.groupId, async () => {
+        const { groupId, userId: target, role } = updateGroupMemberRoleToolSchema.parse(args);
+        const member = await updateGroupMemberRole(userId, groupId, target, role);
+        return { data: { member }, resourceId: groupId, status: 200 };
       })
   );
 
