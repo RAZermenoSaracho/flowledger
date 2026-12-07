@@ -193,8 +193,9 @@ export const scenarios: Scenario[] = [
     open: async (page) => {
       await page.getByRole("tab", { name: "Members" }).click();
       await page.getByRole("button", { name: "Add member" }).click();
-      await page.getByRole("dialog").getByLabel("Find app user").fill("sam");
-      await page.getByRole("dialog").waitFor();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Find app user").fill("sam");
+      await dialog.getByRole("button", { name: "Add member" }).first().waitFor();
     }
   },
   {
