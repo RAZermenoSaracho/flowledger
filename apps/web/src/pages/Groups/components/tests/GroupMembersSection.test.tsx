@@ -122,4 +122,41 @@ describe("GroupMembersSection", () => {
 
     await waitFor(() => expect(screen.getByText("No app users found.")).toBeInTheDocument());
   });
+
+  it("lets an admin promote a member and shows the member's new role request", async () => {
+    let body: unknown;
+    server.use(
+      http.patch(`${API_URL}/groups/group-1/members/user-2`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ member: { id: "m1", role: "admin" } });
+      })
+    );
+    const user = userEvent.setup();
+    renderSection(makeGroup());
+
+    await user.click(screen.getByRole("button", { name: "Make admin: Jane (@jane)" }));
+
+    await waitFor(() => expect(body).toEqual({ role: "admin" }));
+  });
+
+  it("offers Make member for an admin and shows the last-admin refusal", async () => {
+    server.use(
+      http.patch(`${API_URL}/groups/group-1/members/user-2`, () =>
+        HttpResponse.json({ message: "A group needs at least one admin." }, { status: 409 })
+      )
+    );
+    const group = makeGroup();
+    group.members[0]!.role = "admin";
+    const user = userEvent.setup();
+    renderSection(group);
+
+    await user.click(screen.getByRole("button", { name: "Make member: Jane (@jane)" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A group needs at least one admin.");
+  });
+
+  it("hides the role controls when the viewer cannot manage the group", () => {
+    renderSection(makeGroup(), false);
+    expect(screen.queryByRole("button", { name: /Make (admin|member)/ })).not.toBeInTheDocument();
+  });
 });

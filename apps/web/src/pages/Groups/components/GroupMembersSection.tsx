@@ -2,7 +2,7 @@ import { Button } from "../../../components/Button";
 import { TextInput } from "../../../components/FormField";
 import { RelatedList } from "../../../components/RelatedList";
 import { formatPublicUser } from "../../../utils/publicUser";
-import type { Group } from "../../../types/groups.types";
+import type { Group, GroupMember } from "../../../types/groups.types";
 import type { useGroupManagement } from "../hooks/useGroupManagement";
 
 /** Immediate-mode `RelatedList` of a group's members by public identity (never email) plus, for admins of an active group, a username search that adds a member on its own request. */
@@ -32,9 +32,39 @@ export function GroupMembersSection({
               </span>
             )
           },
-          { key: "role", header: "Role", cell: (member) => member.role }
+          { key: "role", header: "Role", cell: (member) => member.role },
+          ...(canManageActive
+            ? [
+                {
+                  key: "actions",
+                  header: "Actions",
+                  cell: (member: GroupMember) => {
+                    const nextRole = member.role === "admin" ? "member" : "admin";
+                    return (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="w-full sm:w-auto"
+                        aria-label={`${nextRole === "admin" ? "Make admin" : "Make member"}: ${formatPublicUser(member.user)}`}
+                        disabled={management.setMemberRole.isPending}
+                        onClick={() =>
+                          management.setMemberRole.mutate({ userId: member.userId, role: nextRole })
+                        }
+                      >
+                        {nextRole === "admin" ? "Make admin" : "Make member"}
+                      </Button>
+                    );
+                  }
+                }
+              ]
+            : [])
         ]}
       />
+      {management.setMemberRole.error ? (
+        <p role="alert" className="break-words text-sm text-red-600 dark:text-red-400">
+          {management.setMemberRole.error.message}
+        </p>
+      ) : null}
       {canManageActive ? (
         <div className="grid gap-3">
           <TextInput
