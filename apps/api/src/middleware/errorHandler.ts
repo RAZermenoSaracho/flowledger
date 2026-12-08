@@ -1,12 +1,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { ParseError, QueryValidationError } from "datasieve";
 import { ZodError } from "zod";
+import { describeError } from "../utils/describeError.js";
 import { HttpError } from "../utils/httpError.js";
 
 /** Express error-handling middleware: maps `ZodError`, datasieve parse/validation errors, and `HttpError` to their respective JSON responses, and logs anything else as a 500. */
 export function errorHandler(
   error: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) {
@@ -36,6 +37,6 @@ export function errorHandler(
     return;
   }
 
-  console.error(error);
+  console.error("Unhandled error", describeError(error, { route: `${req.method} ${req.baseUrl}${req.route?.path ?? ""}` }));
   res.status(500).json({ message: "Internal server error" });
 }
