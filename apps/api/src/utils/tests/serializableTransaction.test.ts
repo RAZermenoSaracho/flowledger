@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { prismaMock } from "../../tests/helpers/prismaMock.js";
-import { runSerializable } from "../serializableTransaction.js";
+import { runSerializable, SERIALIZABLE_MAX_ATTEMPTS } from "../serializableTransaction.js";
 
 describe("runSerializable", () => {
   it("runs the callback in a Serializable transaction and returns its result", async () => {
@@ -19,6 +19,33 @@ describe("runSerializable", () => {
     );
 
     await expect(runSerializable(async () => 1, "Try again")).rejects.toMatchObject({ statusCode: 409, message: "Try again" });
+  });
+
+  it("does not retry by default", async () => {
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+
+    await expect(runSerializable(async () => 1, "Try again")).rejects.toMatchObject({ statusCode: 409 });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a serialization failure when opted in and returns the later success", async () => {
+    prismaMock.$transaction
+      .mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" }))
+      .mockResolvedValueOnce("ok" as never);
+
+    await expect(runSerializable(async () => 1, "Try again", { retry: true })).resolves.toBe("ok");
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up with a 409 after the maximum attempts when opted in", async () => {
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+
+    await expect(runSerializable(async () => 1, "Try again", { retry: true })).rejects.toMatchObject({ statusCode: 409 });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(SERIALIZABLE_MAX_ATTEMPTS);
   });
 
   it("maps a deadlock abort to the same 409", async () => {

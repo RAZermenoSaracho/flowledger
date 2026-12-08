@@ -188,6 +188,30 @@ describe("settleDebtDirectly", () => {
     expect(result.debt).toBeDefined();
   });
 
+  it("runs in one Serializable transaction, marks the expense settled inside it, and maps P2034 to 409", async () => {
+    prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(debtRow() as never);
+    prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.sharedExpenseParticipant.findUniqueOrThrow.mockResolvedValue(debtRow({ paidAmount: new Prisma.Decimal("100") }) as never);
+    prismaMock.sharedExpenseParticipant.count.mockResolvedValue(0);
+    prismaMock.sharedExpense.update.mockResolvedValue({} as never);
+
+    await settleDebtDirectly("owner-1", "debt-1");
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+    expect(prismaMock.sharedExpense.update).toHaveBeenCalledWith({ where: { id: "se-1" }, data: { status: "settled" } });
+
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+    await expect(settleDebtDirectly("owner-1", "debt-1")).rejects.toMatchObject({
+      statusCode: 409,
+      message: "The debt changed while settling; please retry"
+    });
+  });
+
   it("records no row for a manual debtor, who has no user to own a settlement request", async () => {
     prismaMock.sharedExpenseParticipant.findFirst.mockResolvedValue(debtRow({ userId: null }) as never);
     prismaMock.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 } as never);
@@ -307,6 +331,23 @@ describe("approveSettlement", () => {
     prismaMock.settlementRequest.findFirst.mockResolvedValue(null);
 
     await expect(approveSettlement("owner-1", "sr-1", approval)).rejects.toThrow("Settlement request not found");
+  });
+
+  it("approves in one Serializable transaction and maps P2034 to 409", async () => {
+    arrangeApproval();
+    await approveSettlement("owner-1", "sr-1", approval);
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+
+    arrangeApproval();
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
+    );
+    await expect(approveSettlement("owner-1", "sr-1", approval)).rejects.toMatchObject({
+      statusCode: 409,
+      message: "The debt changed while approving; please retry"
+    });
   });
 
   it("answers 409 already approved when a retry hits an approved request, creating nothing", async () => {

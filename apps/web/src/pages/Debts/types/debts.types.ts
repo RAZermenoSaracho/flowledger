@@ -28,3 +28,9 @@ export type ReversalFeedback = {
   /** Where the user can see the resulting record. */
   link?: { to: string; label: string };
 };
+
+/** Outcome of a sequential direct-settlement run: ids that settled and, per failed debt, its title and the API message. */
+export type BulkSettleResult = {
+  settledIds: string[];
+  failures: { debtId: string; title: string; message: string }[];
+};
