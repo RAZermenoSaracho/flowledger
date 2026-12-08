@@ -227,7 +227,10 @@ describe("markSyncfyWebhookEventFailed", () => {
   it("marks the event failed with the error message truncated to 1000 characters", async () => {
     prismaMock.providerWebhookEvent.update.mockResolvedValue({} as never);
 
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
     await markSyncfyWebhookEventFailed("evt-1", new Error("x".repeat(2000)));
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("xxxx");
 
     expect(prismaMock.providerWebhookEvent.update).toHaveBeenCalledWith({
       where: { id: "evt-1" },

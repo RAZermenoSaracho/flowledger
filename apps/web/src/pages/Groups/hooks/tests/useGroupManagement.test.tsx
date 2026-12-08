@@ -99,6 +99,30 @@ describe("useGroupManagement", () => {
     expect(addedUserId).toBe("user-2");
   });
 
+  it("setMemberRole patches the member's role in the selected group and surfaces a refusal", async () => {
+    let patched: unknown;
+    server.use(
+      http.patch(`${API_URL}/groups/group-1/members/user-2`, async ({ request }) => {
+        patched = await request.json();
+        return HttpResponse.json({ member: { id: "m1", role: "admin" } });
+      }),
+      http.patch(`${API_URL}/groups/group-1/members/user-1`, () =>
+        HttpResponse.json({ message: "A group needs at least one admin." }, { status: 409 })
+      )
+    );
+    const { result } = renderManagement(makeGroup());
+
+    await act(async () => {
+      await result.current.setMemberRole.mutateAsync({ userId: "user-2", role: "admin" });
+    });
+    expect(patched).toEqual({ role: "admin" });
+
+    await act(async () => {
+      await result.current.setMemberRole.mutateAsync({ userId: "user-1", role: "member" }).catch(() => undefined);
+    });
+    await waitFor(() => expect(result.current.setMemberRole.error?.message).toBe("A group needs at least one admin."));
+  });
+
   it("archiveGroup archives and leaves the group", async () => {
     server.use(
       http.post(`${API_URL}/groups/group-1/archive`, () =>
@@ -171,6 +195,35 @@ describe("useGroupManagement", () => {
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records in this group. Archive it instead."));
     expect(archived).toBe(true);
     expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the group by removing the viewer and then calls onLeave", async () => {
+    server.use(
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, () => new HttpResponse(null, { status: 204 }))
+    );
+    const { result, onLeave } = renderManagement(makeGroup());
+
+    await act(async () => {
+      await result.current.leaveGroup.mutateAsync("user-1");
+    });
+
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call onLeave when leaving is refused", async () => {
+    server.use(
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, () =>
+        HttpResponse.json({ message: "A group needs at least one admin." }, { status: 409 })
+      )
+    );
+    const { result, onLeave } = renderManagement(makeGroup());
+
+    await act(async () => {
+      await result.current.leaveGroup.mutateAsync("user-1").catch(() => undefined);
+    });
+
+    await waitFor(() => expect(result.current.leaveGroup.error?.message).toBe("A group needs at least one admin."));
+    expect(onLeave).not.toHaveBeenCalled();
   });
 
   it("does not search with fewer than 3 characters", () => {

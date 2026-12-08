@@ -163,6 +163,14 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       expect((await request(app).get(`/v1/groups/${groupId}`).set(bearer(c.readKey))).status).toBe(404);
     });
 
+    it("answers a transaction naming a foreign or random groupId with the same 404", async () => {
+      const body = (id: string) => ({ name: "Dinner", amount: "10", type: "expense", date: "2024-02-01", accountId: c.accountId, groupId: id });
+      const foreign = await request(app).post("/v1/transactions").set(bearer(c.writeKey)).send(body(groupId));
+      const random = await request(app).post("/v1/transactions").set(bearer(c.writeKey)).send(body("00000000-0000-4000-8000-000000000000"));
+      expect(foreign.status).toBe(404);
+      expect(foreign.body).toEqual(random.body);
+    });
+
     it("lets only the admin update, archive and restore; repeats are idempotent", async () => {
       const before = await snapshot();
       for (const actor of [b, c]) {

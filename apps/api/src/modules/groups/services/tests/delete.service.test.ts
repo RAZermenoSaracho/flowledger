@@ -1,3 +1,4 @@
+import { LAST_GROUP_ADMIN_MESSAGE } from "@flowledger/shared";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
@@ -80,48 +81,79 @@ describe("deleteGroup", () => {
 });
 
 describe("removeGroupMember", () => {
-  it("allows a member to remove themself without requiring admin", async () => {
-    getGroupMembershipMock.mockResolvedValue({} as never);
-    prismaMock.groupMember.findUnique.mockResolvedValue({ id: "m1" } as never);
-    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
-      typeof arg === "function"
-        ? (arg as (tx: unknown) => unknown)({
-            categoryUser: { deleteMany: vi.fn() },
-            groupMember: { delete: vi.fn() }
-          })
-        : Promise.resolve(arg)
+  function setup(member: { id: string; role: "admin" | "member" } | null, admins = 2) {
+    const tx = {
+      groupMember: {
+        findUnique: vi.fn().mockResolvedValue(member),
+        count: vi.fn().mockResolvedValue(admins),
+        delete: vi.fn()
+      },
+      categoryUser: { deleteMany: vi.fn() }
+    };
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)(
+      (arg: unknown) => (arg as (tx: unknown) => unknown)(tx)
     );
+    getGroupAdminMock.mockResolvedValue({} as never);
+    getGroupMembershipMock.mockResolvedValue({} as never);
+    return tx;
+  }
+
+  it("allows a member to remove themself without requiring admin", async () => {
+    const tx = setup({ id: "m1", role: "member" });
 
     await removeGroupMember("user-1", "group-1", "user-1");
 
     expect(getGroupAdminMock).not.toHaveBeenCalled();
     expect(getGroupMembershipMock).toHaveBeenCalledWith("user-1", "group-1");
+    expect(tx.groupMember.delete).toHaveBeenCalledWith({ where: { id: "m1" } });
+    expect(tx.groupMember.count).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" });
   });
 
-  it("requires admin to remove someone else", async () => {
-    getGroupAdminMock.mockResolvedValue({} as never);
-    prismaMock.groupMember.findUnique.mockResolvedValue({ id: "m1" } as never);
-    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
-      typeof arg === "function"
-        ? (arg as (tx: unknown) => unknown)({
-            categoryUser: { deleteMany: vi.fn() },
-            groupMember: { delete: vi.fn() }
-          })
-        : Promise.resolve(arg)
-    );
+  it("requires admin, inside the transaction, to remove someone else", async () => {
+    const tx = setup({ id: "m2", role: "member" });
 
     await removeGroupMember("user-1", "group-1", "user-2");
 
-    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1");
+    expect(getGroupAdminMock).toHaveBeenCalledWith("user-1", "group-1", tx);
     expect(getGroupMembershipMock).not.toHaveBeenCalled();
+    expect(tx.groupMember.delete).toHaveBeenCalled();
+  });
+
+  it("does not remove anyone when the caller is not an admin", async () => {
+    const tx = setup({ id: "m2", role: "member" });
+    getGroupAdminMock.mockRejectedValue(new Error("Group not found"));
+
+    await expect(removeGroupMember("user-3", "group-1", "user-2")).rejects.toThrow("Group not found");
+    expect(tx.groupMember.delete).not.toHaveBeenCalled();
   });
 
   it("throws a 404 when the target isn't a member", async () => {
-    getGroupAdminMock.mockResolvedValue({} as never);
-    prismaMock.groupMember.findUnique.mockResolvedValue(null);
+    setup(null);
 
-    await expect(
-      removeGroupMember("user-1", "group-1", "user-2")
-    ).rejects.toThrow("Group member not found");
+    await expect(removeGroupMember("user-1", "group-1", "user-2")).rejects.toThrow("Group member not found");
+  });
+
+  it("lets an admin leave while another admin remains", async () => {
+    const tx = setup({ id: "m1", role: "admin" }, 2);
+
+    await removeGroupMember("user-1", "group-1", "user-1");
+
+    expect(tx.groupMember.delete).toHaveBeenCalledWith({ where: { id: "m1" } });
+  });
+
+  it.each([
+    ["the only admin leaving while members remain", "user-1", "user-1"],
+    ["the only admin being removed by themself", "user-1", "user-1"],
+    ["a sole member who is the last admin leaving", "user-1", "user-1"]
+  ])("refuses with 409 and changes nothing for %s", async (_name, actor, target) => {
+    const tx = setup({ id: "m1", role: "admin" }, 1);
+
+    await expect(removeGroupMember(actor, "group-1", target)).rejects.toMatchObject({
+      statusCode: 409,
+      message: LAST_GROUP_ADMIN_MESSAGE
+    });
+    expect(tx.groupMember.delete).not.toHaveBeenCalled();
+    expect(tx.categoryUser.deleteMany).not.toHaveBeenCalled();
   });
 });

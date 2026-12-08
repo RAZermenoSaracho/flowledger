@@ -77,6 +77,18 @@ export function removeGroupMember(groupId: string, userId: string) {
   });
 }
 
+/** Sets a group member's role; the API refuses to demote the last admin. */
+export function updateGroupMemberRole(
+  groupId: string,
+  userId: string,
+  role: GroupMember["role"]
+) {
+  return apiRequest<{ member: GroupMember }>(`/groups/${groupId}/members/${userId}`, {
+    method: "PATCH",
+    body: { role }
+  });
+}
+
 /** Adds a shared category to a group. */
 export function addGroupCategory(
   groupId: string,
