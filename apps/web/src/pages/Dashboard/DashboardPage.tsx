@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../components/Card";
-import { useAuth } from "../../hooks/useAuth";
 import { PartialDataNotice } from "../../components/PartialDataNotice";
+import { useAuth } from "../../hooks/useAuth";
 import { getMonthlyCashflowReport, getSummaryReport } from "../../services/reports.client";
 import { listTransactions } from "../../services/transactions.client";
 import { formatMoney } from "../../utils/currency";

@@ -147,8 +147,6 @@ export type DataSieveMeta = {
   hasNext: boolean;
   hasPrevious: boolean;
   executionTime: number;
-  /** True when a request without pagination matched more rows than one page holds, so the list is incomplete. */
-  truncated?: boolean;
 };
 
 /** Record a related transactions list is scoped to. */

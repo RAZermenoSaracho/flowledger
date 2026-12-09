@@ -85,12 +85,3 @@ export const financialOverviewResponseSchema = z.object({
 });
 
 export type FinancialOverview = z.infer<typeof financialOverviewResponseSchema>;
-
-/** Response of `GET /reports/monthly-cashflow`: `partial` is true when more transactions matched than the report reads, so only the oldest were used. */
-export const monthlyCashflowResponseSchema = z.object({
-  cashflow: z.array(z.record(z.string(), z.unknown())),
-  currency: currencyCodeSchema,
-  partial: z.boolean()
-});
-
-export type MonthlyCashflowResponse = z.infer<typeof monthlyCashflowResponseSchema>;

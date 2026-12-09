@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   financialOverviewQuerySchema,
   financialOverviewResponseSchema,
-  monthlyCashflowResponseSchema,
   reportFiltersSchema
 } from "../reports.js";
 
@@ -141,17 +140,5 @@ describe("financialOverviewResponseSchema", () => {
       disclosures: ["bogus"]
     });
     expect(parsed.success).toBe(false);
-  });
-});
-
-describe("monthlyCashflowResponseSchema", () => {
-  const base = { cashflow: [{ month: "2026-01", income: 1 }], currency: "USD" };
-
-  it("accepts a response carrying the partial flag", () => {
-    expect(monthlyCashflowResponseSchema.parse({ ...base, partial: true }).partial).toBe(true);
-  });
-
-  it("rejects a response without the partial flag", () => {
-    expect(monthlyCashflowResponseSchema.safeParse(base).success).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-/** Non-blocking notice that a figure was computed from only part of the matching records; renders nothing unless `show`. */
+/** Non-blocking notice that the cashflow report was computed from only the oldest matching transactions; renders nothing unless `show`. */
 export function PartialDataNotice({ show }: { show: boolean }) {
   if (!show) return null;
 

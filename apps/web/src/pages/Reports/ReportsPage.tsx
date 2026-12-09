@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PartialDataNotice } from "../../components/PartialDataNotice";
 import { useAuth } from "../../hooks/useAuth";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
 import * as reportsClient from "../../services/reports.client";
 import { CategoryBreakdown } from "./components/CategoryBreakdown";
-import { PartialDataNotice } from "../../components/PartialDataNotice";
 import { MonthlyCashflowChart } from "./components/MonthlyCashflowChart";
 import {
   emptyReportFilters,
