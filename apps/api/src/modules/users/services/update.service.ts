@@ -14,6 +14,7 @@ import { prisma } from "../../../db/prisma.js";
 import { HttpError } from "../../../utils/httpError.js";
 import { hashRefreshToken } from "../../auth/utils/tokens.js";
 import { isUsernameConflict } from "../utils/generateUsername.js";
+import { deletePreviousAvatar } from "../utils/avatarFile.js";
 import { imageExtension } from "../utils/imageExtension.js";
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -66,7 +67,7 @@ export async function updateProfile(
   }
 }
 
-/** Validates and writes an uploaded avatar image to disk, then points the user's `avatarUrl` at it. */
+/** Validates and writes an uploaded avatar image to disk, then points the user's `avatarUrl` at it and deletes the user's previous local avatar file (see {@link deletePreviousAvatar}). */
 export async function uploadAvatar(
   userId: string,
   avatar: { filename?: string; contentType?: string; data: Buffer }
@@ -95,10 +96,19 @@ export async function uploadAvatar(
     flag: "wx"
   });
 
-  return prisma.user.update({
+  const previous = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { avatarUrl: true }
+  });
+
+  const updated = await prisma.user.update({
     where: { id: userId },
     data: { avatarUrl: `/uploads/avatars/${filename}` }
   });
+
+  await deletePreviousAvatar(userId, previous?.avatarUrl, avatarUploadDir);
+
+  return updated;
 }
 
 /**
