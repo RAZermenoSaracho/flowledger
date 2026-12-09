@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("node:fs/promises", () => ({
   mkdir: vi.fn().mockResolvedValue(undefined),
-  writeFile: vi.fn().mockResolvedValue(undefined)
+  writeFile: vi.fn().mockResolvedValue(undefined),
+  unlink: vi.fn().mockResolvedValue(undefined)
 }));
 
 vi.mock("bcryptjs", () => ({
@@ -14,7 +15,7 @@ vi.mock("bcryptjs", () => ({
 const bcrypt = (await import("bcryptjs")).default;
 const { HttpError } = await import("../../../../utils/httpError.js");
 const { hashRefreshToken } = await import("../../../auth/utils/tokens.js");
-const { mkdir, writeFile } = await import("node:fs/promises");
+const { mkdir, unlink, writeFile } = await import("node:fs/promises");
 
 const {
   maxAvatarBytes,
@@ -225,6 +226,57 @@ describe("uploadAvatar", () => {
       })
     );
     expect(result.avatarUrl).toBe("/uploads/avatars/x.png");
+  });
+
+  describe("previous avatar cleanup", () => {
+    const upload = () =>
+      uploadAvatar("user-1", { filename: "a.png", contentType: "image/png", data: pngBytes });
+    const previous = (avatarUrl: string | null) =>
+      prismaMock.user.findUnique.mockResolvedValue({ avatarUrl } as never);
+
+    beforeEach(() => {
+      vi.mocked(unlink).mockReset().mockResolvedValue(undefined);
+      prismaMock.user.count.mockReset().mockResolvedValue(0 as never);
+      prismaMock.user.update.mockResolvedValue({ avatarUrl: "/uploads/avatars/new" } as never);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+
+    it("deletes the replaced file after the database update", async () => {
+      previous("/uploads/avatars/user-1-1.png");
+
+      await upload();
+
+      expect(unlink).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(unlink).mock.calls[0]![0]).toMatch(/user-1-1\.png$/);
+    });
+
+    it.each([
+      ["an external URL", "https://lh3.googleusercontent.com/a/pic"],
+      ["a traversal value", "/uploads/avatars/../../.env"],
+      ["another user's filename", "/uploads/avatars/user-2-1.png"]
+    ])("leaves %s untouched", async (_label, url) => {
+      previous(url);
+
+      await upload();
+
+      expect(unlink).not.toHaveBeenCalled();
+    });
+
+    it("leaves a file still referenced by another user", async () => {
+      previous("/uploads/avatars/user-1-1.png");
+      prismaMock.user.count.mockResolvedValue(1 as never);
+
+      await upload();
+
+      expect(unlink).not.toHaveBeenCalled();
+    });
+
+    it("does not fail the request when unlink fails", async () => {
+      previous("/uploads/avatars/user-1-1.png");
+      vi.mocked(unlink).mockRejectedValue(Object.assign(new Error("x"), { code: "EACCES" }));
+
+      await expect(upload()).resolves.toMatchObject({ avatarUrl: "/uploads/avatars/new" });
+    });
   });
 });
 

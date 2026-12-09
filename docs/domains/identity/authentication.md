@@ -182,6 +182,10 @@ The pending cookie `flowledger_google_link_pending` holds a JWT (audience `googl
 
 `PATCH /auth/email` needs the current password, and in one transaction updates the email and revokes every other refresh token, keeping this device (the refresh cookie identifies it). It returns a new access token, because the old one embeds the previous email. `PATCH /users/me` rejects a different email, and `/v1` and MCP can't change it. An account with no password can't change its email.
 
+## Avatars
+
+An avatar upload writes `uploads/avatars/<userId>-<timestamp>.<ext>`, served statically under `/uploads`. After the database update succeeds, the previous file is deleted, but only when the old `avatarUrl` is a local avatar URL, its filename starts with `<userId>-`, it resolves inside the avatar directory, and no other user references it. External URLs (such as a Google picture) are never touched. A missing file is ignored and any other delete failure is logged by error code only, without failing the upload. There is no avatar-remove endpoint. Uploaded images are stored as received, so EXIF metadata (such as location) is not stripped: this is a known limitation until an image library is introduced.
+
 ## Abuse resistance
 
 Limits are in `auth/utils/authRateLimits.ts`, and a 429 doesn't end a session because only a 401 does:
