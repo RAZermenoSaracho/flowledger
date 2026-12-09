@@ -224,19 +224,21 @@ describe("getManualSyncfyRefreshRetryDelaysMs", () => {
 });
 
 describe("markSyncfyWebhookEventFailed", () => {
-  it("marks the event failed with the error message truncated to 1000 characters", async () => {
+  it("stores only the error name and code, never the raw message", async () => {
     prismaMock.providerWebhookEvent.update.mockResolvedValue({} as never);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = Object.assign(new Error("Unique constraint failed on email victim@example.com"), {
+      name: "PrismaClientKnownRequestError",
+      code: "P2002"
+    });
 
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await markSyncfyWebhookEventFailed("evt-1", new Error("x".repeat(2000)));
-    expect(JSON.stringify(spy.mock.calls)).not.toContain("xxxx");
+    await markSyncfyWebhookEventFailed("evt-1", error);
 
     expect(prismaMock.providerWebhookEvent.update).toHaveBeenCalledWith({
       where: { id: "evt-1" },
       data: expect.objectContaining({
         status: "failed",
-        errorMessage: "x".repeat(1000)
+        errorMessage: "PrismaClientKnownRequestError P2002"
       })
     });
   });
@@ -248,7 +250,7 @@ describe("markSyncfyWebhookEventFailed", () => {
 
     expect(prismaMock.providerWebhookEvent.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ errorMessage: "Unknown error" })
+        data: expect.objectContaining({ errorMessage: "UnknownError" })
       })
     );
   });
