@@ -198,6 +198,17 @@ describe("MCP OAuth server", () => {
     expect((await authorize(challenge, { client_id: "https://nope.example/c.json" })).status).toBe(400);
   });
 
+  it("adds iss once to SDK error redirects", async () => {
+    const { challenge } = pkce();
+    const wrongResource = new URL((await authorize(challenge, { resource: "https://other.example/mcp" })).headers.location!);
+    expect(wrongResource.searchParams.get("error")).toBe("invalid_target");
+    expect(wrongResource.searchParams.get("state")).toBe("xyz");
+    expect(wrongResource.searchParams.getAll("iss")).toEqual([issuer]);
+    const plain = new URL((await authorize(challenge, { code_challenge_method: "plain" })).headers.location!);
+    expect(plain.searchParams.get("error")).toBe("invalid_request");
+    expect(plain.searchParams.getAll("iss")).toEqual([issuer]);
+  });
+
   it("accepts a loopback redirect on any port and delivers the code to that exact URI", async () => {
     const user = await createAuthedUser(app);
     const { verifier, challenge } = pkce();

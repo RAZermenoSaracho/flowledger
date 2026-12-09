@@ -8,6 +8,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { postDecision } from "./controllers/create.controller.js";
 import { deleteOAuthGrant } from "./controllers/delete.controller.js";
 import { getContext, getMuseClientDocument, getOAuthGrants } from "./controllers/read.controller.js";
+import { issuerOnAuthorizeErrors } from "./utils/authorizeIssuer.js";
 import { MUSE_CLIENT_DOCUMENT_PATH } from "./utils/hostedClients.js";
 import { oauthServerProvider } from "./utils/oauthProvider.js";
 import { issuerUrl, mcpResourceUrl } from "./utils/tokens.js";
@@ -56,6 +57,7 @@ export function createOAuthServerRouter() {
   router.use("/.well-known/oauth-protected-resource/mcp", metadataHandler(resourceMetadata));
   router.use("/.well-known/oauth-protected-resource", metadataHandler(resourceMetadata));
   router.get(MUSE_CLIENT_DOCUMENT_PATH, cors(), getMuseClientDocument);
+  router.use("/authorize", issuerOnAuthorizeErrors);
   router.use(
     mcpAuthRouter({
       provider: oauthServerProvider,
