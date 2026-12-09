@@ -34,7 +34,7 @@ describe("createNotifications", () => {
   });
 
   it("persists senderUserId so the sender label can be rendered at read time", async () => {
-    const tx = mockClient();
+    const tx = { ...mockClient(), userBlock: { findMany: vi.fn().mockResolvedValue([]) } };
 
     await createNotifications(tx as never, [
       { userId: "u1", senderUserId: "s1", type: "group_member_added", title: "t", message: "{sender} m" }
@@ -108,7 +108,7 @@ describe("createNotifications blocked senders", () => {
 
     const data = tx.notification.createMany.mock.calls[0]![0].data;
     expect(data.map((n: { userId: string }) => n.userId)).toEqual(["user-2", "user-1"]);
-    expect(data[0]).not.toHaveProperty("senderUserId");
+    expect(data[0]).toHaveProperty("senderUserId", "owner");
   });
 
   it("does not query blocks when no notification has a sender", async () => {

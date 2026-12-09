@@ -90,7 +90,6 @@ export async function requestSettlementReversal(userId: string, settlementReques
       });
       await tx.settlementRequest.updateMany({ where: { id: request.id }, data: { hiddenByDebtorAt: null, hiddenByCreditorAt: null } });
 
-      const requester = requesterIsDebtor ? request.debtor : request.creditor;
       await createNotifications(tx, [
         {
           userId: counterpartyUserId,
@@ -126,7 +125,6 @@ async function closeOpenReversal(userId: string, reversalId: string, action: "re
     });
     if (claim.count !== 1) throw conflict(`This reversal was already ${attempt.status === "requested" ? "resolved" : attempt.status}`);
 
-    const actor = action === "rejected" ? attempt.counterparty : attempt.requestedBy;
     const otherUserId = action === "rejected" ? attempt.requestedByUserId : attempt.counterpartyUserId;
     const participant = attempt.settlementRequest?.sharedExpenseParticipant;
     await createNotifications(tx, [

@@ -158,8 +158,8 @@ model User {
   settlementReversalsReceived  SettlementReversal[]          @relation("ReversalCounterparty")
   groupMemberships             GroupMember[]
   ownedGroups                  Group[]                       @relation("OwnedGroups")
-  notifications                Notification[] @relation("NotificationRecipient")
-  sentNotifications            Notification[] @relation("NotificationSender")
+  notifications                Notification[]                @relation("NotificationRecipient")
+  sentNotifications            Notification[]                @relation("NotificationSender")
   pushSubscriptions            PushSubscription[]
   refreshTokens                RefreshToken[]
   apiKeys                      ApiKey[]
@@ -509,22 +509,22 @@ model TransactionRelation {
 }
 
 model SharedExpense {
-  id               String                     @id @default(cuid())
-  transactionId    String?                    @unique
-  originType       TransactionType?
-  originCurrency   String?
-  originGroupId    String?
-  originCategoryId String?
+  id                         String                     @id @default(cuid())
+  transactionId              String?                    @unique
+  originType                 TransactionType?
+  originCurrency             String?
+  originGroupId              String?
+  originCategoryId           String?
   originTransactionDeletedAt DateTime?
-  ownerUserId      String
-  title            String
-  totalAmount      Decimal                    @db.Decimal(38, 18)
-  status           SharedExpenseStatus        @default(open)
-  createdAt        DateTime                   @default(now())
-  updatedAt        DateTime                   @updatedAt
-  transaction      Transaction?               @relation(fields: [transactionId], references: [id], onDelete: SetNull)
-  owner            User                       @relation("OwnedSharedExpenses", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  participants     SharedExpenseParticipant[]
+  ownerUserId                String
+  title                      String
+  totalAmount                Decimal                    @db.Decimal(38, 18)
+  status                     SharedExpenseStatus        @default(open)
+  createdAt                  DateTime                   @default(now())
+  updatedAt                  DateTime                   @updatedAt
+  transaction                Transaction?               @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  owner                      User                       @relation("OwnedSharedExpenses", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  participants               SharedExpenseParticipant[]
 
   @@index([ownerUserId])
 }
@@ -627,22 +627,22 @@ model SettlementReversal {
 }
 
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  title     String
-  message   String
-  readAt    DateTime?
-  metadata  Json?
-  dedupeKey String?
+  id           String           @id @default(cuid())
+  userId       String
+  type         NotificationType
+  title        String
+  message      String
+  readAt       DateTime?
+  metadata     Json?
+  dedupeKey    String?
   /// User whose action triggered this row; the read service renders their current label in place of `{sender}` in `message`. Null for system rows and rows created before this column existed.
   senderUserId String?
   /// Set when browser push delivery was claimed for this row; null rows inside the dispatch window are pending.
-  pushedAt  DateTime?
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
-  user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
-  sender    User?            @relation("NotificationSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  pushedAt     DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  user         User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  sender       User?            @relation("NotificationSender", fields: [senderUserId], references: [id], onDelete: SetNull)
 
   @@unique([userId, dedupeKey])
   @@index([pushedAt, createdAt])
