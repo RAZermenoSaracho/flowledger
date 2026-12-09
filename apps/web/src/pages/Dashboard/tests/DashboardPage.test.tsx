@@ -117,6 +117,19 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Paycheck")).not.toBeInTheDocument();
   });
 
+  it("shows the partial-data notice when the cashflow is partial", async () => {
+    mockBaseline();
+    server.use(
+      http.get(`${API_URL}/reports/monthly-cashflow`, () =>
+        HttpResponse.json({ cashflow: [], currency: "USD", partial: true })
+      )
+    );
+
+    renderWithProviders(<DashboardPage />, { withAuth: true });
+
+    expect(await screen.findByText(/partial data/i)).toBeInTheDocument();
+  });
+
   it("requests monthly cashflow bucketed by the device timeZone", async () => {
     const originalTz = process.env.TZ;
     process.env.TZ = "Pacific/Kiritimati";

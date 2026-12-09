@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../components/Card";
+import { PartialDataNotice } from "../../components/PartialDataNotice";
 import { useAuth } from "../../hooks/useAuth";
 import { getMonthlyCashflowReport, getSummaryReport } from "../../services/reports.client";
 import { listTransactions } from "../../services/transactions.client";
@@ -16,7 +17,7 @@ export function DashboardPage() {
   });
   const cashflowQuery = useQuery({
     queryKey: ["cashflow"],
-    queryFn: async () => (await getMonthlyCashflowReport({})).cashflow
+    queryFn: async () => getMonthlyCashflowReport({})
   });
   const transactionsQuery = useQuery({
     queryKey: ["transactions", "recent"],
@@ -54,9 +55,10 @@ export function DashboardPage() {
       <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <h2 className="text-lg font-semibold">Monthly cashflow</h2>
+          <PartialDataNotice show={cashflowQuery.data?.partial === true} />
           <div className="mt-4 h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={cashflowQuery.data ?? []}>
+              <AreaChart data={cashflowQuery.data?.cashflow ?? []}>
                 <XAxis dataKey="month" />
                 <YAxis />
                 <Tooltip formatter={(value) => formatMoney(Number(value), currency)} />

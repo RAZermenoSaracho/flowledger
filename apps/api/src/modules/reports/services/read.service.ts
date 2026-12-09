@@ -332,16 +332,16 @@ export async function getByCategoryReport(
   };
 }
 
-// ponytail: bounds memory for one report; a user past this many matching rows sees only the oldest, aggregate in SQL if it's ever reached.
-const MAX_CASHFLOW_TRANSACTIONS = 100_000;
+// ponytail: bounds memory for one report; past this many matching rows the report uses only the oldest and says `partial`; aggregate in SQL if it's ever reached.
+export const MAX_CASHFLOW_TRANSACTIONS = 100_000;
 
-/** Computes month-by-month income/expense/balance rows for the cashflow report. */
+/** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used. */
 export async function getMonthlyCashflowReport(
   userId: string,
   filters: ReportFilters
 ) {
   const targetCurrency = await resolveReportCurrency(userId, filters);
-  const transactions = await prisma.transaction.findMany({
+  const fetched = await prisma.transaction.findMany({
     where: cashflowReportWhere(userId, filters),
     select: {
       date: true,
@@ -353,8 +353,10 @@ export async function getMonthlyCashflowReport(
       account: { select: { type: true } }
     },
     orderBy: { date: "asc" },
-    take: MAX_CASHFLOW_TRANSACTIONS
+    take: MAX_CASHFLOW_TRANSACTIONS + 1
   });
+  const partial = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
+  const transactions = partial ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
   const convertedTransactions = await Promise.all(
     transactions.map(async ({ account, ...transaction }) => ({
       ...transaction,
@@ -380,6 +382,7 @@ export async function getMonthlyCashflowReport(
 
   return {
     cashflow,
-    currency: targetCurrency
+    currency: targetCurrency,
+    partial
   };
 }

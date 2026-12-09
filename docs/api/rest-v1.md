@@ -30,7 +30,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
-| GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params |
+| GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`) |
 | GET | `/currencies` | read | |
 | GET | `/currencies/rate?from=USD&to=MXN` | read | |
 | GET | `/currencies/securities?q=AAPL` | read | searches stocks and ETFs (`q` 1-20 characters, 30 requests per user per minute); returns `{ "available", "results": [{ "symbol", "name", "exchange", "micCode", "country", "currency", "type" }] }` with `type` `stock` or `etf`; `available: false` with no results when search is not configured, failed or out of credits |

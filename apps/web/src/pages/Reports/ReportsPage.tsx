@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PartialDataNotice } from "../../components/PartialDataNotice";
 import { useAuth } from "../../hooks/useAuth";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
@@ -49,8 +50,7 @@ export function ReportsPage() {
   });
   const cashflowQuery = useQuery({
     queryKey: ["cashflow", reportQuery],
-    queryFn: async () =>
-      (await reportsClient.getMonthlyCashflowReport(reportQuery)).cashflow
+    queryFn: async () => reportsClient.getMonthlyCashflowReport(reportQuery)
   });
   const groups = groupsQuery.data ?? [];
   const allCategories = allCategoriesQuery.data ?? [];
@@ -71,7 +71,7 @@ export function ReportsPage() {
   const totalIncome = summary?.reportIncome ?? 0;
   const totalExpenses = summary?.reportExpenses ?? 0;
   const reportBalance = summary?.reportBalance ?? 0;
-  const cashflowRows = cashflowQuery.data ?? [];
+  const cashflowRows = cashflowQuery.data?.cashflow ?? [];
   const reportModeLabel = reportAmountMode === "gross" ? "Gross" : "Net";
 
   return (
@@ -117,6 +117,7 @@ export function ReportsPage() {
         />
       </section>
 
+      <PartialDataNotice show={cashflowQuery.data?.partial === true} />
       <MonthlyCashflowChart
         rows={cashflowRows}
         currency={currency}
