@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { hashToken } from "../../utils/tokens.js";
-import { revokeGrantById, revokeOAuthGrant, revokeToken } from "../delete.service.js";
+import { deleteAbandonedGrants, revokeGrantById, revokeOAuthGrant, revokeToken } from "../delete.service.js";
 
 describe("revokeGrantById", () => {
   it("sets revokedAt only on a not-yet-revoked grant", async () => {
@@ -43,5 +43,18 @@ describe("revokeOAuthGrant", () => {
     prismaMock.oAuthGrant.updateMany.mockResolvedValue({ count: 0 });
     prismaMock.oAuthGrant.findFirst.mockResolvedValue(null);
     await expect(revokeOAuthGrant("u2", "g1")).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe("deleteAbandonedGrants", () => {
+  it("deletes only unexchanged grants whose code expired over an hour ago", async () => {
+    prismaMock.oAuthGrant.deleteMany.mockResolvedValue({ count: 3 });
+    const now = new Date("2026-01-01T12:00:00Z");
+
+    await expect(deleteAbandonedGrants(now)).resolves.toBe(3);
+
+    expect(prismaMock.oAuthGrant.deleteMany.mock.calls[0]![0]).toEqual({
+      where: { codeUsedAt: null, accessTokenHash: null, codeExpiresAt: { lt: new Date("2026-01-01T11:00:00Z") } }
+    });
   });
 });
