@@ -1,11 +1,12 @@
 import { Prisma } from "@prisma/client";
+import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
 import type { NotificationInput } from "../../notifications/types/notifications.types.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { participantStatus } from "../../debts/utils/debtCalculations.js";
 import { deleteSharedTransactionData } from "../../transactions/utils/sharedTransactionCleanup.js";
 import { voidOpenReversals } from "../../debts/services/reversal.service.js";
-import { userLabel, publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { HttpError } from "../../../utils/httpError.js";
 import type { SharingInput } from "../types/sharedExpenses.types.js";
 import {
@@ -91,8 +92,6 @@ export async function applySharedExpenseToTransaction(
     assertAmountPrecision(participant.share, transaction.executionCurrency, `sharedExpense.participants.${index}.share`)
   );
 
-  const owner = await tx.user.findUniqueOrThrow({ where: { id: ownerUserId }, select: publicUserSelect });
-  const ownerLabel = userLabel(owner);
   const title = (input?.enabled ? input.title : undefined) ?? existing?.title ?? transaction.name;
   const notifications: NotificationInput[] = [];
   const base = (sharedExpenseId: string, participantId: string) => ({
@@ -134,7 +133,7 @@ export async function applySharedExpenseToTransaction(
         senderUserId: ownerUserId,
         type: "shared_expense_invited",
         title: "Shared expense invitation",
-        message: `${ownerLabel} proposed ${moneyText(participant.shareAmount, transaction.executionCurrency)} of ${title} for you.`,
+        message: `${SENDER_PLACEHOLDER} proposed ${moneyText(participant.shareAmount, transaction.executionCurrency)} of ${title} for you.`,
         metadata: base(created.id, participant.id)
       });
     }
@@ -210,7 +209,7 @@ export async function applySharedExpenseToTransaction(
     desired.map((entry) => ({ shareAmount: entry.share }))
   );
 
-  const updatedMessage = (verb: string) => `${ownerLabel} ${verb} ${title}.`;
+  const updatedMessage = (verb: string) => `${SENDER_PLACEHOLDER} ${verb} ${title}.`;
   for (const entry of desired) {
     if (!entry.row) {
       const participant = entry.input!;
@@ -230,7 +229,7 @@ export async function applySharedExpenseToTransaction(
           senderUserId: ownerUserId,
           type: "shared_expense_invited",
           title: "Shared expense invitation",
-          message: `${ownerLabel} proposed ${moneyText(row.shareAmount, transaction.executionCurrency)} of ${title} for you.`,
+          message: `${SENDER_PLACEHOLDER} proposed ${moneyText(row.shareAmount, transaction.executionCurrency)} of ${title} for you.`,
           metadata: base(existing.id, row.id)
         });
       }
