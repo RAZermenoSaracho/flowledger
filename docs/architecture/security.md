@@ -24,6 +24,8 @@ In API responses, logs or documentation:
 
 Caught errors are never logged as raw objects: Prisma and HTTP-client messages embed request values (emails, arguments, bodies). Server code logs `describeError(error)` (`apps/api/src/utils/describeError.ts`), which keeps only the error name, string `code`, `HttpError` status, a route template and stack frames, never the message, Prisma `meta`, `cause` or request data.
 
+The same rule applies to persisted failures: a Syncfy webhook event that fails during processing stores only a sanitized summary in `ProviderWebhookEvent.errorMessage` (error name plus code, e.g. `PrismaClientKnownRequestError P2002`), never the raw message. That column is also returned as `latestWebhookEvent.errorMessage` on provider connections. Events rejected for an invalid payload keep the schema-validation message (field paths and reasons) next to the raw body, which is stored by design. Rows written before this rule are not rewritten.
+
 ## Related controls
 
 - Sessions: short-lived in-memory access token, rotating `HttpOnly` refresh cookie. [Authentication and sessions](../domains/identity/authentication.md).
