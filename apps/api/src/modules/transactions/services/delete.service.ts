@@ -14,7 +14,7 @@ import { financialSnapshot } from "../utils/transactionCorrection.js";
  * `TransactionCorrection` row outlives the transaction.
  */
 export async function deleteTransaction(userId: string, id: string) {
-  await runSerializable((tx) => deleteTransactionInTx(tx, userId, id), SHARED_EXPENSE_RETRY_MESSAGE);
+  await runSerializable((tx) => deleteTransactionInTx(tx, userId, id), SHARED_EXPENSE_RETRY_MESSAGE, { retry: true });
 }
 
 /**

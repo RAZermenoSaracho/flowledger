@@ -17,6 +17,7 @@ import {
   verifyGoogleState
 } from "../utils/googleState.js";
 import { exchangeGoogleCode, verifyGoogleIdentity } from "./google.client.js";
+import { describeError } from "../../../../../utils/describeError.js";
 
 const googleOAuthProvider = "google";
 
@@ -196,7 +197,7 @@ async function prepareLink(
       pendingToken: signGoogleLinkPending({ linkUserId, providerAccountId, email })
     };
   } catch (error) {
-    console.error("Google account link failed", error);
+    console.error("Google account link failed", describeError(error));
     return { linkResult: "failed" };
   }
 }

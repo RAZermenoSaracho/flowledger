@@ -142,6 +142,7 @@ const WRITE_TOOLS = [
   "update_account",
   "update_category",
   "update_group",
+  "update_group_member_role",
   "update_holdings",
   "update_imported_transaction",
   "update_notification_model",

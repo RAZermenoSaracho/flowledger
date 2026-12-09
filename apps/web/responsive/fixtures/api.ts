@@ -36,6 +36,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/auth\/me$/, () => J({ user: ME })],
   ["GET", /^\/auth\/google\/link$/, () => J({ connected: false })],
   ["GET", /^\/users\/me$/, () => J({ user: ME })],
+  ["PUT", /^\/users\/me\/default-time-zone$/, () => J({ user: ME })],
   ["GET", /^\/users\/me\/api-keys$/, (c) => J({ apiKeys: none(c) ? [] : [{ id: "k-1", name: `Key ${UNBROKEN}`, hint: "fl_abcd", scopes: ["read", "write"], expiresAt: null, revokedAt: null, createdAt: "2026-11-01T00:00:00.000Z", lastUsedAt: null }] })],
   ["GET", /^\/users\/me\/oauth-grants$/, (c) => J({ grants: none(c) ? [] : [{ id: "g-1", clientName: `App ${UNBROKEN}`, redirectHost: "client.example.com", scopes: ["read"], createdAt: "2026-11-01T00:00:00.000Z", expiresAt: null, lastUsedAt: null }] })],
   ["GET", /^\/users\/blocks$/, (c) => J({ blocks: none(c) ? [] : [{ id: "b-1", createdAt: "2026-11-01T00:00:00.000Z", user: ANA }] })],
