@@ -1,3 +1,4 @@
+import { describeError } from "../../../utils/describeError.js";
 import { prisma } from "../../../db/prisma.js";
 import { notificationTargetPath, pushBodyForType } from "../utils/notificationPush.js";
 import { sendPush } from "../utils/pushSender.js";
@@ -33,7 +34,7 @@ export async function dispatchPendingPushes(now = new Date()): Promise<number> {
     try {
       await pushToUser(notification, now);
     } catch (error) {
-      console.error("Push delivery failed", error instanceof Error ? error.message : "unknown error");
+      console.error("Push delivery failed", describeError(error));
     }
   }
   return claimed;
