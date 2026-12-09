@@ -21,6 +21,18 @@ describe("startOAuthGrantCleanupScheduler", () => {
     expect(deleteAbandonedGrants).toHaveBeenCalledTimes(1);
   });
 
+  it("skips a tick while the previous cleanup is still running", () => {
+    vi.useFakeTimers();
+    vi.mocked(deleteAbandonedGrants).mockClear();
+    vi.mocked(deleteAbandonedGrants).mockReturnValue(new Promise(() => {}));
+
+    const stop = startOAuthGrantCleanupScheduler();
+    vi.advanceTimersByTime(2 * 60 * 60 * 1000);
+    stop();
+
+    expect(deleteAbandonedGrants).toHaveBeenCalledTimes(1);
+  });
+
   it("logs a sanitized summary without the error message when a tick fails", async () => {
     vi.useFakeTimers();
     vi.mocked(deleteAbandonedGrants).mockRejectedValue(new Error("secret user@x.io"));
