@@ -101,7 +101,7 @@ Fiat uses cash at par. Crypto uses Binance automatically unless manually priced.
 
 `GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
 
-Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules.
+Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules. An account type change and a holdings edit are serialized against each other (Serializable transactions), so a concurrent pair cannot violate these rules. A lost race answers `409` asking the caller to retry: `PUT /accounts/:id` (when the body changes `type`) returns it immediately, while `PATCH /accounts/:id/holdings` retries up to three times first. Retrying is safe, and the retry gets the normal `400` if the new account type no longer allows the edit. `update_account` and `update_holdings` over MCP return the same error text.
 
 ## Account contributions
 
