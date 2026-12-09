@@ -2,7 +2,8 @@ import { prisma } from "../../../db/prisma.js";
 import { HttpError } from "../../../utils/httpError.js";
 import { generateRefreshToken, signAccessToken } from "../utils/tokens.js";
 import bcrypt from "bcryptjs";
-import { withGeneratedUsername } from "../../users/utils/generateUsername.js";
+import { Prisma } from "@prisma/client";
+import { isUsernameConflict, withGeneratedUsername } from "../../users/utils/generateUsername.js";
 import { describeError } from "../../../utils/describeError.js";
 
 /**
@@ -42,16 +43,28 @@ export async function registerUser(input: {
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
-  const user = await withGeneratedUsername((username) =>
-    prisma.user.create({
-      data: {
-        name: input.name,
-        email: input.email,
-        username,
-        passwordHash
-      }
-    })
-  );
+  let user;
+  try {
+    user = await withGeneratedUsername((username) =>
+      prisma.user.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          username,
+          passwordHash
+        }
+      })
+    );
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002" &&
+      !isUsernameConflict(error)
+    ) {
+      throw new HttpError(409, "Email is already registered");
+    }
+    throw error;
+  }
 
   const refreshToken = await issueRefreshToken(user.id, true);
   return { token: signAccessToken(user), refreshToken, user };
