@@ -49,6 +49,7 @@ describe("fail", () => {
     const result = fail(new Error("db password leaked"));
     expect((result.content[0] as { text: string }).text).toBe("Internal error");
     expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("db password leaked");
   });
 });
 

@@ -410,9 +410,10 @@ describe("handleGoogleCallback", () => {
         await handleGoogleCallback({ state: "s", cookieHeader: "x", error: "access_denied" })
       ).toEqual({ linkResult: "failed" });
 
-      exchangeGoogleCodeMock.mockRejectedValue(new Error("boom"));
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      exchangeGoogleCodeMock.mockRejectedValue(new Error("boom bob@example.com"));
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       expect(await callback()).toEqual({ linkResult: "failed" });
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("bob@example.com");
     });
 
     it("rejects a mismatched nonce before linking", async () => {

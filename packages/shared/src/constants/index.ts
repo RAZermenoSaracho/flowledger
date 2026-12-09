@@ -163,3 +163,7 @@ export const OTHER_USERS_CATEGORY_RECORDS_MESSAGE =
 /** 409 text for deleting an account that transactions or holdings still reference without explicit confirmation. */
 export const ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE =
   "This account has transactions or holdings. Confirm the delete explicitly, or archive it instead.";
+
+/** 409 text for removing, demoting or leaving as the only remaining admin of a group. */
+export const LAST_GROUP_ADMIN_MESSAGE =
+  "A group needs at least one admin. Promote another member to admin first, or archive or delete the group instead.";

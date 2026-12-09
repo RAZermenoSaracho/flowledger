@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Debt, PersonBalance, SettlementRequest } from "../../../../types/debts.types";
 import {
+  canSettleDirectly,
   isRequestable,
   pendingRequestFor,
   requestCoverage,
@@ -326,5 +327,14 @@ describe("pending request helpers", () => {
     const debt = makeDebt({ outstandingAmount: "60" });
     expect(requestCoverage(debt, pending)).toEqual({ full: false, remaining: "40.00" });
     expect(requestCoverage(debt, { ...pending, amount: "60" })).toEqual({ full: true, remaining: "0" });
+  });
+});
+
+describe("canSettleDirectly", () => {
+  it("is true only for the creditor while something is outstanding", () => {
+    expect(canSettleDirectly(makeDebt(), "user-1")).toBe(true);
+    expect(canSettleDirectly(makeDebt(), "user-2")).toBe(false);
+    expect(canSettleDirectly(makeDebt(), undefined)).toBe(false);
+    expect(canSettleDirectly(makeDebt({ outstandingAmount: "0" }), "user-1")).toBe(false);
   });
 });

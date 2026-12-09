@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -105,7 +105,7 @@ describe("GroupDetailPage", () => {
     expect(screen.queryByLabelText("Find app user")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Members" }));
-    expect(screen.getByLabelText("Find app user")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Categories" }));
@@ -147,10 +147,51 @@ describe("GroupDetailPage", () => {
     await screen.findByText("Group summary");
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Members" }));
-    expect(screen.queryByLabelText("Find app user")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Record actions" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Record actions" }));
+    expect(screen.getByRole("menuitem", { name: "Leave group" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Archive" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the group after confirmation and returns to the overview", async () => {
+    mock(makeGroup("member"));
+    server.use(
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, () => {
+        server.use(
+          http.get(`${API_URL}/groups/:id`, () => HttpResponse.json({ message: "Group not found" }, { status: 404 }))
+        );
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Leave group" }));
+    expect(screen.getByText("Leave Roommates?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Leave group" }));
+
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/));
+    expect(screen.queryByText("Group not found")).not.toBeInTheDocument();
+  });
+
+  it("stays on the page and shows the last-admin message when leaving is refused", async () => {
+    mock(makeGroup("admin"));
+    server.use(
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, () =>
+        HttpResponse.json({ message: "A group needs at least one admin." }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Leave group" }));
+    await user.click(screen.getByRole("button", { name: "Leave group" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A group needs at least one admin.");
+    expect(screen.queryByTestId("location")).not.toBeInTheDocument();
   });
 
   it("keeps an archived group read-only for its admin but offers Restore", async () => {
@@ -217,8 +258,11 @@ describe("GroupDetailPage", () => {
     await user.clear(name);
     await user.type(name, "Flat");
     await user.click(screen.getByRole("tab", { name: "Members" }));
+    await user.click(screen.getByRole("button", { name: "Add member" }));
     await user.type(screen.getByLabelText("Find app user"), "sam");
-    await user.click(await screen.findByRole("button", { name: "Add member" }));
+    await user.click(
+      await within(screen.getByRole("dialog")).findByRole("button", { name: "Add member" })
+    );
 
     await user.click(screen.getByRole("tab", { name: "General" }));
     await waitFor(() =>

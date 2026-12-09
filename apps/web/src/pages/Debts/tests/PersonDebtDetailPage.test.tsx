@@ -262,7 +262,7 @@ describe("PersonDebtDetailPage", () => {
       renderPage("/debts/balances/user-2");
 
       await waitFor(() => expect(screen.getByLabelText("Category")).toHaveValue("cat-1"));
-      await userEvent.click(screen.getByRole("checkbox", { name: /^Select / }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /^Select (?!all)/ }));
       await userEvent.click(screen.getByRole("button", { name: "Request Selected" }));
 
       await waitFor(() => expect(bodies).toHaveLength(1));

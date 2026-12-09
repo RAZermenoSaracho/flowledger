@@ -44,9 +44,11 @@ describe("getCryptoCurrencies", () => {
   });
 
   it("returns an empty array without throwing when the client fails", async () => {
-    fetchBinanceTickerPricesMock.mockRejectedValue(new Error("network down"));
+    fetchBinanceTickerPricesMock.mockRejectedValue(new Error("network down token=abc"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(getCryptoCurrencies()).resolves.toEqual([]);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("token=abc");
   });
 
   it("reuses cached data within the TTL without re-fetching", async () => {

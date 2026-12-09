@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ActionMenuItem } from "../../components/ActionMenu";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
@@ -21,6 +23,8 @@ export function GroupDetailPage() {
   const { id = "" } = useParams();
   const auth = useAuth();
   const navigate = useNavigate();
+
+  const [isLeaving, setIsLeaving] = useState(false);
 
   const groupQuery = useQuery({
     queryKey: ["groups", id],
@@ -81,6 +85,7 @@ export function GroupDetailPage() {
         <GroupMembersSection
           group={group}
           canManageActive={canManageActive}
+          currentUserId={auth.user?.id}
           management={management}
         />
       )
@@ -118,35 +123,62 @@ export function GroupDetailPage() {
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
         actions={
-          canManage ? (
-            <>
-              {group.isArchived ? (
+          <>
+            {canManage ? (
+              <>
+                {group.isArchived ? (
+                  <ActionMenuItem
+                    disabled={management.restoreGroup.isPending}
+                    onClick={() => management.restoreGroup.mutate(group.id)}
+                  >
+                    Restore
+                  </ActionMenuItem>
+                ) : (
+                  <ActionMenuItem
+                    disabled={management.archiveGroup.isPending}
+                    onClick={() => management.archiveGroup.mutate(group.id)}
+                  >
+                    Archive
+                  </ActionMenuItem>
+                )}
                 <ActionMenuItem
-                  disabled={management.restoreGroup.isPending}
-                  onClick={() => management.restoreGroup.mutate(group.id)}
+                  variant="danger"
+                  disabled={management.deleteGroup.isPending}
+                  onClick={() => management.confirmDeleteGroup(group)}
                 >
-                  Restore
+                  Delete
                 </ActionMenuItem>
-              ) : (
-                <ActionMenuItem
-                  disabled={management.archiveGroup.isPending}
-                  onClick={() => management.archiveGroup.mutate(group.id)}
-                >
-                  Archive
-                </ActionMenuItem>
-              )}
-              <ActionMenuItem
-                variant="danger"
-                disabled={management.deleteGroup.isPending}
-                onClick={() => management.confirmDeleteGroup(group)}
-              >
-                Delete
-              </ActionMenuItem>
-            </>
-          ) : undefined
+              </>
+            ) : null}
+            <ActionMenuItem variant="danger" onClick={() => setIsLeaving(true)}>
+              Leave group
+            </ActionMenuItem>
+          </>
         }
       >
       </FormView>
+      {isLeaving ? (
+        <ConfirmDialog
+          title={`Leave ${group.name}?`}
+          body={
+            <>
+              <p>You lose access to this group and its categories.</p>
+              {management.leaveGroup.error ? (
+                <p role="alert" className="mt-2 break-words text-red-600 dark:text-red-400">
+                  {management.leaveGroup.error.message}
+                </p>
+              ) : null}
+            </>
+          }
+          confirmLabel="Leave group"
+          pending={management.leaveGroup.isPending}
+          onCancel={() => {
+            management.leaveGroup.reset();
+            setIsLeaving(false);
+          }}
+          onConfirm={() => management.leaveGroup.mutate(auth.user!.id)}
+        />
+      ) : null}
     </Card>
   );
 }
