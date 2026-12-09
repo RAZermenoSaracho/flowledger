@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
@@ -12,7 +13,7 @@ import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js"
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { loadApprovableSettlementRequest, planSettlementApproval, resolveSettlementCurrencyFields } from "./settlementPlan.service.js";
-import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 
 const approvedRequestInclude = {
   debtor: { select: publicUserSelect },
@@ -229,7 +230,7 @@ export async function approveSettlement(
         senderUserId: userId,
         type: "settlement_approved",
         title: "Settlement approved",
-        message: `${userLabel(request.creditor)} approved your ${moneyText(request.amount, debt.currency)} settlement for ${debt.sharedExpense.title}. A transaction was created automatically.`,
+        message: `${SENDER_PLACEHOLDER} approved your ${moneyText(request.amount, debt.currency)} settlement for ${debt.sharedExpense.title}. A transaction was created automatically.`,
         metadata: {
           settlementRequestId: request.id,
           sharedExpenseId: debt.sharedExpenseId,
@@ -333,7 +334,7 @@ export async function rejectSettlement(
       senderUserId: userId,
       type: "settlement_rejected",
       title: "Settlement rejected",
-      message: `${userLabel(rejectedRequest.creditor)} rejected your ${moneyText(
+      message: `${SENDER_PLACEHOLDER} rejected your ${moneyText(
         rejectedRequest.amount,
         rejectedRequest.sharedExpenseParticipant.currency
       )} settlement for ${rejectedRequest.sharedExpenseParticipant.sharedExpense.title}.`,

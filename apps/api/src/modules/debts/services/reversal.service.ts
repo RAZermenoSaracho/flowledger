@@ -1,4 +1,5 @@
 import type { ApproveSettlementReversalInput, RequestSettlementReversalInput, SettlementReversalsQuery } from "@flowledger/shared";
+import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { conflict, notFound } from "../../../utils/httpError.js";
@@ -7,7 +8,7 @@ import { createNotifications } from "../../notifications/services/create.service
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { sharedExpenseOrigin, SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { deleteTransactionInTx } from "../../transactions/services/delete.service.js";
-import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { balanceDebt, participantStatus } from "../utils/debtCalculations.js";
 import { debtInclude } from "../utils/debtInclude.js";
 import { reversalOutcomeText } from "../utils/reversalText.js";
@@ -96,7 +97,7 @@ export async function requestSettlementReversal(userId: string, settlementReques
           senderUserId: userId,
           type: "settlement_reversal_requested",
           title: "Settlement reversal requested",
-          message: `${userLabel(requester)} asked to reverse the ${moneyText(request.amount, participant.currency)} settlement for ${participant.sharedExpense.title}. Nothing changes until you approve.`,
+          message: `${SENDER_PLACEHOLDER} asked to reverse the ${moneyText(request.amount, participant.currency)} settlement for ${participant.sharedExpense.title}. Nothing changes until you approve.`,
           metadata: notificationMetadata(participant, reversal.id),
           dedupeKey: `settlement_reversal:${reversal.id}:requested`
         }
@@ -134,7 +135,7 @@ async function closeOpenReversal(userId: string, reversalId: string, action: "re
         senderUserId: userId,
         type: action === "rejected" ? "settlement_reversal_rejected" : "settlement_reversal_cancelled",
         title: action === "rejected" ? "Settlement reversal rejected" : "Settlement reversal cancelled",
-        message: `${userLabel(actor)} ${action === "rejected" ? "rejected your request to reverse" : "cancelled their request to reverse"} the ${moneyText(attempt.amount, attempt.currency)} settlement for ${attempt.sharedExpenseTitle}. Nothing changed.`,
+        message: `${SENDER_PLACEHOLDER} ${action === "rejected" ? "rejected your request to reverse" : "cancelled their request to reverse"} the ${moneyText(attempt.amount, attempt.currency)} settlement for ${attempt.sharedExpenseTitle}. Nothing changed.`,
         metadata: participant ? notificationMetadata(participant, attempt.id) : { reversalId: attempt.id },
         dedupeKey: `settlement_reversal:${attempt.id}:${action}`
       }
@@ -237,7 +238,7 @@ export async function approveSettlementReversal(userId: string, reversalId: stri
         senderUserId: userId,
         type: "settlement_reversal_approved",
         title: "Settlement reversal approved",
-        message: `${userLabel(attempt.counterparty)} approved reversing the ${moneyText(attempt.amount, attempt.currency)} settlement for ${attempt.sharedExpenseTitle}. The amount is owed again. ${reversalOutcomeText(requesterSide.outcome, requesterSide.keepReason)}`.trim(),
+        message: `${SENDER_PLACEHOLDER} approved reversing the ${moneyText(attempt.amount, attempt.currency)} settlement for ${attempt.sharedExpenseTitle}. The amount is owed again. ${reversalOutcomeText(requesterSide.outcome, requesterSide.keepReason)}`.trim(),
         metadata: notificationMetadata(participant, attempt.id),
         dedupeKey: `settlement_reversal:${attempt.id}:approved`
       }

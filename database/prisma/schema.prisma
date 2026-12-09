@@ -158,7 +158,8 @@ model User {
   settlementReversalsReceived  SettlementReversal[]          @relation("ReversalCounterparty")
   groupMemberships             GroupMember[]
   ownedGroups                  Group[]                       @relation("OwnedGroups")
-  notifications                Notification[]
+  notifications                Notification[] @relation("NotificationRecipient")
+  sentNotifications            Notification[] @relation("NotificationSender")
   pushSubscriptions            PushSubscription[]
   refreshTokens                RefreshToken[]
   apiKeys                      ApiKey[]
@@ -634,11 +635,14 @@ model Notification {
   readAt    DateTime?
   metadata  Json?
   dedupeKey String?
+  /// User whose action triggered this row; the read service renders their current label in place of `{sender}` in `message`. Null for system rows and rows created before this column existed.
+  senderUserId String?
   /// Set when browser push delivery was claimed for this row; null rows inside the dispatch window are pending.
   pushedAt  DateTime?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  sender    User?            @relation("NotificationSender", fields: [senderUserId], references: [id], onDelete: SetNull)
 
   @@unique([userId, dedupeKey])
   @@index([pushedAt, createdAt])

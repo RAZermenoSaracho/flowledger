@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
@@ -15,7 +16,7 @@ import {
   assertSettlementAccount,
   assertSettlementCategory
 } from "./settlementValidation.service.js";
-import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 
 /**
  * Creates a settlement request for a debt, validating direction, currency shareability, the debtor-side applied amount (`accountAmount`, required when the account currency differs from the debt currency), outstanding balance, and account/category ownership before notifying the creditor.
@@ -134,7 +135,7 @@ export async function createSettlementRequest(
             senderUserId: userId,
             type: "settlement_requested",
             title: "Settlement requested",
-            message: `${userLabel(settlementRequest.debtor)} requested settlement of ${moneyText(
+            message: `${SENDER_PLACEHOLDER} requested settlement of ${moneyText(
               settlementRequest.amount,
               settlementRequest.sharedExpenseParticipant.currency
             )} for ${settlementRequest.sharedExpenseParticipant.sharedExpense.title}.`,

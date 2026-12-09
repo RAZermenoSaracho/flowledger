@@ -26,10 +26,21 @@ describe("createNotifications", () => {
           type: "group_member_added",
           title: "Added",
           message: "You were added.",
-          metadata: { groupId: "g1" }
+          metadata: { groupId: "g1" },
+          senderUserId: null
         }
       ]
     });
+  });
+
+  it("persists senderUserId so the sender label can be rendered at read time", async () => {
+    const tx = mockClient();
+
+    await createNotifications(tx as never, [
+      { userId: "u1", senderUserId: "s1", type: "group_member_added", title: "t", message: "{sender} m" }
+    ]);
+
+    expect(tx.notification.createMany.mock.calls[0]![0].data[0]).toMatchObject({ senderUserId: "s1" });
   });
 
   it("silently drops notifications with no userId", async () => {
