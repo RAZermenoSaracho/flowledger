@@ -18,3 +18,16 @@
 #### Scenario: Loopback port
 - **WHEN** the document lists `http://localhost/callback` and the request uses `http://localhost:53124/callback`
 - **THEN** the redirect is accepted and the code is later delivered to exactly the requested URI
+
+## ADDED Requirements
+
+### Requirement: Abandoned grant cleanup
+Every hour the API SHALL delete OAuth grants where `codeUsedAt IS NULL`, `accessTokenHash IS NULL` and `codeExpiresAt` is more than one hour in the past. Grants whose code was exchanged, grants holding an access token and grants whose code expired less than one hour ago SHALL be preserved.
+
+#### Scenario: Abandoned grant removed
+- **WHEN** a grant's code was never exchanged and expired two hours ago
+- **THEN** the hourly cleanup deletes it
+
+#### Scenario: Exchanged or recent grants kept
+- **WHEN** a grant has `codeUsedAt`, has an `accessTokenHash`, or its code expired 30 minutes ago
+- **THEN** the cleanup leaves it untouched

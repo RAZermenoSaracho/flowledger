@@ -489,4 +489,34 @@ describe("MCP OAuth server", () => {
     await prisma.user.delete({ where: { id: user.user.id } });
     expect((await mcp(tokens.access_token)).status).toBe(401);
   });
+
+  it("deletes only unexchanged grants whose code expired over an hour ago", async () => {
+    const u = await createAuthedUser(app);
+    const { deleteAbandonedGrants } = await import("../../modules/oauth/services/delete.service.js");
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const mk = (tag: string, data: Record<string, unknown>) =>
+      prisma.oAuthGrant.create({
+        data: {
+          userId: u.user.id,
+          clientId: CID,
+          clientName: "Test App",
+          redirectUri: REDIRECT,
+          scopes: ["read"],
+          codeChallenge: "c",
+          codeHash: `hygiene-${tag}-${randomBytes(4).toString("hex")}`,
+          codeExpiresAt: hoursAgo(2),
+          ...data
+        }
+      });
+    const abandoned = await mk("abandoned", {});
+    const used = await mk("used", { codeUsedAt: hoursAgo(2) });
+    const tokened = await mk("tokened", { accessTokenHash: `hygiene-at-${randomBytes(4).toString("hex")}` });
+    const recent = await mk("recent", { codeExpiresAt: hoursAgo(0.5) });
+
+    expect(await deleteAbandonedGrants()).toBe(1);
+
+    const left = await prisma.oAuthGrant.findMany({ where: { userId: u.user.id }, select: { id: true } });
+    expect(left.map((g) => g.id).sort()).toEqual([used.id, tokened.id, recent.id].sort());
+    expect(left.map((g) => g.id)).not.toContain(abandoned.id);
+  });
 });
