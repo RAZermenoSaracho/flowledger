@@ -25,6 +25,23 @@ beforeEach(() => {
 const apply = (changeSet: Record<string, unknown>) =>
   applyHoldingChanges("user-1", "acc-1", { upsert: [], remove: [], ...changeSet } as never);
 
+describe("applyHoldingChanges isolation", () => {
+  it("runs in a Serializable transaction", async () => {
+    await apply({});
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+  });
+
+  it("retries a serialization failure and answers 409 when contention persists", async () => {
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "test" })
+    );
+    await expect(apply({})).rejects.toMatchObject({ statusCode: 409 });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("applyHoldingChanges", () => {
   it("creates, updates and removes inside one transaction and returns the GET body", async () => {
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
