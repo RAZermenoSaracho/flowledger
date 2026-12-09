@@ -426,6 +426,38 @@ describe("listTransactions — query param handling", () => {
   });
 });
 
+describe("listTransactions — truncation at the page-size cap", () => {
+  const paginationOf = (n: number) =>
+    JSON.stringify({ pagination: { kind: "offset", page: 1, pageSize: n } });
+
+  it("is not truncated when exactly the cap matches", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(10_000);
+
+    const result = await listTransactions("user-1", undefined);
+
+    expect(result.meta.truncated).toBe(false);
+  });
+
+  it("is truncated when one more than the cap matches", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(10_001);
+
+    const result = await listTransactions("user-1", undefined);
+
+    expect(result.meta.truncated).toBe(true);
+  });
+
+  it("is not truncated when the caller paginates explicitly", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(10_001);
+
+    const result = await listTransactions("user-1", paginationOf(50));
+
+    expect(result.meta.truncated).toBe(false);
+  });
+});
+
 describe("listTransactions — 'classification' virtual field", () => {
   it("rewrites 'complete' into requiring account+category (or both transfer accounts)", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([]);

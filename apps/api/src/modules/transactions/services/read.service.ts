@@ -231,19 +231,27 @@ const transactionInclude = {
   providerImportedTransaction: { select: { transactionDate: true } }
 } as const;
 
-/** Lists `userId`'s transactions matching the DSQL expression in `rawQuery` (the decoded `query` request param). */
+/** Lists `userId`'s transactions matching the DSQL expression in `rawQuery` (the decoded `query` request param). `meta.truncated` is true when a request without pagination matched more rows than `MAX_TRANSACTION_PAGE_SIZE`. */
 export async function listTransactions(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
   const where = await buildTransactionsWhere(userId, input);
 
   // No fallback for sort: an omission reaches datasieve as an omission, and the
   // frontend supplies its own default (e.g. date desc) when building the request.
-  return transactionsSieve.query<TransactionRecord>({
+  const result = await transactionsSieve.query<TransactionRecord>({
     where,
     sort: input.sort,
     pagination: boundedPagination(input.pagination),
     include: transactionInclude
   });
+
+  return {
+    ...result,
+    meta: {
+      ...result.meta,
+      truncated: !input.pagination && (result.meta.total ?? 0) > MAX_TRANSACTION_PAGE_SIZE
+    }
+  };
 }
 
 /** Returns income/expense/balance totals for `userId`'s transactions matching the DSQL expression in `rawQuery`. */

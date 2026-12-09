@@ -42,6 +42,8 @@ Groups by `YYYY-MM` in `filters.timeZone` (default UTC; see [Date and time](tran
 - `expenses` = `grossExpenses` (alias)
 - `balance` = `grossIncome - grossExpenses`
 
+The report reads at most `MAX_CASHFLOW_TRANSACTIONS` (100,000) rows, oldest first, fetching one extra to detect the cap. The response carries `partial`: `true` when more rows matched (only the oldest are included), otherwise `false`. The web Reports and Dashboard pages show a partial-data notice and MCP `get_report` adds a `note` saying the figure is partial.
+
 The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `filters.amountMode` the same way as the summary report. Transfers are excluded from cashflow. Category filters apply to both `categoryId` and `expenseOffsetCategoryId`.
 
 ## Financial overview
