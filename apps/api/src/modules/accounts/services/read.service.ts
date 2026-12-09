@@ -166,12 +166,17 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
 
   const holdingsValuations = await valueHoldingsForAccounts(userId, accountsWithBalances);
 
+  const transactionCounts = new Map<string, number>();
+  for (const t of transactions) {
+    for (const id of new Set([t.accountId, t.transferToAccountId])) {
+      if (id) transactionCounts.set(id, (transactionCounts.get(id) ?? 0) + 1);
+    }
+  }
+
   return accountsWithBalances.map((account) => ({
     ...accountListItemWithSyncSummary(account),
     holdingsValuation: holdingsValuations.get(account.id) ?? null,
-    transactionCount: transactions.filter(
-      (t) => t.accountId === account.id || t.transferToAccountId === account.id
-    ).length,
+    transactionCount: transactionCounts.get(account.id) ?? 0,
     contributions: account.type === "investment" || account.type === "crypto"
       ? calculateAccountContributions(account.id, account.currency, transactions)
       : null
