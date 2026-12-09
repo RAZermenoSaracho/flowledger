@@ -160,3 +160,7 @@ export const OTHER_USERS_GROUP_RECORDS_MESSAGE =
 /** 409 text for deleting a group category that other users' records still reference. */
 export const OTHER_USERS_CATEGORY_RECORDS_MESSAGE =
   "Other users have records using this category. Archive it instead.";
+
+/** 409 text for removing, demoting or leaving as the only remaining admin of a group. */
+export const LAST_GROUP_ADMIN_MESSAGE =
+  "A group needs at least one admin. Promote another member to admin first, or archive or delete the group instead.";

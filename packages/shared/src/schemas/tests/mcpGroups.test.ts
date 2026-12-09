@@ -3,7 +3,8 @@ import {
   addGroupMemberToolSchema,
   apiUserSearchQuerySchema,
   createGroupCategoryToolSchema,
-  searchUsersToolSchema
+  searchUsersToolSchema,
+  updateGroupMemberRoleToolSchema
 } from "../mcpGroups.js";
 
 describe("apiUserSearchQuerySchema", () => {
@@ -29,5 +30,13 @@ describe("group tool schemas", () => {
   it("accepts valid input", () => {
     expect(addGroupMemberToolSchema.parse({ groupId: "g", userId: "u" })).toEqual({ groupId: "g", userId: "u" });
     expect(createGroupCategoryToolSchema.parse({ groupId: "g", name: "Food", type: "expense" }).name).toBe("Food");
+  });
+});
+
+describe("updateGroupMemberRoleToolSchema", () => {
+  it("requires group, user and role and rejects unknown keys", () => {
+    expect(updateGroupMemberRoleToolSchema.parse({ groupId: "g", userId: "u", role: "admin" }).role).toBe("admin");
+    expect(updateGroupMemberRoleToolSchema.safeParse({ groupId: "g", role: "admin" }).success).toBe(false);
+    expect(updateGroupMemberRoleToolSchema.safeParse({ groupId: "g", userId: "u", role: "admin", x: 1 }).success).toBe(false);
   });
 });

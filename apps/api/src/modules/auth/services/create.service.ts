@@ -4,6 +4,7 @@ import { generateRefreshToken, signAccessToken } from "../utils/tokens.js";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { isUsernameConflict, withGeneratedUsername } from "../../users/utils/generateUsername.js";
+import { describeError } from "../../../utils/describeError.js";
 
 /**
  * Persists a new refresh token for `userId`, returning what the session cookies need. `previousTokenId` links a rotated token to the one it replaces.
@@ -22,7 +23,7 @@ export async function issueRefreshToken(
   try {
     await prisma.refreshToken.deleteMany({ where: { userId, expiresAt: { lt: new Date() } } });
   } catch (error) {
-    console.error("Failed to delete expired refresh tokens", error);
+    console.error("Failed to delete expired refresh tokens", describeError(error));
   }
   return { token, expiresAt, persistent };
 }

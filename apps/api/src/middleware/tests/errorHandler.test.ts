@@ -6,6 +6,22 @@ import { HttpError } from "../../utils/httpError.js";
 import { errorHandler } from "../errorHandler.js";
 
 describe("errorHandler", () => {
+  it("logs an unexpected error without its message and keeps the 500 response", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = mockResponse();
+    const req = { method: "POST", baseUrl: "/users", route: { path: "/:id" }, url: "/users/42?email=a@b.io" };
+
+    errorHandler(new Error("Unique constraint on alice@example.com"), req as never, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: "Internal server error" });
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).toContain("POST /users/:id");
+    expect(logged).not.toContain("alice@example.com");
+    expect(logged).not.toContain("a@b.io");
+    spy.mockRestore();
+  });
+
   it("maps a ZodError to a 400 with flattened issues", () => {
     const res = mockResponse();
     const result = z.object({ name: z.string() }).safeParse({ name: 1 });
@@ -83,9 +99,9 @@ describe("errorHandler", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const error = new Error("boom");
 
-    errorHandler(error, {} as never, res, vi.fn());
+    errorHandler(error, { method: "GET", baseUrl: "" } as never, res, vi.fn());
 
-    expect(consoleSpy).toHaveBeenCalledWith(error);
+    expect(consoleSpy).toHaveBeenCalledWith("Unhandled error", expect.objectContaining({ name: "Error" }));
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ message: "Internal server error" });
     consoleSpy.mockRestore();

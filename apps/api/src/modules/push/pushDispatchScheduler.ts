@@ -1,3 +1,4 @@
+import { describeError } from "../../utils/describeError.js";
 import { dispatchPendingPushes } from "./services/dispatch.service.js";
 import { isPushEnabled } from "./utils/pushSender.js";
 
@@ -12,7 +13,7 @@ export function startPushDispatchScheduler(): () => void {
     if (running) return;
     running = true;
     dispatchPendingPushes()
-      .catch((error) => console.error("Push dispatch failed", error instanceof Error ? error.message : "unknown error"))
+      .catch((error) => console.error("Push dispatch failed", describeError(error)))
       .finally(() => {
         running = false;
       });

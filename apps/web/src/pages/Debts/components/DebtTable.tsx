@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import type { ListSelection } from "../../../types/common.types";
@@ -13,7 +13,7 @@ import {
 import { DebtSettlementList } from "./DebtSettlementList";
 import { EmptyState } from "../../../components/EmptyState";
 
-/** Table listing debts with highlight support. Row selection is offered only when `selection` is given, so lists without a bulk action show no checkboxes. */
+/** Table listing debts with highlight support. Row selection (with a select-all header checkbox over the selectable rows) is offered only when `selection` is given, so lists without a bulk action show no checkboxes. `title` is omitted when a tab already names the list. */
 export function DebtTable({
   title,
   debts,
@@ -24,7 +24,7 @@ export function DebtTable({
   selectableDebts = debts,
   renderAction
 }: {
-  title: string;
+  title?: string;
   debts: Debt[];
   viewerUserId?: string;
   selection?: ListSelection;
@@ -34,14 +34,27 @@ export function DebtTable({
   renderAction?: (debt: Debt) => ReactNode;
 }) {
   const selectableIds = new Set(selectableDebts.map((debt) => debt.id));
+  const selectedCount = selectableDebts.filter((debt) =>
+    selection?.isSelected(debt.id)
+  ).length;
+  const allSelected =
+    selectableDebts.length > 0 && selectedCount === selectableDebts.length;
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;
+    }
+  }, [selectedCount, allSelected]);
 
   return (
     <div>
-      <div className="mb-3">
-        <h3 className="text-sm font-semibold uppercase text-slate-500 dark:text-slate-400">
-          {title}
-        </h3>
-      </div>
+      {title ? (
+        <div className="mb-3">
+          <h3 className="text-sm font-semibold uppercase text-slate-500 dark:text-slate-400">
+            {title}
+          </h3>
+        </div>
+      ) : null}
       {debts.length === 0 ? (
         <EmptyState>{emptyText}</EmptyState>
       ) : (
@@ -50,7 +63,22 @@ export function DebtTable({
             <thead className="hidden bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400 lg:table-header-group">
               <tr>
                 {selection ? (
-                  <th className="w-10 px-3 py-2 font-semibold">Select</th>
+                  <th className="w-10 px-3 py-2">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-pine focus:ring-mint disabled:opacity-50 dark:border-slate-700"
+                      checked={allSelected}
+                      disabled={selectableDebts.length === 0}
+                      onChange={() =>
+                        selection.setWindow(
+                          selectableDebts.map((debt) => debt.id),
+                          !allSelected
+                        )
+                      }
+                      aria-label="Select all"
+                    />
+                  </th>
                 ) : null}
                 <th className="px-3 py-2 font-semibold">Debt</th>
                 <th className="w-32 px-3 py-2 text-right font-semibold">
