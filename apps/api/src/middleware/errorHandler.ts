@@ -4,7 +4,14 @@ import { ZodError } from "zod";
 import { describeError } from "../utils/describeError.js";
 import { HttpError } from "../utils/httpError.js";
 
-/** Express error-handling middleware: maps `ZodError`, datasieve parse/validation errors, and `HttpError` to their respective JSON responses, and logs anything else as a 500. */
+const BODY_PARSER_ERRORS = new Map<string, { status: number; message: string }>(Object.entries({
+  "entity.parse.failed": { status: 400, message: "Invalid request body" },
+  "entity.too.large": { status: 413, message: "Request body too large" },
+  "encoding.unsupported": { status: 415, message: "Unsupported content encoding" },
+  "charset.unsupported": { status: 415, message: "Unsupported charset" }
+}));
+
+/** Express error-handling middleware: maps `ZodError`, datasieve parse/validation errors, `HttpError` and body-parser client errors to their respective JSON responses, and logs anything else as a 500. */
 export function errorHandler(
   error: unknown,
   req: Request,
@@ -34,6 +41,12 @@ export function errorHandler(
         ? error.details
         : {})
     });
+    return;
+  }
+
+  const bodyError = BODY_PARSER_ERRORS.get((error as { type?: string } | null)?.type ?? "");
+  if (bodyError) {
+    res.status(bodyError.status).json({ message: bodyError.message });
     return;
   }
 

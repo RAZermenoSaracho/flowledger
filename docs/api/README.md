@@ -46,7 +46,7 @@ Native amounts are decimal strings on the web API, `/v1` and MCP, in requests an
 
 ## Errors and limits
 
-Errors are JSON: `{ "message": "...", "issues"?: ... }` with status `400`, `401`, `403`, `404`, `429` or `500`. Validation failures use `message: "Validation failed"`. Error bodies never echo your key.
+Errors are JSON: `{ "message": "...", "issues"?: ... }` with status `400`, `401`, `403`, `404`, `413`, `415`, `429` or `500`. A malformed JSON body returns `400` (`Invalid request body`), an oversized body (over 1 MB) `413`, and an unsupported content encoding or charset `415`. Validation failures use `message: "Validation failed"`. Error bodies never echo your key.
 
 All `/v1` traffic (including unauthenticated) shares a rate limiter, keyed by key hash or IP: 120 requests per minute. Exceeding it returns `429`; see the `RateLimit-*` response headers.
 

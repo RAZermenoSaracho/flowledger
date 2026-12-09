@@ -1,4 +1,6 @@
 import { ParseError, QueryValidationError } from "datasieve";
+import express from "express";
+import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { mockResponse } from "../../tests/helpers/httpMocks.js";
@@ -19,6 +21,23 @@ describe("errorHandler", () => {
     expect(logged).toContain("POST /users/:id");
     expect(logged).not.toContain("alice@example.com");
     expect(logged).not.toContain("a@b.io");
+    spy.mockRestore();
+  });
+
+  it.each([
+    ["entity.parse.failed", 400],
+    ["entity.too.large", 413],
+    ["encoding.unsupported", 415],
+    ["charset.unsupported", 415]
+  ])("maps body-parser error %s to %i without logging it as unhandled", (type, status) => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = mockResponse();
+
+    errorHandler(Object.assign(new SyntaxError("Unexpected token"), { type, status }), {} as never, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(status);
+    expect(res.json).toHaveBeenCalledWith({ message: expect.any(String) });
+    expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 
@@ -105,5 +124,22 @@ describe("errorHandler", () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ message: "Internal server error" });
     consoleSpy.mockRestore();
+  });
+
+  it("returns 400 for a malformed JSON body and 413 for an oversized one through a real json parser", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = express();
+    app.use(express.json({ limit: "1kb" }));
+    app.post("/echo", (_req, res) => res.json({ ok: true }));
+    app.use(errorHandler);
+
+    const bad = await request(app).post("/echo").set("Content-Type", "application/json").send("{bad");
+    const big = await request(app).post("/echo").send({ blob: "x".repeat(2000) });
+
+    expect(bad.status).toBe(400);
+    expect(bad.body).toEqual({ message: "Invalid request body" });
+    expect(big.status).toBe(413);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
