@@ -1,9 +1,19 @@
+import { cloneElement, type ReactElement } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import { DashboardPage } from "../DashboardPage";
+
+vi.mock("recharts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("recharts")>();
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: ReactElement<{ width?: number; height?: number }> }) =>
+      cloneElement(children, { width: 800, height: 300 })
+  };
+});
 
 const API_URL = "http://localhost:4000";
 
@@ -135,5 +145,27 @@ describe("DashboardPage", () => {
     } finally {
       process.env.TZ = originalTz;
     }
+  });
+
+  it("formats large cashflow axis ticks compactly so labels do not overflow", async () => {
+    mockBaseline();
+    server.use(
+      http.get(`${API_URL}/reports/monthly-cashflow`, () =>
+        HttpResponse.json({
+          cashflow: [{ month: "2024-01", income: 1234567, expenses: 400 }],
+          currency: "USD"
+        })
+      )
+    );
+    const { container } = renderWithProviders(<DashboardPage />, { withAuth: true });
+
+    await waitFor(() => {
+      const ticks = [...container.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick-value")].map(
+        (tick) => tick.textContent ?? ""
+      );
+      expect(ticks.length).toBeGreaterThan(0);
+      expect(ticks.some((tick) => /M$/.test(tick))).toBe(true);
+      expect(ticks.every((tick) => !tick.includes(","))).toBe(true);
+    });
   });
 });
