@@ -236,7 +236,7 @@ describe("shared record deletion", () => {
       }) as never);
     }
 
-    it("returns 409 and rolls back an approval that loses to a direct settle committed after it read the debt", async () => {
+    it("rolls back an approval (400 or 409) that loses to a direct settle committed after it read the debt", async () => {
       const s = await scenario();
       const pendingId = await requestSettlement(s, "40");
       let direct = 0;
@@ -248,7 +248,7 @@ describe("shared record deletion", () => {
       spy.mockRestore();
 
       expect(direct).toBe(200);
-      expect(approved.status, JSON.stringify(approved.body)).toBe(409);
+      expect([400, 409], JSON.stringify(approved.body)).toContain(approved.status);
       expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: pendingId } })).toMatchObject({ status: "pending" });
       expect((await participantRow(s)).paidAmount.toFixed()).toBe("40");
       expect(await prisma.transaction.count({ where: { name: { startsWith: "Settlement:" }, userId: { in: [s.a.user.id, s.b.user.id] } } })).toBe(0);

@@ -16,5 +16,5 @@ export async function deleteSharedExpense(userId: string, sharedExpenseId: strin
     });
     if (!existing) throw notFound("Shared expense");
     await removeSharedExpense(tx, userId, existing, { explicitDelete: true });
-  }, SHARED_EXPENSE_RETRY_MESSAGE);
+  }, SHARED_EXPENSE_RETRY_MESSAGE, { retry: true });
 }

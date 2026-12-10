@@ -86,6 +86,16 @@ describe("dispatchPendingPushes", () => {
     expect(prismaMock.notification.delete).not.toHaveBeenCalled();
   });
 
+  it("logs a sanitized summary without the error message", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    prismaMock.pushSubscription.findMany.mockRejectedValue(new Error("secret user@x.io"));
+
+    await dispatchPendingPushes(now);
+
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("secret");
+    expect(spy).toHaveBeenCalledWith("Push delivery failed", expect.objectContaining({ name: "Error" }));
+  });
+
   it("keeps processing when a lookup fails for one notification", async () => {
     prismaMock.notification.findMany.mockResolvedValue([notification, { ...notification, id: "n2" }] as never);
     prismaMock.pushSubscription.findMany.mockRejectedValueOnce(new Error("db"));
