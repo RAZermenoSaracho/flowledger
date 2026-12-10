@@ -39,11 +39,11 @@ describe("getGroupMembership", () => {
     });
   });
 
-  it("throws a 400 when the user isn't a member", async () => {
+  it("throws a 404 when the user isn't a member", async () => {
     prismaMock.groupMember.findFirst.mockResolvedValue(null);
-    await expect(getGroupMembership("user-1", "group-1")).rejects.toThrow(
-      "Group does not exist for this user"
-    );
+    await expect(getGroupMembership("user-1", "group-1")).rejects.toMatchObject({
+      statusCode: 404
+    });
   });
 });
 
@@ -88,7 +88,7 @@ describe("assertCategory", () => {
     prismaMock.groupMember.findFirst.mockResolvedValue(null);
     await expect(
       assertCategory("user-1", "group-1", "cat-1")
-    ).rejects.toThrow("Group does not exist for this user");
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("returns the category when it's active and accessible", async () => {

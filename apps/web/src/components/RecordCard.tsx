@@ -34,6 +34,7 @@ export function RecordCard({
   trailing,
   actions,
   actionsLabel = "Actions",
+  actionsDisplay = "auto",
   highlightClassName,
   children,
   className = ""
@@ -45,6 +46,8 @@ export function RecordCard({
   trailing?: ReactNode;
   actions?: RecordCardAction[];
   actionsLabel?: string;
+  /** `"auto"` (default) shows actions inline when they fit and in the menu otherwise; `"menu"` always uses the three-dot menu. */
+  actionsDisplay?: "auto" | "menu";
   highlightClassName?: string;
   children?: ReactNode;
   className?: string;
@@ -52,7 +55,8 @@ export function RecordCard({
   const hasActions = Boolean(actions && actions.length > 0);
   const cardRef = useRef<HTMLDivElement>(null);
   const actionsProbeRef = useRef<HTMLDivElement>(null);
-  const [showInlineActions, setShowInlineActions] = useState(false);
+  const [fitsInline, setFitsInline] = useState(false);
+  const showInlineActions = actionsDisplay === "auto" && fitsInline;
 
   useLayoutEffect(() => {
     if (!hasActions) return;
@@ -66,7 +70,7 @@ export function RecordCard({
       // Collapse into the menu once actions reach (not just exceed) the
       // threshold ratio of the card's width, so exactly that ratio counts as
       // "too wide to stay inline".
-      setShowInlineActions(
+      setFitsInline(
         cardWidth > 0 &&
           actionsWidth < cardWidth * INLINE_ACTIONS_MAX_WIDTH_RATIO
       );

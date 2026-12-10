@@ -127,6 +127,22 @@ describe("account identity and session hardening", () => {
       );
     });
 
+    it("gives both of two concurrent first Google sign-ins for one identity a session", async () => {
+      const profile = {
+        providerAccountId: `google-race-${uniqueId()}`,
+        email: `Google-Race-${uniqueId()}@Example.com`,
+        name: "Race"
+      };
+
+      const responses = await Promise.all([googleCallback(profile), googleCallback(profile)]);
+
+      expect(responses.map((r) => r.status)).not.toContain(409);
+      for (const response of responses) {
+        expect(findSetCookie(response, refreshTokenCookieName)).toBeTruthy();
+      }
+      expect(await prisma.user.count({ where: { email: profile.email.toLowerCase() } })).toBe(1);
+    });
+
     it("links from a signed-in flow with no session change, then allows Google sign-in", async () => {
       const owner = await registerWithSession(app);
       const profile = {

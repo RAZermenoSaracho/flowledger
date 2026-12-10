@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { env } from "../../../../../config/env.js";
 import { prisma } from "../../../../../db/prisma.js";
 import { HttpError } from "../../../../../utils/httpError.js";
-import { withGeneratedUsername } from "../../../../users/utils/generateUsername.js";
+import { Prisma } from "@prisma/client";
+import { emailSchema } from "@flowledger/shared";
+import { isUsernameConflict, withGeneratedUsername } from "../../../../users/utils/generateUsername.js";
 import { issueRefreshToken } from "../../../services/create.service.js";
 import type { GoogleLinkResult, GoogleProfile } from "../types/google.types.js";
 import {
@@ -17,8 +19,11 @@ import {
   verifyGoogleState
 } from "../utils/googleState.js";
 import { exchangeGoogleCode, verifyGoogleIdentity } from "./google.client.js";
+import { describeError } from "../../../../../utils/describeError.js";
 
 const googleOAuthProvider = "google";
+const emailTakenMessage =
+  "An account with this email already exists. Sign in with your password, then connect Google from Profile.";
 
 /** Builds the Google consent-screen URL, embedding a signed state JWT carrying a fresh nonce, the post-login `redirect` path, the session mode, and `linkUserId` for an explicit link. */
 export function buildGoogleAuthUrl(
@@ -46,6 +51,24 @@ export function buildGoogleAuthUrl(
 }
 
 async function findOrCreateGoogleUser(profile: GoogleProfile) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await createOrFindGoogleUser(profile);
+    } catch (error) {
+      if (
+        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2002" ||
+        isUsernameConflict(error)
+      ) {
+        throw error;
+      }
+      // A concurrent callback for the same identity may have just committed; one re-run finds it.
+      if (attempt >= 2) throw new HttpError(409, emailTakenMessage);
+    }
+  }
+}
+
+function createOrFindGoogleUser(profile: GoogleProfile) {
   return withGeneratedUsername((username) => prisma.$transaction(async (tx) => {
     const existingAccount = await tx.userAuthAccount.findUnique({
       where: {
@@ -67,10 +90,7 @@ async function findOrCreateGoogleUser(profile: GoogleProfile) {
     });
 
     if (emailOwner) {
-      throw new HttpError(
-        409,
-        "An account with this email already exists. Sign in with your password, then connect Google from Profile."
-      );
+      throw new HttpError(409, emailTakenMessage);
     }
 
     return tx.user.create({
@@ -177,7 +197,8 @@ export async function handleGoogleCallback(input: {
 
 async function fetchGoogleProfile(code: string) {
   const googleTokens = await exchangeGoogleCode(code);
-  return verifyGoogleIdentity(googleTokens.id_token, googleTokens.access_token);
+  const profile = await verifyGoogleIdentity(googleTokens.id_token, googleTokens.access_token);
+  return { ...profile, email: emailSchema.parse(profile.email) };
 }
 
 async function prepareLink(
@@ -196,7 +217,7 @@ async function prepareLink(
       pendingToken: signGoogleLinkPending({ linkUserId, providerAccountId, email })
     };
   } catch (error) {
-    console.error("Google account link failed", error);
+    console.error("Google account link failed", describeError(error));
     return { linkResult: "failed" };
   }
 }

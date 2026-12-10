@@ -131,3 +131,15 @@ List endpoints for financial records SHALL apply a default and a maximum page si
 #### Scenario: Oversized page request
 - **WHEN** a client requests more records than the maximum
 - **THEN** the response contains at most the maximum, and indicates how to continue, or the request gets 400
+
+### Requirement: Error logs carry no error messages or request data
+
+The API SHALL log unexpected errors only as a sanitized summary (error name, codes, HTTP status, caller context and stack frames). It SHALL NOT log an error's message, Prisma `meta`, `cause` or request or response bodies.
+
+#### Scenario: Prisma unique-constraint error
+- **WHEN** an unexpected Prisma P2002 error whose message contains an email address is logged
+- **THEN** the log output contains the error name and code `P2002` and does not contain the email address or `meta`
+
+#### Scenario: Multi-line error message
+- **WHEN** an error with a multi-line message is logged
+- **THEN** only stack frame lines appear, none of the message lines

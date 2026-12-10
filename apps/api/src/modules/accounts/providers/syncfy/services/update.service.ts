@@ -12,6 +12,7 @@ import {
   syncfyBalanceFingerprint
 } from "../utils/syncfyEndpoints.js";
 import { processSyncfyCredentialRefresh } from "./create.service.js";
+import { describeError } from "../../../../../utils/describeError.js";
 
 const manualSyncfyRefreshRetryDelaysMs = [0, 5_000, 15_000, 30_000] as const;
 
@@ -311,7 +312,7 @@ export async function markSyncfyWebhookEventFailed(
 
   console.error("[SYNCFY WEBHOOK] Processing failed", {
     eventId,
-    error: message
+    error: describeError(error)
   });
 
   await prisma.providerWebhookEvent.update({

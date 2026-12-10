@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { balanceDebt, debtOutstanding } from "../utils/debtCalculations.js";
@@ -52,10 +53,11 @@ export async function settleSharedExpenseIfComplete(
 /**
  * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For an app-user debtor it also
  * records an approved settlement for the outstanding amount (null accounts and transactions) so the payment can be deleted later.
+ * Runs Serializable, including the expense's `settled` update; a concurrent writer makes it answer 409 "please retry".
  * Pending requests stay pending and no transaction is written; a manual (user-less) debtor has no row because requests require a debtor user.
  */
 export async function settleDebtDirectly(userId: string, debtId: string) {
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runSerializable(async (tx) => {
     const debt = await tx.sharedExpenseParticipant.findFirst({
       where: {
         id: debtId,
@@ -94,6 +96,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
         }
       });
     }
+    await settleSharedExpenseIfComplete(debt.sharedExpenseId, tx);
     const updatedDebt = await tx.sharedExpenseParticipant.findUniqueOrThrow({
       where: { id: debt.id },
       include: debtInclude
@@ -130,15 +133,14 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     }
 
     return { debt: updatedDebt };
-  });
+  }, "The debt changed while settling; please retry", { retry: true });
 
-  await settleSharedExpenseIfComplete(result.debt.sharedExpenseId);
   return { debt: await projectDebtForViewer(publicizeUsers(balanceDebt(withDebtSettlementDeletionFlags(result.debt))), userId) };
 }
 
 /**
  * Approves a pending settlement request and automatically creates the debtor expense and creditor income transactions, linked to each other.
- * Everything (request claim, `paidAmount`, both transactions and relations, request links, the debtor notification and the
+ * Runs Serializable. Everything (request claim, `paidAmount`, both transactions and relations, request links, the debtor notification and the
  * shared expense's `settled` status) commits or rolls back together. Rate lookups run before the transaction opens, and
  * the plan is re-validated inside it. An already approved request answers 409; concurrent approvals resolve through the
  * request and `paidAmount` compare-and-set claims, so at most one pair is ever created.
@@ -156,7 +158,7 @@ export async function approveSettlement(
   const pending = await loadApprovableSettlementRequest(prisma, userId, settlementRequestId);
   const currencyFields = await resolveSettlementCurrencyFields(prisma, pending);
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runSerializable(async (tx) => {
     const plan = await planSettlementApproval(tx, userId, settlementRequestId, body);
     const { request, debt, origin } = plan;
 
@@ -243,7 +245,7 @@ export async function approveSettlement(
       tx.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: debt.id }, include: debtInclude })
     ]);
     return { settlementRequest, debt: updatedDebt };
-  });
+  }, "The debt changed while approving; please retry", { retry: true });
 
   return projectDebtForViewer(
     publicizeUsers({

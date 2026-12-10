@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import { ModalDialog } from "./ModalDialog";
 
@@ -16,7 +16,7 @@ export function ConfirmDialog({
   onCancel
 }: {
   title: string;
-  body: string;
+  body: ReactNode;
   confirmLabel: string;
   pending?: boolean;
   requireText?: string;
@@ -30,7 +30,7 @@ export function ConfirmDialog({
 
   return (
     <ModalDialog titleId={titleId} title={title} onCancel={onCancel}>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</p>
+      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</div>
       {requireText !== undefined ? (
         <div className="mt-3">
           <label htmlFor={inputId} className="block text-sm">

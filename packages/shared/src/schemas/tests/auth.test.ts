@@ -5,6 +5,7 @@ import {
   loginSchema,
   logoutSchema,
   registerSchema,
+  updateUserEmailSchema,
   updateUserPasswordSchema,
   updateUserPlanSchema,
   updateUserPreferencesSchema,
@@ -263,5 +264,16 @@ describe("logoutSchema", () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.pushEndpoint).toBeUndefined();
+  });
+});
+
+describe("email normalization", () => {
+  const messy = "  Test@Example.COM ";
+
+  it("trims and lowercases the email on register, login, profile and email change", () => {
+    expect(registerSchema.parse({ name: "A", email: messy, password: "longenough" }).email).toBe("test@example.com");
+    expect(loginSchema.parse({ email: messy, password: "x" }).email).toBe("test@example.com");
+    expect(updateUserProfileSchema.parse({ name: "A", email: messy }).email).toBe("test@example.com");
+    expect(updateUserEmailSchema.parse({ email: messy, currentPassword: "x" }).email).toBe("test@example.com");
   });
 });

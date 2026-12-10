@@ -256,7 +256,7 @@ describe("handleGoogleCallback", () => {
 
     expect(tx.user.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { email: { equals: "ADA@example.com", mode: "insensitive" } }
+        where: { email: { equals: "ada@example.com", mode: "insensitive" } }
       })
     );
     expect(tx.user.create).not.toHaveBeenCalled();
@@ -314,6 +314,92 @@ describe("handleGoogleCallback", () => {
         })
       })
     );
+  });
+
+  it("maps an email unique violation from the database to a 409", async () => {
+    verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
+    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    exchangeGoogleCodeMock.mockResolvedValue({} as never);
+    verifyGoogleIdentityMock.mockResolvedValue({
+      providerAccountId: "google-sub-4",
+      email: "race@example.com",
+      name: "Race",
+      picture: undefined
+    });
+    const tx = {
+      userAuthAccount: { findUnique: vi.fn().mockResolvedValue(null) },
+      user: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError("dup", {
+            code: "P2002",
+            clientVersion: "x",
+            meta: { target: "User_email_lower_key" }
+          })
+        )
+      }
+    };
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+
+    await expect(
+      handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "auth-code" })
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  function setupSignIn(email: string, tx: unknown) {
+    verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
+    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    exchangeGoogleCodeMock.mockResolvedValue({} as never);
+    verifyGoogleIdentityMock.mockResolvedValue({
+      providerAccountId: "google-sub-5",
+      email,
+      name: "Mixed",
+      picture: undefined
+    });
+    issueRefreshTokenMock.mockResolvedValue({ token: "r", expiresAt: new Date(), persistent: true });
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+  }
+
+  it("stores the trimmed, lowercased Google email on the user and the linked identity", async () => {
+    const create = vi.fn().mockResolvedValue({ id: "user-new" });
+    setupSignIn("  Mixed@Example.COM ", {
+      userAuthAccount: { findUnique: vi.fn().mockResolvedValue(null) },
+      user: { findFirst: vi.fn().mockResolvedValue(null), create }
+    });
+
+    await handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "auth-code" });
+
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      email: "mixed@example.com",
+      authAccounts: { create: { email: "mixed@example.com" } }
+    });
+  });
+
+  it("re-runs the find-or-create once after an email unique violation and returns the existing user", async () => {
+    const findUnique = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ user: { id: "user-existing" } });
+    const create = vi.fn().mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("dup", {
+        code: "P2002",
+        clientVersion: "x",
+        meta: { target: "User_email_lower_key" }
+      })
+    );
+    setupSignIn("race@example.com", {
+      userAuthAccount: { findUnique },
+      user: { findFirst: vi.fn().mockResolvedValue(null), create }
+    });
+
+    await handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "auth-code" });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(issueRefreshTokenMock).toHaveBeenCalledWith("user-existing", true);
   });
 
   it("retries the whole transaction with a new username when the generated one collides", async () => {
@@ -410,9 +496,10 @@ describe("handleGoogleCallback", () => {
         await handleGoogleCallback({ state: "s", cookieHeader: "x", error: "access_denied" })
       ).toEqual({ linkResult: "failed" });
 
-      exchangeGoogleCodeMock.mockRejectedValue(new Error("boom"));
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      exchangeGoogleCodeMock.mockRejectedValue(new Error("boom bob@example.com"));
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       expect(await callback()).toEqual({ linkResult: "failed" });
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("bob@example.com");
     });
 
     it("rejects a mismatched nonce before linking", async () => {
