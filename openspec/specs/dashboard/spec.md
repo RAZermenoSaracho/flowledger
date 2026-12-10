@@ -1,7 +1,7 @@
 # dashboard Specification
 
 ## Purpose
-TBD - created by archiving change fix-dashboard-chart-axis. Update Purpose after archive.
+Defines how the Dashboard presents the viewer's financial overview, including its summary charts, so figures stay readable at any magnitude and viewport.
 
 ## Requirements
 
