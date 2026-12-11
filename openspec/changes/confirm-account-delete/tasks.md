@@ -14,3 +14,9 @@
 ## 4. Docs and verification
 - [x] 4.1 Update `docs/api/rest-v1.md`, `docs/api/mcp.md`, `docs/domains/accounts/README.md`.
 - [x] 4.2 `npm run typecheck`, `npm run lint`, affected tests, `npm run docs:check`, `openspec validate --all --strict`.
+
+## 5. Archived account on transaction edit
+- [x] 5.1 `updateTransaction` skips re-validating an unchanged `accountId`/`transferToAccountId` (shared by REST, `/v1`, MCP); unit test plus integration test (REST, `/v1`, MCP) that fail before the fix.
+- [x] 5.2 Transaction form account selectors omit archived accounts except the selected one (labelled "(archived)"); component test.
+- [x] 5.3 Update `docs/domains/transactions/README.md`; typecheck, lint, docs:check, `openspec validate --all --strict`.
+

@@ -411,6 +411,35 @@ describe("updateTransaction", () => {
   });
 });
 
+describe("updateTransaction account re-validation", () => {
+  const runUpdate = async (body: Record<string, unknown>) => {
+    prismaMock.transaction.findFirst.mockResolvedValue(
+      existingTransaction({ type: "transfer", accountId: "archived-1", transferToAccountId: "archived-2", categoryId: null }) as never
+    );
+    const tx = mockTx();
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+    vi.mocked(assertOwnedRelations).mockClear();
+    await updateTransaction("user-1", "txn-1", body);
+    return vi.mocked(assertOwnedRelations).mock.calls[0]?.[1];
+  };
+
+  it("does not re-validate stored (possibly archived) accounts on an unrelated edit or when the same ids are resent", async () => {
+    const edit = await runUpdate({ name: "Renamed" });
+    expect(edit?.accountId).toBeUndefined();
+    expect(edit?.transferToAccountId).toBeUndefined();
+    const resent = await runUpdate({ accountId: "archived-1", transferToAccountId: "archived-2" });
+    expect(resent?.accountId).toBeUndefined();
+    expect(resent?.transferToAccountId).toBeUndefined();
+  });
+
+  it("validates a changed account or destination account", async () => {
+    expect(await runUpdate({ accountId: "acc-9" })).toMatchObject({ accountId: "acc-9" });
+    expect(await runUpdate({ transferToAccountId: "acc-8" })).toMatchObject({ transferToAccountId: "acc-8" });
+  });
+});
+
 describe("updateTransaction applied amounts and corrections", () => {
   const useTx = (tx: unknown) =>
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
