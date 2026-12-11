@@ -65,10 +65,12 @@ describe("issueRefreshToken cleanup", () => {
 
   it("still returns the token when the delete fails", async () => {
     prismaMock.refreshToken.create.mockResolvedValue({} as never);
-    prismaMock.refreshToken.deleteMany.mockRejectedValue(new Error("db down"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    prismaMock.refreshToken.deleteMany.mockRejectedValue(new Error("db down for alice@example.com"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(issueRefreshToken("user-1", true)).resolves.toMatchObject({ persistent: true });
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("alice@example.com");
   });
 });
 
@@ -86,6 +88,24 @@ describe("registerUser username collisions", () => {
     await registerUser({ name: "A", email: "a@example.com", password: "longenough" });
 
     expect(prismaMock.user.create).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("registerUser email race", () => {
+  it("maps an email unique violation from the database to a 409", async () => {
+    vi.mocked(bcrypt.hash).mockResolvedValue("h" as never);
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("dup", {
+        code: "P2002",
+        clientVersion: "x",
+        meta: { target: "User_email_lower_key" }
+      })
+    );
+
+    await expect(
+      registerUser({ name: "A", email: "a@example.com", password: "longenough" })
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 });
 

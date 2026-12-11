@@ -220,4 +220,18 @@ describe("RecordCard", () => {
       expectInlineActionsVisible(true);
     });
   });
+
+  it("keeps actions in the menu with actionsDisplay=\"menu\" even when they fit inline", () => {
+    const resizeObserver = installControllableResizeObserver();
+    const actions: RecordCardAction[] = [{ key: "edit", label: "Edit", onClick: vi.fn() }];
+    const { container } = renderWithProviders(
+      <RecordCard title="Groceries" actions={actions} actionsDisplay="menu" />
+    );
+
+    setCardMeasurements(container, { cardWidth: 400, actionsWidth: 100 });
+    act(() => resizeObserver.notify());
+    vi.unstubAllGlobals();
+
+    expectInlineActionsVisible(false);
+  });
 });

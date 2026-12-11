@@ -7,7 +7,7 @@ import { assertBindingsValid, getOwnedModel } from "./read.service.js";
 
 /**
  * Partially updates one of the caller's models; 404 when missing or foreign.
- * Changed code must pass sandbox validation, changed slots/bindings must reference the caller's non-archived records,
+ * Changed code must pass sandbox validation, changed slots/bindings must reference the caller's non-archived records (a binding left unchanged may stay archived),
  * and the activation rule is re-applied whenever the resulting model is active (all 400 on failure).
  */
 export async function updateModel(userId: string, id: string, patch: UpdateNotificationModelInput) {
@@ -22,7 +22,10 @@ export async function updateModel(userId: string, id: string, patch: UpdateNotif
 
   if (patch.code !== undefined) await assertCodeValid(userId, patch.code);
   if (patch.slots !== undefined || patch.bindings !== undefined) {
-    await assertBindingsValid(userId, merged.slots, merged.bindings);
+    await assertBindingsValid(userId, merged.slots, merged.bindings, {
+      slots: current.slots as ModelSlots,
+      bindings: current.bindings as ModelBindings
+    });
   }
   if (merged.isActive) await assertActivatable(userId, merged, { checkCode: activating && patch.code === undefined });
 

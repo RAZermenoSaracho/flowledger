@@ -167,7 +167,10 @@ export async function updateFromSource(userId: string, id: string, input: Update
   );
 
   assertRequiredBound(newSlots, bindings);
-  await assertBindingsValid(userId, newSlots, bindings);
+  await assertBindingsValid(userId, newSlots, bindings, {
+    slots: current.slots as ModelSlots,
+    bindings: oldBindings
+  });
 
   return prisma.notificationModel.update({
     where: { id, userId },

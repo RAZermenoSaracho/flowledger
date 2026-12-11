@@ -141,6 +141,7 @@ const WRITE_TOOLS = [
   "update_account",
   "update_category",
   "update_group",
+  "update_group_member_role",
   "update_holdings",
   "update_imported_transaction",
   "update_notification_model",
@@ -164,6 +165,7 @@ describe("registerTools", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });
+    expect(tools.get("list_accounts")!.config.description).toMatch(/archived accounts.*transactionCount.*delete_account/s);
     expect(tools.get("update_transaction")!.config.annotations).toEqual({ idempotentHint: true });
   });
 

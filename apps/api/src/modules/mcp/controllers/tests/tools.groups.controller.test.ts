@@ -1,3 +1,4 @@
+import { LAST_GROUP_ADMIN_MESSAGE } from "@flowledger/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
@@ -30,7 +31,8 @@ vi.mock("../../../groups/services/read.service.js", () => ({ getMemberGroup: vi.
 vi.mock("../../../groups/services/update.service.js", () => ({
   archiveGroup: vi.fn(),
   restoreGroup: vi.fn(),
-  updateGroup: vi.fn()
+  updateGroup: vi.fn(),
+  updateGroupMemberRole: vi.fn()
 }));
 vi.mock("../../../shared-expenses/services/create.service.js", () => ({ createSharedExpense: vi.fn() }));
 vi.mock("../../../shared-expenses/services/read.service.js", () => ({
@@ -53,7 +55,7 @@ const { addGroupCategory, addGroupMember, createGroup } = await import("../../..
 const { listBlocks, searchUsers } = await import("../../../users/services/read.service.js");
 const { removeGroupMember } = await import("../../../groups/services/delete.service.js");
 const { getMemberGroup, listGroups } = await import("../../../groups/services/read.service.js");
-const { archiveGroup, restoreGroup, updateGroup } = await import("../../../groups/services/update.service.js");
+const { archiveGroup, restoreGroup, updateGroup, updateGroupMemberRole } = await import("../../../groups/services/update.service.js");
 const { createSharedExpense } = await import("../../../shared-expenses/services/create.service.js");
 const { listSharedExpenses } = await import(
   "../../../shared-expenses/services/read.service.js"
@@ -81,10 +83,10 @@ const run = (name: string, args: Record<string, unknown>, set = tools) => set.ge
 beforeEach(() => vi.clearAllMocks());
 
 describe("group tool registration", () => {
-  it("registers six reads and twenty-four writes with the spec annotations and no group-delete tool", () => {
+  it("registers six reads and twenty-five writes with the spec annotations and no group-delete tool", () => {
     expect([...tools.keys()]).toEqual([
       "list_groups", "list_shared_expenses", "preview_settlement_approval", "list_settlement_reversals", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
-      "remove_group_member", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
+      "remove_group_member", "update_group_member_role", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
       "reject_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
     ]);
     for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
@@ -369,6 +371,22 @@ describe("group write tools", () => {
     vi.mocked(addGroupMember).mockRejectedValue(new HttpError(404, "Group not found"));
     expect((await run("add_group_member", { groupId: "g1", userId: "u2" })).isError).toBe(true);
     expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.add_group_member", status: 404 }));
+  });
+
+  it("update_group_member_role sets the role as the credential user, audits it and surfaces the last-admin 409", async () => {
+    vi.mocked(updateGroupMemberRole).mockResolvedValueOnce({ id: "m1", role: "admin" } as never);
+
+    const result = await run("update_group_member_role", { groupId: "g1", userId: "u2", role: "admin" });
+
+    expect(updateGroupMemberRole).toHaveBeenCalledWith("u1", "g1", "u2", "admin");
+    expect(result.structuredContent).toEqual({ member: { id: "m1", role: "admin" } });
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.update_group_member_role", resourceId: "g1", status: 200 }));
+    expect((await run("update_group_member_role", { groupId: "g1", userId: "u2", role: "owner" })).isError).toBe(true);
+
+    vi.mocked(updateGroupMemberRole).mockRejectedValueOnce(new HttpError(409, LAST_GROUP_ADMIN_MESSAGE));
+    const refused = await run("update_group_member_role", { groupId: "g1", userId: "u1", role: "member" });
+    expect(refused.isError).toBe(true);
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.update_group_member_role", status: 409 }));
   });
 
   it("create_group_category splits the group id from the category body", async () => {

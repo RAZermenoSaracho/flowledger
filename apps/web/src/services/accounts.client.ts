@@ -57,9 +57,12 @@ export function restoreAccount(accountId: string) {
   });
 }
 
-/** Deletes an account. */
-export function deleteAccount(accountId: string) {
-  return apiRequest<void>(`/accounts/${accountId}`, { method: "DELETE" });
+/** Deletes an account; without `confirm`, an account that transactions or holdings reference is refused with a 409 carrying their counts. */
+export function deleteAccount(accountId: string, confirm = false) {
+  return apiRequest<void>(`/accounts/${accountId}`, {
+    method: "DELETE",
+    query: confirm ? { confirm: "true" } : undefined
+  });
 }
 
 // Provider connections (Syncfy and future bank-sync providers) — owned by the

@@ -1,3 +1,4 @@
+import { ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE } from "@flowledger/shared";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Express } from "express";
@@ -185,6 +186,7 @@ const WRITE_TOOLS = [
   "update_account",
   "update_category",
   "update_group",
+  "update_group_member_role",
   "update_holdings",
   "update_imported_transaction",
   "update_notification_model",
@@ -319,7 +321,13 @@ describe("MCP personal CRUD tools", () => {
   describe("delete_account and delete_category", () => {
     it("delete like the web routes (transactions survive unlinked) and match the REST not-found message", async () => {
       const c = await createActor();
-      const accountDelete = await call(c.write, "delete_account", { id: c.accountId });
+      const refused = await call(c.write, "delete_account", { id: c.accountId });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0]!.text).toContain(ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE);
+      expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(1);
+      expect(await prisma.transaction.findUniqueOrThrow({ where: { id: c.transactionId } })).toMatchObject({ accountId: c.accountId });
+
+      const accountDelete = await call(c.write, "delete_account", { id: c.accountId, confirm: true });
       expect(accountDelete.structuredContent).toEqual({ deleted: true, id: c.accountId });
       expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(0);
       expect(await prisma.transaction.findUniqueOrThrow({ where: { id: c.transactionId } })).toMatchObject({ accountId: null });
@@ -336,6 +344,20 @@ describe("MCP personal CRUD tools", () => {
       expect(mcp404.content[0]!.text).toContain(rest404.body.message);
       const restCat404 = await request(app).delete(`/v1/categories/${c.categoryId}`).set(rest(c.writeKey));
       expect((await call(c.write, "delete_category", { id: c.categoryId })).content[0]!.text).toContain(restCat404.body.message);
+    });
+  });
+
+  describe("delete_account without references", () => {
+    it("deletes an empty account without confirm and refuses a read credential even with confirm", async () => {
+      const c = await createActor();
+      const empty = await call(c.write, "create_account", { name: "Empty", type: "cash" });
+      const emptyId = empty.structuredContent!.account.id as string;
+
+      expect((await call(c.read, "delete_account", { id: c.accountId, confirm: true })).isError).toBe(true);
+      expect(await prisma.account.count({ where: { id: c.accountId } })).toBe(1);
+
+      expect((await call(c.write, "delete_account", { id: emptyId })).structuredContent).toEqual({ deleted: true, id: emptyId });
+      expect(await prisma.account.count({ where: { id: emptyId } })).toBe(0);
     });
   });
 

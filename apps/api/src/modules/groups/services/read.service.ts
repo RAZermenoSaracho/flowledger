@@ -11,7 +11,7 @@ import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
 
 const groupsSieve = createSieve(prisma.group);
 
-/** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws if given but the user isn't a member. */
+/** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws a 404 (same as a missing group) if given but the user isn't a member. */
 export async function getGroupMembership(
   userId: string,
   groupId?: string | null
@@ -23,7 +23,7 @@ export async function getGroupMembership(
   });
 
   if (!member) {
-    throw new HttpError(400, "Group does not exist for this user");
+    throw notFound("Group");
   }
 
   return member;
@@ -46,11 +46,17 @@ export async function getGroupAdmin(
   return member;
 }
 
-/** Throws unless `categoryId` is an active category of `groupId` that `userId` (a group member) has access to; returns `null` if no `categoryId` is given. */
+/**
+ * Throws unless `categoryId` is an active category of `groupId` that `userId`
+ * (a group member) has access to; returns `null` if no `categoryId` is given.
+ * `unchanged` skips only the archived checks (category and group) so a record
+ * keeps its historical link; membership and access are always enforced.
+ */
 export async function assertCategory(
   userId: string,
   groupId?: string | null,
-  categoryId?: string | null
+  categoryId?: string | null,
+  unchanged = false
 ) {
   if (!categoryId) return null;
   if (!groupId) {
@@ -63,8 +69,7 @@ export async function assertCategory(
     where: {
       id: categoryId,
       groupId,
-      isArchived: false,
-      group: { isArchived: false },
+      ...(unchanged ? {} : { isArchived: false, group: { isArchived: false } }),
       users: { some: { userId } }
     }
   });

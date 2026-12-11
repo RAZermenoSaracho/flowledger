@@ -16,10 +16,10 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/transactions` | read | paginated, see [Querying and pagination](README.md#querying-and-pagination) |
 | GET | `/transactions/summary` | read | same `query` as the list |
 | GET | `/transactions/:id` | read | `404` if not yours |
-| POST | `/transactions` | write | `201`, body as in the web API |
+| POST | `/transactions` | write | `201`, body as in the web API; a `groupId` you are not a member of answers `404`, identical to a nonexistent group (also MCP `create_transaction`) |
 | PUT | `/transactions/:id` | write | body as in the web API |
 | DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
-| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: no guards, its transactions are kept but lose their account link (a transfer loses that leg's account), imported-transaction and provider-account links are cleared |
+| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but lose their account link (a transfer loses that leg's account), its holdings are deleted, imported-transaction and provider-account links are cleared. An account referenced by transactions (either transfer leg) or holdings is refused with `409` and `{ message, transactionCount, holdingCount }` unless the request carries `?confirm=true`; an unreferenced account deletes without it. The count and delete are one atomic step. Prefer `POST /accounts/:id/archive` |
 | DELETE | `/categories/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but become uncategorized; group categories need group admin |
 | POST | `/accounts` | write | `201` |
 | PUT | `/accounts/:id` | write | partial body |
@@ -53,11 +53,12 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/groups/:id/archive`, `/groups/:id/restore` | write | group admin only; idempotent |
 | POST | `/groups/:id/members` | write | body `{userId}`; group admin only; `404` non-admin/non-member, `409` already a member, `400` self, unknown user or archived group; the target is notified and gains category access; MCP `add_group_member` |
 | POST | `/groups/:id/categories` | write | body `{name, type, color?}`; group admin only; MCP `create_group_category` |
-| DELETE | `/groups/:id/members/:userId` | write | `204`; leave yourself, or remove a member as admin; revokes group-category access |
+| PATCH | `/groups/:id/members/:userId` | write | body `{role: "admin"\|"member"}`; `200` `{member}`; group admin only (`404` non-admin/non-member or unknown member), `409` when demoting the last admin; audited `group.update_member_role`; MCP `update_group_member_role` |
+| DELETE | `/groups/:id/members/:userId` | write | `204`; leave yourself, or remove a member as admin; revokes group-category access; `409` when the member is the last admin (promote another admin, or archive the group); MCP `remove_group_member` |
 | POST | `/shared-expenses` | write | `201`; any owned non-transfer transaction, with any existing non-blocked app user or manual participant; Group membership is not required; app-user shares are proposed and participants notified |
 | POST | `/debts/:id/settlement-request` | write | `201`; debtor only; notifies the creditor |
 | POST | `/debts/settlement-requests/batch` | write | `201`; body `{ requests: [1..50] }` of settlement-request bodies plus `debtId`; debtor only, entries run in order (audited `settlement.requestBatch`; MCP `request_settlements_batch`); more than 50 entries is `400` |
-| POST | `/debts/:id/settle` | write | creditor only (`404` for the debtor and strangers); marks the debt paid without a request, no transactions are created, and notifies the debtor; `409` "please retry" when a concurrent approval, reversal or deletion won the race (audited `debt.settle`; MCP `settle_debt_directly`) |
+| POST | `/debts/:id/settle` | write | creditor only (`404` for the debtor and strangers); marks the debt paid without a request, no transactions are created, and notifies the debtor; `409` "please retry" when, after 3 automatic attempts, a concurrent approval, reversal or deletion won the race (audited `debt.settle`; MCP `settle_debt_directly`) |
 | POST | `/settlements/approve/batch` | write | body `{ approvals: [1..50] }`; creditor only; each entry is approved atomically and failures are reported per entry in `results` (`statusCode` `404` for entries the caller does not hold as creditor) (audited `settlement.approveBatch`; MCP `approve_settlements_batch`); more than 50 entries is `400` |
 | PUT | `/shared-expenses/:id` | write | owner only; same body and per-participant errors as the web app's `PUT /shared-expenses/:id` (audited `sharedExpense.update`; MCP `update_shared_expense`) |
 | GET | `/settlements/:id/approval-preview` | read | creditor only while pending (`404` otherwise, `409` once approved); optional query `accountId`, `accountAmount`, `categoryId`, `expenseOffsetCategoryId`; returns `{ preview }` with the creditor's own income transaction, the debtor's expense as amount/currency only, the debt before/after and `blockers`; writes nothing |
@@ -92,13 +93,17 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
 
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
 
+## Archived records in relationship fields
+
+Transaction `categoryId`/`expenseOffsetCategoryId`, staged imported-transaction `categoryId`, provider-account links and notification model bindings accept a value equal to the stored one even when that record is archived; a new or changed link to an archived record is `400`.
+
 ## Holding instruments and valuation
 
 Investment accounts accept `crypto`, `fiat`, `stock`, `etf`, and `other`; crypto accounts accept only `crypto` (400 with a `kind` field error otherwise). Every holding returns nullable `code`, `name`, `unit`, `exchange`, `quoteCurrency` and `marketQuote` (the shared Twelve Data quote of a provider-linked stock/ETF with `price`, `currency`, `quotedAt`, `checkedAt`, `stale` and `failureReason`, else `null`), exact decimal strings for quantity and prices, and a `valuation` with source, price currency, timestamp, value and missing reason. `other` requires a name (80 characters maximum), forbids code, and permits a unit (20 characters maximum). Stock/ETF codes are tickers of up to 15 letters, digits, dots or dashes. A stock/ETF with an `exchange` is priced automatically from a stored quote unless a manual price is set; without one it requires a manual unit price. Reads never call the provider. Crypto codes have 2–10 letters/digits and cannot be fiat ISO codes; USDT is crypto.
 
 Fiat uses cash at par. Crypto uses Binance automatically unless manually priced. Stock, ETF and other require a manual price with its currency on create; it cannot be cleared. Only crypto accepts `manualUnitPrice: null` to resume automatic pricing. Manual prices convert through the existing exchange rates. Cash and the USDT identity quote have no valuation timestamp.
 
-`GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
+Every account in `GET /accounts`, `GET /v1/accounts` and MCP `list_accounts` (archived accounts included) includes `transactionCount`, the transactions referencing it as either transfer leg (the web delete dialog shows it; `DELETE` still enforces the confirmation). `GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
 
 Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules.
 

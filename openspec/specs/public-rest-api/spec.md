@@ -171,18 +171,26 @@ Each POST, PUT, PATCH and DELETE under `/v1`, whether it succeeds or fails after
 - **THEN** the request is rejected exactly as the internal API rejects it
 
 ### Requirement: Account and category deletion
-`DELETE /v1/accounts/:id` and `DELETE /v1/categories/:id` SHALL invoke the same controller and service as the web app's `DELETE /accounts/:id` and `DELETE /categories/:id`, with identical authorization, business rules, status (204) and error responses. No guard SHALL be added beyond the web app's.
+`DELETE /v1/accounts/:id` and `DELETE /v1/categories/:id` SHALL invoke the same controller and service as the web app's `DELETE /accounts/:id` and `DELETE /categories/:id`, with identical authorization, business rules, status (204) and error responses. An account that is referenced by transactions (as `accountId` or `transferToAccountId`) or holdings SHALL be deleted only when the request carries `?confirm=true`; otherwise the response SHALL be 409 with `details { transactionCount, holdingCount }` and nothing SHALL change. An account with no references SHALL delete without confirmation. No other guard SHALL be added beyond the web app's.
+
+#### Scenario: Delete an unreferenced account
+- **WHEN** a write key deletes its own account that has no transactions or holdings
+- **THEN** the response is 204 and the account is gone
+
+#### Scenario: Delete a referenced account without confirmation
+- **WHEN** a write key deletes its own account that has transactions or holdings and omits `confirm`
+- **THEN** the response is 409 with the counts in `details` and the account, transactions and holdings are unchanged
 
 #### Scenario: Delete an account
-- **WHEN** a write key deletes its own account
-- **THEN** the response is 204, the account is gone, its transactions remain with a null account, and a transfer touching it keeps its other leg's account
+- **WHEN** a write key deletes it with `?confirm=true`
+- **THEN** the response is 204, the account and its holdings are gone, its transactions remain with a null account, and a transfer touching it keeps its other leg's account
 
 #### Scenario: Delete a category
 - **WHEN** a write key deletes its own category
 - **THEN** the response is 204, the category is gone and its transactions remain uncategorized
 
 #### Scenario: Read key refused
-- **WHEN** a read-only key calls either DELETE route
+- **WHEN** a read-only key calls either DELETE route, with or without `confirm`
 - **THEN** the response is 403 and nothing is deleted
 
 #### Scenario: Cross-user and repeat delete
@@ -520,3 +528,19 @@ In addition to the allowlisted routes, `/v1` SHALL expose `POST /v1/notification
 #### Scenario: Hide semantics
 - **WHEN** the creditor's key deletes an approved settlement
 - **THEN** it is hidden for the creditor only and the debt, `paidAmount` and transactions are unchanged
+
+### Requirement: Group member roles
+
+`PATCH /v1/groups/:id/members/:userId` with `{ "role": "admin" | "member" }` SHALL set a member's role, requires `write` scope, and is audited as `group.update_member_role`. Only admins of the group can call it; a non-admin or non-member receives 404. Demoting the last admin, and `DELETE /v1/groups/:id/members/:userId` removing or leaving as the last admin, SHALL return 409 with no change.
+
+#### Scenario: Promote then demote
+- **WHEN** an admin promotes a member and later demotes the original admin
+- **THEN** both calls succeed and the group keeps one admin
+
+#### Scenario: Last admin
+- **WHEN** the only admin demotes themself or leaves
+- **THEN** the response is 409 and the membership is unchanged
+
+#### Scenario: Concurrent departures
+- **WHEN** two admins of a two-admin group leave at the same time
+- **THEN** at most one succeeds and the group keeps an admin

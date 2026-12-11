@@ -4,6 +4,7 @@ import { Button } from "../../../components/Button";
 import { SelectField } from "../../../components/FormField";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
 import { formatMoney } from "../../../utils/currency";
+import { selectableCategories } from "../utils/transactions";
 import type { ImportedTransactionCardProps } from "../types/transactions.types";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 
@@ -69,8 +70,9 @@ export function ImportedTransactionCard({
   onUnignore
 }: ImportedTransactionCardProps) {
   const type = importedTransactionType(transaction);
-  const compatibleCategories = categories.filter(
-    (category) => !type || category.type === type
+  const compatibleCategories = selectableCategories(
+    categories.filter((category) => !type || category.type === type),
+    transaction.categoryId ?? ""
   );
   const isCardIncome =
     type === "income" && transaction.providerAccount?.account?.type === "credit_card";
@@ -150,7 +152,7 @@ export function ImportedTransactionCard({
           <option value="">Select category</option>
           {compatibleCategories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.isArchived ? `${category.name} (archived)` : category.name}
             </option>
           ))}
         </SelectField>

@@ -39,11 +39,11 @@ describe("getGroupMembership", () => {
     });
   });
 
-  it("throws a 400 when the user isn't a member", async () => {
+  it("throws a 404 when the user isn't a member", async () => {
     prismaMock.groupMember.findFirst.mockResolvedValue(null);
-    await expect(getGroupMembership("user-1", "group-1")).rejects.toThrow(
-      "Group does not exist for this user"
-    );
+    await expect(getGroupMembership("user-1", "group-1")).rejects.toMatchObject({
+      statusCode: 404
+    });
   });
 });
 
@@ -88,7 +88,19 @@ describe("assertCategory", () => {
     prismaMock.groupMember.findFirst.mockResolvedValue(null);
     await expect(
       assertCategory("user-1", "group-1", "cat-1")
-    ).rejects.toThrow("Group does not exist for this user");
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it.each([
+    [false, { isArchived: false, group: { isArchived: false } }],
+    [true, {}]
+  ])("unchanged=%s applies the archived filters %j and always scopes to group and user", async (unchanged, archivedFilters) => {
+    prismaMock.groupMember.findFirst.mockResolvedValue({ id: "m1" } as never);
+    prismaMock.category.findFirst.mockResolvedValue({ id: "cat-1" } as never);
+    await assertCategory("user-1", "group-1", "cat-1", unchanged);
+    expect(prismaMock.category.findFirst).toHaveBeenLastCalledWith({
+      where: { id: "cat-1", groupId: "group-1", ...archivedFilters, users: { some: { userId: "user-1" } } }
+    });
   });
 
   it("returns the category when it's active and accessible", async () => {

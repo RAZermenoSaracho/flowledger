@@ -53,16 +53,23 @@ async function loadBoundRecords(
 
 /**
  * Checks that each bound id is an existing, non-archived record of its slot's kind owned by (or, for groups, joined by) `userId`.
+ * With `previous` (the stored slots and bindings), a binding equal to the stored one for the same slot key and kind may stay archived; ownership is still enforced.
  * @throws 400 listing the offending slot keys, including bindings whose key is not a declared slot.
  */
-export async function assertBindingsValid(userId: string, slots: ModelSlots, bindings: ModelBindings) {
+export async function assertBindingsValid(
+  userId: string, slots: ModelSlots, bindings: ModelBindings, previous?: { slots: ModelSlots; bindings: ModelBindings }
+) {
   const kindByKey = new Map(slots.map((slot) => [slot.key, slot.kind]));
+  const previousKindByKey = new Map((previous?.slots ?? []).map((slot) => [slot.key, slot.kind]));
   const valid = await loadBoundRecords(userId, slots, bindings, { activeOnly: true });
+  const owned = previous ? await loadBoundRecords(userId, slots, bindings, { activeOnly: false }) : valid;
 
   const invalid = Object.entries(bindings)
     .filter(([key, id]) => {
       const kind = kindByKey.get(key);
-      return !kind || !valid[kind].has(id);
+      if (!kind) return true;
+      const unchanged = previousKindByKey.get(key) === kind && previous?.bindings[key] === id;
+      return !(unchanged ? owned : valid)[kind].has(id);
     })
     .map(([key]) => key);
   if (invalid.length) {

@@ -3,12 +3,12 @@ import { FormEvent, useState } from "react";
 import * as groupsClient from "../../../services/groups.client";
 import { searchUsers } from "../../../services/users.client";
 import { deleteOrOfferArchive } from "../../../utils/blockedDelete";
-import type { Group } from "../../../types/groups.types";
+import type { Group, GroupMember } from "../../../types/groups.types";
 
 /**
- * State and handlers for creating a group and for the immediate group actions (add member,
- * archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
- * group's id; `onLeave` runs after the group is archived or deleted.
+ * State and handlers for creating a group and for the immediate group actions (add member, set member role,
+ * remove member, leave group, archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
+ * group's id; `onLeave` runs after the group is archived, deleted or left.
  */
 export function useGroupManagement({
   selectedGroupId,
@@ -54,6 +54,28 @@ export function useGroupManagement({
     mutationFn: (userId: string) =>
       groupsClient.addGroupMember(selectedGroupId!, userId),
     onSuccess: refreshSelectedGroup
+  });
+
+  const setMemberRole = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: GroupMember["role"] }) =>
+      groupsClient.updateGroupMemberRole(selectedGroupId!, userId, role),
+    onSuccess: refreshSelectedGroup
+  });
+
+  const removeMember = useMutation({
+    mutationFn: (userId: string) =>
+      groupsClient.removeGroupMember(selectedGroupId!, userId),
+    onSuccess: refreshSelectedGroup
+  });
+
+  const leaveGroup = useMutation({
+    mutationFn: (userId: string) =>
+      groupsClient.removeGroupMember(selectedGroupId!, userId),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
+      onLeave?.();
+      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
+    }
   });
 
   const archiveGroup = useMutation({
@@ -115,6 +137,9 @@ export function useGroupManagement({
     refreshSelectedGroup,
     createGroup,
     addMember,
+    setMemberRole,
+    removeMember,
+    leaveGroup,
     archiveGroup,
     restoreGroup,
     deleteGroup,

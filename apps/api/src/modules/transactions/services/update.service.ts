@@ -29,7 +29,7 @@ import {
 } from "./importedTransactionValidation.service.js";
 import type { ImportedTransactionSelection } from "../types/transactions.types.js";
 
-/** Updates a transaction's fields, re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
+/** Updates a transaction's fields, re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
 export async function updateTransaction(userId: string, id: string, input: UpdateTransactionInput) {
   const { sharedExpense: sharedExpenseInput, ...body } = input;
   const existing = await prisma.transaction.findFirst({
@@ -95,13 +95,18 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     expenseOffsetCategoryId: relationInput.expenseOffsetCategoryId,
     groupId: relationInput.groupId
   });
+  const groupStays = relationInput.groupId === existing.groupId;
+  const categoryUnchanged = groupStays && relationInput.categoryId === existing.categoryId;
+  const offsetUnchanged =
+    groupStays && relationInput.expenseOffsetCategoryId === existing.expenseOffsetCategoryId;
   await assertOwnedRelations(userId, {
-    accountId: body.accountId,
-    transferToAccountId: body.transferToAccountId,
-    categoryId: body.categoryId,
+    accountId: body.accountId === existing.accountId ? undefined : body.accountId,
+    transferToAccountId:
+      body.transferToAccountId === existing.transferToAccountId ? undefined : body.transferToAccountId,
+    categoryId: categoryUnchanged ? undefined : body.categoryId,
     expenseOffsetCategoryId:
-      body.expenseOffsetCategoryId !== undefined ||
-      body.groupId !== undefined
+      !offsetUnchanged &&
+      (body.expenseOffsetCategoryId !== undefined || body.groupId !== undefined)
         ? relationInput.expenseOffsetCategoryId
         : undefined,
     groupId: relationInput.groupId
@@ -109,6 +114,8 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   await assertGroupRelations(userId, {
     ...relationInput,
     groupUnchanged: relationInput.groupId === existing.groupId && !sharedExpenseInput,
+    categoryUnchanged,
+    expenseOffsetUnchanged: offsetUnchanged,
     categoryId:
       body.categoryId !== undefined || body.groupId !== undefined
         ? relationInput.categoryId
@@ -267,7 +274,8 @@ export async function updateImportedTransactionCategory(
   await assertImportedTransactionCategory({
     userId,
     categoryId: body.categoryId,
-    type
+    type,
+    unchanged: body.categoryId === existing.categoryId
   });
 
   return prisma.providerImportedTransaction.update({

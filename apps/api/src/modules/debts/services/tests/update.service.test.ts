@@ -203,7 +203,7 @@ describe("settleDebtDirectly", () => {
     });
     expect(prismaMock.sharedExpense.update).toHaveBeenCalledWith({ where: { id: "se-1" }, data: { status: "settled" } });
 
-    prismaMock.$transaction.mockRejectedValueOnce(
+    prismaMock.$transaction.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
     );
     await expect(settleDebtDirectly("owner-1", "debt-1")).rejects.toMatchObject({
@@ -341,7 +341,7 @@ describe("approveSettlement", () => {
     });
 
     arrangeApproval();
-    prismaMock.$transaction.mockRejectedValueOnce(
+    prismaMock.$transaction.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" })
     );
     await expect(approveSettlement("owner-1", "sr-1", approval)).rejects.toMatchObject({
