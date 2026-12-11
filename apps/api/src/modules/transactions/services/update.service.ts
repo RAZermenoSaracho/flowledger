@@ -95,14 +95,18 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     expenseOffsetCategoryId: relationInput.expenseOffsetCategoryId,
     groupId: relationInput.groupId
   });
+  const groupStays = relationInput.groupId === existing.groupId;
+  const categoryUnchanged = groupStays && relationInput.categoryId === existing.categoryId;
+  const offsetUnchanged =
+    groupStays && relationInput.expenseOffsetCategoryId === existing.expenseOffsetCategoryId;
   await assertOwnedRelations(userId, {
     accountId: body.accountId === existing.accountId ? undefined : body.accountId,
     transferToAccountId:
       body.transferToAccountId === existing.transferToAccountId ? undefined : body.transferToAccountId,
-    categoryId: body.categoryId,
+    categoryId: categoryUnchanged ? undefined : body.categoryId,
     expenseOffsetCategoryId:
-      body.expenseOffsetCategoryId !== undefined ||
-      body.groupId !== undefined
+      !offsetUnchanged &&
+      (body.expenseOffsetCategoryId !== undefined || body.groupId !== undefined)
         ? relationInput.expenseOffsetCategoryId
         : undefined,
     groupId: relationInput.groupId
@@ -110,6 +114,8 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   await assertGroupRelations(userId, {
     ...relationInput,
     groupUnchanged: relationInput.groupId === existing.groupId && !sharedExpenseInput,
+    categoryUnchanged,
+    expenseOffsetUnchanged: offsetUnchanged,
     categoryId:
       body.categoryId !== undefined || body.groupId !== undefined
         ? relationInput.categoryId
@@ -268,7 +274,8 @@ export async function updateImportedTransactionCategory(
   await assertImportedTransactionCategory({
     userId,
     categoryId: body.categoryId,
-    type
+    type,
+    unchanged: body.categoryId === existing.categoryId
   });
 
   return prisma.providerImportedTransaction.update({

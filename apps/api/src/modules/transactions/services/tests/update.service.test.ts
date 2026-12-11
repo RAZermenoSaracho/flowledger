@@ -440,6 +440,48 @@ describe("updateTransaction account re-validation", () => {
   });
 });
 
+describe("updateTransaction category link re-validation", () => {
+  const runUpdate = async (existing: Record<string, unknown>, body: Record<string, unknown>) => {
+    prismaMock.transaction.findFirst.mockResolvedValue(
+      existingTransaction({ type: "income", categoryId: "arch-cat", expenseOffsetCategoryId: "arch-off", ...existing }) as never
+    );
+    const tx = mockTx();
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+    vi.mocked(assertOwnedRelations).mockClear();
+    vi.mocked(assertGroupRelations).mockClear();
+    await updateTransaction("user-1", "txn-1", body);
+    return {
+      owned: vi.mocked(assertOwnedRelations).mock.calls[0]?.[1],
+      group: vi.mocked(assertGroupRelations).mock.calls[0]?.[1]
+    };
+  };
+
+  it.each([
+    ["categoryId", "arch-cat", "cat-2"],
+    ["expenseOffsetCategoryId", "arch-off", "off-2"]
+  ])("personal %s: unchanged skips the archived check, changed is validated", async (field, stored, other) => {
+    const same = await runUpdate({}, { [field]: stored });
+    expect(same.owned?.[field as "categoryId"]).toBeUndefined();
+    const unrelated = await runUpdate({}, { name: "Renamed", groupId: null });
+    expect(unrelated.owned?.[field as "categoryId"]).toBeUndefined();
+    const changed = await runUpdate({}, { [field]: other });
+    expect(changed.owned?.[field as "categoryId"]).toBe(other);
+  });
+
+  it.each([
+    ["categoryId", "categoryUnchanged", "arch-cat", "cat-2"],
+    ["expenseOffsetCategoryId", "expenseOffsetUnchanged", "arch-off", "off-2"]
+  ])("group %s: unchanged is flagged, changed or moved to another group is not", async (field, flag, stored, other) => {
+    const group = { groupId: "g1" };
+    expect((await runUpdate(group, { name: "x" })).group).toMatchObject({ [flag]: true });
+    expect((await runUpdate(group, { [field]: stored })).group).toMatchObject({ [flag]: true });
+    expect((await runUpdate(group, { [field]: other })).group).toMatchObject({ [flag]: false });
+    expect((await runUpdate(group, { groupId: "g2" })).group).toMatchObject({ [flag]: false });
+  });
+});
+
 describe("updateTransaction applied amounts and corrections", () => {
   const useTx = (tx: unknown) =>
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
@@ -588,6 +630,25 @@ describe("updateTransaction applied amounts and corrections", () => {
 });
 
 describe("updateImportedTransactionCategory", () => {
+  it.each([
+    ["unchanged staged category", "arch-cat", true],
+    ["changed category", "cat-2", false]
+  ])("passes unchanged=%s correctly to validation", async (_name, categoryId, unchanged) => {
+    prismaMock.providerImportedTransaction.findFirst.mockResolvedValue({
+      id: "it-1",
+      status: "pending",
+      categoryId: "arch-cat",
+      amount: { toNumber: () => -1, lessThan: () => true, greaterThan: () => false }
+    } as never);
+    assertImportedTransactionCategoryMock.mockClear();
+    assertImportedTransactionCategoryMock.mockResolvedValue(null);
+    prismaMock.providerImportedTransaction.update.mockResolvedValue({} as never);
+
+    await updateImportedTransactionCategory("user-1", "it-1", { categoryId });
+
+    expect(assertImportedTransactionCategoryMock).toHaveBeenCalledWith(expect.objectContaining({ categoryId, unchanged }));
+  });
+
   it("throws a 404 when not owned by the user", async () => {
     prismaMock.providerImportedTransaction.findFirst.mockResolvedValue(null);
 

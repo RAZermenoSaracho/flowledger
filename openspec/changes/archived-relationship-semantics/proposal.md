@@ -65,7 +65,7 @@ Requires #155 (PR #196, branch `razs/155-archived-account-edit`, change `confirm
 - Docs: `docs/domains/transactions/README.md`, `docs/domains/transactions/imports.md`, `docs/domains/notifications/notification-models.md`, `docs/api/rest-v1.md`, `docs/api/mcp.md` (error semantics wording).
 - Contract: no new fields; requests that resend an unchanged archived link now succeed where they returned 400; linking or importing against an archived account now returns 400 where it succeeded.
 
-## Owner decisions to confirm
+## Owner decisions (decided)
 
-- Importing a pending row whose linked account is archived: reject with 400 (proposed) versus allow.
-- Holdings of an archived account stay editable (proposed, unchanged).
+- Importing a pending row whose linked account is archived is rejected with 400 (a new relationship); a ProviderAccount cannot be newly linked to an archived account.
+- Holdings of an archived account stay editable (unchanged).

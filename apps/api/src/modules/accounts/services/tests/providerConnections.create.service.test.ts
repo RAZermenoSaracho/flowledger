@@ -185,6 +185,22 @@ describe("confirmProviderAccounts", () => {
     ).rejects.toThrow("FlowLedger account was not found");
   });
 
+  it("rejects linking to an archived account with a 400, and links a restored one", async () => {
+    const link = () =>
+      confirmProviderAccounts("user-1", [{ providerAccountId: "pa-1", accountId: "acc-2" }]);
+    prismaMock.providerAccount.findFirst.mockResolvedValue({
+      id: "pa-1", accountId: null, accountMetadata: {}, account: null, connection: null
+    } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-2", isArchived: true } as never);
+    await expect(link()).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.providerAccount.update).not.toHaveBeenCalled();
+
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-2", isArchived: false } as never);
+    prismaMock.providerAccount.update.mockResolvedValue({ id: "pa-1", accountId: "acc-2", accountMetadata: {}, account: null, connection: null } as never);
+    await link();
+    expect(prismaMock.providerAccount.update).toHaveBeenCalled();
+  });
+
   it("creates a new account from provider metadata when no accountId is given", async () => {
     prismaMock.providerAccount.findFirst.mockResolvedValue({
       id: "pa-1",

@@ -10,6 +10,8 @@ Transfers: cannot have categories, groups, or shared expenses. Source and destin
 
 Archived accounts: a transaction keeps its link to an archived account, and an update whose `accountId` / `transferToAccountId` equals the stored value is accepted on web, REST, `/v1` and MCP (an archived link is not re-validated). Creating a transaction on, or changing a link to, an archived account is rejected with 400. The web account selectors omit archived accounts except the transaction's currently selected one, labelled "(archived)"; restoring an account makes it selectable again.
 
+Archived categories follow the same rule: an update whose `categoryId` or `expenseOffsetCategoryId` equals the stored value (personal, group, or a group that has since been archived) is accepted on web, REST, `/v1` and MCP, while a new or changed link to an archived category is rejected with 400. Membership and ownership are always checked, and another user's category is rejected exactly as before.
+
 ## Date and time
 
 `Transaction.date` is a UTC instant. The web app converts it to and from the device timezone for display and entry, and always sends a full UTC ISO instant on writes.

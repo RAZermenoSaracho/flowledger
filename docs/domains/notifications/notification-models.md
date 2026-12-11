@@ -167,3 +167,7 @@ curl -X POST 'http://127.0.0.1:4000/v1/notification-models/MODEL_ID/notification
 | `404` | Missing, foreign or inactive model |
 | `429` | Queue capacity (`Retry-After: 60`) or `/v1` rate limit |
 | `503` | Database/queue unavailable; ingest not acknowledged |
+
+## Archived bindings
+
+A binding must reference an active record of the slot's kind that the owner owns. A binding equal to the stored one for the same slot key and kind may reference a record archived since it was bound, so renaming the model, editing slot labels or resending the stored bindings succeeds on web, REST and MCP; a new or changed binding to an archived record is rejected with 400. The model editor keeps the current archived binding selected and labelled "(archived)" and does not offer other archived records.

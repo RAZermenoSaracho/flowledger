@@ -314,6 +314,21 @@ describe("importProviderImportedTransaction", () => {
     ).rejects.toThrow("Only pending imported transactions can be imported");
   });
 
+  it("rejects a row whose linked account is archived, before any write", async () => {
+    prismaMock.providerImportedTransaction.findFirst.mockResolvedValue({
+      id: "it-1",
+      status: "pending",
+      amount: new Prisma.Decimal("-10"),
+      categoryId: "cat-1",
+      providerAccount: { account: { isArchived: true } }
+    } as never);
+
+    await expect(
+      importProviderImportedTransaction({ id: "it-1", userId: "user-1" })
+    ).rejects.toMatchObject({ statusCode: 400, message: "The linked account is archived" });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
   it("throws a 400 when there's no category to use", async () => {
     prismaMock.providerImportedTransaction.findFirst.mockResolvedValue({
       id: "it-1",
@@ -498,6 +513,30 @@ describe("batchImportProviderImportedTransactions", () => {
       statusCode: 400,
       details: { errors: [{ id: "it-1", message: expect.stringContaining("import this row individually with accountAmount") }] }
     });
+  });
+
+  it("rejects a row whose linked account is archived, importing nothing", async () => {
+    prismaMock.providerImportedTransaction.findMany.mockResolvedValue([
+      {
+        id: "it-1",
+        status: "pending",
+        amount: new Prisma.Decimal("-1"),
+        currency: "USD",
+        categoryId: "cat-1",
+        providerAccountRefId: "pa-1"
+      }
+    ] as never);
+    prismaMock.providerAccount.findMany.mockResolvedValue([
+      { id: "pa-1", account: { currency: "USD", type: "checking", isArchived: true } }
+    ] as never);
+
+    await expect(
+      batchImportProviderImportedTransactions("user-1", { selection: { mode: "ids", ids: ["it-1"] } })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      details: { errors: [{ id: "it-1", message: "The linked account is archived" }] }
+    });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it("throws a 400 collecting errors for every invalid row, importing nothing", async () => {

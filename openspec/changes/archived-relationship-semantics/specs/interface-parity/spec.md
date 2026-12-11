@@ -15,6 +15,10 @@ Web, REST, `/v1` and MCP SHALL treat the archived state of an account, category 
 - **WHEN** a request creates or re-points a relationship to an archived account, category or group on any surface
 - **THEN** it fails with 400 and nothing changes
 
+#### Scenario: Import or link against an archived account
+- **WHEN** a staged row whose linked account is archived is imported, or a provider account is linked to an archived account, on any surface
+- **THEN** it fails with 400 and nothing is created
+
 #### Scenario: Reactivation
 - **WHEN** an archived record is restored
 - **THEN** it is linkable and selectable again
