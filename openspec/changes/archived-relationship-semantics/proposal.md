@@ -41,10 +41,10 @@ Web selectors:
 
 ## What Changes
 
-- Backend: `updateTransaction` skips archived re-validation of `categoryId` and `expenseOffsetCategoryId` equal to the stored value and of a stored group category when the group and category are unchanged (membership and ownership are still checked). `assertCategory` gets the same "unchanged" escape hatch. A changed or new link stays rejected. Reuses the #155 pattern (`body.x === existing.x ? undefined : body.x`).
+- Backend: `updateTransaction` passes `undefined` to `assertOwnedRelations` for a `categoryId` or `expenseOffsetCategoryId` equal to the stored value (so an unchanged personal category is not re-validated), and for a stored group category when the group and category are unchanged (group membership and access are still checked); `assertOwnedRelations` itself is unchanged. `assertCategory` gets the same "unchanged" escape hatch. A changed or new link stays rejected. Reuses the #155 pattern (`body.x === existing.x ? undefined : body.x`).
 - Imported rows: updating a staged row does not re-validate an unchanged archived category; importing still rejects an archived category. Import and provider-account linking reject an archived `Account` with 400 (new relationship).
 - Notification models: bindings equal to the stored binding for the same slot key and kind are not re-validated as active; new or changed bindings must be active (ownership always enforced).
-- Web: debts settlement account selects hide archived accounts; imported transaction category selects hide archived categories except the row's current one (labelled "(archived)"); notification model binding selects keep the current archived binding selected and labelled. All reuse `selectableCategories` or a small generalization of it; no new abstraction.
+- Web: debts settlement account selects hide archived accounts; imported transaction category selects hide archived categories except the row's current one (labelled "(archived)"); notification model binding selects keep the current archived binding selected and labelled. Category selects reuse `selectableCategories`; no new abstraction.
 - Reactivation: no code, covered by tests that a restored record is selectable and linkable again.
 - No migration; no data change.
 

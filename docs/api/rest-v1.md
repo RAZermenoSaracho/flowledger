@@ -27,7 +27,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/accounts/:id/restore` | write | idempotent |
 | POST | `/categories` | write | `201` |
 | PUT | `/categories/:id` | write | partial body |
-| POST | `/categories/:id/archive` | write | idempotent. Archived-record rule on every relationship field (transaction `categoryId`/`expenseOffsetCategoryId`, staged imported-transaction `categoryId`, provider-account link, notification model bindings): a value equal to the stored one is accepted, a new or changed link to an archived record is `400` |
+| POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
 | GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params |
@@ -92,6 +92,10 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
 ```
 
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
+
+## Archived records in relationship fields
+
+Transaction `categoryId`/`expenseOffsetCategoryId`, staged imported-transaction `categoryId`, provider-account links and notification model bindings accept a value equal to the stored one even when that record is archived; a new or changed link to an archived record is `400`.
 
 ## Holding instruments and valuation
 

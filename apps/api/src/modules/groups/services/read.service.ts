@@ -46,7 +46,12 @@ export async function getGroupAdmin(
   return member;
 }
 
-/** Throws unless `categoryId` is an active category of `groupId` that `userId` (a group member) has access to; returns `null` if no `categoryId` is given. `unchanged` skips only the archived checks (category and group) so a record keeps its historical link; membership and access are always enforced. */
+/**
+ * Throws unless `categoryId` is an active category of `groupId` that `userId`
+ * (a group member) has access to; returns `null` if no `categoryId` is given.
+ * `unchanged` skips only the archived checks (category and group) so a record
+ * keeps its historical link; membership and access are always enforced.
+ */
 export async function assertCategory(
   userId: string,
   groupId?: string | null,
