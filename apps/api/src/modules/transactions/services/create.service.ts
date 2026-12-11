@@ -88,6 +88,10 @@ export async function importProviderImportedTransaction(input: {
     );
   }
 
+  if (existing.providerAccount?.account?.isArchived) {
+    throw new HttpError(400, "The linked account is archived");
+  }
+
   const type = importedTransactionType(existing.amount);
   const categoryId = input.categoryId ?? existing.categoryId;
   await assertImportedTransactionCategory({
@@ -208,13 +212,16 @@ export async function batchImportProviderImportedTransactions(
       userId,
       id: { in: rows.flatMap((row) => (row.providerAccountRefId ? [row.providerAccountRefId] : [])) }
     },
-    select: { id: true, account: { select: { currency: true, type: true } } }
+    select: { id: true, account: { select: { currency: true, type: true, isArchived: true } } }
   });
   const rowAccountCurrency = new Map(
     linkedAccounts.map((linked) => [linked.id, linked.account?.currency.toUpperCase()])
   );
   const rowAccountType = new Map(
     linkedAccounts.map((linked) => [linked.id, linked.account?.type])
+  );
+  const archivedLinked = new Set(
+    linkedAccounts.filter((linked) => linked.account?.isArchived).map((linked) => linked.id)
   );
   const errors: { id: string; message: string }[] = [];
   const valid: { row: (typeof rows)[number]; type: "income" | "expense"; categoryId: string | null; accountCurrency: string | undefined }[] = [];
@@ -242,6 +249,11 @@ export async function batchImportProviderImportedTransactions(
             : "Imported transaction cannot be imported"
         )
       );
+      continue;
+    }
+
+    if (row.providerAccountRefId && archivedLinked.has(row.providerAccountRefId)) {
+      errors.push(importValidationError(row.id, "The linked account is archived"));
       continue;
     }
 

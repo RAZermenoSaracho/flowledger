@@ -77,11 +77,14 @@ export async function createConnection(
 async function assertUserAccount(userId: string, accountId: string) {
   const account = await prisma.account.findFirst({
     where: { id: accountId, userId },
-    select: { id: true }
+    select: { id: true, isArchived: true }
   });
 
   if (!account) {
     throw new HttpError(404, "FlowLedger account was not found");
+  }
+  if (account.isArchived) {
+    throw new HttpError(400, "FlowLedger account is archived");
   }
 }
 

@@ -68,7 +68,7 @@ export function ModelUpdateDialog({ model, onClose }: { model: NotificationModel
             onChange={(event) => setChosen((current) => ({ ...current, [slot.key]: event.target.value }))}
           >
             <option value="">Choose a {slot.kind}</option>
-            {options[slot.kind].map((record) => (
+            {options[slot.kind].filter((record) => !record.isArchived).map((record) => (
               <option key={record.id} value={record.id}>
                 {record.name}
               </option>

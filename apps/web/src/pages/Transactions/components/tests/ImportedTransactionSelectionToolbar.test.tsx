@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../../services/api.client";
@@ -162,5 +162,22 @@ describe("ImportedTransactionSelectionToolbar", () => {
       <ImportedTransactionSelectionToolbar {...baseProps()} />
     );
     expect(screen.queryByText(/Missing category/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ImportedTransactionSelectionToolbar archived categories", () => {
+  const archived = makeCategory({ id: "cat-old", name: "Old", isArchived: true });
+  const optionNames = () =>
+    within(screen.getByLabelText("Batch category")).getAllByRole("option").map((o) => o.textContent);
+
+  it.each([
+    ["archived category hidden", "", archived, "Old", false],
+    ["selected archived category kept and labelled", "cat-old", archived, "Old (archived)", true],
+    ["restored category offered", "", { ...archived, isArchived: false }, "Old", true]
+  ])("%s", (_name, batchCategoryId, category, label, shown) => {
+    renderWithProviders(
+      <ImportedTransactionSelectionToolbar {...baseProps({ batchCategoryId, categories: [makeCategory(), category] })} />
+    );
+    expect(optionNames().includes(label)).toBe(shown);
   });
 });
