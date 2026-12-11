@@ -138,6 +138,14 @@ export const accountsQueryParamSchema = z.object({
   query: z.string().max(4000).optional()
 });
 
+/** Query of `DELETE /accounts/:id`: `confirm=true` explicitly accepts detaching transactions and deleting holdings. */
+export const accountDeleteQuerySchema = z.object({
+  confirm: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true")
+});
+
 /** Query of `GET /accounts/:id/credit-card`: which page of billing periods (newest first) to return. */
 export const creditCardBillingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1)
@@ -174,6 +182,7 @@ export type CreditCardBillingQuery = z.infer<
 >;
 export type AccountInput = z.infer<typeof accountSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
+export type AccountDeleteQuery = z.infer<typeof accountDeleteQuerySchema>;
 export type AccountsQueryParam = z.infer<typeof accountsQueryParamSchema>;
 
 export const holdingKindSchema = z.enum(HOLDING_KINDS);

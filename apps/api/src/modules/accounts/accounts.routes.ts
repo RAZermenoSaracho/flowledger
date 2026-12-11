@@ -1,4 +1,5 @@
 import {
+  accountDeleteQuerySchema,
   accountsQueryParamSchema,
   accountSchema,
   billingPeriodKeyParamsSchema,
@@ -105,7 +106,11 @@ accountsRouter.post("/:id/archive", asyncHandler(postArchiveAccount));
 
 accountsRouter.post("/:id/restore", asyncHandler(postRestoreAccount));
 
-accountsRouter.delete("/:id", asyncHandler(deleteAccountHandler));
+accountsRouter.delete(
+  "/:id",
+  validate(accountDeleteQuerySchema, "query"),
+  asyncHandler(deleteAccountHandler)
+);
 
 providersRouter.get("/connectors", asyncHandler(getConnectors));
 

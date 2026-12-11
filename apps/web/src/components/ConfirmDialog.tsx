@@ -5,6 +5,7 @@ import { ModalDialog } from "./ModalDialog";
 /**
  * Confirmation modal for a destructive action; Escape or Cancel dismisses it. With `requireText`, Confirm stays
  * disabled until the user types that exact text into the input, for actions that deserve a deliberate check.
+ * `body` may be rich content; `secondaryAction` adds a safer alternative button (e.g. "Archive instead") beside Cancel.
  */
 export function ConfirmDialog({
   title,
@@ -12,6 +13,7 @@ export function ConfirmDialog({
   confirmLabel,
   pending,
   requireText,
+  secondaryAction,
   onConfirm,
   onCancel
 }: {
@@ -20,6 +22,7 @@ export function ConfirmDialog({
   confirmLabel: string;
   pending?: boolean;
   requireText?: string;
+  secondaryAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -50,6 +53,11 @@ export function ConfirmDialog({
         <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
           {confirmLabel}
         </Button>
+        {secondaryAction ? (
+          <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={secondaryAction.onClick}>
+            {secondaryAction.label}
+          </Button>
+        ) : null}
         <Button type="button" variant="secondary" className="min-h-11" onClick={onCancel}>
           Cancel
         </Button>
