@@ -48,7 +48,8 @@ function Harness({
   transaction = null,
   preferredCurrency,
   categoryList = categories,
-  groupList = groups
+  groupList = groups,
+  accountList = accounts
 }: {
   initial: TransactionDraft;
   isNew?: boolean;
@@ -56,6 +57,7 @@ function Harness({
   preferredCurrency?: string;
   categoryList?: Category[];
   groupList?: Group[];
+  accountList?: Account[];
 }) {
   const draft = useFormDraft<TransactionDraft>({
     initial,
@@ -68,7 +70,7 @@ function Harness({
         draft={draft}
         isNew={isNew}
         transaction={transaction}
-        accounts={accounts}
+        accounts={accountList}
         categories={categoryList}
         groups={groupList}
         currentUserId="me"
@@ -247,6 +249,48 @@ describe("TransactionDetailsFields", () => {
       await user.selectOptions(screen.getByLabelText("Category"), "c1");
       expect(screen.getByTestId("dirty")).toHaveTextContent("categoryId");
       expect(screen.queryByRole("option", { name: "Old stuff" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("archived accounts", () => {
+    const old = { id: "old", name: "Old bank", currency: "USD", isArchived: true } as Account;
+    const accountList = [...accounts, old];
+
+    it("does not offer an archived account on a new transaction", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial({ type: "transfer" })} accountList={accountList} />);
+      expect(screen.getAllByRole("option", { name: "Checking" }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("option", { name: /Old bank/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps and labels the archived account on an existing transaction without marking it dirty", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ accountId: "old" })} isNew={false} accountList={accountList} transaction={{ account: old } as Transaction} />
+      );
+      expect(screen.getByLabelText("Account")).toHaveValue("old");
+      expect(screen.getByRole("option", { name: "Old bank (archived)" })).toBeInTheDocument();
+      expect(screen.getByTestId("dirty")).toHaveTextContent("");
+    });
+
+    it("keeps the archived destination account selected on an existing transfer", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness
+          initial={initial({ type: "transfer", accountId: "a1", transferToAccountId: "old" })}
+          isNew={false}
+          accountList={accountList.filter((account) => account.id !== "old")}
+          transaction={{ transferToAccount: old } as Transaction}
+        />
+      );
+      expect(screen.getByLabelText("To account")).toHaveValue("old");
+      expect(screen.getByRole("option", { name: "Old bank (archived)" })).toBeInTheDocument();
+    });
+
+    it("offers a reactivated account again", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial()} accountList={[...accounts, { ...old, isArchived: false }]} />);
+      expect(screen.getByRole("option", { name: "Old bank" })).toBeInTheDocument();
     });
   });
 

@@ -29,7 +29,7 @@ import {
 } from "./importedTransactionValidation.service.js";
 import type { ImportedTransactionSelection } from "../types/transactions.types.js";
 
-/** Updates a transaction's fields, re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
+/** Updates a transaction's fields, re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
 export async function updateTransaction(userId: string, id: string, input: UpdateTransactionInput) {
   const { sharedExpense: sharedExpenseInput, ...body } = input;
   const existing = await prisma.transaction.findFirst({
@@ -96,8 +96,9 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     groupId: relationInput.groupId
   });
   await assertOwnedRelations(userId, {
-    accountId: body.accountId,
-    transferToAccountId: body.transferToAccountId,
+    accountId: body.accountId === existing.accountId ? undefined : body.accountId,
+    transferToAccountId:
+      body.transferToAccountId === existing.transferToAccountId ? undefined : body.transferToAccountId,
     categoryId: body.categoryId,
     expenseOffsetCategoryId:
       body.expenseOffsetCategoryId !== undefined ||
