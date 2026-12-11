@@ -6,6 +6,7 @@ import {
   UnavailableActionTooltip
 } from "./UnavailableActionTooltip";
 import { formatDateTime, formatStatus } from "../utils/accountDisplay";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Displays a provider-linked account's sync status and resync/reconnect actions. */
 export function AccountSyncPanel({
@@ -37,12 +38,12 @@ export function AccountSyncPanel({
         >
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold capitalize">{sync.provider}</p>
-              <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold capitalize text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <p className="min-w-0 break-words font-semibold">{formatEnumLabel(sync.provider)}</p>
+              <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {formatStatus(sync.status)}
               </span>
               {sync.connectionStatus ? (
-                <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold capitalize text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   Connection {formatStatus(sync.connectionStatus)}
                 </span>
               ) : null}
