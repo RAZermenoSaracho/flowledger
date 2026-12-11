@@ -1,6 +1,7 @@
 import type { NotificationSlot } from "@flowledger/shared";
 import { Button } from "../../../components/Button";
 import { SelectField, TextInput } from "../../../components/FormField";
+import { selectableCategories } from "../../Transactions/utils/transactions";
 import type { BindingOptions, NotificationModelDraft } from "../types/notificationModels.types";
 
 const MAX_SLOTS = 20;
@@ -8,7 +9,7 @@ const SLOT_KINDS: NotificationSlot["kind"][] = ["account", "category", "group"];
 
 /**
  * Editor for a model's slots: each is a named placeholder the script refers to (`account="card"`),
- * with a binding select limited to the caller's own records of that kind. Removing a slot, or
+ * with a binding select limited to the caller's own active records of that kind plus the slot's current binding, labelled "(archived)" when it was archived since. Removing a slot, or
  * changing its key or kind, drops its binding so the draft never keeps one for a slot that no longer matches.
  */
 export function ModelSlotsTable({
@@ -85,9 +86,9 @@ export function ModelSlotsTable({
           </SelectField>
           <SelectField label={`Bound ${slot.kind} for ${slot.key}`} value={bindings[slot.key] ?? ""} onChange={(event) => bind(slot.key, event.target.value)}>
             <option value="">Not bound</option>
-            {options[slot.kind].map((record) => (
+            {selectableCategories(options[slot.kind], bindings[slot.key] ?? "").map((record) => (
               <option key={record.id} value={record.id}>
-                {record.name}
+                {record.isArchived ? `${record.name} (archived)` : record.name}
               </option>
             ))}
           </SelectField>

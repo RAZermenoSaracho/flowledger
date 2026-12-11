@@ -38,6 +38,19 @@ describe("assertImportedTransactionCategory", () => {
     );
   });
 
+  it.each([
+    ["unchanged keeps archived categories valid", true, undefined],
+    ["changed requires an active category", false, false]
+  ])("%s", async (_name, unchanged, isArchived) => {
+    prismaMock.category.findFirst.mockResolvedValue({ id: "cat-1" } as never);
+
+    await assertImportedTransactionCategory({ userId: "user-1", categoryId: "cat-1", unchanged });
+
+    const where = prismaMock.category.findFirst.mock.calls.at(-1)?.[0]?.where;
+    expect(where?.isArchived).toBe(isArchived);
+    expect(where?.users).toEqual({ some: { userId: "user-1" } });
+  });
+
   it("returns the category when found", async () => {
     prismaMock.category.findFirst.mockResolvedValue({ id: "cat-1" } as never);
 

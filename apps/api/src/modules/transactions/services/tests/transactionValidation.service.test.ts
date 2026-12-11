@@ -91,6 +91,29 @@ describe("assertGroupRelations", () => {
     expect(prismaMock.group.findFirst).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["categoryUnchanged", { categoryId: "cat-1" }, true],
+    ["categoryUnchanged", { categoryId: "cat-1" }, false]
+  ])("forwards %s to the group category check (%s)", async (_flag, input, unchanged) => {
+    getGroupMembershipMock.mockResolvedValue({} as never);
+    prismaMock.group.findFirst.mockResolvedValue({ id: "group-1" } as never);
+    await assertGroupRelations("user-1", { groupId: "group-1", ...input, categoryUnchanged: unchanged });
+    expect(assertCategoryMock).toHaveBeenLastCalledWith("user-1", "group-1", "cat-1", unchanged);
+  });
+
+  it.each([
+    [true, undefined],
+    [false, false]
+  ])("expenseOffsetUnchanged=%s sets the offset isArchived filter to %s", async (unchanged, isArchived) => {
+    getGroupMembershipMock.mockResolvedValue({} as never);
+    prismaMock.group.findFirst.mockResolvedValue({ id: "group-1" } as never);
+    prismaMock.category.findFirst.mockResolvedValue({ id: "off-1" } as never);
+    await assertGroupRelations("user-1", { groupId: "group-1", expenseOffsetCategoryId: "off-1", expenseOffsetUnchanged: unchanged });
+    const where = prismaMock.category.findFirst.mock.calls.at(-1)?.[0]?.where;
+    expect(where?.isArchived).toBe(isArchived);
+    expect(where?.users).toEqual({ some: { userId: "user-1" } });
+  });
+
   it("still rejects a non-member for an unchanged group", async () => {
     getGroupMembershipMock.mockRejectedValue(new HttpError(404, "Group not found"));
 
@@ -106,7 +129,7 @@ describe("assertGroupRelations", () => {
 
     await assertGroupRelations("user-1", { groupId: "group-1", categoryId: "cat-1" });
 
-    expect(assertCategoryMock).toHaveBeenCalledWith("user-1", "group-1", "cat-1");
+    expect(assertCategoryMock).toHaveBeenCalledWith("user-1", "group-1", "cat-1", undefined);
   });
 
   it("throws when the group expense-offset category doesn't resolve", async () => {

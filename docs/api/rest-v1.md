@@ -93,6 +93,10 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
 
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
 
+## Archived records in relationship fields
+
+Transaction `categoryId`/`expenseOffsetCategoryId`, staged imported-transaction `categoryId`, provider-account links and notification model bindings accept a value equal to the stored one even when that record is archived; a new or changed link to an archived record is `400`.
+
 ## Holding instruments and valuation
 
 Investment accounts accept `crypto`, `fiat`, `stock`, `etf`, and `other`; crypto accounts accept only `crypto` (400 with a `kind` field error otherwise). Every holding returns nullable `code`, `name`, `unit`, `exchange`, `quoteCurrency` and `marketQuote` (the shared Twelve Data quote of a provider-linked stock/ETF with `price`, `currency`, `quotedAt`, `checkedAt`, `stale` and `failureReason`, else `null`), exact decimal strings for quantity and prices, and a `valuation` with source, price currency, timestamp, value and missing reason. `other` requires a name (80 characters maximum), forbids code, and permits a unit (20 characters maximum). Stock/ETF codes are tickers of up to 15 letters, digits, dots or dashes. A stock/ETF with an `exchange` is priced automatically from a stored quote unless a manual price is set; without one it requires a manual unit price. Reads never call the provider. Crypto codes have 2–10 letters/digits and cannot be fiat ISO codes; USDT is crypto.
