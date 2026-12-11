@@ -19,6 +19,7 @@ import {
   requestSettlementToolSchema,
   updateGroupToolSchema,
   setArchivedToolSchema,
+  deleteAccountToolSchema,
   transactionIdToolSchema,
   deleteSettlementToolSchema,
   deleteSharedExpenseToolSchema,
@@ -115,6 +116,13 @@ describe("personal CRUD tool schemas", () => {
     expect(getCreditCardToolSchema.safeParse({ id: "" }).success).toBe(false);
     expect(getCreditCardToolSchema.safeParse({ id: "c1", page: 0 }).success).toBe(false);
     expect(getCreditCardToolSchema.safeParse({ id: "c1", extra: true }).success).toBe(false);
+  });
+
+  it("deleteAccountToolSchema accepts only the literal true for confirm", () => {
+    expect(deleteAccountToolSchema.safeParse({ id: "a" }).success).toBe(true);
+    expect(deleteAccountToolSchema.safeParse({ id: "a", confirm: true }).success).toBe(true);
+    expect(deleteAccountToolSchema.safeParse({ id: "a", confirm: false }).success).toBe(false);
+    expect(deleteAccountToolSchema.safeParse({ id: "a", confirm: "true" }).success).toBe(false);
   });
 
   it("transactionIdToolSchema requires only an id", () => {

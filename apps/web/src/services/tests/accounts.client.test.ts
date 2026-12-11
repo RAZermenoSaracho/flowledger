@@ -1,7 +1,7 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "../../tests/mocks/server";
-import { refreshHoldings, updateAccountHoldings } from "../accounts.client";
+import { deleteAccount, refreshHoldings, updateAccountHoldings } from "../accounts.client";
 
 describe("refreshHoldings", () => {
   it("POSTs /accounts/:id/holdings/refresh", async () => {
@@ -14,6 +14,21 @@ describe("refreshHoldings", () => {
     );
     await expect(refreshHoldings("a1")).resolves.toMatchObject({ accountId: "a1" });
     expect(method).toBe("POST");
+  });
+});
+
+describe("deleteAccount", () => {
+  it("sends confirm=true only when confirmed", async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      http.delete("http://localhost:4000/accounts/a1", ({ request }) => {
+        seen.push(new URL(request.url).searchParams.get("confirm"));
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    await deleteAccount("a1");
+    await deleteAccount("a1", true);
+    expect(seen).toEqual([null, "true"]);
   });
 });
 

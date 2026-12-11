@@ -63,4 +63,16 @@ describe("ConfirmDialog", () => {
     expect(first).toBeTruthy();
     expect(first).not.toBe("confirm-revoke-title");
   });
+
+  it("renders rich body content and a secondary action that does not confirm", async () => {
+    const onSecondary = vi.fn();
+    const { onConfirm } = setup({
+      body: <ul><li>3 transactions are kept</li></ul>,
+      secondaryAction: { label: "Archive instead", onClick: onSecondary }
+    });
+    expect(screen.getByRole("listitem")).toHaveTextContent("3 transactions are kept");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Archive instead" }));
+    expect(onSecondary).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
 });

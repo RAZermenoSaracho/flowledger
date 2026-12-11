@@ -36,7 +36,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
 
   server.registerTool(
     "list_accounts",
-    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings.", annotations: READ_ONLY },
+    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings. Includes archived accounts (check `archivedAt`) and `transactionCount` (transactions referencing the account as either transfer leg); with `holdingsValuation.holdingCount` it is what `delete_account` needs `confirm: true` for. Prefer `set_account_archived` over deleting.", annotations: READ_ONLY },
     () => runRead(async () => ({ accounts: await listAccounts(userId, undefined) }))
   );
 

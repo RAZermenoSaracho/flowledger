@@ -340,8 +340,32 @@ describe("/accounts/:id/holdings", () => {
     const { prisma } = await import("../../../db/prisma.js");
     expect(await prisma.holding.count({ where: { accountId } })).toBe(1);
 
-    expect((await auth(request(app).delete(`/accounts/${accountId}`))).status).toBe(204);
+    const refused = await auth(request(app).delete(`/accounts/${accountId}`));
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ transactionCount: 0, holdingCount: 1 });
+    expect(await prisma.holding.count({ where: { accountId } })).toBe(1);
+
+    expect((await auth(request(app).delete(`/accounts/${accountId}?confirm=true`))).status).toBe(204);
     expect(await prisma.holding.count({ where: { accountId } })).toBe(0);
+  });
+
+  it("refuses to delete an account referenced by a transfer leg unless confirmed", async () => {
+    const { token } = await createAuthedUser(app);
+    const auth = (req: request.Test) => req.set("Authorization", `Bearer ${token}`);
+    const make = async (name: string) =>
+      (await auth(request(app).post("/accounts")).send({ name, type: "checking" })).body.account.id as string;
+    const [from, to] = [await make("From"), await make("To")];
+    const { prisma } = await import("../../../db/prisma.js");
+    const userId = (await prisma.account.findUniqueOrThrow({ where: { id: to } })).userId;
+    await prisma.transaction.create({
+      data: { userId, name: "Move", amount: 10, accountAmount: "10", destinationAmount: "10", amountInPreferredCurrency: 10,
+        type: "transfer", date: new Date("2024-01-16"), accountId: from, transferToAccountId: to }
+    });
+
+    expect((await auth(request(app).delete(`/accounts/${to}`))).status).toBe(409);
+    expect(await prisma.account.count({ where: { id: to } })).toBe(1);
+    expect((await auth(request(app).delete(`/accounts/${to}?confirm=true`))).status).toBe(204);
+    expect(await prisma.transaction.count({ where: { accountId: from, transferToAccountId: null } })).toBe(1);
   });
   it.each(["fiat", "stock"])("rejects %s in a crypto account without persisting it", async (kind) => {
     const { auth, accountId } = await setupHoldings("crypto");

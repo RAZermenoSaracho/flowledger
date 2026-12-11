@@ -60,7 +60,7 @@ describe("useAccountActions", () => {
       })
     );
     const { result, invalidate } = setup();
-    await act(() => result.current.deleteAccount.mutateAsync());
+    await act(() => result.current.deleteAccount.mutateAsync(true));
     await waitFor(() => expect(hit).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["transactions"] });
