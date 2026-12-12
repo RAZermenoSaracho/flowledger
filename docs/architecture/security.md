@@ -24,6 +24,19 @@ In API responses, logs or documentation:
 
 Caught errors are never logged as raw objects: Prisma and HTTP-client messages embed request values (emails, arguments, bodies). Server code logs `describeError(error)` (`apps/api/src/utils/describeError.ts`), which keeps only the error name, string `code`, `HttpError` status, a route template and stack frames, never the message, Prisma `meta`, `cause` or request data.
 
+## Dependency advisories
+
+Assessment of 2026-12-09 from `npm audit --omit=dev` on the `razs_ai` lockfile: 28 advisories (2 critical, 16 high, 9 moderate, 1 low). Overall risk is medium: no high or critical advisory is exploitable in the API beyond a bounded denial of service, and the Syncfy widget is the only client-side exposure. Re-run the audit before relying on these counts.
+
+| Chain | Severity | Runtime reachability | Rationale | Follow-up |
+|---|---|---|---|---|
+| `zod` 3.25.x (`packages/shared`, `apps/api`) | High | Reachable in principle through request validation | Memory exhaustion when validating oversized constrained collections. Bounded by the 1 MB `express.json` limit, and most routes are authenticated. The advisory range is `<4.6.6`, so there is no 3.x fix; the remedy is the 4.x migration. | zod 4 migration, tracked separately |
+| `prisma`, `@prisma/config`, `deepmerge-ts`, `effect` | High | Not reachable | CLI and config chain only: `prisma.config.ts` is loaded by `prisma generate` and `prisma migrate` on trusted input during build and deploy. The runtime uses `@prisma/client` 6.19.3, which is not affected. No 6.x fix exists. Accepted. | Prisma 7 upgrade, tracked separately |
+| `@syncfy/authentication-widget` (`apps/web`) and its transitive packages (`cypress`, `extract-zip`, `firebase`, `@grpc/grpc-js`, `websocket-driver`, `ws`, `vue-i18n`, `cross-spawn`) | Critical and high | Not reachable server-side; limited browser exposure | Only the widget UMD bundle is imported in the browser (`apps/web/src/pages/Accounts/utils/syncfyWidget.ts`). `cypress`, `extract-zip` and the gRPC server code are install-time only and never run in production. Browser exposure is the bundled `firebase` and `vue-i18n` code on a Syncfy-controlled flow. The critical `cross-spawn` finding is likely a range artifact: the installed 7.0.6 is patched. | Widget isolation, tracked separately |
+| `express` 4 / `qs` | Moderate | Reachable (query-string parsing denial of service) | Fixed by a `qs` lockfile refresh once a patched release lands, or by Express 5. | `qs`/Express refresh, tracked separately |
+
+Advisories marked not reachable are accepted until their follow-up lands. Remediation of the follow-ups is not part of this assessment.
+
 ## Related controls
 
 - Sessions: short-lived in-memory access token, rotating `HttpOnly` refresh cookie. [Authentication and sessions](../domains/identity/authentication.md).
