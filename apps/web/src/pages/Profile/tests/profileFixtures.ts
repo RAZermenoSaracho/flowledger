@@ -13,6 +13,7 @@ export const baseUser: User = {
   planType: "free",
   mobileSidebarSide: "left",
   preferredCurrency: null,
+  timeZone: "America/Mexico_City",
   createdAt: "2024-01-15T00:00:00.000Z",
   updatedAt: "2024-01-15T00:00:00.000Z"
 };

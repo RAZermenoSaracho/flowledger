@@ -124,6 +124,17 @@ When storing endpoint paths in `ProviderConnection.rawData.syncfyRefreshMetadata
 `/syncfy/webhook` — deprecated. Does not process events. Returns a deprecation notice. Configure Syncfy to send events to `/providers/webhooks/syncfy`.
 
 
+## Transaction dates
+
+`ProviderImportedTransaction.transactionDate` is the provider fact: `dt_transaction` read as a Unix timestamp (seconds, or milliseconds above 10^10). `rawData` keeps the payload. The only transaction time field Syncfy sends is `dt_transaction`; `dt_refresh` is the sync time and `extra` is empty on every inspected row, and every inspected `dt_transaction` was whole seconds at exactly `12:00:00Z`, so Syncfy supplies a calendar date encoded at UTC noon.
+
+When an imported row becomes a `Transaction` (single or batch review), the Syncfy adapter's `resolveTransactionInstant` (`providers/syncfy/utils/syncfyDates.ts`) decides the stored `Transaction.date`:
+
+- **Date-only criterion (payload semantics, not the instant alone):** `rawData.dt_transaction` is a whole-seconds Unix number (a millisecond value is a real timestamp) at exactly `12:00:00Z`, and `rawData.extra` is empty (no extra data that could carry a time of day). Then the row is stored at **12:00 local on that calendar date** in the importing user's profile time zone, UTC when unset (for example `1780574400`, 2026-06-04, is `2026-06-04T18:00:00.000Z` at `America/Mexico_City` and `2026-06-03T23:00:00.000Z` at `Pacific/Tongatapu`).
+- **Anything else** (another time of day, a millisecond timestamp, or an `extra` payload) is a genuine timestamp and is stored unchanged.
+
+Limitations: Syncfy publishes no formal statement that `dt_transaction` is date-only, so the criterion is evidence-based (one environment, staging) and an execution time exactly at 12:00:00Z in whole seconds cannot be told from a placeholder. The 12:00 local time is a convention and the one deliberately approximate time in the model. Already-imported linked rows are not rewritten. The imported-row review list formats `transactionDate` as an instant like any other. Contract tests with committed fixtures pin the mapping across UTC-6, UTC, UTC+13 and a Los Angeles DST change (`utils/tests/syncfyDates.test.ts`).
+
 ## Availability gate
 
 Syncfy is available only when `SYNCFY_AUTO_SYNC_ENABLED` is true **and** `SYNCFY_API_KEY` is set (`providers/syncfy/utils/syncfyAvailability.ts`, exposed as the adapter's `isAvailable`). While unavailable:

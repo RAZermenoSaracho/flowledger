@@ -68,7 +68,8 @@ function mockTx() {
     transaction: {
       create: vi.fn().mockResolvedValue({ id: "txn-1" }),
       findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "txn-1" })
-    }
+    },
+    user: { findUnique: vi.fn().mockResolvedValue({ timeZone: null }) }
   };
 }
 
@@ -80,6 +81,8 @@ function sourceRow(id: string, amount = "-1", description = "d", accountId: stri
     amount: new Prisma.Decimal(amount),
     description,
     transactionDate: new Date(),
+    provider: "syncfy",
+    rawData: {},
     providerAccount: accountId ? { accountId } : null
   };
 }
@@ -93,7 +96,8 @@ function useImportTx(rows: ReturnType<typeof sourceRow>[]) {
       update: vi.fn().mockResolvedValue({}),
       findUniqueOrThrow: vi.fn().mockResolvedValue({ id: rows[0]?.id, status: "processed" })
     },
-    transaction: { createMany: vi.fn().mockResolvedValue({ count: rows.length }) }
+    transaction: { createMany: vi.fn().mockResolvedValue({ count: rows.length }) },
+    user: { findUnique: vi.fn().mockResolvedValue({ timeZone: null }) }
   };
   (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
     typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
@@ -137,7 +141,7 @@ describe("createTransaction", () => {
   });
 
   it.each([
-    ["2026-11-05", "2026-11-05T00:00:00.000Z"],
+    ["2026-11-05", "2026-11-05T12:00:00.000Z"],
     ["2026-11-05T14:30:00-06:00", "2026-11-05T20:30:00.000Z"],
     ["2026-11-05T20:30:00.000Z", "2026-11-05T20:30:00.000Z"]
   ])("stores date %s as the UTC instant %s", async (input, expected) => {
@@ -203,6 +207,64 @@ describe("createTransaction", () => {
 
     expect(tx.transaction.create).toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("createTransaction date interpretation", () => {
+  async function storedDate(date: string, options: { timeZone?: string; profileZone?: string | null } = {}) {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
+    resolveTransactionCurrencyFieldsMock.mockResolvedValue({
+      executionCurrency: "USD",
+      exchangeRate: 1,
+      amountInPreferredCurrency: new Prisma.Decimal("5")
+    });
+    const tx = mockTx();
+    tx.user.findUnique.mockResolvedValue({ timeZone: options.profileZone ?? null });
+    await createTransaction(
+      "user-1",
+      { name: "Coffee", amount: "5", type: "expense", date, timeZone: options.timeZone },
+      tx as never
+    );
+    const data = tx.transaction.create.mock.calls[0]![0].data as { date: Date; timeZone?: string };
+    expect(data).not.toHaveProperty("timeZone");
+    return { stored: data.date.toISOString(), tx };
+  }
+
+  it("stores a bare date on the first of a month at local noon in UTC-6, inside that day", async () => {
+    expect((await storedDate("2026-11-01", { timeZone: "America/Mexico_City" })).stored).toBe("2026-11-01T18:00:00.000Z");
+  });
+
+  it.each([
+    ["America/Mexico_City", "2026-11-05T18:00:00.000Z"],
+    ["UTC", "2026-11-05T12:00:00.000Z"],
+    ["Pacific/Tongatapu", "2026-11-04T23:00:00.000Z"],
+    ["America/Los_Angeles", "2026-11-05T20:00:00.000Z"]
+  ])("converts a bare date in the request zone %s", async (timeZone, expected) => {
+    expect((await storedDate("2026-11-05", { timeZone })).stored).toBe(expected);
+  });
+
+  it("converts across the Los Angeles DST days", async () => {
+    expect((await storedDate("2026-03-08", { timeZone: "America/Los_Angeles" })).stored).toBe("2026-03-08T19:00:00.000Z");
+    expect((await storedDate("2026-11-01", { timeZone: "America/Los_Angeles" })).stored).toBe("2026-11-01T20:00:00.000Z");
+  });
+
+  it("uses the profile zone when the request names none, then UTC", async () => {
+    const withProfile = await storedDate("2026-11-05", { profileZone: "America/Mexico_City" });
+    expect(withProfile.stored).toBe("2026-11-05T18:00:00.000Z");
+    expect(withProfile.tx.user.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { timeZone: true } });
+    expect((await storedDate("2026-11-05")).stored).toBe("2026-11-05T12:00:00.000Z");
+  });
+
+  it("lets the request zone win over the profile zone", async () => {
+    expect((await storedDate("2026-11-05", { timeZone: "Pacific/Tongatapu", profileZone: "UTC" })).stored).toBe(
+      "2026-11-04T23:00:00.000Z"
+    );
+  });
+
+  it("keeps a datetime as given and skips the profile lookup", async () => {
+    const { stored, tx } = await storedDate("2026-11-05T14:30:00-06:00", { timeZone: "Pacific/Tongatapu" });
+    expect(stored).toBe("2026-11-05T20:30:00.000Z");
+    expect(tx.user.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -482,6 +544,70 @@ describe("importProviderImportedTransaction", () => {
     });
     expect(clearProviderPendingNotificationsMock).toHaveBeenCalled();
     expect(result.id).toBe("it-1");
+  });
+});
+
+describe("importing a date-only provider row", () => {
+  it.each([
+    ["America/Mexico_City", "2026-06-04T18:00:00.000Z"],
+    ["Pacific/Tongatapu", "2026-06-03T23:00:00.000Z"],
+    [null, "2026-06-04T12:00:00.000Z"]
+  ])("stores local noon in the profile zone %s", async (profileZone, expected) => {
+    prismaMock.providerImportedTransaction.findFirst.mockResolvedValue({
+      id: "it-1",
+      status: "pending",
+      amount: new Prisma.Decimal("-10"),
+      categoryId: "cat-1",
+      currency: "USD",
+      description: "Coffee"
+    } as never);
+    assertImportedTransactionCategoryMock.mockResolvedValue({ id: "cat-1" } as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
+    resolveTransactionCurrencyFieldsMock.mockResolvedValue({
+      executionCurrency: "USD",
+      exchangeRate: 1,
+      amountInPreferredCurrency: new Prisma.Decimal("10")
+    });
+    const row = {
+      ...sourceRow("it-1", "-10", "Coffee", "acc-1"),
+      transactionDate: new Date("2026-06-04T12:00:00.000Z"),
+      rawData: { dt_transaction: 1780574400, extra: null }
+    };
+    const tx = useImportTx([row]);
+    tx.user.findUnique.mockResolvedValue({ timeZone: profileZone });
+
+    await importProviderImportedTransaction({ id: "it-1", userId: "user-1" });
+
+    expect((createdData(tx).date as unknown as Date).toISOString()).toBe(expected);
+  });
+
+  it("keeps a genuine provider timestamp unchanged", async () => {
+    prismaMock.providerImportedTransaction.findFirst.mockResolvedValue({
+      id: "it-1",
+      status: "pending",
+      amount: new Prisma.Decimal("-10"),
+      categoryId: "cat-1",
+      currency: "USD",
+      description: "Coffee"
+    } as never);
+    assertImportedTransactionCategoryMock.mockResolvedValue({ id: "cat-1" } as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
+    resolveTransactionCurrencyFieldsMock.mockResolvedValue({
+      executionCurrency: "USD",
+      exchangeRate: 1,
+      amountInPreferredCurrency: new Prisma.Decimal("10")
+    });
+    const row = {
+      ...sourceRow("it-1", "-10", "Coffee", "acc-1"),
+      transactionDate: new Date("2026-06-04T18:00:00.000Z"),
+      rawData: { dt_transaction: 1780596000, extra: null }
+    };
+    const tx = useImportTx([row]);
+    tx.user.findUnique.mockResolvedValue({ timeZone: "Pacific/Tongatapu" });
+
+    await importProviderImportedTransaction({ id: "it-1", userId: "user-1" });
+
+    expect((createdData(tx).date as unknown as Date).toISOString()).toBe("2026-06-04T18:00:00.000Z");
   });
 });
 

@@ -1,57 +1,11 @@
+import { localDateOf, startOfLocalDay } from "@flowledger/shared";
 import type { CycleConfig, LocalDate, PeriodBounds } from "../types/creditCardBilling.types.js";
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatterFor(timeZone: string) {
-  let formatter = formatters.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric"
-    });
-    formatters.set(timeZone, formatter);
-  }
-  return formatter;
-}
-
-function zoneFields(instant: Date, timeZone: string) {
-  const fields: Record<string, number> = {};
-  for (const part of formatterFor(timeZone).formatToParts(instant)) {
-    if (part.type !== "literal") fields[part.type] = Number(part.value);
-  }
-  return fields as { year: number; month: number; day: number; hour: number; minute: number; second: number };
-}
-
-/** The zone's offset from UTC in milliseconds at `instant` (positive east of UTC). */
-function zoneOffsetMs(instant: Date, timeZone: string) {
-  const f = zoneFields(instant, timeZone);
-  const wall = Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second);
-  return wall - Math.floor(instant.getTime() / 1000) * 1000;
-}
+export { localDateOf, startOfLocalDay };
 
 /** Number of days in month `m` (1-12) of year `y`. */
 export function daysInMonth(y: number, m: number) {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
-}
-
-/** The calendar date of `instant` as seen in `timeZone`. */
-export function localDateOf(instant: Date, timeZone: string): LocalDate {
-  const f = zoneFields(instant, timeZone);
-  return { y: f.year, m: f.month, d: f.day };
-}
-
-/** The instant at which `date` starts (local 00:00) in `timeZone`; DST-safe via a second offset resolution. */
-export function startOfLocalDay(date: LocalDate, timeZone: string): Date {
-  const guess = Date.UTC(date.y, date.m - 1, date.d);
-  const first = zoneOffsetMs(new Date(guess), timeZone);
-  const second = zoneOffsetMs(new Date(guess - first), timeZone);
-  return new Date(guess - second);
 }
 
 /** `date` shifted by `days` (may be negative) calendar days. */

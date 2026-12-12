@@ -1,4 +1,5 @@
 import type {
+  InitUserTimeZoneInput,
   UpdateUserEmailInput,
   UpdateUserPasswordInput,
   UpdateUserPlanInput,
@@ -29,7 +30,7 @@ const avatarContentTypes = new Set([
 ]);
 
 /**
- * Updates a user's name, public nickname, preferred currency, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
+ * Updates a user's name, public nickname, preferred currency, time zone, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
  * @throws 409 addressed to `username` when another user holds it; the unique constraint decides concurrent claims.
  */
 export async function updateProfile(
@@ -51,6 +52,7 @@ export async function updateProfile(
         ...(input.preferredCurrency !== undefined
           ? { preferredCurrency: input.preferredCurrency }
           : {}),
+        ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
         ...(input.username !== undefined ? { username: input.username } : {}),
         ...(input.identityVisibility !== undefined
           ? { identityVisibility: input.identityVisibility }
@@ -201,6 +203,15 @@ export async function updatePlan(userId: string, input: UpdateUserPlanInput) {
     where: { id: userId },
     data: { planType: input.planType }
   });
+}
+
+/** Sets the profile time zone only when none is stored (atomic, so a concurrent explicit edit always wins), then returns the current user. */
+export async function initTimeZone(userId: string, input: InitUserTimeZoneInput) {
+  await prisma.user.updateMany({
+    where: { id: userId, timeZone: null },
+    data: { timeZone: input.timeZone }
+  });
+  return prisma.user.findUniqueOrThrow({ where: { id: userId } });
 }
 
 /** Updates which side of the screen a user's mobile sidebar opens from. */

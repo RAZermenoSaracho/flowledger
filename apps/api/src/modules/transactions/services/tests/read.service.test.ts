@@ -426,6 +426,19 @@ describe("listTransactions — query param handling", () => {
   });
 });
 
+describe("listTransactions — bare date conditions", () => {
+  it("filters a bare `date <=` by the whole local day in the profile zone", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: "America/Mexico_City" } as never);
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(0);
+
+    await listTransactions("user-1", JSON.stringify({ where: { field: "date", op: "<=", value: "2026-11-05" } }));
+
+    const call = prismaMock.transaction.findMany.mock.calls[0]?.[0] as { where: unknown };
+    expect(JSON.stringify(call.where)).toContain("2026-11-06T06:00:00.000Z");
+  });
+});
+
 describe("listTransactions — 'classification' virtual field", () => {
   it("rewrites 'complete' into requiring account+category (or both transfer accounts)", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([]);

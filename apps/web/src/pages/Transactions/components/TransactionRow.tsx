@@ -4,7 +4,7 @@ import {
   type RecordCardAction
 } from "../../../components/RecordCard";
 import { formatMoney } from "../../../utils/currency";
-import { formatTransactionDate } from "../../../utils/dateTime";
+import { formatTransactionDate, formatTransactionTimeZone } from "../../../utils/dateTime";
 import { parseTransactionAmount } from "../utils/transactions";
 import type { Transaction } from "../../../types/transactions.types";
 
@@ -70,7 +70,11 @@ export function TransactionRow({
       }
       subtitle={
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          {formatTransactionDate(transaction)} ·{" "}
+          {formatTransactionDate(transaction)}{" "}
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            {formatTransactionTimeZone(transaction.date)}
+          </span>{" "}
+          ·{" "}
           {transaction.type === "transfer"
             ? "Transfer"
             : (transaction.category?.name ?? "Uncategorized")}{" "}

@@ -39,7 +39,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | PATCH | `/notifications/:id/read` | write | `404` if not yours; idempotent |
 | PATCH | `/notifications/read-all` | write | `204`; only your notifications |
 | GET | `/me` | read | your private profile including email, nickname, username and identityVisibility (no password hash) |
-| PATCH | `/me` | write | only `name` and `preferredCurrency` (null clears it); at least one required; email, password and plan cannot be changed |
+| PATCH | `/me` | write | only `name`, `preferredCurrency` and `timeZone` (an IANA name; null clears either); at least one required; email, password and plan cannot be changed |
 | GET | `/imported-transactions` | read | capped at 100 rows, `total` is the full count; an optional offset `pagination` in `query` (positive integers, page size up to 10,000) returns only that page with the same `total` |
 | PATCH | `/imported-transactions/:id` | write | `{ categoryId }` (null clears); pending rows only, category type must match the row's direction (`400` otherwise) |
 | POST | `/imported-transactions/:id/ignore`, `/:id/unignore` | write | pending to ignored and back; `400` if the row is in the wrong status |
@@ -90,6 +90,8 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
   -H "Authorization: Bearer $FL_KEY" -H "Content-Type: application/json" \
   -d '{"name":"Coffee","amount":"4.5","type":"expense","date":"2024-01-15","accountId":"<id>","categoryId":"<id>"}'
 ```
+
+`date` is a UTC or offset datetime, or a bare `YYYY-MM-DD` that is stored as 12:00 local on that date in the effective time zone: the optional `timeZone` body field (IANA name), else the profile zone (`PATCH /me`), else UTC. Send a datetime when the time matters; the response returns the stored instant. Bare `dateFrom`/`dateTo` filters on reports and the `date` conditions of `GET /transactions` are whole local days in the same zone (reports accept a `timeZone` query parameter); a datetime `dateTo` is exclusive.
 
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
 
