@@ -1,4 +1,5 @@
 import type { FinancialOverview } from "@flowledger/shared";
+import { activeTimeZone } from "../utils/dateTime";
 import { apiRequest } from "./api.client";
 import type {
   CashflowRow,
@@ -33,17 +34,17 @@ export function getByCategoryReport(query: ReportQuery) {
   }>("/reports/by-category", { query });
 }
 
-/** Fetches monthly cashflow rows, bucketed by the device's timezone. */
+/** Fetches monthly cashflow rows, bucketed by the active time zone (profile zone, else device). */
 export function getMonthlyCashflowReport(query: ReportQuery) {
   return apiRequest<{ cashflow: CashflowRow[]; currency: string }>(
     "/reports/monthly-cashflow",
-    { query: { ...query, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
+    { query: { ...query, timeZone: activeTimeZone() } }
   );
 }
 
-/** Fetches estimated net worth and last-month savings rate, using the device's timezone to pick the month. */
+/** Fetches estimated net worth and last-month savings rate, using the active time zone to pick the month. */
 export function getFinancialOverview() {
   return apiRequest<FinancialOverview>("/reports/financial-overview", {
-    query: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+    query: { timeZone: activeTimeZone() }
   });
 }

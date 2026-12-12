@@ -47,7 +47,7 @@ describe("SharedExpenseListItem", () => {
     );
 
     expect(screen.getByText("Dinner split")).toBeInTheDocument();
-    expect(screen.getByText(/open · Participants owe you/)).toBeInTheDocument();
+    expect(screen.getByText(/Open · Participants owe you/)).toBeInTheDocument();
     expect(screen.getByText("$100.00")).toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe("SharedExpenseListItem", () => {
               />
     );
 
-    expect(screen.getByText(/open · You owe Jane \(@jane\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Open · You owe Jane \(@jane\)/)).toBeInTheDocument();
   });
 
   it("shows past-tense direction text once the shared expense is settled", () => {
@@ -74,7 +74,7 @@ describe("SharedExpenseListItem", () => {
               />
     );
 
-    expect(screen.getByText(/settled · Participants owed you/)).toBeInTheDocument();
+    expect(screen.getByText(/Settled · Participants owed you/)).toBeInTheDocument();
   });
 
   it("renders each participant's settled/share amounts and app-vs-manual label", () => {

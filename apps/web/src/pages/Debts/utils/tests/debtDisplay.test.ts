@@ -207,7 +207,7 @@ describe("debtDescription with a deleted settlement transaction", () => {
 
 describe("statusLabel", () => {
   it("labels a fully-settled debt as 'settled'", () => {
-    expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("settled");
+    expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("Settled");
   });
 
   it("labels a debt with a partial pending request", () => {
@@ -219,7 +219,7 @@ describe("statusLabel", () => {
           settlementRequests: [{ id: "r", status: "pending", amount: "20" } as SettlementRequest]
         })
       )
-    ).toBe("request pending (partial)");
+    ).toBe("Settlement pending (partial)");
   });
 
   it("derives the label from the pending request, not the aggregate pending amount", () => {
@@ -228,7 +228,7 @@ describe("statusLabel", () => {
       statusLabel(
         makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60", settlementRequests: [request] })
       )
-    ).toBe("request pending (partial)");
+    ).toBe("Settlement pending (partial)");
     expect(
       statusLabel(
         makeDebt({
@@ -237,7 +237,7 @@ describe("statusLabel", () => {
           settlementRequests: [{ ...request, amount: "60" }]
         })
       )
-    ).toBe("request pending (full)");
+    ).toBe("Settlement pending (full)");
   });
 
   it("labels a debt whose pending request covers the outstanding amount", () => {
@@ -249,13 +249,13 @@ describe("statusLabel", () => {
           settlementRequests: [{ id: "r", status: "pending", amount: "60" } as SettlementRequest]
         })
       )
-    ).toBe("request pending (full)");
+    ).toBe("Settlement pending (full)");
   });
 
-  it("falls back to the raw status otherwise", () => {
+  it("humanizes the raw status otherwise", () => {
     expect(
       statusLabel(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "0", status: "partial" }))
-    ).toBe("partial");
+    ).toBe("Partial");
   });
 });
 

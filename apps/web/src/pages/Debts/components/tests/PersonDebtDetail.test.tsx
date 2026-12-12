@@ -394,3 +394,19 @@ describe("PersonDebtDetail", () => {
     });
   });
 });
+
+describe("PersonDebtDetail archived accounts", () => {
+  it.each([
+    ["archived account hidden", true, false],
+    ["restored account offered again", false, true]
+  ])("%s in the settlement account select", (_name, isArchived, offered) => {
+    const props = baseProps({
+      balance: makeBalance({ iOweThem: [makeDebt()], theyOweMe: [] }),
+      accounts: [makeAccount(), makeAccount({ id: "acc-2", name: "Old", isArchived })]
+    });
+    renderWithProviders(<PersonDebtDetail {...props} />);
+    const names = within(screen.getByLabelText("Account")).getAllByRole("option").map((o) => o.textContent);
+    expect(names.includes("Old")).toBe(offered);
+    expect(names).toContain("Checking");
+  });
+});

@@ -1,17 +1,17 @@
 import type { ReportFilters } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
-import { exclusiveDateRangeEnd } from "../../../utils/dateRange.js";
+import { exclusiveDateRangeEnd, inclusiveDateRangeStart } from "../../../utils/dateRange.js";
 import { REPORT_TRANSACTION_TYPES } from "../../transactions/utils/transactionCalculations.js";
 
-/** Builds a half-open Prisma date-range filter from `dateFrom`/`dateTo` (see {@link exclusiveDateRangeEnd}). Returns `null` when neither bound is set. */
+/** Builds a half-open Prisma date-range filter from `dateFrom`/`dateTo`; a bare date is a local day in `filters.timeZone` (UTC when absent), see {@link exclusiveDateRangeEnd}. Returns `null` when neither bound is set. */
 export function dateRangeWhere(
   filters: ReportFilters
 ): Prisma.DateTimeFilter | null {
   if (!filters.dateFrom && !filters.dateTo) return null;
 
   return {
-    ...(filters.dateFrom ? { gte: new Date(filters.dateFrom) } : {}),
-    ...(filters.dateTo ? { lt: exclusiveDateRangeEnd(filters.dateTo) } : {})
+    ...(filters.dateFrom ? { gte: inclusiveDateRangeStart(filters.dateFrom, filters.timeZone) } : {}),
+    ...(filters.dateTo ? { lt: exclusiveDateRangeEnd(filters.dateTo, filters.timeZone) } : {})
   };
 }
 

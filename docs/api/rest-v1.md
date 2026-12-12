@@ -19,7 +19,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/transactions` | write | `201`, body as in the web API; a `groupId` you are not a member of answers `404`, identical to a nonexistent group (also MCP `create_transaction`) |
 | PUT | `/transactions/:id` | write | body as in the web API |
 | DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
-| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: no guards, its transactions are kept but lose their account link (a transfer loses that leg's account), imported-transaction and provider-account links are cleared |
+| DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but lose their account link (a transfer loses that leg's account), its holdings are deleted, imported-transaction and provider-account links are cleared. An account referenced by transactions (either transfer leg) or holdings is refused with `409` and `{ message, transactionCount, holdingCount }` unless the request carries `?confirm=true`; an unreferenced account deletes without it. The count and delete are one atomic step. Prefer `POST /accounts/:id/archive` |
 | DELETE | `/categories/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but become uncategorized; group categories need group admin |
 | POST | `/accounts` | write | `201` |
 | PUT | `/accounts/:id` | write | partial body |
@@ -39,7 +39,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | PATCH | `/notifications/:id/read` | write | `404` if not yours; idempotent |
 | PATCH | `/notifications/read-all` | write | `204`; only your notifications |
 | GET | `/me` | read | your private profile including email, nickname, username and identityVisibility (no password hash) |
-| PATCH | `/me` | write | only `name` and `preferredCurrency` (null clears it); at least one required; email, password and plan cannot be changed |
+| PATCH | `/me` | write | only `name`, `preferredCurrency` and `timeZone` (an IANA name; null clears either); at least one required; email, password and plan cannot be changed |
 | GET | `/imported-transactions` | read | capped at 100 rows, `total` is the full count; an optional offset `pagination` in `query` (positive integers, page size up to 10,000) returns only that page with the same `total` |
 | PATCH | `/imported-transactions/:id` | write | `{ categoryId }` (null clears); pending rows only, category type must match the row's direction (`400` otherwise) |
 | POST | `/imported-transactions/:id/ignore`, `/:id/unignore` | write | pending to ignored and back; `400` if the row is in the wrong status |
@@ -91,7 +91,13 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
   -d '{"name":"Coffee","amount":"4.5","type":"expense","date":"2024-01-15","accountId":"<id>","categoryId":"<id>"}'
 ```
 
+`date` is a UTC or offset datetime, or a bare `YYYY-MM-DD` that is stored as 12:00 local on that date in the effective time zone: the optional `timeZone` body field (IANA name), else the profile zone (`PATCH /me`), else UTC. Send a datetime when the time matters; the response returns the stored instant. Bare `dateFrom`/`dateTo` filters on reports and the `date` conditions of `GET /transactions` are whole local days in the same zone (reports accept a `timeZone` query parameter); a datetime `dateTo` is exclusive.
+
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
+
+## Archived records in relationship fields
+
+Transaction `categoryId`/`expenseOffsetCategoryId`, staged imported-transaction `categoryId`, provider-account links and notification model bindings accept a value equal to the stored one even when that record is archived; a new or changed link to an archived record is `400`.
 
 ## Holding instruments and valuation
 
@@ -99,7 +105,7 @@ Investment accounts accept `crypto`, `fiat`, `stock`, `etf`, and `other`; crypto
 
 Fiat uses cash at par. Crypto uses Binance automatically unless manually priced. Stock, ETF and other require a manual price with its currency on create; it cannot be cleared. Only crypto accepts `manualUnitPrice: null` to resume automatic pricing. Manual prices convert through the existing exchange rates. Cash and the USDT identity quote have no valuation timestamp.
 
-`GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
+Every account in `GET /accounts`, `GET /v1/accounts` and MCP `list_accounts` (archived accounts included) includes `transactionCount`, the transactions referencing it as either transfer leg (the web delete dialog shows it; `DELETE` still enforces the confirmation). `GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
 
 Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules. An account type change and a holdings edit are serialized against each other (Serializable transactions), so a concurrent pair cannot violate these rules. A lost race answers `409` asking the caller to retry: `PUT /accounts/:id` (when the body changes `type`) returns it immediately, while `PATCH /accounts/:id/holdings` retries up to three times first. Retrying is safe, and the retry gets the normal `400` if the new account type no longer allows the edit. `update_account` and `update_holdings` over MCP return the same error text.
 
