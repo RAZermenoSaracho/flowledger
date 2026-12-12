@@ -292,7 +292,7 @@ export function PersonDebtDetail({
                       </p>
                     </div>
                     <form
-                      className="grid gap-2 sm:grid-cols-2 lg:ml-auto lg:max-w-sm lg:grid-cols-1"
+                      className="grid gap-2 sm:grid-cols-2 lg:ml-auto lg:grid-cols-1"
                       onSubmit={onSubmitBatchSettlement}
                     >
                       <Button

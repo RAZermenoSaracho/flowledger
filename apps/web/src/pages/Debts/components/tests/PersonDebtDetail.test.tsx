@@ -255,7 +255,7 @@ describe("PersonDebtDetail", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Boom");
   });
 
-  it("right-aligns Request Selected on large screens and links both tabs to shared expenses", async () => {
+  it("links Outstanding Balances to the exact shared expense on both tabs", async () => {
     const owed = makeDebt({ id: "o1", sharedExpenseId: "se-owed" });
     const owe = makeDebt({ id: "o2", sharedExpenseId: "se-owe" });
     const user = userEvent.setup();
@@ -267,12 +267,22 @@ describe("PersonDebtDetail", () => {
       />
     );
     expect(
-      screen.getByRole("link", { name: "View shared expense" })
+      screen.getByRole("link", { name: /^View shared expense/ })
     ).toHaveAttribute("href", "/debts/shared-expenses/se-owed");
     await user.click(screen.getByRole("tab", { name: /I Owe Them/ }));
     expect(
-      screen.getByRole("link", { name: "View shared expense" })
+      screen.getByRole("link", { name: /^View shared expense/ })
     ).toHaveAttribute("href", "/debts/shared-expenses/se-owe");
+  });
+
+  it("lays out Request Selected with the same large-screen right-aligned grid as Settle Selected", () => {
+    renderWithProviders(
+      <PersonDebtDetail
+        {...baseProps({
+          balance: makeBalance({ iOweThem: [makeDebt({ id: "o2" })], theyOweMe: [] })
+        })}
+      />
+    );
     expect(
       screen.getByRole("button", { name: "Request Selected" }).closest("form")
     ).toHaveClass("lg:ml-auto", "lg:grid-cols-1");

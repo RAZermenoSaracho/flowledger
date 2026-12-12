@@ -177,7 +177,7 @@ describe("DebtTable", () => {
         })}
       />
     );
-    const links = screen.getAllByRole("link", { name: "View shared expense" });
+    const links = screen.getAllByRole("link", { name: /^View shared expense/ });
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/debts/shared-expenses/se-real-1",
       "/debts/shared-expenses/se-real-2"
@@ -189,7 +189,7 @@ describe("DebtTable", () => {
       <DebtTable {...baseProps({ debts: [makeDebt({ sharedExpenseId: "" })] })} />
     );
     expect(
-      screen.queryByRole("link", { name: "View shared expense" })
+      screen.queryByRole("link", { name: /^View shared expense/ })
     ).not.toBeInTheDocument();
   });
 });

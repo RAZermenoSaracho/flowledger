@@ -133,6 +133,7 @@ export function DebtTable({
                         <Link
                           className="mt-1 inline-block text-xs font-semibold text-pine underline dark:text-emerald-400"
                           to={routes.sharedExpense(debt.sharedExpenseId)}
+                          aria-label={`View shared expense: ${debtTitle(debt)}`}
                         >
                           View shared expense
                         </Link>
