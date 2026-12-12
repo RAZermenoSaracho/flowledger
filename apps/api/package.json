@@ -13,7 +13,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:unit": "vitest run --exclude \"**/*.routes.test.ts\" --exclude \"src/tests/integration/**\" --exclude \"src/tests/e2e/**\"",
+    "test:docker": "vitest run .routes.test.ts src/tests/integration src/tests/e2e"
   },
   "dependencies": {
     "@flowledger/shared": "0.1.0",
