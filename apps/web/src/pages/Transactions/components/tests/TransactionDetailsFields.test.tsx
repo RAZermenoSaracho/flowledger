@@ -10,6 +10,7 @@ import type { Category } from "../../../../types/categories.types";
 import type { Group } from "../../../../types/groups.types";
 import type { Transaction } from "../../../../types/transactions.types";
 import type { TransactionDraft } from "../../types/transactions.types";
+import { setProfileTimeZone } from "../../../../utils/dateTime";
 import { newTransactionDraft } from "../../utils/transactionDraft";
 import { TransactionDetailsFields } from "../TransactionDetailsFields";
 
@@ -323,6 +324,14 @@ describe("TransactionDetailsFields", () => {
     await user.type(screen.getByLabelText("Notes"), "x");
 
     expect(screen.getByTestId("dirty")).toHaveTextContent(/^notes$/);
+  });
+
+  it("shows the active time zone under the date-time input", () => {
+    mockCurrencies();
+    setProfileTimeZone("Pacific/Tongatapu");
+    renderWithProviders(<Harness initial={initial()} />);
+    expect(screen.getByText("Time zone: GMT+13")).toBeInTheDocument();
+    setProfileTimeZone(null);
   });
 
   it("Reset to now writes the current local time", async () => {

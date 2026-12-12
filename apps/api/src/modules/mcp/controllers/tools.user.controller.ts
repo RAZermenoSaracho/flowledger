@@ -24,7 +24,7 @@ export function registerUserWriteTools(server: McpServer, auth: McpAuth) {
     "update_preferences",
     {
       description:
-        "Update the user's display name and/or default currency (preferredCurrency, null clears it). Email, password and plan cannot be changed here.",
+        "Update the user's display name, default currency (preferredCurrency, null clears it) and/or IANA time zone (timeZone, null clears it; used to interpret bare dates when a call names no timeZone). Email, password and plan cannot be changed here.",
       inputSchema: updateUserPreferencesSchema.innerType().shape,
       annotations: { idempotentHint: true }
     },

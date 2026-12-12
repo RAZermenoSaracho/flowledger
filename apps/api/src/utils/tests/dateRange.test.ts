@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exclusiveDateRangeEnd } from "../dateRange.js";
+import { exclusiveDateRangeEnd, inclusiveDateRangeStart } from "../dateRange.js";
 
 describe("exclusiveDateRangeEnd", () => {
   it("turns a bare date into the start of the next UTC day", () => {
@@ -20,6 +20,24 @@ describe("exclusiveDateRangeEnd", () => {
   it("normalizes an offset datetime to UTC without shifting a day", () => {
     expect(exclusiveDateRangeEnd("2026-11-05T14:30:00-06:00").toISOString()).toBe(
       "2026-11-05T20:30:00.000Z"
+    );
+  });
+});
+
+describe("zone-aware bounds", () => {
+  it("makes a bare dateFrom the start of the local day", () => {
+    expect(inclusiveDateRangeStart("2026-11-05", "America/Mexico_City").toISOString()).toBe("2026-11-05T06:00:00.000Z");
+    expect(inclusiveDateRangeStart("2026-11-05").toISOString()).toBe("2026-11-05T00:00:00.000Z");
+  });
+
+  it("makes a bare dateTo the next local day start across the zone matrix", () => {
+    expect(exclusiveDateRangeEnd("2026-11-05", "America/Mexico_City").toISOString()).toBe("2026-11-06T06:00:00.000Z");
+    expect(exclusiveDateRangeEnd("2026-11-05", "Pacific/Tongatapu").toISOString()).toBe("2026-11-05T11:00:00.000Z");
+  });
+
+  it("keeps a datetime bound unchanged in any zone", () => {
+    expect(exclusiveDateRangeEnd("2026-11-06T06:00:00.000Z", "Pacific/Tongatapu").toISOString()).toBe(
+      "2026-11-06T06:00:00.000Z"
     );
   });
 });

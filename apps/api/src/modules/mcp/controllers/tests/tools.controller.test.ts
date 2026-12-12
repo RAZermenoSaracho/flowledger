@@ -12,6 +12,7 @@ vi.mock("../../../transactions/services/read.service.js", () => ({
 }));
 vi.mock("../../../transactions/services/create.service.js", () => ({ createTransaction: vi.fn() }));
 vi.mock("../../../transactions/services/update.service.js", () => ({ updateTransaction: vi.fn() }));
+vi.mock("../../../../utils/effectiveTimeZone.js", () => ({ resolveEffectiveTimeZone: vi.fn(async (_userId: string, zone?: string) => zone ?? "UTC") }));
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
 const { listAccounts } = await import("../../../accounts/services/read.service.js");

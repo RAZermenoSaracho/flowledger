@@ -69,6 +69,10 @@ describe("timeZoneSchema", () => {
   it.each(["Not/AZone", ""])("rejects %s", (value) => {
     expect(timeZoneSchema.safeParse(value).success).toBe(false);
   });
+
+  it("rejects a value longer than 64 characters", () => {
+    expect(timeZoneSchema.safeParse(`America/${"a".repeat(64)}`).success).toBe(false);
+  });
 });
 
 describe("currencyCodeSchema", () => {

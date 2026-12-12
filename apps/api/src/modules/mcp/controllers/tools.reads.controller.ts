@@ -47,7 +47,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. A datetime dateTo is exclusive. Pass an IANA timeZone to bucket monthly_cashflow by local month (default UTC).",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },

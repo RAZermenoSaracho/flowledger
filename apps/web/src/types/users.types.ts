@@ -14,6 +14,8 @@ export type User = {
   avatarUrl?: string | null;
   planType: PlanType;
   preferredCurrency?: string | null;
+  /** IANA zone the user chose or the web initialized from the device; null until first set. */
+  timeZone?: string | null;
   mobileSidebarSide: MobileSidebarSide;
   createdAt: string;
   updatedAt: string;

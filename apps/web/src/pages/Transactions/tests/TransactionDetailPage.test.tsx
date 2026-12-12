@@ -608,7 +608,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
       }
     );
 
-    it("shows no time for an unedited provider date at UTC noon", async () => {
+    it("shows the time and the zone label for a linked provider date at UTC noon", async () => {
       const date = "2026-06-04T12:00:00.000Z";
       mockBaseline({
         transaction: makeTransaction({
@@ -618,12 +618,17 @@ describe("TransactionDetailPage (existing transaction)", () => {
       });
       renderPage();
 
-      const shown = new Date(date).toLocaleDateString(undefined, {
-        timeZone: "America/Mexico_City"
+      const shown = new Date(date).toLocaleString(undefined, {
+        timeZone: "America/Mexico_City",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
       });
       expect(
         await screen.findByText(
-          new RegExp(`· ${shown.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)
+          new RegExp(`· ${shown.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\S+$`)
         )
       ).toBeInTheDocument();
     });

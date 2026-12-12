@@ -18,6 +18,7 @@ import { updateTransaction } from "../../transactions/services/update.service.js
 import type { McpAuth } from "../types/mcp.types.js";
 import { runRead, runWrite } from "../utils/runTool.js";
 import { buildTransactionsQuery } from "../utils/transactionsQuery.js";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { registerGroupReadTools, registerGroupWriteTools } from "./tools.groups.controller.js";
 import { registerImportedWriteTools } from "./tools.imports.controller.js";
 import { registerNotificationModelReadTools, registerNotificationModelWriteTools } from "./tools.notificationModels.controller.js";
@@ -50,13 +51,14 @@ export function registerTools(server: McpServer, auth: McpAuth) {
     "search_transactions",
     {
       description:
-        "Search the user's transactions, newest first. A YYYY-MM-DD date means that whole UTC day. For a local day, send datetimes: dateFrom is inclusive and a datetime dateTo is exclusive. pageSize max 100.",
+        "Search the user's transactions, newest first. A YYYY-MM-DD date means that whole local day in `timeZone` (default: the profile time zone, else UTC); dateFrom is inclusive and a datetime dateTo is exclusive. pageSize max 100.",
       inputSchema: transactionSearchFilterSchema.shape,
       annotations: READ_ONLY
     },
     (args) =>
       runRead(async () => {
-        const { data, meta } = await listTransactions(userId, buildTransactionsQuery(args));
+        const timeZone = await resolveEffectiveTimeZone(userId, args.timeZone);
+        const { data, meta } = await listTransactions(userId, buildTransactionsQuery({ ...args, timeZone }));
         return { data, meta };
       })
   );
@@ -64,11 +66,15 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "get_transaction_summary",
     {
-      description: "Total income, expenses and balance of the user's transactions matching the filter. A YYYY-MM-DD date means that whole UTC day; dateFrom is inclusive and a datetime dateTo is exclusive.",
+      description: "Total income, expenses and balance of the user's transactions matching the filter. A YYYY-MM-DD date means that whole local day in `timeZone` (default: the profile time zone, else UTC); dateFrom is inclusive and a datetime dateTo is exclusive.",
       inputSchema: transactionSummaryFilterSchema.shape,
       annotations: READ_ONLY
     },
-    (args) => runRead(() => getTransactionsSummary(userId, buildTransactionsQuery(args)))
+    (args) =>
+      runRead(async () => {
+        const timeZone = await resolveEffectiveTimeZone(userId, args.timeZone);
+        return getTransactionsSummary(userId, buildTransactionsQuery({ ...args, timeZone }));
+      })
   );
 
   registerPersonalReadTools(server, auth);
@@ -80,7 +86,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "create_transaction",
     {
-      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD for 00:00 UTC on that date. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency).",
+      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency).",
       inputSchema: baseTransactionSchema.shape
     },
     async (args) =>
@@ -94,7 +100,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "update_transaction",
     {
-      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD for 00:00 UTC; omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. Financial edits are recorded in the correction history.",
+      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. Financial edits are recorded in the correction history.",
       inputSchema: updateTransactionToolSchema.shape,
       annotations: { idempotentHint: true }
     },

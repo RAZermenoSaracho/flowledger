@@ -195,19 +195,24 @@ describe("updateTransaction", () => {
   });
 
   it.each([
-    ["2026-11-05", "2026-11-05T00:00:00.000Z"],
-    ["2026-11-05T14:30:00-06:00", "2026-11-05T20:30:00.000Z"]
-  ])("stores date %s as the UTC instant %s", async (input, expected) => {
+    ["2026-11-05", "America/Mexico_City", null, "2026-11-05T18:00:00.000Z"],
+    ["2026-11-05", undefined, "Pacific/Tongatapu", "2026-11-04T23:00:00.000Z"],
+    ["2026-11-05", undefined, null, "2026-11-05T12:00:00.000Z"],
+    ["2026-11-05", "UTC", "Pacific/Tongatapu", "2026-11-05T12:00:00.000Z"],
+    ["2026-11-05T14:30:00-06:00", "Pacific/Tongatapu", null, "2026-11-05T20:30:00.000Z"]
+  ])("stores date %s (request zone %s, profile %s) as %s", async (input, timeZone, profileZone, expected) => {
     prismaMock.transaction.findFirst.mockResolvedValue(existingTransaction() as never);
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: profileZone } as never);
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
       typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
     );
 
-    await updateTransaction("user-1", "txn-1", { date: input });
+    await updateTransaction("user-1", "txn-1", { date: input, timeZone });
 
     const data = tx.transaction.update.mock.calls[0]?.[0].data as { date: Date };
     expect(data.date.toISOString()).toBe(expected);
+    expect(data).not.toHaveProperty("timeZone");
   });
 
   it("does not pass date to prisma when the update omits it", async () => {

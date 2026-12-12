@@ -1,6 +1,7 @@
 import {
   blockedUserParamsSchema,
   blockUserSchema,
+  initUserTimeZoneSchema,
   updateUserPlanSchema,
   updateUserProfileSchema,
   updateUserSidebarSideSchema,
@@ -23,6 +24,7 @@ import {
   patchMe,
   patchPlan,
   patchSidebarSide,
+  putDefaultTimeZone,
   postAvatar
 } from "./controllers/update.controller.js";
 
@@ -50,6 +52,11 @@ usersRouter.delete(
 );
 usersRouter.get("/me", asyncHandler(getMe));
 usersRouter.patch("/me", validate(updateUserProfileSchema), asyncHandler(patchMe));
+usersRouter.put(
+  "/me/default-time-zone",
+  validate(initUserTimeZoneSchema),
+  asyncHandler(putDefaultTimeZone)
+);
 usersRouter.post("/me/avatar", asyncHandler(postAvatar));
 usersRouter.patch("/me/plan", validate(updateUserPlanSchema), asyncHandler(patchPlan));
 usersRouter.patch(
