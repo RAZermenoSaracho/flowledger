@@ -209,6 +209,29 @@ describe("updateAccount type-change guard", () => {
   });
 });
 
+describe("updateAccount type change isolation", () => {
+  it("runs the holdings check and the write in one Serializable transaction", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.update.mockResolvedValue({} as never);
+    prismaMock.holding.count.mockResolvedValue(0);
+
+    await updateAccount("user-1", "acc-1", { type: "savings" });
+
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+  });
+
+  it("answers 409 when the transaction loses a serialization race", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "test" })
+    );
+
+    await expect(updateAccount("user-1", "acc-1", { type: "savings" })).rejects.toMatchObject({ statusCode: 409 });
+  });
+});
+
 describe("updateAccount with billing period overrides", () => {
   const card = {
     id: "acc-1",
