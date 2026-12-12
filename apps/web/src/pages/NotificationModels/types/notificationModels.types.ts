@@ -14,5 +14,5 @@ export type NotificationModelDraft = {
 /** Tabs of the detail view, in display order. */
 export type NotificationModelTabId = "form" | "code" | "playground" | "queue" | "logs";
 
-/** Selectable records per slot kind, as `{ id, name }`. */
-export type BindingOptions = Record<"account" | "category" | "group", { id: string; name: string }[]>;
+/** The caller's records per slot kind, as `{ id, name, isArchived }`; selects hide archived ones except a slot's current binding. */
+export type BindingOptions = Record<"account" | "category" | "group", { id: string; name: string; isArchived: boolean }[]>;

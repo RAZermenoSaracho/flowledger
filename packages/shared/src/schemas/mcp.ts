@@ -87,6 +87,11 @@ export const updateHoldingsToolSchema = z
 /** Input of the MCP `delete_transaction` tool: the target transaction `id` only. */
 export const transactionIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
+/** Input of the MCP `delete_account` tool: `id`, plus `confirm: true` to delete an account that transactions or holdings reference. */
+export const deleteAccountToolSchema = z
+  .object({ id: z.string().min(1), confirm: z.literal(true).optional() })
+  .strict();
+
 /** Input of the MCP `delete_settlement` tool: the settlement request `id` only. */
 export const deleteSettlementToolSchema = z.object({ id: z.string().min(1) }).strict();
 

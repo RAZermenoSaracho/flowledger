@@ -4,14 +4,17 @@ import { timeZoneSchema } from "./common.js";
 import { pushEndpointSchema } from "./push.js";
 import { identityVisibilitySchema, nicknameSchema, usernameSchema } from "./identity.js";
 
+/** Login email: trimmed, lowercased, valid and at most 255 characters, so every surface stores and matches one canonical form. */
+export const emailSchema = z.string().trim().toLowerCase().email().max(255);
+
 export const registerSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   password: z.string().min(8).max(128)
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   password: z.string().min(1).max(128),
   keepLoggedIn: z.boolean().default(true)
 });
@@ -43,7 +46,7 @@ export const googleOAuthCallbackQuerySchema = z.object({
 
 export const updateUserProfileSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   preferredCurrency: z.string().min(1).max(10).nullable().optional(),
   timeZone: timeZoneSchema.nullable().optional(),
   username: usernameSchema.optional(),
@@ -75,7 +78,7 @@ export const updateUserPasswordSchema = z
 
 /** Body of `PATCH /auth/email`: changing the login email always needs the current password. */
 export const updateUserEmailSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   currentPassword: z.string().min(1).max(128)
 });
 

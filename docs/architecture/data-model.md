@@ -38,9 +38,9 @@ Core user record. All user-owned data cascades on delete.
 | `id` | String (cuid) | PK |
 | `name` | String | Display name |
 | `nickname` | String? | Optional public, non-unique, searchable nickname (1–40 trimmed characters); null when cleared; no controls or leading @ |
-| `email` | String | Unique, used for login |
+| `email` | String | Unique, used for login. Stored trimmed and lowercase (shared `emailSchema`); case-insensitive uniqueness is enforced by the raw-SQL unique index `User_email_lower_key` on `lower(email)`, which Prisma does not model |
 | `passwordHash` | String? | Null for OAuth-only users |
-| `avatarUrl` | String? | URL to avatar image |
+| `avatarUrl` | String? | URL to avatar image. A local `/uploads/avatars/<userId>-<ts>.<ext>` file is deleted when the user uploads a replacement; external URLs are never touched |
 | `planType` | String | Default `"free"` |
 | `preferredCurrency` | String? | ISO 4217 code (e.g. `"MXN"`); null means no preference |
 | `timeZone` | String? | IANA zone that interprets bare local dates when a request names none; null until set (the web initializes it from the browser once). Precedence: request `timeZone`, then this, then UTC |

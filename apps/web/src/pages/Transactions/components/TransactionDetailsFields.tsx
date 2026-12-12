@@ -71,6 +71,13 @@ export function TransactionDetailsFields({
     transaction?.category
   );
 
+  const accountOptions = selectableCategories(accounts, values.accountId, transaction?.account);
+  const destinationOptions = selectableCategories(
+    accounts,
+    values.transferToAccountId,
+    transaction?.transferToAccount
+  );
+
   const accountCurrency = differingCurrency(values, accounts, values.accountId);
   const destinationCurrency = differingCurrency(values, accounts, destinationAccountId(values));
   const showFee = feeApplies(values, accounts);
@@ -209,11 +216,11 @@ export function TransactionDetailsFields({
           }
         >
           <option value="">{isTransfer ? "Select account" : "None"}</option>
-          {accounts
+          {accountOptions
             .filter((account) => !isTransfer || account.id !== values.transferToAccountId)
             .map((account) => (
               <option key={account.id} value={account.id}>
-                {account.name}
+                {account.isArchived ? `${account.name} (archived)` : account.name}
               </option>
             ))}
         </select>
@@ -274,11 +281,11 @@ export function TransactionDetailsFields({
             }
           >
             <option value="">Select account</option>
-            {accounts
+            {destinationOptions
               .filter((account) => account.id !== values.accountId)
               .map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.isArchived ? `${account.name} (archived)` : account.name}
                 </option>
               ))}
           </select>

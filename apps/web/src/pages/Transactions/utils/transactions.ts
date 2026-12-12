@@ -41,8 +41,9 @@ export function transactionGroupKey(
 }
 
 /**
- * Generic over archivable options (categories, groups); {@link selectableGroups} reuses it.
- * Choices for a Category or Group field: active entries plus the selected one even when archived.
+ * Generic over archivable options (categories, groups, accounts); {@link selectableGroups} and the account and destination
+ * account selectors reuse it.
+ * Choices for a Category, Group or Account field: active entries plus the selected one even when archived.
  * `current` (the transaction's own category or group) supplies the selected one when `options` omits it, as a group's
  * active-only category list does, so an existing transaction keeps its association but an archived one can't be newly chosen.
  */

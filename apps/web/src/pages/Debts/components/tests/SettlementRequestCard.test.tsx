@@ -55,7 +55,7 @@ describe("SettlementRequestCard", () => {
     renderWithProviders(<SettlementRequestCard request={makeRequest()} />);
     expect(screen.getByText("Dinner split")).toBeInTheDocument();
     expect(screen.getByText(/Sam \(@sam\) requested \$50\.00/)).toBeInTheDocument();
-    expect(screen.getByText("pending")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
   });
 
   it("falls back to 'Settlement request'/'Debtor' when there's no linked debt/debtor", () => {
@@ -86,6 +86,11 @@ describe("SettlementRequestCard", () => {
       <SettlementRequestCard request={makeRequest({ status: "approved", creditorTransactionDeleted: true })} />
     );
     expect(screen.getByText("Linked transaction deleted")).toBeInTheDocument();
+  });
+
+  it("renders the status as a capitalized label", () => {
+    renderWithProviders(<SettlementRequestCard request={makeRequest({ status: "approved" })} />);
+    expect(screen.getByText("Approved")).toBeInTheDocument();
   });
 
   it("renders provided actions", () => {

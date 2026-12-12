@@ -64,6 +64,51 @@ describe("assertBindingsValid", () => {
   });
 });
 
+describe("assertBindingsValid with stored bindings", () => {
+  const previous = { slots, bindings: { card: "a1", general: "c1", trip: "g1" } };
+  const owned = (ids: { a?: string; c?: string; g?: string }) => {
+    prismaMock.account.findMany.mockImplementation((async (args: { where: { isArchived?: boolean } }) =>
+      args.where.isArchived === false || !ids.a ? [] : [{ id: ids.a }]) as never);
+    prismaMock.category.findMany.mockImplementation((async (args: { where: { isArchived?: boolean } }) =>
+      args.where.isArchived === false || !ids.c ? [] : [{ id: ids.c }]) as never);
+    prismaMock.group.findMany.mockImplementation((async (args: { where: { isArchived?: boolean } }) =>
+      args.where.isArchived === false || !ids.g ? [] : [{ id: ids.g }]) as never);
+  };
+
+  it.each([
+    ["account", { card: "a1" }],
+    ["category", { general: "c1" }],
+    ["group", { trip: "g1" }]
+  ])("accepts an unchanged archived %s binding", async (_kind, bindings) => {
+    owned({ a: "a1", c: "c1", g: "g1" });
+    await expect(assertBindingsValid("u1", slots, bindings, previous)).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ["account", { card: "a2" }],
+    ["category", { general: "c2" }],
+    ["group", { trip: "g2" }]
+  ])("rejects a new or changed archived %s binding", async (_kind, bindings) => {
+    owned({ a: "a2", c: "c2", g: "g2" });
+    await expect(assertBindingsValid("u1", slots, bindings, previous)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("rejects an unchanged binding that is not owned (tenant isolation) and a kind change", async () => {
+    owned({});
+    await expect(assertBindingsValid("u1", slots, { card: "a1" }, previous)).rejects.toMatchObject({ statusCode: 400 });
+    owned({ a: "a1" });
+    const kindChanged = [{ key: "card", kind: "category" as const, label: "Card", required: true }];
+    await expect(assertBindingsValid("u1", kindChanged, { card: "a1" }, previous)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("accepts a reactivated record as a new binding", async () => {
+    prismaMock.account.findMany.mockResolvedValue([{ id: "a9" }] as never);
+    prismaMock.category.findMany.mockResolvedValue([]);
+    prismaMock.group.findMany.mockResolvedValue([]);
+    await expect(assertBindingsValid("u1", slots, { card: "a9" }, previous)).resolves.toBeUndefined();
+  });
+});
+
 describe("resolveBindingNames", () => {
   it("maps slot keys to record names", async () => {
     prismaMock.account.findMany.mockResolvedValue([{ id: "a1", name: "Plata" }] as never);
