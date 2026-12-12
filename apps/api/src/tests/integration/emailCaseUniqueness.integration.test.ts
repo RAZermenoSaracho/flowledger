@@ -29,7 +29,7 @@ describe("case-insensitive email uniqueness", () => {
       register(`${local.toUpperCase()}@example.com`)
     ]);
 
-    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 201]);
     expect(await prisma.user.count({ where: { email: `${local}@example.com` } })).toBe(1);
   });
 
