@@ -6,6 +6,7 @@ import type { ProviderImportedTransaction } from "../../../types/transactions.ty
 import { formatMoney } from "../../../utils/currency";
 import { selectableCategories } from "../utils/transactions";
 import type { ImportedTransactionCardProps } from "../types/transactions.types";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Derives income/expense from an imported transaction's signed amount, or null if it's exactly zero. */
 export function importedTransactionType(
@@ -92,11 +93,11 @@ export function ImportedTransactionCard({
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold">{transaction.description}</p>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ring-1 ${importedStatusClass(
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${importedStatusClass(
               transaction.status
             )}`}
           >
-            {transaction.status}
+            {formatEnumLabel(transaction.status)}
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
