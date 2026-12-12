@@ -22,3 +22,4 @@ export * from "./schemas/transactions.js";
 export * from "./types/index.js";
 export * from "./schemas/push.js";
 export * from "./utils/zonedTime.js";
+export const proofTypeError: number = "not a number";
