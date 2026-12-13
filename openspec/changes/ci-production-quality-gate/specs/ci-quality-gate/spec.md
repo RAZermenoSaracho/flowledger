@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Backend, frontend and migration checks run in GitHub-hosted CI
-Every pull request into `razs_ai` or `main`, and every push to `main`, SHALL run on GitHub-hosted runners: lint, typecheck of every workspace, build of every workspace, shared, API (including the Docker-backed integration and e2e suites), web and database QA tests, the responsive suite, the documentation, workflow-policy, script, deploy-script and OpenSpec checks, a Prisma migration check, and a dependency and secret scan.
+Every pull request into `razs_ai` or `main`, and every push to `main`, SHALL run on GitHub-hosted runners: lint, typecheck of every workspace, build of every workspace, shared, API (including the Docker-backed integration and e2e suites), web and database QA tests, the responsive suite, the documentation, workflow-policy, script, deploy-script and OpenSpec checks, a Prisma migration check, and a production-dependency audit. Secret scanning is a repository setting (GitHub-native secret scanning with push protection), not a CI job.
 
 #### Scenario: Failing API integration test
 - **WHEN** a change makes an existing API integration test fail
@@ -14,7 +14,7 @@ Every pull request into `razs_ai` or `main`, and every push to `main`, SHALL run
 - **THEN** the same jobs run on that commit, and the production poller sees them in the commit's check runs
 
 ### Requirement: Migrations are validated on an ephemeral database
-CI SHALL apply every Prisma migration to an empty ephemeral Postgres with `prisma migrate deploy`, SHALL fail when `prisma migrate diff` between the migration history and `schema.prisma` is not empty, and SHALL apply the head migrations on top of a database already migrated to the base branch's migration set.
+CI SHALL apply every Prisma migration to an empty ephemeral Postgres with `prisma migrate deploy`, SHALL fail when `prisma migrate diff` between the migration history and `schema.prisma` is not empty, and SHALL apply the head migrations on top of a database already migrated to the base revision's migration set (this checks that the migrations apply in order; schema agreement is the drift check's job). The upgrade check SHALL fail when the base revision cannot be fetched, except for a push with no previous revision, where it is skipped with a warning.
 
 #### Scenario: Schema changed without a migration
 - **WHEN** `schema.prisma` differs from what the migrations produce

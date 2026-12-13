@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
-# A cancelled run on main would block that commit's production deploy, so only PR runs are superseded.
+# A cancelled run on main would block that commit's production deploy, so only PR runs share a group
+# (and supersede each other); each main push gets its own group, since GitHub cancels a pending run
+# queued behind a newer one in the same group even without cancel-in-progress.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -117,9 +119,10 @@ jobs:
         run: npx prisma migrate diff --from-url "$CLEAN_URL" --to-schema-datamodel database/prisma/schema.prisma --exit-code
       - name: Upgrade path from the base revision
         run: |
-          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA" || { echo "::warning title=Upgrade path skipped::base revision $BASE_SHA unavailable"; exit 0; }
+          if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "::warning title=Upgrade path skipped::push has no previous revision"; exit 0
           fi
+          git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE_SHA"
           mkdir -p "$RUNNER_TEMP/base/prisma"
           git archive "$BASE_SHA" database/prisma/migrations | tar -x -C "$RUNNER_TEMP/base" --strip-components=2
           cp database/prisma/schema.prisma "$RUNNER_TEMP/base/prisma/schema.prisma"

@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
+# Only PR runs supersede each other; a cancelled main run would block that commit's production deploy.
 concurrency:
-  group: pr-checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   docs:

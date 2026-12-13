@@ -4,7 +4,7 @@ Odoo #229: production is gated only by the `docs` and `responsive` jobs. PR CI a
 
 ## What Changes
 
-- Add GitHub-hosted jobs, in one workflow with a final aggregate `gate` job: static (lint, typecheck all workspaces), build, unit tests (shared, API, web, database QA), Docker-backed API integration and e2e tests (existing testcontainers setup, no service container), a Prisma migration check on ephemeral Postgres (clean `migrate deploy`, `migrate diff` drift check, upgrade path from the base branch's migrations), and a lightweight security job (production-dependency `npm audit` at a threshold, and a secret scan).
+- Add GitHub-hosted jobs, in one workflow with a final aggregate `gate` job: static (lint, typecheck all workspaces), build, unit tests (shared, API, web, database QA), Docker-backed API integration and e2e tests (existing testcontainers setup, no service container), a Prisma migration check on ephemeral Postgres (clean `migrate deploy`, `migrate diff` drift check, upgrade path from the base branch's migrations), and a lightweight security job (production-dependency `npm audit` at a threshold; secret scanning stays a repository setting).
 - Keep `docs` (the poller's `REQUIRED_CHECKS`), `responsive`, `Agent skills check`, OpenSpec validation, workflow policy, script tests and the pull-deploy fixture test unchanged.
 - Make `main` pushes run the same jobs as PRs, and stop `cancel-in-progress` from cancelling runs on `main` (a cancelled run blocks that commit's deploy).
 - Document a coverage matrix with deliberate exclusions, runtimes measured from real runs, and how each failure and cancellation blocks merge and deploy.
