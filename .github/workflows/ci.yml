@@ -118,7 +118,7 @@ jobs:
       - name: Upgrade path from the base revision
         run: |
           if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA" || { echo "base revision unavailable, skipping"; exit 0; }
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" || { echo "::warning title=Upgrade path skipped::base revision $BASE_SHA unavailable"; exit 0; }
           fi
           mkdir -p "$RUNNER_TEMP/base/prisma"
           git archive "$BASE_SHA" database/prisma/migrations | tar -x -C "$RUNNER_TEMP/base" --strip-components=2
