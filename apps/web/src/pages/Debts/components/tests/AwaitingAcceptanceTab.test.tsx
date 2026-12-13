@@ -72,12 +72,13 @@ function renderTab(props: Partial<Parameters<typeof AwaitingAcceptanceTab>[0]> =
   );
 }
 
-function shareOfType(type: "income" | "expense") {
+function shareOfType(type: "income" | "expense", overrides: Partial<Debt> = {}) {
   return makeDebt({
-      sharedExpense: {
-        ...makeDebt().sharedExpense,
-        transaction: { type } as Debt["sharedExpense"]["transaction"]
-      }
+    sharedExpense: {
+      ...makeDebt().sharedExpense,
+      transaction: { type } as Debt["sharedExpense"]["transaction"]
+    },
+    ...overrides
   });
 }
 
@@ -94,8 +95,8 @@ describe("AwaitingAcceptanceTab", () => {
   });
 
   it("tells the owner of an income share that they owe the participant", () => {
-    renderTab({ awaiting: [shareOfType("income")], viewerUserId: "owner-1" });
-    expect(screen.getByText("You owe Me $40.00")).toBeInTheDocument();
+    renderTab({ awaiting: [shareOfType("income", { participantName: "Bo" })], viewerUserId: "owner-1" });
+    expect(screen.getByText("You owe Bo $40.00")).toBeInTheDocument();
   });
 
   it("uses neutral wording when the origin type is unknown", () => {
@@ -104,8 +105,8 @@ describe("AwaitingAcceptanceTab", () => {
   });
 
   it("keeps expense wording for the owner view", () => {
-    renderTab({ awaiting: [shareOfType("expense")], viewerUserId: "owner-1" });
-    expect(screen.getByText("Me owes you $40.00")).toBeInTheDocument();
+    renderTab({ awaiting: [shareOfType("expense", { participantName: "Bo" })], viewerUserId: "owner-1" });
+    expect(screen.getByText("Bo owes you $40.00")).toBeInTheDocument();
   });
 
   it("accepts with one request", async () => {
