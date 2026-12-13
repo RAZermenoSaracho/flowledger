@@ -13,3 +13,9 @@ describe("createAccount", () => {
     });
   });
 });
+
+describe("CI detection proof (never merged)", () => {
+  it("fails on purpose", () => {
+    expect(1).toBe(2);
+  });
+});
