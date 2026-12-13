@@ -72,11 +72,40 @@ function renderTab(props: Partial<Parameters<typeof AwaitingAcceptanceTab>[0]> =
   );
 }
 
+function shareOfType(type: "income" | "expense") {
+  return makeDebt({
+      sharedExpense: {
+        ...makeDebt().sharedExpense,
+        transaction: { type } as Debt["sharedExpense"]["transaction"]
+      }
+  });
+}
+
 describe("AwaitingAcceptanceTab", () => {
   it("shows the owner's public label, the title and the share only", () => {
-    renderTab();
+    renderTab({ awaiting: [shareOfType("expense")] });
     expect(screen.getByText("Dinner")).toBeInTheDocument();
     expect(screen.getByText("Ana (@ana) asks you to cover $40.00")).toBeInTheDocument();
+  });
+
+  it("tells a participant of an income share that the owner will owe them", () => {
+    renderTab({ awaiting: [shareOfType("income")] });
+    expect(screen.getByText("Ana (@ana) will owe you $40.00")).toBeInTheDocument();
+  });
+
+  it("tells the owner of an income share that they owe the participant", () => {
+    renderTab({ awaiting: [shareOfType("income")], viewerUserId: "owner-1" });
+    expect(screen.getByText("You owe Me $40.00")).toBeInTheDocument();
+  });
+
+  it("uses neutral wording when the origin type is unknown", () => {
+    renderTab();
+    expect(screen.getByText("Ana (@ana) shares $40.00 with you")).toBeInTheDocument();
+  });
+
+  it("keeps expense wording for the owner view", () => {
+    renderTab({ awaiting: [shareOfType("expense")], viewerUserId: "owner-1" });
+    expect(screen.getByText("Me owes you $40.00")).toBeInTheDocument();
   });
 
   it("accepts with one request", async () => {
