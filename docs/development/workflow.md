@@ -38,7 +38,14 @@ Before a change is considered done, also run `npm run typecheck`, `npm run lint`
 
 ### What CI covers
 
-Pull-request CI (`.github/workflows/pr-checks.yml`) runs a `docs` job (`docs:check` and OpenSpec validation) and a `responsive` job (web typecheck, the route-inventory test and the Playwright responsive suite). It does not run lint, the API or shared typecheck, or the unit and integration tests. Run those locally; do not assume a green PR has been fully machine-checked. Other checks may exist on some branches; read the workflow files for the current set.
+Every PR into `razs_ai` or `main`, and every push to `main`, runs two workflows on GitHub-hosted runners:
+
+- `.github/workflows/pr-checks.yml`: `docs` (docs links, workflow policy, script tests, deploy-script fixture test, OpenSpec validation) and `responsive` (web typecheck, route inventory, Playwright suite).
+- `.github/workflows/ci.yml`: `static` (lint, typecheck of all workspaces), `build`, `unit`, `integration` (Docker-backed API suites, 2 shards), `migrations` (clean `migrate deploy`, drift check against `schema.prisma`, upgrade from the base revision's migrations), `security` (advisory `npm audit`), and `gate`.
+
+`gate` runs `if: always()` and fails unless every other `ci.yml` job is `success`, so a failed, cancelled or skipped job never reads as green. `ci.yml` cancels superseded runs only on pull requests; a cancelled run on `main` would block that commit's production deploy. Coverage matrix and exclusions: [testing](testing.md#ci-coverage-matrix). Locally, still run the checks for what you touched; the full Docker-backed suite is optional because CI runs it.
+
+Required checks are repository settings that the owner maintains: `gate`, `docs` and `responsive` should be required on `razs_ai` and `main`, and the production poller lists its required checks in `REQUIRED_CHECKS` ([pull-deploy](../operations/pull-deploy.md)).
 
 ## Atomic pull requests and task isolation
 
