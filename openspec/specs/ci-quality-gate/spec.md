@@ -1,7 +1,7 @@
 # ci-quality-gate Specification
 
 ## Purpose
-TBD - created by archiving change ci-production-quality-gate. Update Purpose after archive.
+Defines the GitHub-hosted CI quality gate that every pull request into `razs_ai` or `main` and every push to `main` must pass before a commit is mergeable or deployable to production.
 
 ## Requirements
 
