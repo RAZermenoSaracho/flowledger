@@ -165,4 +165,31 @@ describe("DebtTable", () => {
     renderWithProviders(<DebtTable {...baseProps()} />);
     expect(screen.queryByText("Settlement")).not.toBeInTheDocument();
   });
+
+  it("links each debt to its shared expense by id", () => {
+    renderWithProviders(
+      <DebtTable
+        {...baseProps({
+          debts: [
+            makeDebt({ id: "d1", sharedExpenseId: "se-real-1" }),
+            makeDebt({ id: "d2", sharedExpenseId: "se-real-2" })
+          ]
+        })}
+      />
+    );
+    const links = screen.getAllByRole("link", { name: /^View shared expense/ });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/debts/shared-expenses/se-real-1",
+      "/debts/shared-expenses/se-real-2"
+    ]);
+  });
+
+  it("omits the shared expense link when the debt has no id", () => {
+    renderWithProviders(
+      <DebtTable {...baseProps({ debts: [makeDebt({ sharedExpenseId: "" })] })} />
+    );
+    expect(
+      screen.queryByRole("link", { name: /^View shared expense/ })
+    ).not.toBeInTheDocument();
+  });
 });
