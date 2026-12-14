@@ -9,7 +9,8 @@ import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatPublicUser } from "../../../utils/publicUser";
 import { useShareResponse } from "../hooks/useShareResponse";
-import { participantName } from "../utils/debtDisplay";
+import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
+import { invitationSummary, participantName } from "../utils/debtDisplay";
 
 const HIGHLIGHT_CLASS =
   "border-pine bg-mint dark:border-emerald-500 dark:bg-emerald-950";
@@ -85,9 +86,12 @@ function InvitationRow({
       title={<RowTitle debt={debt} />}
       subtitle={
         <p className="text-sm text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">
-          {isMine
-            ? `${ownerLabel} asks you to cover ${share}`
-            : `${participantName(debt)} owes you ${share}`}
+          {invitationSummary(
+            sharedExpenseOrigin(sharedExpense).type,
+            isMine ? "participant" : "owner",
+            { owner: ownerLabel, participant: participantName(debt) },
+            share
+          )}
         </p>
       }
     >
