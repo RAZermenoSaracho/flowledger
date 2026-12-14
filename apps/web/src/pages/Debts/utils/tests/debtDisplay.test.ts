@@ -15,7 +15,8 @@ import {
   participantName,
   partyName,
   statusLabel,
-  transactionTypeLabel
+  transactionTypeLabel,
+  invitationSummary
 } from "../debtDisplay";
 
 function makeDebt(overrides: Partial<Debt> = {}): Debt {
@@ -336,5 +337,19 @@ describe("canSettleDirectly", () => {
     expect(canSettleDirectly(makeDebt(), "user-2")).toBe(false);
     expect(canSettleDirectly(makeDebt(), undefined)).toBe(false);
     expect(canSettleDirectly(makeDebt({ outstandingAmount: "0" }), "user-1")).toBe(false);
+  });
+});
+
+describe("invitationSummary", () => {
+  const names = { owner: "Ana", participant: "Bo" };
+  it.each([
+    ["expense", "participant", "Ana asks you to cover $5"],
+    ["expense", "owner", "Bo owes you $5"],
+    ["income", "participant", "Ana will owe you $5"],
+    ["income", "owner", "You owe Bo $5"],
+    [null, "participant", "Ana shares $5 with you"],
+    [null, "owner", "Bo's share: $5"]
+  ] as const)("%s / %s viewer", (type, viewer, expected) => {
+    expect(invitationSummary(type, viewer, names, "$5")).toBe(expected);
   });
 });

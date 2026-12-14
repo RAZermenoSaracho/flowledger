@@ -2,7 +2,7 @@ import type { Debt, PersonBalance, SettlementRequest } from "../../../types/debt
 import { formatMoney } from "../../../utils/currency";
 import { compare, isNonZero, isPositive, subtract } from "../../../utils/money";
 import { formatPublicUser } from "../../../utils/publicUser";
-import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
+import { sharedExpenseOrigin, type SharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Shared expense title for a debt. */
@@ -65,6 +65,31 @@ export function transactionTypeLabel(debt: Debt) {
   return sharedExpenseOrigin(debt.sharedExpense).type === "income"
     ? "income split"
     : "expense split";
+}
+
+/**
+ * One-line invitation summary for a proposed share, worded by the origin transaction's debt direction (expense: participant
+ * owes owner; income: owner owes participant) and the viewer's role. An unknown origin type gets direction-neutral wording.
+ */
+export function invitationSummary(
+  type: SharedExpenseOrigin["type"],
+  viewer: "participant" | "owner",
+  names: { owner: string; participant: string },
+  share: string
+) {
+  if (type === "expense") {
+    return viewer === "participant"
+      ? `${names.owner} asks you to cover ${share}`
+      : `${names.participant} owes you ${share}`;
+  }
+  if (type === "income") {
+    return viewer === "participant"
+      ? `${names.owner} will owe you ${share}`
+      : `You owe ${names.participant} ${share}`;
+  }
+  return viewer === "participant"
+    ? `${names.owner} shares ${share} with you`
+    : `${names.participant}'s share: ${share}`;
 }
 
 /** Indicator text shown when a settlement's linked transaction was deleted. */
