@@ -303,24 +303,24 @@ export function getManualSyncfyRefreshRetryDelaysMs() {
   return [...manualSyncfyRefreshRetryDelaysMs];
 }
 
-/** Records a webhook event as `failed`, storing the error message truncated to 1000 characters. */
+/**
+ * Records a webhook event as `failed`. The stored `errorMessage` is a sanitized summary (error name and, when
+ * present, its code, e.g. `PrismaClientKnownRequestError P2002`), never the raw message, which can embed user data.
+ */
 export async function markSyncfyWebhookEventFailed(
   eventId: string,
   error: unknown
 ) {
-  const message = error instanceof Error ? error.message : "Unknown error";
+  const summary = describeError(error);
 
-  console.error("[SYNCFY WEBHOOK] Processing failed", {
-    eventId,
-    error: describeError(error)
-  });
+  console.error("[SYNCFY WEBHOOK] Processing failed", { eventId, error: summary });
 
   await prisma.providerWebhookEvent.update({
     where: { id: eventId },
     data: {
       status: "failed",
       processedAt: new Date(),
-      errorMessage: message.slice(0, 1000)
+      errorMessage: summary.code ? `${summary.name} ${summary.code}` : summary.name
     }
   });
 }
