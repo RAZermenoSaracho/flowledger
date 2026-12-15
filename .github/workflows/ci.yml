@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [razs_ai, main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A cancelled run on main would block that commit's production deploy, so only PR runs share a group
+# (and supersede each other); each main push gets its own group, since GitHub cancels a pending run
+# queued behind a newer one in the same group even without cancel-in-progress.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # prisma generate only reads the URL; no job below connects to this value.
+  DATABASE_URL: postgresql://ci:ci@127.0.0.1:1/ci
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run build -w @flowledger/shared
+      - run: npm run lint
+      - run: npm run typecheck
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run build
+
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run build -w @flowledger/shared
+      - run: npm run test -w @flowledger/shared
+      - run: npm run test:unit -w @flowledger/api
+      - run: npm run test -w @flowledger/web
+      - run: npm run test:qa
+
+  integration:
+    # Docker-backed API suites: testcontainers uses the runner's Docker, so no services block is needed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run build -w @flowledger/shared
+      - run: npm run test:docker -w @flowledger/api -- --shard=${{ matrix.shard }}
+
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: ci
+      CLEAN_URL: postgresql://postgres:ci@127.0.0.1:5432/clean
+      UPGRADE_URL: postgresql://postgres:ci@127.0.0.1:5432/upgrade
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: psql -h 127.0.0.1 -U postgres -c 'create database clean' -c 'create database upgrade'
+      - name: Clean migrate deploy on an empty database
+        run: DATABASE_URL="$CLEAN_URL" npx prisma migrate deploy --schema database/prisma/schema.prisma
+      - name: Migrations match schema.prisma
+        run: npx prisma migrate diff --from-url "$CLEAN_URL" --to-schema-datamodel database/prisma/schema.prisma --exit-code
+      - name: Upgrade path from the base revision
+        run: |
+          if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "::warning title=Upgrade path skipped::push has no previous revision"; exit 0
+          fi
+          git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          mkdir -p "$RUNNER_TEMP/base/prisma"
+          git archive "$BASE_SHA" database/prisma/migrations | tar -x -C "$RUNNER_TEMP/base" --strip-components=2
+          cp database/prisma/schema.prisma "$RUNNER_TEMP/base/prisma/schema.prisma"
+          DATABASE_URL="$UPGRADE_URL" npx prisma migrate deploy --schema "$RUNNER_TEMP/base/prisma/schema.prisma"
+          DATABASE_URL="$UPGRADE_URL" npx prisma migrate deploy --schema database/prisma/schema.prisma
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Advisory until the production-dependency baseline is clean; then drop continue-on-error.
+      - name: Production dependency advisories (high and above)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+  gate:
+    # Single required check: fails unless every job succeeded, so failed, cancelled or skipped jobs never read as green.
+    if: always()
+    needs: [static, build, unit, integration, migrations, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | node -e '
+            const needs = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const bad = Object.entries(needs).filter(([, n]) => n.result !== "success");
+            for (const [name, n] of bad) console.error(`${name}: ${n.result}`);
+            process.exit(bad.length ? 1 : 0);
+          '

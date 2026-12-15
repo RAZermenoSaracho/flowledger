@@ -208,6 +208,15 @@ export interface ProviderTransactionsAdapter {
   normalizeTransaction(
     input: NormalizeProviderTransactionInput
   ): ProviderTransaction;
+  /**
+   * The instant a stored provider row should carry as a `Transaction.date` for a user whose effective zone is
+   * `timeZone`. Providers that deliver a calendar date with no time of day map it to a local time here; omitted means
+   * the provider's instant is already a real timestamp and is used unchanged.
+   */
+  resolveTransactionInstant?(
+    row: { transactionDate: Date; rawData: unknown },
+    timeZone: string
+  ): Date;
 }
 
 /** Outcome of `handleProviderWebhook`'s signature-then-parse pipeline. */

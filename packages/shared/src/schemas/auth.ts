@@ -1,16 +1,20 @@
 import { z } from "zod";
 import { MOBILE_SIDEBAR_SIDES, PLAN_TYPES } from "../constants/index.js";
+import { timeZoneSchema } from "./common.js";
 import { pushEndpointSchema } from "./push.js";
 import { identityVisibilitySchema, nicknameSchema, usernameSchema } from "./identity.js";
 
+/** Login email: trimmed, lowercased, valid and at most 255 characters, so every surface stores and matches one canonical form. */
+export const emailSchema = z.string().trim().toLowerCase().email().max(255);
+
 export const registerSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   password: z.string().min(8).max(128)
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   password: z.string().min(1).max(128),
   keepLoggedIn: z.boolean().default(true)
 });
@@ -42,8 +46,9 @@ export const googleOAuthCallbackQuerySchema = z.object({
 
 export const updateUserProfileSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   preferredCurrency: z.string().min(1).max(10).nullable().optional(),
+  timeZone: timeZoneSchema.nullable().optional(),
   username: usernameSchema.optional(),
   nickname: nicknameSchema.nullable().optional(),
   identityVisibility: identityVisibilitySchema.optional()
@@ -53,10 +58,11 @@ export const updateUserProfileSchema = z.object({
 export const updateUserPreferencesSchema = z
   .object({
     name: updateUserProfileSchema.shape.name.optional(),
-    preferredCurrency: updateUserProfileSchema.shape.preferredCurrency
+    preferredCurrency: updateUserProfileSchema.shape.preferredCurrency,
+    timeZone: updateUserProfileSchema.shape.timeZone
   })
-  .refine((input) => input.name !== undefined || input.preferredCurrency !== undefined, {
-    message: "Provide name or preferredCurrency"
+  .refine((input) => input.name !== undefined || input.preferredCurrency !== undefined || input.timeZone !== undefined, {
+    message: "Provide name, preferredCurrency or timeZone"
   });
 
 export const updateUserPasswordSchema = z
@@ -72,13 +78,16 @@ export const updateUserPasswordSchema = z
 
 /** Body of `PATCH /auth/email`: changing the login email always needs the current password. */
 export const updateUserEmailSchema = z.object({
-  email: z.string().trim().email().max(255),
+  email: emailSchema,
   currentPassword: z.string().min(1).max(128)
 });
 
 export const updateUserPlanSchema = z.object({
   planType: z.enum(PLAN_TYPES)
 });
+
+/** Body of `PUT /users/me/default-time-zone`: the device zone offered when the profile has none. Never overwrites an existing zone. */
+export const initUserTimeZoneSchema = z.object({ timeZone: timeZoneSchema });
 
 export const updateUserSidebarSideSchema = z.object({
   mobileSidebarSide: z.enum(MOBILE_SIDEBAR_SIDES)
@@ -101,6 +110,7 @@ export type UpdateUserPlanInput = z.infer<typeof updateUserPlanSchema>;
 export type UpdateUserSidebarSideInput = z.infer<
   typeof updateUserSidebarSideSchema
 >;
+export type InitUserTimeZoneInput = z.infer<typeof initUserTimeZoneSchema>;
 export type UserSearchQuery = z.infer<typeof userSearchQuerySchema>;
 
 /** Optional body of `POST /auth/logout`: the signing-out device's push endpoint, so only that device's subscription is removed. An invalid or non-allowlisted value is ignored so logout never fails because of it. */

@@ -6,6 +6,7 @@ import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
 import { UnavailableActionTooltip } from "./UnavailableActionTooltip";
 import type { useAccountProviderSync } from "../hooks/useAccountProviderSync";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /**
  * Add account card, rendered only while `sync.isFormOpen`. With `sync.addMode` null it offers Manual account (opens
@@ -207,9 +208,9 @@ export function AddAccountCard({
                           <span className="block truncate font-semibold">
                             {providerAccount.name}
                           </span>
-                          <span className="block text-sm capitalize text-slate-500 dark:text-slate-400">
+                          <span className="block break-words text-sm text-slate-500 dark:text-slate-400">
                             {[
-                              providerAccount.type.replace("_", " "),
+                              formatEnumLabel(providerAccount.type),
                               providerAccount.currency,
                               providerAccount.institutionName
                             ]

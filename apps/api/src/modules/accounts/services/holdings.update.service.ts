@@ -8,6 +8,7 @@ import {
 } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { badRequest, conflict, notFound } from "../../../utils/httpError.js";
 import { refreshSecurityQuotes } from "../../currencies/providers/twelveData/services/quotes.service.js";
 import type { SecurityListing } from "../../currencies/providers/twelveData/types/twelveData.types.js";
@@ -95,7 +96,7 @@ function updateData(item: HoldingUpsertInput, stored: ExistingHolding, now: Date
 }
 
 /**
- * Applies an atomic holdings change set to an account in one transaction: creates items without `id`, updates those with `id`
+ * Applies an atomic holdings change set to an account in one Serializable transaction (retried on a serialization failure, 409 if contention persists), so a concurrent account type change cannot leave holdings on a type that cannot hold them: creates items without `id`, updates those with `id`
  * (quantity and/or manual valuation; a quantity-only edit keeps `manualPricedAt`), and deletes `remove` ids. Unmentioned holdings are untouched.
  * 404 for a foreign account or an id not belonging to this account and user; 400 when the account type cannot hold holdings,
  * or on a fiat precision or manual-price violation. Crypto accounts accept crypto only;
@@ -117,7 +118,8 @@ export async function applyHoldingChanges(
   const now = new Date();
   const toRefresh: SecurityListing[] = [];
   try {
-    await prisma.$transaction(async (tx) => {
+    await runSerializable(async (tx) => {
+      toRefresh.length = 0;
       const account = await tx.account.findFirst({
         where: { id: accountId, userId },
         select: { id: true, type: true }
@@ -203,7 +205,7 @@ export async function applyHoldingChanges(
           });
         }
       }
-    });
+    }, "The account was changed at the same time. Please retry", { retry: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const creates = createdIdentities(changeSet);
