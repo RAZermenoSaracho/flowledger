@@ -229,6 +229,33 @@ describe("AddAccountCard", () => {
     });
   });
 
+  it("formats the provider account type as a readable label", async () => {
+    mockBaseline();
+    server.use(
+      http.get(`${API_URL}/providers/accounts`, () =>
+        HttpResponse.json({
+          accounts: [
+            {
+              id: "pa-2",
+              provider: "syncfy",
+              name: "Card Account",
+              type: "credit_card",
+              currency: "USD",
+              balance: 10,
+              status: "pending"
+            }
+          ]
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderHarness();
+
+    await user.click(screen.getByRole("button", { name: "Open form" }));
+
+    expect(await screen.findByText(/Credit card · USD/)).toBeInTheDocument();
+  });
+
   it("shows discovered provider accounts, auto-selected as they arrive", async () => {
     mockBaseline();
     server.use(

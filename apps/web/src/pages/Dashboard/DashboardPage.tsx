@@ -4,7 +4,7 @@ import { Card } from "../../components/Card";
 import { useAuth } from "../../hooks/useAuth";
 import { getMonthlyCashflowReport, getSummaryReport } from "../../services/reports.client";
 import { listTransactions } from "../../services/transactions.client";
-import { formatMoney } from "../../utils/currency";
+import { formatCompactMoney, formatMoney } from "../../utils/currency";
 
 /** Landing page summarizing account balances and monthly cashflow, formatted in the viewer's preferred currency (USD when unset). */
 export function DashboardPage() {
@@ -56,9 +56,13 @@ export function DashboardPage() {
           <h2 className="text-lg font-semibold">Monthly cashflow</h2>
           <div className="mt-4 h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={cashflowQuery.data ?? []}>
-                <XAxis dataKey="month" />
-                <YAxis />
+              <AreaChart data={cashflowQuery.data ?? []} margin={{ top: 12, right: 8, bottom: 8, left: 0 }}>
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} tickMargin={8} />
+                <YAxis
+                  tickFormatter={(value) => formatCompactMoney(Number(value), currency)}
+                  tick={{ fontSize: 12 }}
+                  width={64}
+                />
                 <Tooltip formatter={(value) => formatMoney(Number(value), currency)} />
                 <Area type="monotone" dataKey="income" stroke="#176b52" fill="#dff8ea" />
                 <Area type="monotone" dataKey="expenses" stroke="#f97359" fill="#ffe1da" />

@@ -73,7 +73,7 @@ describe("/transactions routes", () => {
     expect(deleteResponse.status).toBe(204);
   });
 
-  it("stores a bare date at UTC midnight and normalizes an offset datetime to UTC", async () => {
+  it("stores a bare date at local noon (UTC without a zone) and normalizes an offset datetime to UTC", async () => {
     const { token } = await createAuthedUser(app);
     const auth = (req: request.Test) => req.set("Authorization", `Bearer ${token}`);
 
@@ -84,7 +84,7 @@ describe("/transactions routes", () => {
       date: "2026-11-05"
     });
     expect(bare.status).toBe(201);
-    expect(bare.body.transaction.date).toBe("2026-11-05T00:00:00.000Z");
+    expect(bare.body.transaction.date).toBe("2026-11-05T12:00:00.000Z");
 
     const offset = await auth(request(app).post("/transactions")).send({
       name: "Offset",

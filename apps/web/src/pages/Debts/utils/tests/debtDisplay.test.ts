@@ -15,7 +15,8 @@ import {
   participantName,
   partyName,
   statusLabel,
-  transactionTypeLabel
+  transactionTypeLabel,
+  invitationSummary
 } from "../debtDisplay";
 
 function makeDebt(overrides: Partial<Debt> = {}): Debt {
@@ -207,7 +208,7 @@ describe("debtDescription with a deleted settlement transaction", () => {
 
 describe("statusLabel", () => {
   it("labels a fully-settled debt as 'settled'", () => {
-    expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("settled");
+    expect(statusLabel(makeDebt({ outstandingAmount: "0" }))).toBe("Settled");
   });
 
   it("labels a debt with a partial pending request", () => {
@@ -219,7 +220,7 @@ describe("statusLabel", () => {
           settlementRequests: [{ id: "r", status: "pending", amount: "20" } as SettlementRequest]
         })
       )
-    ).toBe("request pending (partial)");
+    ).toBe("Settlement pending (partial)");
   });
 
   it("derives the label from the pending request, not the aggregate pending amount", () => {
@@ -228,7 +229,7 @@ describe("statusLabel", () => {
       statusLabel(
         makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "60", settlementRequests: [request] })
       )
-    ).toBe("request pending (partial)");
+    ).toBe("Settlement pending (partial)");
     expect(
       statusLabel(
         makeDebt({
@@ -237,7 +238,7 @@ describe("statusLabel", () => {
           settlementRequests: [{ ...request, amount: "60" }]
         })
       )
-    ).toBe("request pending (full)");
+    ).toBe("Settlement pending (full)");
   });
 
   it("labels a debt whose pending request covers the outstanding amount", () => {
@@ -249,13 +250,13 @@ describe("statusLabel", () => {
           settlementRequests: [{ id: "r", status: "pending", amount: "60" } as SettlementRequest]
         })
       )
-    ).toBe("request pending (full)");
+    ).toBe("Settlement pending (full)");
   });
 
-  it("falls back to the raw status otherwise", () => {
+  it("humanizes the raw status otherwise", () => {
     expect(
       statusLabel(makeDebt({ outstandingAmount: "60", pendingSettlementAmount: "0", status: "partial" }))
-    ).toBe("partial");
+    ).toBe("Partial");
   });
 });
 
@@ -336,5 +337,19 @@ describe("canSettleDirectly", () => {
     expect(canSettleDirectly(makeDebt(), "user-2")).toBe(false);
     expect(canSettleDirectly(makeDebt(), undefined)).toBe(false);
     expect(canSettleDirectly(makeDebt({ outstandingAmount: "0" }), "user-1")).toBe(false);
+  });
+});
+
+describe("invitationSummary", () => {
+  const names = { owner: "Ana", participant: "Bo" };
+  it.each([
+    ["expense", "participant", "Ana asks you to cover $5"],
+    ["expense", "owner", "Bo owes you $5"],
+    ["income", "participant", "Ana will owe you $5"],
+    ["income", "owner", "You owe Bo $5"],
+    [null, "participant", "Ana shares $5 with you"],
+    [null, "owner", "Bo's share: $5"]
+  ] as const)("%s / %s viewer", (type, viewer, expected) => {
+    expect(invitationSummary(type, viewer, names, "$5")).toBe(expected);
   });
 });

@@ -267,3 +267,19 @@ describe("listAccounts — contributions", () => {
     expect(prismaMock.transaction.findMany).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("transactionCount", () => {
+  it("counts transactions referencing the account as either transfer leg", async () => {
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "a", type: "checking", currency: "USD", initialBalance: new Prisma.Decimal("0"), providerAccounts: [] },
+      { id: "b", type: "checking", currency: "USD", initialBalance: new Prisma.Decimal("0"), providerAccounts: [] }
+    ] as never);
+    prismaMock.transaction.findMany.mockResolvedValue([
+      { accountId: "a", transferToAccountId: "b", type: "transfer", accountAmount: new Prisma.Decimal("1"), destinationAmount: new Prisma.Decimal("1") },
+      { accountId: "a", transferToAccountId: null, type: "expense", accountAmount: new Prisma.Decimal("1"), destinationAmount: null }
+    ] as never);
+    const result = await listAccounts("user-1", undefined);
+    const byId = Object.fromEntries(result.map((account) => [account.id, account.transactionCount]));
+    expect(byId).toEqual({ a: 2, b: 1 });
+  });
+});

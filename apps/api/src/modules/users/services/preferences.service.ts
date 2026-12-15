@@ -3,7 +3,7 @@ import { getCurrentUser } from "./read.service.js";
 import { updateProfile } from "./update.service.js";
 
 /**
- * Updates only the caller's name and/or preferred currency through `updateProfile`, passing the current email
+ * Updates only the caller's name, preferred currency and/or time zone through `updateProfile`, passing the current email
  * unchanged so credential-based clients can never change the login identifier.
  */
 export async function updatePreferences(userId: string, input: UpdateUserPreferencesInput) {
@@ -11,6 +11,7 @@ export async function updatePreferences(userId: string, input: UpdateUserPrefere
   return updateProfile(userId, {
     name: input.name ?? current.name,
     email: current.email,
-    preferredCurrency: input.preferredCurrency
+    preferredCurrency: input.preferredCurrency,
+    timeZone: input.timeZone
   });
 }
