@@ -1,8 +1,9 @@
 import type { UpdateSharedExpenseInput } from "@flowledger/shared";
+import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
-import { publicUserSelect, publicizeUsers, userLabel } from "../../users/utils/publicUser.js";
+import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { fieldError } from "../utils/shareGuards.js";
@@ -100,7 +101,7 @@ export async function respondToSharedExpense(
         senderUserId: userId,
         type: decision === "accepted" ? ("shared_expense_accepted" as const) : ("shared_expense_rejected" as const),
         title: decision === "accepted" ? "Share accepted" : "Share rejected",
-        message: `${userLabel(row.user!)} ${decision === "accepted" ? "accepted" : "rejected"} their share of ${row.sharedExpense.title}.`,
+        message: `${SENDER_PLACEHOLDER} ${decision === "accepted" ? "accepted" : "rejected"} their share of ${row.sharedExpense.title}.`,
         metadata: { sharedExpenseId, transactionId: row.sharedExpense.transactionId, participantId: row.id }
       }))
     );

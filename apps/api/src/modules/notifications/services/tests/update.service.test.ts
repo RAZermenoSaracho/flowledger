@@ -29,7 +29,7 @@ describe("markNotificationRead", () => {
       id: "notif-1",
       readAt: null
     } as never);
-    prismaMock.notification.update.mockResolvedValue({} as never);
+    prismaMock.notification.update.mockResolvedValue({ message: "m", senderUserId: null } as never);
 
     await markNotificationRead("user-1", "notif-1");
 
@@ -45,7 +45,7 @@ describe("markNotificationRead", () => {
       id: "notif-1",
       readAt: alreadyReadAt
     } as never);
-    prismaMock.notification.update.mockResolvedValue({} as never);
+    prismaMock.notification.update.mockResolvedValue({ message: "m", senderUserId: null } as never);
 
     await markNotificationRead("user-1", "notif-1");
 
@@ -53,5 +53,15 @@ describe("markNotificationRead", () => {
       where: { id: "notif-1" },
       data: { readAt: alreadyReadAt }
     });
+  });
+
+  it("returns the notification with the sender's current label", async () => {
+    prismaMock.notification.findFirst.mockResolvedValue({ id: "notif-1", readAt: null } as never);
+    prismaMock.notification.update.mockResolvedValue({ id: "notif-1", message: "{sender} paid", senderUserId: "s1" } as never);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "s1", username: "ana", nickname: null, name: "Ana Real", identityVisibility: "username_only" }
+    ] as never);
+
+    expect(await markNotificationRead("user-1", "notif-1")).toEqual({ id: "notif-1", message: "@ana paid" });
   });
 });
