@@ -29,7 +29,7 @@ curl -G "$PUBLIC_API_URL/v1/transactions" \
   --data-urlencode 'query={"where":{"field":"type","op":"=","value":"expense"},"pagination":{"kind":"offset","page":2,"pageSize":25}}'
 ```
 
-`GET /v1/transactions` returns at most 100 rows: with no pagination it returns page 1 of 50; a `pageSize` above 100 is reduced to 100; `pageSize < 1`, non-`offset` pagination or malformed JSON return `400`. `meta` reports the total and page count.
+`GET /v1/transactions` returns at most 100 rows: with no pagination it returns page 1 of 50; a `pageSize` above 100 is reduced to 100; `pageSize < 1`, non-`offset` pagination or malformed JSON return `400`. `meta` reports the total and page count. On the internal `GET /transactions`, a request with no pagination returns at most 10,000 rows and `meta.truncated` is `true` when more matched (otherwise `false`).
 
 ## Breaking: decimal-string amounts
 
