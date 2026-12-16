@@ -4,6 +4,7 @@ import type {
 } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { valueAccountHoldings } from "../../accounts/services/holdings.read.service.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
@@ -240,13 +241,14 @@ async function computeSavingsRate(
  */
 export async function getFinancialOverview(
   userId: string,
-  timeZone = "UTC",
+  requestTimeZone?: string,
   now = new Date()
 ): Promise<FinancialOverview> {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
     select: { preferredCurrency: true }
   });
+  const timeZone = await resolveEffectiveTimeZone(userId, requestTimeZone);
   const currency = (user.preferredCurrency || "USD").toUpperCase();
   const [netWorth, savingsRate] = await Promise.allSettled([
     computeNetWorth(userId, currency),

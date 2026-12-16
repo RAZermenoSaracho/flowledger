@@ -115,11 +115,19 @@ Request bodies and query parameters SHALL be validated with the shared schemas u
 - **THEN** behaviour is identical to before this change
 
 ### Requirement: Error shape
-Errors SHALL use the existing JSON shape `{ "message": string, ...details }` with status 400, 401, 403, 404, 429 or 500. Error bodies SHALL NOT contain credential material.
+Errors SHALL use the existing JSON shape `{ "message": string, ...details }` with status 400, 401, 403, 404, 413, 415, 429 or 500. A malformed JSON body SHALL return 400, a body over the size limit 413, and an unsupported content encoding or charset 415, none of them logged as unhandled errors. Error bodies SHALL NOT contain credential material.
 
 #### Scenario: Unauthorized body
 - **WHEN** authentication fails
 - **THEN** the body is JSON with a `message` and never echoes the presented token
+
+#### Scenario: Malformed JSON
+- **WHEN** a request sends `{bad` with `Content-Type: application/json`
+- **THEN** the response is 400 with `message` `Invalid request body`
+
+#### Scenario: Oversized body
+- **WHEN** a request body exceeds the parser limit
+- **THEN** the response is 413
 
 ### Requirement: Rate limiting
 All `/v1` requests, including unauthenticated and unlisted-path requests, SHALL pass through the shared rate limiter and return 429 when exceeded.
@@ -171,18 +179,26 @@ Each POST, PUT, PATCH and DELETE under `/v1`, whether it succeeds or fails after
 - **THEN** the request is rejected exactly as the internal API rejects it
 
 ### Requirement: Account and category deletion
-`DELETE /v1/accounts/:id` and `DELETE /v1/categories/:id` SHALL invoke the same controller and service as the web app's `DELETE /accounts/:id` and `DELETE /categories/:id`, with identical authorization, business rules, status (204) and error responses. No guard SHALL be added beyond the web app's.
+`DELETE /v1/accounts/:id` and `DELETE /v1/categories/:id` SHALL invoke the same controller and service as the web app's `DELETE /accounts/:id` and `DELETE /categories/:id`, with identical authorization, business rules, status (204) and error responses. An account that is referenced by transactions (as `accountId` or `transferToAccountId`) or holdings SHALL be deleted only when the request carries `?confirm=true`; otherwise the response SHALL be 409 with `details { transactionCount, holdingCount }` and nothing SHALL change. An account with no references SHALL delete without confirmation. No other guard SHALL be added beyond the web app's.
+
+#### Scenario: Delete an unreferenced account
+- **WHEN** a write key deletes its own account that has no transactions or holdings
+- **THEN** the response is 204 and the account is gone
+
+#### Scenario: Delete a referenced account without confirmation
+- **WHEN** a write key deletes its own account that has transactions or holdings and omits `confirm`
+- **THEN** the response is 409 with the counts in `details` and the account, transactions and holdings are unchanged
 
 #### Scenario: Delete an account
-- **WHEN** a write key deletes its own account
-- **THEN** the response is 204, the account is gone, its transactions remain with a null account, and a transfer touching it keeps its other leg's account
+- **WHEN** a write key deletes it with `?confirm=true`
+- **THEN** the response is 204, the account and its holdings are gone, its transactions remain with a null account, and a transfer touching it keeps its other leg's account
 
 #### Scenario: Delete a category
 - **WHEN** a write key deletes its own category
 - **THEN** the response is 204, the category is gone and its transactions remain uncategorized
 
 #### Scenario: Read key refused
-- **WHEN** a read-only key calls either DELETE route
+- **WHEN** a read-only key calls either DELETE route, with or without `confirm`
 - **THEN** the response is 403 and nothing is deleted
 
 #### Scenario: Cross-user and repeat delete

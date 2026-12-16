@@ -2,11 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError } from "../../../utils/httpError.js";
 
-/** Throws if `categoryId` isn't a valid personal category (matching `type`, if given) for `userId`; returns `null` when no category was requested. */
+/** Throws if `categoryId` isn't a valid personal category (matching `type`, if given) for `userId`; returns `null` when no category was requested. `unchanged` (a staged row keeping its stored category) skips only the archived check. */
 export async function assertImportedTransactionCategory(input: {
   userId: string;
   categoryId: string | null | undefined;
   type?: "income" | "expense";
+  unchanged?: boolean;
 }) {
   if (!input.categoryId) return null;
 
@@ -14,7 +15,7 @@ export async function assertImportedTransactionCategory(input: {
     where: {
       id: input.categoryId,
       groupId: null,
-      isArchived: false,
+      ...(input.unchanged ? {} : { isArchived: false }),
       users: { some: { userId: input.userId } },
       ...(input.type ? { type: input.type } : {})
     }

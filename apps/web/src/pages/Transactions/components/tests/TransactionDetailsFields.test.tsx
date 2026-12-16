@@ -10,6 +10,7 @@ import type { Category } from "../../../../types/categories.types";
 import type { Group } from "../../../../types/groups.types";
 import type { Transaction } from "../../../../types/transactions.types";
 import type { TransactionDraft } from "../../types/transactions.types";
+import { setProfileTimeZone } from "../../../../utils/dateTime";
 import { newTransactionDraft } from "../../utils/transactionDraft";
 import { TransactionDetailsFields } from "../TransactionDetailsFields";
 
@@ -48,7 +49,8 @@ function Harness({
   transaction = null,
   preferredCurrency,
   categoryList = categories,
-  groupList = groups
+  groupList = groups,
+  accountList = accounts
 }: {
   initial: TransactionDraft;
   isNew?: boolean;
@@ -56,6 +58,7 @@ function Harness({
   preferredCurrency?: string;
   categoryList?: Category[];
   groupList?: Group[];
+  accountList?: Account[];
 }) {
   const draft = useFormDraft<TransactionDraft>({
     initial,
@@ -68,7 +71,7 @@ function Harness({
         draft={draft}
         isNew={isNew}
         transaction={transaction}
-        accounts={accounts}
+        accounts={accountList}
         categories={categoryList}
         groups={groupList}
         currentUserId="me"
@@ -250,6 +253,48 @@ describe("TransactionDetailsFields", () => {
     });
   });
 
+  describe("archived accounts", () => {
+    const old = { id: "old", name: "Old bank", currency: "USD", isArchived: true } as Account;
+    const accountList = [...accounts, old];
+
+    it("does not offer an archived account on a new transaction", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial({ type: "transfer" })} accountList={accountList} />);
+      expect(screen.getAllByRole("option", { name: "Checking" }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("option", { name: /Old bank/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps and labels the archived account on an existing transaction without marking it dirty", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ accountId: "old" })} isNew={false} accountList={accountList} transaction={{ account: old } as Transaction} />
+      );
+      expect(screen.getByLabelText("Account")).toHaveValue("old");
+      expect(screen.getByRole("option", { name: "Old bank (archived)" })).toBeInTheDocument();
+      expect(screen.getByTestId("dirty")).toHaveTextContent("");
+    });
+
+    it("keeps the archived destination account selected on an existing transfer", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness
+          initial={initial({ type: "transfer", accountId: "a1", transferToAccountId: "old" })}
+          isNew={false}
+          accountList={accountList.filter((account) => account.id !== "old")}
+          transaction={{ transferToAccount: old } as Transaction}
+        />
+      );
+      expect(screen.getByLabelText("To account")).toHaveValue("old");
+      expect(screen.getByRole("option", { name: "Old bank (archived)" })).toBeInTheDocument();
+    });
+
+    it("offers a reactivated account again", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial()} accountList={[...accounts, { ...old, isArchived: false }]} />);
+      expect(screen.getByRole("option", { name: "Old bank" })).toBeInTheDocument();
+    });
+  });
+
   it("a group on a new draft turns sharing on; on an existing transaction it does not", async () => {
     mockCurrencies();
     const user = userEvent.setup();
@@ -279,6 +324,14 @@ describe("TransactionDetailsFields", () => {
     await user.type(screen.getByLabelText("Notes"), "x");
 
     expect(screen.getByTestId("dirty")).toHaveTextContent(/^notes$/);
+  });
+
+  it("shows the active time zone under the date-time input", () => {
+    mockCurrencies();
+    setProfileTimeZone("Pacific/Tongatapu");
+    renderWithProviders(<Harness initial={initial()} />);
+    expect(screen.getByText("Time zone: GMT+13")).toBeInTheDocument();
+    setProfileTimeZone(null);
   });
 
   it("Reset to now writes the current local time", async () => {

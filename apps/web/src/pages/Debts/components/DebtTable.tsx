@@ -129,6 +129,15 @@ export function DebtTable({
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {debtDescription(debt, viewerUserId)}
                       </p>
+                      {debt.sharedExpenseId ? (
+                        <Link
+                          className="mt-1 inline-block text-xs font-semibold text-pine underline dark:text-emerald-400"
+                          to={routes.sharedExpense(debt.sharedExpenseId)}
+                          aria-label={`View shared expense: ${debtTitle(debt)}`}
+                        >
+                          View shared expense
+                        </Link>
+                      ) : null}
                       <DebtSettlementList
                         debt={debt}
                         viewerUserId={viewerUserId}

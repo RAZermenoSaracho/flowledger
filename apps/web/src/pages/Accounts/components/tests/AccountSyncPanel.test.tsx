@@ -69,8 +69,8 @@ describe("AccountSyncPanel", () => {
 
   it("renders provider, status, and metadata line", () => {
     renderWithProviders(<AccountSyncPanel {...baseProps()} />);
-    expect(screen.getByText("syncfy")).toBeInTheDocument();
-    expect(screen.getByText("active")).toBeInTheDocument();
+    expect(screen.getByText("Syncfy")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText(/Test Bank · Checking · checking · USD/)).toBeInTheDocument();
   });
 

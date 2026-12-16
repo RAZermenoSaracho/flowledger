@@ -161,7 +161,7 @@ describe("toSettledDebtSearchRow", () => {
     expect(toSettledDebtSearchRow(debt, "user-2")).toEqual({
       title: "Dinner split",
       description: "Jane (@jane) · expense split · $40.00 settled of $100.00",
-      status: "settled",
+      status: "Settled",
       participantName: "Friend",
       userName: "Sam",
       userUsername: "sam",

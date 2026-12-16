@@ -4,7 +4,9 @@ import { Button } from "../../../components/Button";
 import { SelectField } from "../../../components/FormField";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
 import { formatMoney } from "../../../utils/currency";
+import { selectableCategories } from "../utils/transactions";
 import type { ImportedTransactionCardProps } from "../types/transactions.types";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Derives income/expense from an imported transaction's signed amount, or null if it's exactly zero. */
 export function importedTransactionType(
@@ -68,8 +70,9 @@ export function ImportedTransactionCard({
   onUnignore
 }: ImportedTransactionCardProps) {
   const type = importedTransactionType(transaction);
-  const compatibleCategories = categories.filter(
-    (category) => !type || category.type === type
+  const compatibleCategories = selectableCategories(
+    categories.filter((category) => !type || category.type === type),
+    transaction.categoryId ?? ""
   );
   const isCardIncome =
     type === "income" && transaction.providerAccount?.account?.type === "credit_card";
@@ -90,11 +93,11 @@ export function ImportedTransactionCard({
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold">{transaction.description}</p>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ring-1 ${importedStatusClass(
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${importedStatusClass(
               transaction.status
             )}`}
           >
-            {transaction.status}
+            {formatEnumLabel(transaction.status)}
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -149,7 +152,7 @@ export function ImportedTransactionCard({
           <option value="">Select category</option>
           {compatibleCategories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.isArchived ? `${category.name} (archived)` : category.name}
             </option>
           ))}
         </SelectField>

@@ -1,4 +1,6 @@
 import { Prisma } from "@prisma/client";
+import { resolveDateBound } from "@flowledger/shared";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import type { DataSieveQuery, WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
@@ -39,14 +41,15 @@ const importedTransactionsSieve = createSieve(prisma.providerImportedTransaction
  * Raw-Prisma OR-clause for the free-text "search" virtual field: substring
  * match across description/provider/several relation-crossed identifiers,
  * plus two special-cased fallbacks (an exact-amount match when the term
- * parses as a number, a same-day `transactionDate` match when it parses as
+ * parses as a number, a `transactionDate` match on that local day in `timeZone` when it parses as
  * a date) that don't correspond to any single DSQL-expressible column.
  * Extracted so `resolveImportedTransactionIds` can precompute matching ids
  * for the virtual "search" field the same way the list used to filter
  * directly, before DSQL/datasieve existed in this module.
  */
 export function importedTransactionSearchWhere(
-  search: string
+  search: string,
+  timeZone = "UTC"
 ): Prisma.ProviderImportedTransactionWhereInput {
   const searchFilters: Prisma.ProviderImportedTransactionWhereInput[] = [
     { description: { contains: search, mode: "insensitive" } },
@@ -115,11 +118,11 @@ export function importedTransactionSearchWhere(
     // Non-numeric search terms should still match text and date fields.
   }
 
-  const dateSearch = /^\d{4}-\d{2}-\d{2}/.test(search) ? new Date(search) : null;
-  if (dateSearch && !Number.isNaN(dateSearch.getTime())) {
-    const nextDay = new Date(dateSearch);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    searchFilters.push({ transactionDate: { gte: dateSearch, lt: nextDay } });
+  const day = /^\d{4}-\d{2}-\d{2}/.test(search) ? search.slice(0, 10) : null;
+  if (day && !Number.isNaN(new Date(day).getTime())) {
+    searchFilters.push({
+      transactionDate: { gte: resolveDateBound(day, "from", timeZone), lt: resolveDateBound(day, "to", timeZone) }
+    });
   }
 
   return { OR: searchFilters };
@@ -130,14 +133,15 @@ type ImportedSearchIdsCache = Map<string, Promise<string[]>>;
 function getCachedImportedSearchIds(
   userId: string,
   search: string,
-  cache: ImportedSearchIdsCache
+  cache: ImportedSearchIdsCache,
+  timeZone: string
 ) {
   const cached = cache.get(search);
   if (cached) return cached;
 
   const promise = prisma.providerImportedTransaction
     .findMany({
-      where: { userId, ...importedTransactionSearchWhere(search) },
+      where: { userId, ...importedTransactionSearchWhere(search, timeZone) },
       select: { id: true }
     })
     .then((rows) => rows.map((row) => row.id));
@@ -156,26 +160,27 @@ function getCachedImportedSearchIds(
 async function expandImportedVirtualConditions(
   node: RawWhereNode | undefined,
   userId: string,
-  cache: ImportedSearchIdsCache
+  cache: ImportedSearchIdsCache,
+  timeZone: string
 ): Promise<WhereInput<ImportedTransactionRecord> | undefined> {
   if (!node) return undefined;
 
   if ("and" in node) {
     const children = await Promise.all(
-      node.and.map((child) => expandImportedVirtualConditions(child, userId, cache))
+      node.and.map((child) => expandImportedVirtualConditions(child, userId, cache, timeZone))
     );
     return { and: children.filter((child) => child !== undefined) };
   }
 
   if ("or" in node) {
     const children = await Promise.all(
-      node.or.map((child) => expandImportedVirtualConditions(child, userId, cache))
+      node.or.map((child) => expandImportedVirtualConditions(child, userId, cache, timeZone))
     );
     return { or: children.filter((child) => child !== undefined) };
   }
 
   if ("not" in node) {
-    const inner = await expandImportedVirtualConditions(node.not, userId, cache);
+    const inner = await expandImportedVirtualConditions(node.not, userId, cache, timeZone);
     return inner ? { not: inner } : undefined;
   }
 
@@ -183,7 +188,7 @@ async function expandImportedVirtualConditions(
     const search = String(node.value ?? "").trim();
     if (!search) return undefined;
 
-    const ids = await getCachedImportedSearchIds(userId, search, cache);
+    const ids = await getCachedImportedSearchIds(userId, search, cache, timeZone);
     return { field: "id", op: "in", value: ids };
   }
 
@@ -206,7 +211,8 @@ export async function resolveImportedTransactionIds(
   pagination?: DataSieveQuery<ImportedTransactionRecord>["pagination"]
 ): Promise<{ ids: string[]; total: number }> {
   const cache: ImportedSearchIdsCache = new Map();
-  const expandedWhere = await expandImportedVirtualConditions(rawWhere, userId, cache);
+  const timeZone = await resolveEffectiveTimeZone(userId);
+  const expandedWhere = await expandImportedVirtualConditions(rawWhere, userId, cache, timeZone);
   const userCondition: WhereInput<ImportedTransactionRecord> = {
     field: "userId",
     op: "=",

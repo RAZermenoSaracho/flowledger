@@ -34,6 +34,20 @@ describe("buildTransactionsQuery", () => {
     expect(query.pagination).toEqual({ kind: "offset", page: 2, pageSize: 10 });
   });
 
+  it.each([
+    ["America/Mexico_City", "2026-11-05T06:00:00.000Z", "2026-11-06T06:00:00.000Z"],
+    ["Pacific/Tongatapu", "2026-11-04T11:00:00.000Z", "2026-11-05T11:00:00.000Z"],
+    ["America/Los_Angeles", "2026-11-05T08:00:00.000Z", "2026-11-06T08:00:00.000Z"]
+  ])("compiles a bare day to the local day in %s", (timeZone, from, to) => {
+    const query = JSON.parse(
+      buildTransactionsQuery({ dateFrom: "2026-11-05", dateTo: "2026-11-05", timeZone, page: 1, pageSize: 50 })
+    );
+    expect(query.where.and).toEqual([
+      { field: "date", op: ">=", value: from },
+      { field: "date", op: "<", value: to }
+    ]);
+  });
+
   it("uses datetime bounds as given: dateFrom inclusive, dateTo exclusive", () => {
     const query = JSON.parse(
       buildTransactionsQuery({

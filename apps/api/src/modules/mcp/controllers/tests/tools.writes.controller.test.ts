@@ -61,6 +61,7 @@ describe("registerPersonalWriteTools", () => {
       "delete_category",
       "delete_transaction"
     ]);
+    expect(write.get("delete_account")!.config.description).toMatch(/confirm: true[\s\S]*set_account_archived/);
     for (const name of ["delete_account", "delete_category"]) {
       expect(write.get(name)!.config.annotations).toEqual({ destructiveHint: true, idempotentHint: false });
       expect(write.get(name)!.config.description).toMatch(/explicit user confirmation/);
@@ -167,17 +168,33 @@ describe("registerPersonalWriteTools", () => {
     expect(unused).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["delete_account", deleteAccount],
-    ["delete_category", deleteCategory]
-  ])("%s calls its service for the user, returns { deleted, id } and audits once", async (tool, service) => {
-    vi.mocked(service).mockResolvedValue(undefined as never);
-    const result = await run(tool, { id: "r1" });
+  it("delete_category calls its service for the user, returns { deleted, id } and audits once", async () => {
+    vi.mocked(deleteCategory).mockResolvedValue(undefined as never);
+    const result = await run("delete_category", { id: "r1" });
 
     expect(result.isError).toBeUndefined();
-    expect(service).toHaveBeenCalledWith("u1", "r1");
+    expect(deleteCategory).toHaveBeenCalledWith("u1", "r1");
     expect(result.structuredContent).toEqual({ deleted: true, id: "r1" });
     expect(auditLog).toHaveBeenCalledTimes(1);
+  });
+
+  it("delete_account defaults confirm to false and forwards confirm: true", async () => {
+    vi.mocked(deleteAccount).mockResolvedValue(undefined as never);
+
+    await run("delete_account", { id: "r1" });
+    expect(deleteAccount).toHaveBeenLastCalledWith("u1", "r1", false);
+
+    const confirmed = await run("delete_account", { id: "r1", confirm: true });
+    expect(deleteAccount).toHaveBeenLastCalledWith("u1", "r1", true);
+    expect(confirmed.structuredContent).toEqual({ deleted: true, id: "r1" });
+  });
+
+  it("delete_account rejects a non-literal confirm without calling the service", async () => {
+    vi.mocked(deleteAccount).mockClear();
+    const result = await run("delete_account", { id: "r1", confirm: "yes" });
+
+    expect(result.isError).toBe(true);
+    expect(deleteAccount).not.toHaveBeenCalled();
   });
 
   it("delete_account surfaces the service HttpError message as an MCP error and audits its status", async () => {

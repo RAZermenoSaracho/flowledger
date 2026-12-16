@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import type { TransactionInput } from "@flowledger/shared";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
+import { isBareDate, resolveDateInput, type TransactionInput } from "@flowledger/shared";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { resolveProviderTransactionInstant } from "../../accounts/utils/providerRegistry.js";
 import { createSharedExpenseForTransaction } from "../../shared-expenses/services/create.service.js";
 import { prepareTransactionInput } from "./prepareTransaction.service.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
@@ -20,9 +22,14 @@ import {
 } from "./importedTransactionValidation.service.js";
 import type { ImportedTransactionSelection, ResolvedImport } from "../types/transactions.types.js";
 
-/** Validates relations (account/category/group/transfer/expense-offset) and creates a transaction, optionally with an attached shared expense. When `tx` is given the write runs on that client instead of opening its own transaction, so the caller can commit it atomically with other writes. */
+/** Validates relations (account/category/group/transfer/expense-offset) and creates a transaction (a bare `date` becomes 12:00 local in the effective time zone: `body.timeZone`, else the profile zone, else UTC), optionally with an attached shared expense. When `tx` is given the write runs on that client instead of opening its own transaction, so the caller can commit it atomically with other writes. */
 export async function createTransaction(userId: string, body: TransactionInput, tx?: Prisma.TransactionClient) {
-  const { input, sharedExpense, currencyFields, appliedAmounts } = await prepareTransactionInput(userId, body);
+  const { timeZone: requestTimeZone, ...transaction } = body;
+  const { input, sharedExpense, currencyFields, appliedAmounts } = await prepareTransactionInput(userId, transaction);
+  const date = resolveDateInput(
+    input.date,
+    isBareDate(input.date) ? await resolveEffectiveTimeZone(userId, requestTimeZone, tx) : "UTC"
+  );
 
   const write = async (tx: Prisma.TransactionClient) => {
     const createdTransaction = await tx.transaction.create({
@@ -31,7 +38,7 @@ export async function createTransaction(userId: string, body: TransactionInput, 
         ...currencyFields,
         ...appliedAmounts,
         userId,
-        date: new Date(input.date)
+        date
       },
       include: {
         account: true,
@@ -86,6 +93,10 @@ export async function importProviderImportedTransaction(input: {
       400,
       "Only pending imported transactions can be imported"
     );
+  }
+
+  if (existing.providerAccount?.account?.isArchived) {
+    throw new HttpError(400, "The linked account is archived");
   }
 
   const type = importedTransactionType(existing.amount);
@@ -156,6 +167,7 @@ async function createImportedTransactionsInTx(
     ).map((row) => [row.id, row])
   );
   const transactionIds = new Map(ids.map((id) => [id, randomUUID()]));
+  const timeZone = await resolveEffectiveTimeZone(userId, undefined, tx);
 
   await tx.transaction.createMany({
     data: resolved.map((row) => {
@@ -168,7 +180,7 @@ async function createImportedTransactionsInTx(
         ...row.currencyFields,
         ...row.appliedAmounts,
         type: row.type,
-        date: source.transactionDate,
+        date: resolveProviderTransactionInstant(source, timeZone),
         categoryId: row.categoryId ?? null,
         accountId: source.providerAccount?.accountId ?? null
       };
@@ -208,13 +220,16 @@ export async function batchImportProviderImportedTransactions(
       userId,
       id: { in: rows.flatMap((row) => (row.providerAccountRefId ? [row.providerAccountRefId] : [])) }
     },
-    select: { id: true, account: { select: { currency: true, type: true } } }
+    select: { id: true, account: { select: { currency: true, type: true, isArchived: true } } }
   });
   const rowAccountCurrency = new Map(
     linkedAccounts.map((linked) => [linked.id, linked.account?.currency.toUpperCase()])
   );
   const rowAccountType = new Map(
     linkedAccounts.map((linked) => [linked.id, linked.account?.type])
+  );
+  const archivedLinked = new Set(
+    linkedAccounts.filter((linked) => linked.account?.isArchived).map((linked) => linked.id)
   );
   const errors: { id: string; message: string }[] = [];
   const valid: { row: (typeof rows)[number]; type: "income" | "expense"; categoryId: string | null; accountCurrency: string | undefined }[] = [];
@@ -242,6 +257,11 @@ export async function batchImportProviderImportedTransactions(
             : "Imported transaction cannot be imported"
         )
       );
+      continue;
+    }
+
+    if (row.providerAccountRefId && archivedLinked.has(row.providerAccountRefId)) {
+      errors.push(importValidationError(row.id, "The linked account is archived"));
       continue;
     }
 

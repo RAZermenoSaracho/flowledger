@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -207,5 +207,19 @@ describe("ApprovalActions", () => {
   it("shows no alert without an error", () => {
     renderWithProviders(<ApprovalActions {...baseProps()} />);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("ApprovalActions archived accounts", () => {
+  it.each([
+    ["archived account hidden", { isArchived: true }, false],
+    ["restored account offered again", { isArchived: false }, true]
+  ])("%s in the deposit account select", (_name, overrides, offered) => {
+    renderWithProviders(
+      <ApprovalActions {...baseProps({ accounts: [makeAccount(), makeAccount({ id: "acc-2", name: "Old", ...overrides })] })} />
+    );
+    const names = within(screen.getByLabelText("Deposit account")).getAllByRole("option").map((o) => o.textContent);
+    expect(names.includes("Old")).toBe(offered);
+    expect(names).toContain("Checking");
   });
 });

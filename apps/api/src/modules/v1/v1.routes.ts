@@ -1,5 +1,6 @@
 import {
   accountSchema,
+  accountDeleteQuerySchema,
   accountsQueryParamSchema,
   categoriesQueryParamSchema,
   categorySchema,
@@ -126,6 +127,7 @@ v1Router.delete(
   "/accounts/:id",
   auditV1Write("account.delete"),
   requireScope("write"),
+  validate(accountDeleteQuerySchema, "query"),
   asyncHandler(deleteAccountHandler)
 );
 v1Router.delete(
