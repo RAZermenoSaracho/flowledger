@@ -36,7 +36,7 @@ export function getByCategoryReport(query: ReportQuery) {
 
 /** Fetches monthly cashflow rows, bucketed by the active time zone (profile zone, else device). */
 export function getMonthlyCashflowReport(query: ReportQuery) {
-  return apiRequest<{ cashflow: CashflowRow[]; currency: string }>(
+  return apiRequest<{ cashflow: CashflowRow[]; currency: string; partial: boolean }>(
     "/reports/monthly-cashflow",
     { query: { ...query, timeZone: activeTimeZone() } }
   );

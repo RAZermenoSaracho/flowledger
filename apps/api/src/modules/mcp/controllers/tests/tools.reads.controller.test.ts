@@ -90,6 +90,16 @@ describe("registerPersonalReadTools", () => {
     expect(result.structuredContent).toEqual({ currency: "USD" });
   });
 
+  it("get_report monthly_cashflow says the figure is partial only when it is", async () => {
+    vi.mocked(getMonthlyCashflowReport).mockResolvedValue({ cashflow: [], currency: "USD", partial: true });
+    const partial = await run("get_report", { type: "monthly_cashflow" });
+    expect(partial.structuredContent).toMatchObject({ partial: true, note: expect.stringContaining("Partial figure") });
+
+    vi.mocked(getMonthlyCashflowReport).mockResolvedValue({ cashflow: [], currency: "USD", partial: false });
+    const complete = await run("get_report", { type: "monthly_cashflow" });
+    expect(complete.structuredContent).toEqual({ cashflow: [], currency: "USD", partial: false });
+  });
+
   it("get_exchange_rate returns from, to and rate", async () => {
     vi.mocked(getExchangeRate).mockResolvedValue(17.5);
     expect((await run("get_exchange_rate", { from: "USD", to: "MXN" })).structuredContent).toEqual({

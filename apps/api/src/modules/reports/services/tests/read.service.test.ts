@@ -26,7 +26,7 @@ const { convertAmount } = await import("../../utils/reportCurrency.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
 const convertAmountMock = vi.mocked(convertAmount);
 
-const { getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
+const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
   await import("../read.service.js");
 
 function groupByRow(
@@ -201,6 +201,40 @@ describe("getByCategoryReport", () => {
     expect(result.expenseCategories.map((c) => c.categoryId)).toContain(
       "settlement"
     );
+  });
+});
+
+describe("getMonthlyCashflowReport — cap", () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, () => ({
+      date: new Date("2024-01-15"),
+      type: "income",
+      amount: new Prisma.Decimal(1),
+      executionCurrency: "USD",
+      categoryId: null,
+      expenseOffsetCategoryId: null
+    }));
+
+  it("is not partial when exactly the cap matches", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rows(MAX_CASHFLOW_TRANSACTIONS) as never);
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(result.partial).toBe(false);
+    expect(result.cashflow[0]).toMatchObject({ income: MAX_CASHFLOW_TRANSACTIONS });
+  });
+
+  it("is partial and drops the extra row when more than the cap match", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(
+      rows(MAX_CASHFLOW_TRANSACTIONS + 1) as never
+    );
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(result.partial).toBe(true);
+    expect(result.cashflow[0]).toMatchObject({ income: MAX_CASHFLOW_TRANSACTIONS });
   });
 });
 

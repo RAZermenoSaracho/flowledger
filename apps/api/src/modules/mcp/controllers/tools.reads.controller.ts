@@ -56,7 +56,13 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
         const { type, ...filters } = args;
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };
-        return { ...(await getMonthlyCashflowReport(userId, filters)) };
+        const cashflow = await getMonthlyCashflowReport(userId, filters);
+        return cashflow.partial
+          ? {
+              ...cashflow,
+              note: "Partial figure: more transactions matched than one report reads, so only the oldest are included."
+            }
+          : { ...cashflow };
       })
   );
 
