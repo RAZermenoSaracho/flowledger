@@ -39,7 +39,7 @@ describe("updateModel", () => {
   it("validates changed code and re-checks bindings when bindings change", async () => {
     await updateModel("u1", "m1", { code: "new", bindings: { card: "a2" } });
     expect(assertCodeValid).toHaveBeenCalledWith("u1", "new");
-    expect(assertBindingsValid).toHaveBeenCalledWith("u1", slots, { card: "a2" });
+    expect(assertBindingsValid).toHaveBeenCalledWith("u1", slots, { card: "a2" }, { slots, bindings: { card: "a1" } });
   });
 
   it("applies the activation rule when activating, validating the saved code", async () => {

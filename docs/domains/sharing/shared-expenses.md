@@ -2,7 +2,7 @@
 
 A `SharedExpense` is created on an existing expense or income `Transaction`.
 
-- `ownerUserId` is the user who paid (expense) or who is owed (income).
+- `ownerUserId` is the user who paid (expense, so each participant owes the owner their share) or who received the money (income, so the owner owes each participant their share). Invitation wording on the Debts awaiting-acceptance list follows this direction.
 - `totalAmount` mirrors the transaction amount.
 - `status`: `open` → `settled` (all participants paid) or `cancelled`.
 

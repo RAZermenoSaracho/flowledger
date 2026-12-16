@@ -200,7 +200,7 @@ describe("TransactionRow", () => {
       }
     );
 
-    it("shows no time for an unedited provider date at UTC noon", () => {
+    it("shows the time and a zone label for a linked provider date at UTC noon", () => {
       process.env.TZ = "America/Mexico_City";
       const date = "2026-06-04T12:00:00.000Z";
       renderOne(
@@ -209,12 +209,12 @@ describe("TransactionRow", () => {
           providerImportedTransaction: { transactionDate: date }
         })
       );
-      const shown = new Date(date).toLocaleDateString(undefined, {
-        timeZone: "America/Mexico_City"
-      });
       expect(
-        screen.getByText((content) => content.startsWith(`${shown} ·`))
+        screen.getByText((content) =>
+          content.startsWith(expectedDateTime("America/Mexico_City", date))
+        )
       ).toBeInTheDocument();
+      expect(screen.getByText(/^(GMT-6|CST)$/)).toBeInTheDocument();
     });
   });
 });

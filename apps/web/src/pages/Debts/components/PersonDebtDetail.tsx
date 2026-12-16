@@ -292,7 +292,7 @@ export function PersonDebtDetail({
                       </p>
                     </div>
                     <form
-                      className="grid gap-2 sm:grid-cols-2"
+                      className="grid gap-2 sm:grid-cols-2 lg:ml-auto lg:grid-cols-1"
                       onSubmit={onSubmitBatchSettlement}
                     >
                       <Button
@@ -400,7 +400,7 @@ export function PersonDebtDetail({
                               required
                             >
                               <option value="">Select account</option>
-                              {accounts.map((account) => (
+                              {accounts.filter((account) => !account.isArchived).map((account) => (
                                 <option key={account.id} value={account.id}>
                                   {account.name}
                                 </option>

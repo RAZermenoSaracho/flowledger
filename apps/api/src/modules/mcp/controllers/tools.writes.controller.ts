@@ -3,6 +3,7 @@ import {
   accountSchema,
   categorySchema,
   holdingsChangeSetSchema,
+  deleteAccountToolSchema,
   setArchivedToolSchema,
   transactionIdToolSchema,
   updateAccountSchema,
@@ -149,14 +150,14 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_account",
     {
       description:
-        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. You MUST obtain explicit user confirmation before calling.",
-      inputSchema: transactionIdToolSchema.shape,
+        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. You MUST obtain explicit user confirmation before calling. An account that has transactions or holdings is NOT deleted unless you pass confirm: true, which permanently detaches its transactions and deletes its holdings; prefer set_account_archived instead.",
+      inputSchema: deleteAccountToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_account", args.id, async () => {
-        const { id } = transactionIdToolSchema.parse(args);
-        await deleteAccount(userId, id);
+        const { id, confirm } = deleteAccountToolSchema.parse(args);
+        await deleteAccount(userId, id, confirm === true);
         return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );

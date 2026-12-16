@@ -284,3 +284,18 @@ describe("distinct holdings that must stay allowed", () => {
     expect(stored[0]!.quantity.toString()).toBe("3");
   });
 });
+
+describe("account type change racing a holdings edit", () => {
+  it("never leaves holdings on an account whose type cannot hold them", async () => {
+    for (let round = 0; round < 6; round++) {
+      const accountId = await newAccount("investment");
+      const [change, add] = await Promise.all([
+        request(app).put(`/accounts/${accountId}`).set(auth).send({ type: "savings" }),
+        patch(accountId, { upsert: [{ kind: "crypto", code: "BTC", quantity: "1" }] })
+      ]);
+      const account = await prisma.account.findUniqueOrThrow({ where: { id: accountId } });
+      const held = await rows(accountId);
+      expect(held.length > 0 && account.type === "savings", `round ${round}: ${change.status}/${add.status}`).toBe(false);
+    }
+  }, 60_000);
+});

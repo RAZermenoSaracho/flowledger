@@ -8,7 +8,11 @@ import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { useRateSuggestion } from "../../../hooks/useRateSuggestion";
 import { formatMoney } from "../../../utils/currency";
-import { formatTransactionDate, transactionDateNowInputValue } from "../../../utils/dateTime";
+import {
+  formatTransactionDate,
+  formatInputTimeZone,
+  transactionDateNowInputValue
+} from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import type { TransactionDraft } from "../types/transactions.types";
 import { selectableCategories, selectableGroups } from "../utils/transactions";
@@ -65,6 +69,13 @@ export function TransactionDetailsFields({
     values.groupId ? (selectedGroup?.categories ?? []) : categories,
     values.categoryId,
     transaction?.category
+  );
+
+  const accountOptions = selectableCategories(accounts, values.accountId, transaction?.account);
+  const destinationOptions = selectableCategories(
+    accounts,
+    values.transferToAccountId,
+    transaction?.transferToAccount
   );
 
   const accountCurrency = differingCurrency(values, accounts, values.accountId);
@@ -205,11 +216,11 @@ export function TransactionDetailsFields({
           }
         >
           <option value="">{isTransfer ? "Select account" : "None"}</option>
-          {accounts
+          {accountOptions
             .filter((account) => !isTransfer || account.id !== values.transferToAccountId)
             .map((account) => (
               <option key={account.id} value={account.id}>
-                {account.name}
+                {account.isArchived ? `${account.name} (archived)` : account.name}
               </option>
             ))}
         </select>
@@ -248,6 +259,9 @@ export function TransactionDetailsFields({
             onChange={(event) => draft.setField("date", event.target.value)}
           />
         </EditableField>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Time zone: {formatInputTimeZone(values.date)}
+        </p>
         {/* The native picker's own reset control is browser-rendered and unreliable on some mobile browsers. */}
         <button
           type="button"
@@ -267,11 +281,11 @@ export function TransactionDetailsFields({
             }
           >
             <option value="">Select account</option>
-            {accounts
+            {destinationOptions
               .filter((account) => account.id !== values.accountId)
               .map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.isArchived ? `${account.name} (archived)` : account.name}
                 </option>
               ))}
           </select>

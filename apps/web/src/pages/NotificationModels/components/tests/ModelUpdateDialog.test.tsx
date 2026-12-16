@@ -70,4 +70,16 @@ describe("ModelUpdateDialog", () => {
     expect(await screen.findByText("Required slots are not bound: card")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("does not offer archived records for a new required slot", async () => {
+    server.use(
+      ...notificationModelHandlers(),
+      http.get(`${API}/notification-library/lib-1`, () => HttpResponse.json({ entry }))
+    );
+    renderWithProviders(<ModelUpdateDialog model={model} onClose={vi.fn()} />);
+    const select = await screen.findByLabelText("Bind Savings (savings)");
+    await screen.findByRole("option", { name: "Plata card" });
+    expect(screen.queryByRole("option", { name: "Old" })).not.toBeInTheDocument();
+    expect(select).toBeInTheDocument();
+  });
 });

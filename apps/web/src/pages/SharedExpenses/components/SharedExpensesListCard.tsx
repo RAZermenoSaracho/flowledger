@@ -12,6 +12,7 @@ import {
   SHARED_EXPENSE_SORTABLE_FIELDS
 } from "../utils/sharedExpenseSearchFields";
 import { SharedExpenseListItem } from "./SharedExpenseListItem";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 
 /** Derives the group key/label for a shared expense under a chosen group-by field. */
 export function sharedExpenseGroupKey(
@@ -19,7 +20,7 @@ export function sharedExpenseGroupKey(
   groupById: string
 ) {
   if (groupById === "status") {
-    return { key: sharedExpense.status, label: sharedExpense.status };
+    return { key: sharedExpense.status, label: formatEnumLabel(sharedExpense.status) };
   }
   return { key: "", label: "" };
 }

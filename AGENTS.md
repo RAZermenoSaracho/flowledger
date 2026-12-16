@@ -25,7 +25,7 @@ npm run test         # all test suites
 npm run docs:check   # documentation links and references
 ```
 
-PR CI does not run lint, the API or shared typecheck, or the unit and integration tests (it runs the docs check and the responsive suite; see `.github/workflows/`). Run typecheck, lint and test yourself before calling a change done.
+PR and `main` CI run lint, typecheck, build, unit and Docker-backed integration tests, a Prisma migration check, the responsive suite, the docs check and an advisory dependency audit; the aggregate `gate` check must be green (see [testing](docs/development/testing.md#ci-coverage-matrix)). Still run typecheck, lint and the tests for what you touched before calling a change done.
 
 ## Key architectural decisions
 
