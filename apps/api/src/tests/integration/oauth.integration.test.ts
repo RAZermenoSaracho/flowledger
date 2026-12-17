@@ -198,6 +198,17 @@ describe("MCP OAuth server", () => {
     expect((await authorize(challenge, { client_id: "https://nope.example/c.json" })).status).toBe(400);
   });
 
+  it("adds iss once to SDK error redirects", async () => {
+    const { challenge } = pkce();
+    const wrongResource = new URL((await authorize(challenge, { resource: "https://other.example/mcp" })).headers.location!);
+    expect(wrongResource.searchParams.get("error")).toBe("invalid_target");
+    expect(wrongResource.searchParams.get("state")).toBe("xyz");
+    expect(wrongResource.searchParams.getAll("iss")).toEqual([issuer]);
+    const plain = new URL((await authorize(challenge, { code_challenge_method: "plain" })).headers.location!);
+    expect(plain.searchParams.get("error")).toBe("invalid_request");
+    expect(plain.searchParams.getAll("iss")).toEqual([issuer]);
+  });
+
   it("accepts a loopback redirect on any port and delivers the code to that exact URI", async () => {
     const user = await createAuthedUser(app);
     const { verifier, challenge } = pkce();
@@ -477,5 +488,35 @@ describe("MCP OAuth server", () => {
     const tokens = await connect(user);
     await prisma.user.delete({ where: { id: user.user.id } });
     expect((await mcp(tokens.access_token)).status).toBe(401);
+  });
+
+  it("deletes only unexchanged grants whose code expired over an hour ago", async () => {
+    const u = await createAuthedUser(app);
+    const { deleteAbandonedGrants } = await import("../../modules/oauth/services/delete.service.js");
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const mk = (tag: string, data: Record<string, unknown>) =>
+      prisma.oAuthGrant.create({
+        data: {
+          userId: u.user.id,
+          clientId: CID,
+          clientName: "Test App",
+          redirectUri: REDIRECT,
+          scopes: ["read"],
+          codeChallenge: "c",
+          codeHash: `hygiene-${tag}-${randomBytes(4).toString("hex")}`,
+          codeExpiresAt: hoursAgo(2),
+          ...data
+        }
+      });
+    const abandoned = await mk("abandoned", {});
+    const used = await mk("used", { codeUsedAt: hoursAgo(2) });
+    const tokened = await mk("tokened", { accessTokenHash: `hygiene-at-${randomBytes(4).toString("hex")}` });
+    const recent = await mk("recent", { codeExpiresAt: hoursAgo(0.5) });
+
+    expect(await deleteAbandonedGrants()).toBe(1);
+
+    const left = await prisma.oAuthGrant.findMany({ where: { userId: u.user.id }, select: { id: true } });
+    expect(left.map((g) => g.id).sort()).toEqual([used.id, tokened.id, recent.id].sort());
+    expect(left.map((g) => g.id)).not.toContain(abandoned.id);
   });
 });
