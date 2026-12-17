@@ -17,6 +17,8 @@ Notifications are created by calling `createNotifications()` (`notifications/ser
 
 The `provider_transactions_pending` notification is upserted (one per user, updated with current count). It is automatically marked read when all pending imported transactions are resolved.
 
+Notifications triggered by another user (shared-expense and settlement events) store `senderUserId` and a `{sender}` placeholder (`SENDER_PLACEHOLDER`) in `message`. The read service (`listNotifications`, `markNotificationRead`, so web, `/v1` and MCP alike) replaces it with the sender's current public label using one batched query and omits `senderUserId` from responses, so a sender who switches to username-only is hidden in notifications already created. A deleted sender renders as "Someone". Rows created before `senderUserId` existed keep their stored text, and Web Push bodies are generic, so neither is affected.
+
 Navigation targets for notifications are computed in `apps/web/src/layout/utils/notificationTarget.ts` → `notificationTarget()`.
 
 ## Credit card reminders

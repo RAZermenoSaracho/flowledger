@@ -28,6 +28,7 @@ export async function createNotifications(
       title: notification.title,
       message: notification.message,
       metadata: notification.metadata,
+      senderUserId: notification.senderUserId ?? null,
       ...(notification.dedupeKey ? { dedupeKey: notification.dedupeKey } : {})
     }));
 

@@ -112,6 +112,34 @@ describe("public identity across modules", () => {
     expect(debts.body.balances[0].person.id).toBe(friend.user.id);
   });
 
+  it("renders the sender's current label in listed notifications after they switch to username-only", async () => {
+    const owner = await createAuthedUser(app, { name: "Owner Visible" });
+    const friend = await createAuthedUser(app);
+    await as(owner, request(app).patch("/users/me")).send({
+      name: "Owner Visible",
+      email: owner.user.email,
+      username: owner.user.username,
+      identityVisibility: "username_and_name"
+    });
+    await shareExpense(owner, friend);
+    const listed = async () => (await as(friend, request(app).get("/notifications"))).body.notifications[0];
+
+    expect((await listed()).message).toContain("Owner Visible");
+
+    await as(owner, request(app).patch("/users/me")).send({
+      name: "Owner Visible",
+      email: owner.user.email,
+      username: owner.user.username,
+      identityVisibility: "username_only"
+    });
+
+    const after = await listed();
+    expect(after.message).not.toContain("Owner Visible");
+    expect(after.message).toContain(`@${owner.user.username}`);
+    expect(after.message).not.toContain("{sender}");
+    expect(after).not.toHaveProperty("senderUserId");
+  });
+
   it("blocking rejects proposed shares only, leaves accepted shares and Group membership, suppresses notifications and refuses invites", async () => {
     const owner = await createAuthedUser(app);
     const blocker = await createAuthedUser(app);
