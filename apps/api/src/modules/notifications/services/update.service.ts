@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
+import { renderSenderLabels } from "./read.service.js";
 
 /** Sets `readAt` on all of a user's currently-unread notifications. */
 export async function markAllNotificationsRead(userId: string) {
@@ -16,8 +17,9 @@ export async function markNotificationRead(userId: string, notificationId: strin
   });
   if (!existing) throw notFound("Notification");
 
-  return prisma.notification.update({
+  const updated = await prisma.notification.update({
     where: { id: existing.id },
     data: { readAt: existing.readAt ?? new Date() }
   });
+  return (await renderSenderLabels([updated]))[0]!;
 }

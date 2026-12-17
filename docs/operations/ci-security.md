@@ -15,7 +15,7 @@ The repositories are public and a self-hosted runner executes workflow code as t
 
 - `scripts/check-workflows.mjs` runs in GitHub-hosted PR CI (`npm run workflows:check`) and fails on any `pull_request_target` and on `self-hosted` or any non-literal, non-GitHub-hosted runner label in every workflow.
 - No workflow uses a self-hosted runner and `deploy-prod.yml` is removed: a push or merge to `main` never reaches the host. Production deploys only through an owner-signed `prod-*` tag verified by the host-side poller ([Pull-based deploy](pull-deploy.md)).
-- `pr-checks.yml` also runs on push to `main`, so the check runs the pull-based deploy requires exist on the exact commit. All its jobs use GitHub-hosted runners.
+- `pr-checks.yml` and `ci.yml` also run on push to `main`, so the check runs the pull-based deploy requires exist on the exact commit. All its jobs use GitHub-hosted runners.
 
 ## Repository settings (owner, every repository with a runner on the host)
 

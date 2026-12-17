@@ -1,6 +1,7 @@
 import type { CreditCardCredits, ReportFilters } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
+import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { calculateMonthlyCashflow } from "../../transactions/utils/transactionCalculations.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
@@ -15,6 +16,11 @@ import {
 } from "../utils/reportFilters.js";
 import { convertAmount } from "../utils/reportCurrency.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
+
+/** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
+async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
+  return { ...filters, timeZone: await resolveEffectiveTimeZone(userId, filters.timeZone) };
+}
 
 /** Resolves the currency a report renders in: the user's explicit filter choice, or their profile's preferred currency. */
 async function resolveReportCurrency(userId: string, filters: ReportFilters) {
@@ -112,8 +118,9 @@ async function getCreditCardCredits(
   };
 }
 
-/** Computes the top-of-page income/expense/balance summary for the reports dashboard. */
-export async function getSummaryReport(userId: string, filters: ReportFilters) {
+/** Computes the top-of-page income/expense/balance summary for the reports dashboard. Bare date bounds are local days in the effective time zone. */
+export async function getSummaryReport(userId: string, requested: ReportFilters) {
+  const filters = await withEffectiveTimeZone(userId, requested);
   const targetCurrency = await resolveReportCurrency(userId, filters);
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
@@ -190,8 +197,9 @@ export async function getSummaryReport(userId: string, filters: ReportFilters) {
 /** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
 export async function getByCategoryReport(
   userId: string,
-  filters: ReportFilters
+  requested: ReportFilters
 ) {
+  const filters = await withEffectiveTimeZone(userId, requested);
   const targetCurrency = await resolveReportCurrency(userId, filters);
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
@@ -332,16 +340,17 @@ export async function getByCategoryReport(
   };
 }
 
-// ponytail: bounds memory for one report; a user past this many matching rows sees only the oldest, aggregate in SQL if it's ever reached.
-const MAX_CASHFLOW_TRANSACTIONS = 100_000;
+// ponytail: bounds memory for one report; past this many matching rows the report uses only the oldest and says `partial`; aggregate in SQL if it's ever reached.
+export const MAX_CASHFLOW_TRANSACTIONS = 100_000;
 
-/** Computes month-by-month income/expense/balance rows for the cashflow report. */
+/** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used. */
 export async function getMonthlyCashflowReport(
   userId: string,
-  filters: ReportFilters
+  requested: ReportFilters
 ) {
+  const filters = await withEffectiveTimeZone(userId, requested);
   const targetCurrency = await resolveReportCurrency(userId, filters);
-  const transactions = await prisma.transaction.findMany({
+  const fetched = await prisma.transaction.findMany({
     where: cashflowReportWhere(userId, filters),
     select: {
       date: true,
@@ -353,8 +362,10 @@ export async function getMonthlyCashflowReport(
       account: { select: { type: true } }
     },
     orderBy: { date: "asc" },
-    take: MAX_CASHFLOW_TRANSACTIONS
+    take: MAX_CASHFLOW_TRANSACTIONS + 1
   });
+  const partial = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
+  const transactions = partial ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
   const convertedTransactions = await Promise.all(
     transactions.map(async ({ account, ...transaction }) => ({
       ...transaction,
@@ -380,6 +391,7 @@ export async function getMonthlyCashflowReport(
 
   return {
     cashflow,
-    currency: targetCurrency
+    currency: targetCurrency,
+    partial
   };
 }

@@ -48,7 +48,8 @@ describe("getMonthlyCashflow", () => {
   it("returns the cashflow rows and currency", async () => {
     vi.mocked(getMonthlyCashflowReport).mockResolvedValue({
       cashflow: [{ month: "2024-01" }],
-      currency: "USD"
+      currency: "USD",
+      partial: true
     } as never);
     const res = mockResponse();
 
@@ -56,7 +57,8 @@ describe("getMonthlyCashflow", () => {
 
     expect(res.json).toHaveBeenCalledWith({
       cashflow: [{ month: "2024-01" }],
-      currency: "USD"
+      currency: "USD",
+      partial: true
     });
   });
 });

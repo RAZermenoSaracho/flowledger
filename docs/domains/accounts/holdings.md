@@ -2,7 +2,7 @@
 
 `investment` and `crypto` accounts can hold positions (`Holding`: `kind` `fiat` | `crypto` | `stock` | `etf` | `other`, nullable `code`, optional `name`/`unit`, exact `quantity`). Uninvested cash is a `fiat` holding. **Their value always equals the sum of known holding values**. An empty account has value zero, `status: "empty"` and `holdingCount: 0`. Transaction-derived balances retain their API compatibility meaning but never contribute to these account types' presented value or net worth. Bank, cash and credit-card valuation is unchanged.
 
-Investment accounts accept all five holding kinds. Crypto accounts accept only crypto; incompatible stored holdings remain visible, valued and counted, but updates are rejected and removal is allowed. Investment → crypto is rejected while any non-crypto holding exists; crypto → investment is allowed. Changing to a non-holding type requires removing all holdings.
+Investment accounts accept all five holding kinds. Crypto accounts accept only crypto; incompatible stored holdings remain visible, valued and counted, but updates are rejected and removal is allowed. Investment → crypto is rejected while any non-crypto holding exists; crypto → investment is allowed. Changing to a non-holding type requires removing all holdings. The type change (check plus write) and every holdings edit run in Serializable transactions, so a concurrent pair cannot violate these rules; a lost race answers 409 (holdings edits retry up to three times first).
 
 Transfers and income preserve the ledger; they do not edit holdings. Purchases and sales are manual holdings edits, including any cash position. Between a transfer and a corresponding holdings edit, net worth can temporarily decrease.
 

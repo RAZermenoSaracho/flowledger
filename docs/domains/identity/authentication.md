@@ -64,7 +64,9 @@ POST /auth/register
 Body: { name, email, password }
 ```
 
-1. Check for existing user by email → 409 if found
+`email` is trimmed and lowercased by the shared `emailSchema` (also used by login, profile and `PATCH /auth/email`, so REST, `/v1` and MCP agree). Uniqueness is case-insensitive and enforced by the database (`User_email_lower_key`, a unique index on `lower(email)` created in raw SQL, outside the Prisma model); a lost race surfaces as the same 409.
+
+1. Check for existing user by email → 409 if found (a concurrent duplicate is rejected by the index and also returns 409)
 2. Hash password with `bcryptjs` (12 rounds)
 3. Create `User` record
 4. Issue an access+refresh token pair (`registerUser` in `services/create.service.ts`)
@@ -78,7 +80,7 @@ POST /auth/login
 Body: { email, password, keepLoggedIn? }
 ```
 
-1. Find user by email
+1. Find user by email (already lowercased by the schema, so any input casing matches)
 2. Compare password against `passwordHash` with `bcrypt.compare` — a Google-only account (no `passwordHash`) always fails this check
 3. Return 401 for invalid email or wrong password (same error to prevent user enumeration)
 4. Issue an access+refresh token pair, set the refresh token cookie, return `{ token, user }`

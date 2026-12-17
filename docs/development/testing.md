@@ -117,7 +117,24 @@ npm run test:coverage -w apps/api   # coverage for one workspace — writes apps
 
 New `apps/api` mounts that handle user data must add rows to `apps/api/src/tests/integration/financialIsolation.integration.test.ts`: an anonymous 401 row, plus cross-user read/update/delete rows for each record family the mount exposes.
 
----
+## CI coverage matrix
+
+CI is split across `.github/workflows/ci.yml` (jobs below plus the `gate` aggregate) and `pr-checks.yml` (`docs`, `responsive`). Everything runs on GitHub-hosted runners for PRs and for pushes to `main`. In `apps/api`, `npm run test:docker` runs the Docker-backed files (`*.routes.test.ts`, `src/tests/integration`, `src/tests/e2e`) and `npm run test:unit` runs everything else; CI shards the former in two.
+
+| Area | CI job |
+| --- | --- |
+| Lint, typecheck of shared, API and web | `static` |
+| Build of shared, API and web | `build` |
+| Shared schemas, API services and utils, web components and hooks, database QA scripts | `unit` |
+| Auth, ownership and financial isolation, settlements and shared expenses, multi-currency, time zone, imports, `/v1`, MCP, notifications (real Postgres) | `integration` |
+| Prisma migrations: clean deploy, schema drift, upgrade from the base revision | `migrations` |
+| Responsive and overflow | `responsive` |
+| Docs links, workflow policy, script tests, deploy-script test, OpenSpec | `docs` |
+| Production dependency advisories (high and above) | `security` (advisory) |
+
+Deliberate exclusions: coverage thresholds are not enforced in CI; real Syncfy, Google OAuth, market-data and web-push calls (contract fixtures cover them); production or staging data and data-bearing upgrade tests (the upgrade path uses an empty database); a full browser end-to-end suite against a running stack; non-Linux runners and other Node versions; secret scanning and CodeQL beyond GitHub's repository settings. The `security` audit is advisory (`continue-on-error`) until the production-dependency baseline is clean.
+
+Failure and cancellation handling: `gate` fails on any non-success dependency. The production poller refuses a commit when any check run on it is not `success`, `skipped` or `neutral`, so a failed or cancelled job on the `main` push blocks the deploy; re-run the workflow on that commit to recover.
 
 ## Running Docker-backed API tests
 

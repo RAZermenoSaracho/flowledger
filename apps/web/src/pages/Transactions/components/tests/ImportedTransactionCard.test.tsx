@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
@@ -111,7 +111,7 @@ describe("ImportedTransactionCard", () => {
   it("renders the description, status badge, and amount", () => {
     renderWithProviders(<ImportedTransactionCard {...baseProps()} />);
     expect(screen.getByText("Coffee shop")).toBeInTheDocument();
-    expect(screen.getByText("pending")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getByText("-$5.50")).toHaveClass("text-coral");
   });
 
@@ -246,5 +246,26 @@ describe("ImportedTransactionCard", () => {
     );
     expect(screen.queryByText(/needs classification/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
+  });
+});
+
+describe("ImportedTransactionCard archived categories", () => {
+  const archived = makeCategory({ id: "cat-old", name: "Old", isArchived: true });
+  const optionNames = () =>
+    within(screen.getByLabelText("Category")).getAllByRole("option").map((o) => o.textContent);
+
+  it.each([
+    ["archived category hidden when not selected", null, [archived], false, "Old"],
+    ["current archived category kept and labelled", "cat-old", [archived], true, "Old (archived)"],
+    ["restored category offered plainly", "cat-old", [{ ...archived, isArchived: false }], true, "Old"]
+  ])("%s", (_name, categoryId, extra, shown, label) => {
+    renderWithProviders(
+      <ImportedTransactionCard
+        {...baseProps({ transaction: makeTransaction({ categoryId }), categories: [makeCategory(), ...extra] })}
+      />
+    );
+    expect(optionNames().includes(label)).toBe(shown);
+    expect(optionNames()).toContain("Coffee");
+    if (!shown) expect(optionNames()).not.toContain("Old (archived)");
   });
 });

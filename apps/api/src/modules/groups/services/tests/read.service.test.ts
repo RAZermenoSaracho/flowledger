@@ -91,6 +91,18 @@ describe("assertCategory", () => {
     ).rejects.toMatchObject({ statusCode: 404 });
   });
 
+  it.each([
+    [false, { isArchived: false, group: { isArchived: false } }],
+    [true, {}]
+  ])("unchanged=%s applies the archived filters %j and always scopes to group and user", async (unchanged, archivedFilters) => {
+    prismaMock.groupMember.findFirst.mockResolvedValue({ id: "m1" } as never);
+    prismaMock.category.findFirst.mockResolvedValue({ id: "cat-1" } as never);
+    await assertCategory("user-1", "group-1", "cat-1", unchanged);
+    expect(prismaMock.category.findFirst).toHaveBeenLastCalledWith({
+      where: { id: "cat-1", groupId: "group-1", ...archivedFilters, users: { some: { userId: "user-1" } } }
+    });
+  });
+
   it("returns the category when it's active and accessible", async () => {
     prismaMock.groupMember.findFirst.mockResolvedValue({ id: "m1" } as never);
     prismaMock.category.findFirst.mockResolvedValue({ id: "cat-1" } as never);

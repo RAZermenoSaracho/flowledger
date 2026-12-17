@@ -15,7 +15,7 @@ import {
 } from "../../services/transactions.client";
 import type { Transaction } from "../../types/transactions.types";
 import { formatMoney } from "../../utils/currency";
-import { formatTransactionDate, transactionDateNowInputValue } from "../../utils/dateTime";
+import { formatTransactionDate, formatTransactionTimeZone, transactionDateNowInputValue } from "../../utils/dateTime";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { CrossCurrencyRecord } from "./components/CrossCurrencyRecord";
 import { TransactionDetailsFields } from "./components/TransactionDetailsFields";
@@ -190,7 +190,7 @@ export function TransactionDetailPage() {
           title={transaction ? transaction.name : "New transaction"}
           subtitle={
             transaction
-              ? `${formatMoney(transaction.amount, transaction.executionCurrency)} · ${formatTransactionDate(transaction)}`
+              ? `${formatMoney(transaction.amount, transaction.executionCurrency)} · ${formatTransactionDate(transaction)} ${formatTransactionTimeZone(transaction.date)}`
               : undefined
           }
           draft={draft}

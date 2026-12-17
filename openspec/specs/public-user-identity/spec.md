@@ -87,7 +87,7 @@ The Profile General tab SHALL let the user edit `username` and `identityVisibili
 
 ### Requirement: Public identity shape on every cross-user surface
 
-`toPublicUser` and `publicUserSelect` SHALL be the only way a user is serialized to another user, yielding `{ id, username, nickname, displayName }` with no email, phone, avatar or auth fields. They SHALL be applied to: users search, group members (web, `/v1`, MCP), debts counterparties and person balances, settlement requests, shared-expense owner and participants, and notification text created from now on. App-user participants SHALL render the live public label rather than the stored `participantName` snapshot; manual participants keep their owner-entered name. The web SHALL stop rendering emails and SHALL search debts by username.
+`toPublicUser` and `publicUserSelect` SHALL be the only way a user is serialized to another user, yielding `{ id, username, nickname, displayName }` with no email, phone, avatar or auth fields. They SHALL be applied to: users search, group members (web, `/v1`, MCP), debts counterparties and person balances, settlement requests, shared-expense owner and participants, and notification text. App-user participants SHALL render the live public label rather than the stored `participantName` snapshot; manual participants keep their owner-entered name. Notifications created with a sender SHALL store the sender id and render the sender's current label when listed; notifications created before the sender id existed keep their stored text. The web SHALL stop rendering emails and SHALL search debts by username.
 
 #### Scenario: No email or phone via any surface
 - **WHEN** a user views search results, group members, debts, settlements, shared expenses and notifications of another user, through web, `/v1` and MCP
@@ -95,7 +95,11 @@ The Profile General tab SHALL let the user edit `username` and `identityVisibili
 
 #### Scenario: Live label
 - **WHEN** an app-user participant changes nickname, username or visibility
-- **THEN** shared expenses show the new label, while old notification text stays as stored
+- **THEN** shared expenses and notifications created with a sender show the new label, while notifications without a sender id keep their stored text
+
+#### Scenario: Sender switches to username-only
+- **WHEN** a sender with `username_and_name` triggers a notification and then switches to `username_only`
+- **THEN** the recipient's notification list shows `@username` and no longer the name
 
 #### Scenario: Group member add response
 - **WHEN** an admin adds a member

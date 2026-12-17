@@ -84,6 +84,18 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Monthly cashflow")).toBeInTheDocument();
   });
 
+  it("shows the partial-data notice when the cashflow is partial", async () => {
+    mockBaseline();
+    server.use(
+      http.get(`${API_URL}/reports/monthly-cashflow`, () =>
+        HttpResponse.json({ cashflow: [], currency: "USD", partial: true })
+      )
+    );
+    renderWithProviders(<ReportsPage />, { withAuth: true });
+
+    expect(await screen.findByText(/partial data/i)).toBeInTheDocument();
+  });
+
   it("narrows category options to the selected group's categories once a group is picked", async () => {
     mockBaseline();
     const user = userEvent.setup();
