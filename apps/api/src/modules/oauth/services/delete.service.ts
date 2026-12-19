@@ -35,3 +35,18 @@ export async function revokeOAuthGrant(userId: string, id: string) {
     if (!existing) throw notFound("Connected app");
   }
 }
+
+/** Authorization codes that expired more than this long ago and were never exchanged are removed. */
+const UNUSED_GRANT_RETENTION_MS = 60 * 60 * 1000;
+
+/** Deletes grants whose code was never exchanged (no `codeUsedAt`, no access token) and expired over an hour ago; returns the count. */
+export async function deleteAbandonedGrants(now: Date = new Date()): Promise<number> {
+  const { count } = await prisma.oAuthGrant.deleteMany({
+    where: {
+      codeUsedAt: null,
+      accessTokenHash: null,
+      codeExpiresAt: { lt: new Date(now.getTime() - UNUSED_GRANT_RETENTION_MS) }
+    }
+  });
+  return count;
+}
