@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as accountsClient from "../../../services/accounts.client";
 
-/** Immediate archive, restore and delete mutations for one account, each invalidating the affected queries. */
+/** Immediate archive, restore and delete mutations (delete takes `confirm`) for one account, each invalidating the affected queries. */
 export function useAccountActions(accountId: string) {
   const queryClient = useQueryClient();
 
@@ -16,7 +16,7 @@ export function useAccountActions(accountId: string) {
   });
 
   const deleteAccount = useMutation({
-    mutationFn: () => accountsClient.deleteAccount(accountId),
+    mutationFn: (confirm: boolean) => accountsClient.deleteAccount(accountId, confirm),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["accounts"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });

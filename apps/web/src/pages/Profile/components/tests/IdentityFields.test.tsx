@@ -84,6 +84,7 @@ describe("Profile identity fields", () => {
             identityVisibility: "username_and_name",
             planType: "free",
             mobileSidebarSide: "left",
+            timeZone: "America/Mexico_City",
             createdAt: "",
             updatedAt: ""
           }

@@ -32,7 +32,7 @@ Request
   → requireAuth  ← JWT validation, sets req.user (skipped for /auth and /providers/webhooks)
   → validate(schema, target?)  ← Zod validation of body/query/params (optional per route)
   → asyncHandler(controllerFn)  ← calls the controller
-  → errorHandler  ← HttpError → JSON, ZodError → 400, unknown → 500
+  → errorHandler  ← HttpError → JSON, ZodError → 400, body-parser errors → 400/413/415, unknown → 500
 ```
 
 ## Key decisions

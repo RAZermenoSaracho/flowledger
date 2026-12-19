@@ -59,6 +59,37 @@ export function GeneralTab({
         </div>
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <dt className="font-medium text-slate-500 dark:text-slate-400">
+            Time zone
+          </dt>
+          <dd className="mt-1 text-ink dark:text-slate-100">
+            <EditableField
+              label="Time zone"
+              hideLabel
+              error={draft.fieldErrors.timeZone}
+              dirty={draft.changedKeys.includes("timeZone")}
+              onRevert={() => draft.revertField("timeZone")}
+            >
+              <input
+                className={editableControlClassName}
+                list="time-zone-options"
+                value={profile.values.timeZone}
+                placeholder="America/Mexico_City"
+                disabled={profile.isLoading || draft.isSaving}
+                onChange={(e) => draft.setField("timeZone", e.target.value)}
+              />
+              <datalist id="time-zone-options">
+                {Intl.supportedValuesOf("timeZone").map((zone) => (
+                  <option key={zone} value={zone} />
+                ))}
+              </datalist>
+            </EditableField>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Dates and times are entered and shown in this zone. It starts as this device's zone.
+            </p>
+          </dd>
+        </div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <dt className="font-medium text-slate-500 dark:text-slate-400">
             Email
           </dt>
           <dd className="mt-1 text-ink dark:text-slate-100">

@@ -1,4 +1,5 @@
 import type {
+  InitUserTimeZoneInput,
   UpdateUserEmailInput,
   UpdateUserPasswordInput,
   UpdateUserPlanInput,
@@ -14,6 +15,7 @@ import { prisma } from "../../../db/prisma.js";
 import { HttpError } from "../../../utils/httpError.js";
 import { hashRefreshToken } from "../../auth/utils/tokens.js";
 import { isUsernameConflict } from "../utils/generateUsername.js";
+import { deletePreviousAvatar } from "../utils/avatarFile.js";
 import { imageExtension } from "../utils/imageExtension.js";
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -28,7 +30,7 @@ const avatarContentTypes = new Set([
 ]);
 
 /**
- * Updates a user's name, public nickname, preferred currency, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
+ * Updates a user's name, public nickname, preferred currency, time zone, username and identity visibility. Rejects a differing email, which only {@link updateEmail} can change.
  * @throws 409 addressed to `username` when another user holds it; the unique constraint decides concurrent claims.
  */
 export async function updateProfile(
@@ -50,6 +52,7 @@ export async function updateProfile(
         ...(input.preferredCurrency !== undefined
           ? { preferredCurrency: input.preferredCurrency }
           : {}),
+        ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
         ...(input.username !== undefined ? { username: input.username } : {}),
         ...(input.identityVisibility !== undefined
           ? { identityVisibility: input.identityVisibility }
@@ -66,7 +69,7 @@ export async function updateProfile(
   }
 }
 
-/** Validates and writes an uploaded avatar image to disk, then points the user's `avatarUrl` at it. */
+/** Validates and writes an uploaded avatar image to disk, then points the user's `avatarUrl` at it and deletes the user's previous local avatar file (see {@link deletePreviousAvatar}). */
 export async function uploadAvatar(
   userId: string,
   avatar: { filename?: string; contentType?: string; data: Buffer }
@@ -95,10 +98,19 @@ export async function uploadAvatar(
     flag: "wx"
   });
 
-  return prisma.user.update({
+  const previous = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { avatarUrl: true }
+  });
+
+  const updated = await prisma.user.update({
     where: { id: userId },
     data: { avatarUrl: `/uploads/avatars/${filename}` }
   });
+
+  await deletePreviousAvatar(userId, previous?.avatarUrl, avatarUploadDir);
+
+  return updated;
 }
 
 /**
@@ -191,6 +203,15 @@ export async function updatePlan(userId: string, input: UpdateUserPlanInput) {
     where: { id: userId },
     data: { planType: input.planType }
   });
+}
+
+/** Sets the profile time zone only when none is stored (atomic, so a concurrent explicit edit always wins), then returns the current user. */
+export async function initTimeZone(userId: string, input: InitUserTimeZoneInput) {
+  await prisma.user.updateMany({
+    where: { id: userId, timeZone: null },
+    data: { timeZone: input.timeZone }
+  });
+  return prisma.user.findUniqueOrThrow({ where: { id: userId } });
 }
 
 /** Updates which side of the screen a user's mobile sidebar opens from. */

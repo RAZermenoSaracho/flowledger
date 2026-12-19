@@ -1,6 +1,7 @@
 import { Button } from "../../../components/Button";
 import { SelectField } from "../../../components/FormField";
 import * as transactionsClient from "../../../services/transactions.client";
+import { selectableCategories } from "../utils/transactions";
 import type { ImportedTransactionSelectionToolbarProps } from "../types/transactions.types";
 
 /**
@@ -40,9 +41,9 @@ export function ImportedTransactionSelectionToolbar({
           disabled={!isPendingFilter}
         >
           <option value="">Use row categories</option>
-          {categories.map((category) => (
+          {selectableCategories(categories, batchCategoryId).map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.isArchived ? `${category.name} (archived)` : category.name}
             </option>
           ))}
         </SelectField>

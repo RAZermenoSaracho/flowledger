@@ -41,6 +41,16 @@ describe("/users routes", () => {
     expect(patchResponse.body.user.name).toBe("Updated Name");
   });
 
+  it("initializes the profile time zone once and never overwrites an existing one", async () => {
+    const { token } = await createAuthedUser(app);
+    const put = (timeZone: string) =>
+      request(app).put("/users/me/default-time-zone").set("Authorization", `Bearer ${token}`).send({ timeZone });
+
+    expect((await put("Asia/Tokyo")).body.user.timeZone).toBe("Asia/Tokyo");
+    expect((await put("UTC")).body.user.timeZone).toBe("Asia/Tokyo");
+    expect((await put("Not/AZone")).status).toBe(400);
+  });
+
   it("no longer serves PATCH /users/me/password (moved to /auth/password)", async () => {
     const { token } = await createAuthedUser(app, { password: "originalPassword" });
 

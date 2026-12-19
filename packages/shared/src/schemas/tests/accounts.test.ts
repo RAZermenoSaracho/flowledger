@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  accountDeleteQuerySchema,
   accountSchema,
   creditCardBillingQuerySchema,
   billingPeriodKeyParamsSchema,
@@ -382,5 +383,17 @@ describe("securitySearchQuerySchema", () => {
   it("rejects empty, blank and longer queries", () => {
     for (const q of ["", "   ", "x".repeat(21)]) expect(securitySearchQuerySchema.safeParse({ q }).success).toBe(false);
     expect(securitySearchQuerySchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("accountDeleteQuerySchema", () => {
+  it("defaults confirm to false and parses the string flag", () => {
+    expect(accountDeleteQuerySchema.parse({})).toEqual({ confirm: false });
+    expect(accountDeleteQuerySchema.parse({ confirm: "true" })).toEqual({ confirm: true });
+    expect(accountDeleteQuerySchema.parse({ confirm: "false" })).toEqual({ confirm: false });
+  });
+
+  it("rejects other values", () => {
+    expect(accountDeleteQuerySchema.safeParse({ confirm: "yes" }).success).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ const { convertAmount } = await import("../../utils/reportCurrency.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
 const convertAmountMock = vi.mocked(convertAmount);
 
-const { getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
+const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
   await import("../read.service.js");
 
 function groupByRow(
@@ -204,6 +204,40 @@ describe("getByCategoryReport", () => {
   });
 });
 
+describe("getMonthlyCashflowReport — cap", () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, () => ({
+      date: new Date("2024-01-15"),
+      type: "income",
+      amount: new Prisma.Decimal(1),
+      executionCurrency: "USD",
+      categoryId: null,
+      expenseOffsetCategoryId: null
+    }));
+
+  it("is not partial when exactly the cap matches", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rows(MAX_CASHFLOW_TRANSACTIONS) as never);
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(result.partial).toBe(false);
+    expect(result.cashflow[0]).toMatchObject({ income: MAX_CASHFLOW_TRANSACTIONS });
+  });
+
+  it("is partial and drops the extra row when more than the cap match", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(
+      rows(MAX_CASHFLOW_TRANSACTIONS + 1) as never
+    );
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(result.partial).toBe(true);
+    expect(result.cashflow[0]).toMatchObject({ income: MAX_CASHFLOW_TRANSACTIONS });
+  });
+});
+
 describe("getMonthlyCashflowReport", () => {
   it("converts each transaction to the target currency before building the cashflow", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([
@@ -246,6 +280,40 @@ describe("getMonthlyCashflowReport", () => {
 
     expect(local.cashflow.map((row) => row.month)).toEqual(["2026-05"]);
     expect(utc.cashflow.map((row) => row.month)).toEqual(["2026-06"]);
+  });
+
+  it("buckets by the profile zone when the request names none, and by UTC when the profile has none", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([
+      {
+        date: new Date("2026-06-01T03:00:00.000Z"),
+        type: "income",
+        amount: new Prisma.Decimal(100),
+        executionCurrency: "USD",
+        categoryId: "salary",
+        expenseOffsetCategoryId: null
+      }
+    ] as never);
+    convertAmountMock.mockResolvedValue(new Prisma.Decimal(100));
+
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: "America/Mexico_City" } as never);
+    const profile = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+    prismaMock.user.findUnique.mockResolvedValue({ timeZone: null } as never);
+    const none = await getMonthlyCashflowReport("user-1", { currency: "USD" });
+
+    expect(profile.cashflow.map((row) => row.month)).toEqual(["2026-05"]);
+    expect(none.cashflow.map((row) => row.month)).toEqual(["2026-06"]);
+  });
+
+  it("filters a bare dateTo by the local day of the effective zone", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([] as never);
+
+    await getMonthlyCashflowReport("user-1", { currency: "USD", dateTo: "2026-11-05", timeZone: "America/Mexico_City" });
+
+    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ date: { lt: new Date("2026-11-06T06:00:00.000Z") } })
+      })
+    );
   });
 
   it("uses reportIncome/reportExpenses matching the requested amountMode", async () => {

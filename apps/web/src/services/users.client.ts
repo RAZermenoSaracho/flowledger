@@ -13,10 +13,16 @@ export function updateProfile(body: {
   name?: string;
   email?: string;
   preferredCurrency?: string | null;
+  timeZone?: string | null;
   username?: string;
   identityVisibility?: IdentityVisibility;
 }) {
   return apiRequest<{ user: User }>("/users/me", { method: "PATCH", body });
+}
+
+/** Offers the device time zone; the server stores it only when the profile has none. */
+export function initDefaultTimeZone(timeZone: string) {
+  return apiRequest<{ user: User }>("/users/me/default-time-zone", { method: "PUT", body: { timeZone } });
 }
 
 /** Uploads a new avatar image. */

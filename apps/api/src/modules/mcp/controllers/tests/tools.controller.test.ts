@@ -12,6 +12,7 @@ vi.mock("../../../transactions/services/read.service.js", () => ({
 }));
 vi.mock("../../../transactions/services/create.service.js", () => ({ createTransaction: vi.fn() }));
 vi.mock("../../../transactions/services/update.service.js", () => ({ updateTransaction: vi.fn() }));
+vi.mock("../../../../utils/effectiveTimeZone.js", () => ({ resolveEffectiveTimeZone: vi.fn(async (_userId: string, zone?: string) => zone ?? "UTC") }));
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
 const { listAccounts } = await import("../../../accounts/services/read.service.js");
@@ -165,6 +166,7 @@ describe("registerTools", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });
+    expect(tools.get("list_accounts")!.config.description).toMatch(/archived accounts.*transactionCount.*delete_account/s);
     expect(tools.get("update_transaction")!.config.annotations).toEqual({ idempotentHint: true });
   });
 

@@ -1,4 +1,5 @@
 import type {
+  InitUserTimeZoneInput,
   UpdateUserEmailInput,
   UpdateUserPasswordInput,
   UpdateUserPlanInput,
@@ -14,6 +15,7 @@ import { publicUser } from "../../../utils/serialize.js";
 import {
   maxAvatarBytes,
   updatePassword,
+  initTimeZone,
   updateEmail,
   updatePlan,
   updateProfile,
@@ -25,6 +27,12 @@ import {
 export async function patchMe(req: Request, res: Response) {
   const input = req.body as UpdateUserProfileInput;
   const user = await updateProfile(req.user!.id, input);
+  res.json({ user: publicUser(user) });
+}
+
+/** Sets the profile time zone from the device only when the profile has none; an existing zone is returned unchanged. */
+export async function putDefaultTimeZone(req: Request, res: Response) {
+  const user = await initTimeZone(req.user!.id, req.body as InitUserTimeZoneInput);
   res.json({ user: publicUser(user) });
 }
 
