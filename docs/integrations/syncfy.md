@@ -16,7 +16,7 @@ On first connection:
 
 1. Frontend calls `POST /providers/connections` with `{ provider: "syncfy" }`
 2. API creates a Syncfy session (`POST /v1/sessions`) and returns `{ token, widget: { scriptUrl, styleUrl, config } }`
-3. Frontend loads the Syncfy widget UMD script from `SYNCFY_WIDGET_SCRIPT_URL`
+3. The frontend lazy-loads the widget from the `@syncfy/authentication-widget` package (its ESM build). Vite bundles it with the lockfile's versions of the libraries it imports (Vue, vue-i18n, element-plus, firebase, node-jose); it is not fetched from a Syncfy script URL and the vendor's pre-bundled UMD file is not used, so those libraries are patched through lockfile updates
 4. Widget handles bank credential entry — FlowLedger never sees bank credentials
 5. On widget completion, Syncfy calls the configured webhook URL with a `credentials.refreshed` event
 

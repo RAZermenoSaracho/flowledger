@@ -35,7 +35,7 @@ const { FakeSyncfyWidget, instances } = vi.hoisted(() => {
   return { FakeSyncfyWidget, instances };
 });
 
-vi.mock("@syncfy/authentication-widget/umd", () => ({ default: FakeSyncfyWidget }));
+vi.mock("@syncfy/authentication-widget", () => ({ default: FakeSyncfyWidget }));
 
 const { openSyncfyWidget } = await import("../syncfyWidget");
 
