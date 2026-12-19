@@ -1,0 +1,6 @@
+{
+  "name": "cypress",
+  "version": "14.2.1",
+  "private": true,
+  "description": "Empty workspace stand-in for the optional cypress dependency of @syncfy/authentication-widget (a test runner the app never loads). Keeps cypress, its install script and its vulnerable dependency tree out of every install."
+}

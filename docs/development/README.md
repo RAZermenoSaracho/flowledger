@@ -82,7 +82,7 @@ Defined and validated in `apps/api/src/config/env.ts` (startup fails on a missin
 | `SYNCFY_WEBHOOK_SIGNATURE_KEY` | unset | HMAC key for webhook signature verification; required when `SYNCFY_API_KEY` is set |
 | `SYNCFY_API_BASE_URL` | `https://api.syncfy.com` | Syncfy API |
 | `SYNCFY_DATA_BASE_URL` | `https://sync.paybook.com` | Syncfy data API (sanitized endpoint paths must be under it) |
-| `SYNCFY_WIDGET_SCRIPT_URL` / `SYNCFY_WIDGET_STYLE_URL` | the Syncfy widget CDN URLs | Connection widget assets |
+| `SYNCFY_WIDGET_SCRIPT_URL` / `SYNCFY_WIDGET_STYLE_URL` | widget URLs the API returns in the session response | Not used by the web app, which bundles the widget package |
 | `PROVIDER_WEBHOOK_PUBLIC_BASE_URL` | unset | Public base URL for provider webhooks |
 | `SYNCFY_AUTO_SYNC_ENABLED` | `false` | Global Syncfy availability switch (connect, resync, webhooks and scheduler): `true`/`1` enable; `false`/`0`/empty disable; any other value fails startup |
 | `SYNCFY_AUTO_SYNC_INTERVAL_MINUTES` | `60` | Scheduler interval |

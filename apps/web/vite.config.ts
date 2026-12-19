@@ -4,6 +4,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { parseAllowedHosts } from "./src/utils/allowedHosts";
+import { nodeJoseEmptyCrypto } from "./src/utils/nodeJoseEmptyCrypto";
 
 /** Forbids embedding the SPA (notably the consent page) in any frame. */
 const frameHeaders = {
@@ -69,7 +70,7 @@ export default defineConfig(({ mode, command }) => {
   return {
     envDir: rootEnvDir,
     define: { __SW_ENABLED__: JSON.stringify(command === "build") },
-    plugins: [react(), missingIconsReturn404()],
+    plugins: [react(), missingIconsReturn404(), nodeJoseEmptyCrypto()],
     preview: {
       allowedHosts,
       headers: {

@@ -47,7 +47,7 @@ function resetSyncfyWidgetContainer() {
   return element;
 }
 
-/** Loads the Syncfy widget SDK, mounts its container, and opens the given connect/resync/update flow, resolving with the settled event. */
+/** Loads the Syncfy widget SDK (its ESM build, so every third-party library it uses comes from the lockfile), mounts its container, and opens the given connect/resync/update flow, resolving with the settled event. */
 export async function openSyncfyWidget(
   widget: NonNullable<ProviderConnectionFlow["widget"]>,
   options: {
@@ -66,7 +66,7 @@ export async function openSyncfyWidget(
 
   resetSyncfyWidgetContainer();
 
-  const module = (await import("@syncfy/authentication-widget/umd")) as {
+  const module = (await import("@syncfy/authentication-widget")) as {
     default: SyncfyWidgetConstructor;
   };
 
