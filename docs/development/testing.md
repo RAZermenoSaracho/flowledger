@@ -300,6 +300,7 @@ Mandatory policy. Every bug fix ships with a regression test that reproduces the
 
 ## What is intentionally not tested
 
+- Live third-party HTTP: `apps/api/src/tests/helpers/network.setup.ts` (a Vitest setup file) replaces global `fetch` in every API test. Loopback passes through, the Frankfurter and Binance endpoints return small canned data, and any other host rejects with an error naming it, so a new test cannot silently reach the network. Tests that stub `fetch` themselves keep working; the guard is restored before each test. Extend the canned data there when a test needs more.
 - Real bank/OAuth/exchange-rate provider APIs (Syncfy, Google, Binance, Frankfurter) — provider `*.client.ts` files are tested against recorded/mocked HTTP responses, never the live third-party service
 - Visual regression / screenshot testing — the responsive suite below asserts layout geometry only, never pixels
 - Real browser automation beyond the responsive suite — web e2e tests run in `jsdom` via `MemoryRouter`; Playwright is used only for the responsive layout suite
