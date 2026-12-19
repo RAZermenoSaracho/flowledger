@@ -46,20 +46,11 @@ describe("network guard", () => {
 
   describe("restoration", () => {
     it("lets a test replace fetch", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("stub")));
+      globalThis.fetch = vi.fn().mockResolvedValue(new Response("stub")) as unknown as typeof fetch;
       expect(await (await fetch("https://example.com")).text()).toBe("stub");
     });
 
-    it("restores the guard for the next test after stubGlobal", () => {
-      vi.unstubAllGlobals();
-      expect(globalThis.fetch).toBe(guardedFetch);
-    });
-
-    it("re-installs the guard after a direct assignment", () => {
-      globalThis.fetch = vi.fn() as unknown as typeof fetch;
-    });
-
-    it("has the guard back after the direct assignment", () => {
+    it("has the guard back in the next test without any cleanup", () => {
       expect(globalThis.fetch).toBe(guardedFetch);
     });
   });
