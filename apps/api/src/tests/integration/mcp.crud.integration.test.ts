@@ -265,12 +265,12 @@ describe("MCP personal CRUD tools", () => {
 
   describe("account and category writes", () => {
     it("creates, updates, archives and restores an account; archive is idempotent and keeps transactions", async () => {
-      const created = await call(a.write, "create_account", { name: "Savings", type: "savings" });
+      const created = await call(a.write, "create_account", { name: "Savings", type: "savings", currency: "EUR", initialBalance: "10" });
       const id = created.structuredContent!.account.id as string;
       expect((await prisma.account.findUniqueOrThrow({ where: { id } })).userId).toBe(a.user.user.id);
 
       const updated = await call(a.write, "update_account", { id, name: "Rainy day", userId: b.user.user.id, isArchived: true });
-      expect(updated.structuredContent!.account).toMatchObject({ name: "Rainy day", isArchived: false });
+      expect(updated.structuredContent!.account).toMatchObject({ name: "Rainy day", isArchived: false, currency: "EUR", initialBalance: "10" });
       expect((await prisma.account.findUniqueOrThrow({ where: { id } })).userId).toBe(a.user.user.id);
 
       await call(a.write, "set_account_archived", { id: a.accountId, archived: true });

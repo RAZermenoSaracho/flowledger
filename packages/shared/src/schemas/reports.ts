@@ -9,7 +9,8 @@ const optionalIdArraySchema = z
     },
     z.array(z.string().min(1)).optional()
   )
-  .transform((value) => value?.filter(Boolean));
+  .transform((value) => value?.filter(Boolean))
+  .optional();
 
 export const reportFiltersSchema = z.object({
   dateFrom: optionalDateStringSchema,

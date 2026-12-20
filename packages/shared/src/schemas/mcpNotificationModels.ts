@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { optionalDateStringSchema } from "./common.js";
-import { createNotificationModelSchema, notificationTestSchema, updateFromSourceSchema, updateNotificationModelSchema, notificationListQuerySchema, validateNotificationCodeSchema } from "./notificationModels.js";
+import { createNotificationModelSchema, notificationCodeSchema, notificationTestSchema, updateFromSourceSchema, updateNotificationModelSchema, notificationListQuerySchema, validateNotificationCodeSchema } from "./notificationModels.js";
 import { notificationRulesSchema } from "./notificationRules.js";
 
 const id = z.string().min(1);
@@ -32,7 +32,7 @@ export const updateNotificationModelFromSourceToolSchema = updateFromSourceSchem
 
 /** Object form of the `create_notification_model` input (used for `.shape`): REST fields plus optional visual `rules`. */
 export const createNotificationModelToolObjectSchema = createNotificationModelSchema
-  .extend({ code: createNotificationModelSchema.shape.code.optional(), rules: notificationRulesSchema.optional() })
+  .extend({ code: notificationCodeSchema.optional(), rules: notificationRulesSchema.optional() })
   .strict();
 
 /** Input of the MCP `create_notification_model` tool; `code` and `rules` are mutually exclusive. */
