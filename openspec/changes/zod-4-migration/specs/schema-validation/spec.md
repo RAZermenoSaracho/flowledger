@@ -4,7 +4,7 @@
 A schema validating a partial update (REST `PATCH`/`PUT` body or MCP `update_*` tool input) SHALL NOT add any field the caller omitted. Create schemas MAY apply defaults.
 
 #### Scenario: Empty account update
-- **WHEN** `PATCH /accounts/:id` is sent with `{}` or `{ "name": "x" }`
+- **WHEN** `PUT /accounts/:id` is sent with `{}` or `{ "name": "x" }`
 - **THEN** the parsed body contains only the fields sent, and the account's currency and initial balance are unchanged
 
 #### Scenario: Create keeps defaults

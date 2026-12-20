@@ -134,7 +134,7 @@ export const accountSchema = accountBaseSchema.superRefine(
   refineCreditCardAccount
 );
 
-/** `PATCH /accounts/:id` body: every field optional and none defaulted. */
+/** `PUT /accounts/:id` body: every field optional and none defaulted. */
 export const updateAccountSchema = z.object(accountFields).partial();
 
 // GET /accounts accepts a single JSON-encoded `query` param (DSQL

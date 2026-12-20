@@ -60,9 +60,9 @@ export const requestSettlementReversalSchema = z.object({ removeMyTransaction: z
 /** Params of the `/settlement-reversals/:id/*` routes. */
 export const settlementReversalParamsSchema = z.object({ id: z.string().min(1) });
 
-/** Query of `GET /settlement-reversals`. */
 const reversalsPageSchema = z.coerce.number().int().min(1).max(10_000);
 
+/** Query of `GET /settlement-reversals`. */
 export const settlementReversalsQuerySchema = z.object({
   status: z.enum(SETTLEMENT_REVERSAL_STATUSES).optional(),
   page: reversalsPageSchema.default(1)

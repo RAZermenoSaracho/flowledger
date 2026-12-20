@@ -9,7 +9,7 @@
 - [x] 2.5 `tools.user.controller.ts` uses `.shape`
 
 ## 3. Tests
-- [x] 3.1 Update schemas return `{}` for `{}`; REST `PATCH /accounts/:id` does not change currency or balance
+- [x] 3.1 Update schemas return `{}` for `{}`; REST `PUT /accounts/:id` does not change currency or balance
 - [x] 3.2 `create_notification_model` with `rules` only; `tools/list` via in-memory client; tool JSON schema snapshot
 - [x] 3.3 `errorHandler` and MCP `fail` keep the `flatten()` shape; datetime and integer boundaries; oversized `array().max(n)` rejected with one issue
 - [x] 3.4 Fix tests broken by wording or typing (shared 3, api about 13, web 1)
