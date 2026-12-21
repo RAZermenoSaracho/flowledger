@@ -70,15 +70,17 @@ async function findOrCreateGoogleUser(profile: GoogleProfile) {
 
 function createOrFindGoogleUser(profile: GoogleProfile) {
   return withGeneratedUsername((username) => prisma.$transaction(async (tx) => {
-    const existingAccount = await tx.userAuthAccount.findUnique({
-      where: {
-        provider_providerAccountId: {
-          provider: googleOAuthProvider,
-          providerAccountId: profile.providerAccountId
-        }
-      },
-      include: { user: true }
-    });
+    const findLinkedAccount = () =>
+      tx.userAuthAccount.findUnique({
+        where: {
+          provider_providerAccountId: {
+            provider: googleOAuthProvider,
+            providerAccountId: profile.providerAccountId
+          }
+        },
+        include: { user: true }
+      });
+    const existingAccount = await findLinkedAccount();
 
     if (existingAccount) {
       return existingAccount.user;
@@ -90,6 +92,11 @@ function createOrFindGoogleUser(profile: GoogleProfile) {
     });
 
     if (emailOwner) {
+      // READ COMMITTED: a concurrent callback for this identity may have committed its user and link
+      // between the two reads above; that user is this caller's own account, not a foreign email owner.
+      const racedAccount = await findLinkedAccount();
+      if (racedAccount) return racedAccount.user;
+
       throw new HttpError(409, emailTakenMessage);
     }
 
