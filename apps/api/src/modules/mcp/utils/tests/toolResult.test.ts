@@ -3,7 +3,6 @@ import { ParseError } from "datasieve";
 import { Prisma } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { HttpError } from "../../../../utils/httpError.js";
 import { fail, ok } from "../toolResult.js";
 
@@ -57,9 +56,9 @@ type Schema = { properties: { participants: { items: { properties: { shareAmount
 
 describe("money over MCP", () => {
   it("advertises shares and settlement amounts as strings in the generated tool JSON schema", () => {
-    const share = zodToJsonSchema(z.object(sharedExpenseSchema.shape)) as Schema;
+    const share = z.toJSONSchema(z.object(sharedExpenseSchema.shape), { io: "input" }) as unknown as Schema;
     expect(share.properties.participants.items.properties.shareAmount.type).toBe("string");
-    const settlement = zodToJsonSchema(z.object(requestSettlementToolSchema.shape)) as Schema;
+    const settlement = z.toJSONSchema(z.object(requestSettlementToolSchema.shape), { io: "input" }) as unknown as Schema;
     expect(settlement.properties.amount.type).toBe("string");
   });
 

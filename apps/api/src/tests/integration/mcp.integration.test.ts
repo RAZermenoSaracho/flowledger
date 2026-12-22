@@ -187,6 +187,18 @@ describe("MCP server", () => {
     expect((await write.listTools()).tools.map((t) => t.name).sort()).toEqual(WRITE_TOOLS);
   });
 
+  it("advertises every tool input as an object JSON Schema with typed properties", async () => {
+    const user = await createAuthedUser(app);
+    const write = await connect((await mintKey(user, true)).key);
+    const tools = (await write.listTools()).tools;
+
+    for (const tool of tools) expect(tool.inputSchema.type, tool.name).toBe("object");
+    const updateAccount = tools.find((t) => t.name === "update_account")!.inputSchema as Json;
+    expect(updateAccount.required).toEqual(["id"]);
+    expect(updateAccount.properties.id.type).toBe("string");
+    expect(updateAccount.properties.currency).not.toHaveProperty("default");
+  });
+
   it("refuses a write tool for a read key and creates nothing", async () => {
     const user = await createAuthedUser(app);
     const client = await connect((await mintKey(user, false)).key);

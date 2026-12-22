@@ -136,7 +136,9 @@ describe("account identity and session hardening", () => {
 
       const responses = await Promise.all([googleCallback(profile), googleCallback(profile)]);
 
-      expect(responses.map((r) => r.status)).not.toContain(409);
+      for (const response of responses) {
+        expect(response.headers.location).not.toContain("oauthError");
+      }
       for (const response of responses) {
         expect(findSetCookie(response, refreshTokenCookieName)).toBeTruthy();
       }

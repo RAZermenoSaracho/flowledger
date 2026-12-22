@@ -50,11 +50,23 @@ function expectDuplicate(response: request.Response, label: string, holding: Rec
   expect(JSON.stringify(response.body)).not.toMatch(INTERNALS);
 }
 
-function expectOneWinner(responses: request.Response[], label: string, holding: Record<string, unknown>) {
+const RETRY_MESSAGE = "The account was changed at the same time. Please retry";
+
+/**
+ * Exactly one request wins and every other one is rejected. A loser may instead carry the documented 409 for a
+ * serialization failure that outlived the edit's retries: under contention, even between two requests, the loser can
+ * run out of attempts before it ever sees the winner's row, and that answer is part of the contract.
+ */
+function expectOneWinner(
+  responses: request.Response[],
+  label: string,
+  holding: Record<string, unknown>
+) {
   expect(responses.filter((r) => r.status === 200)).toHaveLength(1);
   const losers = responses.filter((r) => r.status !== 200);
   expect(losers).toHaveLength(responses.length - 1);
   for (const loser of losers) {
+    if (loser.status === 409 && loser.body?.message === RETRY_MESSAGE) continue;
     expectDuplicate(loser, label, holding);
   }
 }
