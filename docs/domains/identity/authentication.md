@@ -112,7 +112,7 @@ GET /auth/google/callback?code=<code>&state=<state>
 4. Verify `id_token`: check `aud == GOOGLE_CLIENT_ID`, `iss` in Google's issuer list, `email_verified == true`
 5. Fetch user info from `https://openidconnect.googleapis.com/v1/userinfo`
 6. Verify sub/email consistency between id_token and userinfo
-7. `findOrCreateGoogleUser`: look up `UserAuthAccount` by `(provider="google", providerAccountId)` → enter that user if linked; otherwise refuse with 409 if any account has the email in any letter case; otherwise create User + UserAuthAccount. Email never links an identity
+7. `findOrCreateGoogleUser`: look up `UserAuthAccount` by `(provider="google", providerAccountId)` → enter that user if linked; otherwise re-check that identity once (a concurrent first sign-in may have committed between the two reads) and refuse with 409 only if an account without it has the email in any letter case; otherwise create User + UserAuthAccount. Email never links an identity
 8. Issue an access+refresh token pair exactly like a regular login (`handleGoogleCallback` in `providers/google/services/create.service.ts`)
 9. Clear the nonce cookie, set the refresh token cookie
 10. Redirect to `<WEB_APP_URL>/auth/oauth/callback#redirect=<destination>`. No token appears in the URL
