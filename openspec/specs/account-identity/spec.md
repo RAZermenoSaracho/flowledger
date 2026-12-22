@@ -21,6 +21,10 @@ Google sign-in SHALL enter an account only through an existing link to that Goog
 - **WHEN** a Google identity signs in and an unlinked account has the same email
 - **THEN** no link or session is created, and the login page says to sign in with the existing method and connect Google from Profile
 
+#### Scenario: Concurrent first sign-ins
+- **WHEN** two first sign-ins for one Google identity run at the same time
+- **THEN** both receive a session and exactly one account is created
+
 #### Scenario: Existing links keep working
 - **WHEN** an account linked before this requirement signs in with Google
 - **THEN** sign-in continues to work
