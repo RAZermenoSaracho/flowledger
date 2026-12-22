@@ -32,9 +32,7 @@ export const notificationCodeSchema = z.string().max(20000);
 export const notificationModelVisibilitySchema = z.enum(["private", "public"]);
 
 /** Visibility a client may write: only `private` (unpublish); going public happens solely through POST /:id/publish. */
-export const writableNotificationModelVisibilitySchema = z.literal("private", {
-  errorMap: () => ({ message: "Use Publish to make a model public" })
-});
+export const writableNotificationModelVisibilitySchema = z.literal("private", { error: "Use Publish to make a model public" });
 
 const modelFields = {
   name: z.string().trim().min(1).max(80),

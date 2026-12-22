@@ -60,10 +60,18 @@ export const requestSettlementReversalSchema = z.object({ removeMyTransaction: z
 /** Params of the `/settlement-reversals/:id/*` routes. */
 export const settlementReversalParamsSchema = z.object({ id: z.string().min(1) });
 
+const reversalsPageSchema = z.coerce.number().int().min(1).max(10_000);
+
 /** Query of `GET /settlement-reversals`. */
 export const settlementReversalsQuerySchema = z.object({
   status: z.enum(SETTLEMENT_REVERSAL_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1)
+  page: reversalsPageSchema.default(1)
+});
+
+/** Settlement reversals query with no defaults, for partial inputs such as the MCP list tool. */
+export const settlementReversalsQueryFieldsSchema = z.object({
+  status: z.enum(SETTLEMENT_REVERSAL_STATUSES).optional(),
+  page: reversalsPageSchema.optional()
 });
 
 /** Body of `POST /settlement-reversals/:id/approve`: the counterparty's own consent, tied to the version of their transaction they were shown. */
