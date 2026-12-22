@@ -64,7 +64,7 @@ describe("Profile identity fields", () => {
     const field = await renderProfile();
     await userEvent.clear(field);
     await userEvent.type(field, "ab");
-    expect(await screen.findByText(/at least 3/i)).toBeInTheDocument();
+    expect(await screen.findByText(/>=3 characters/i)).toBeInTheDocument();
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
     expect(asked).toEqual([]);
   });

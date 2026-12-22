@@ -20,19 +20,26 @@ const percentRateSchema = decimalAmountSchema.refine(
   "Rate must be between 0 and 1000"
 );
 
-/** Flat account fields, kept un-refined so `.shape` and `.partial()` stay available (MCP tool inputs, updates). Credit-card fields are only valid for `credit_card` accounts; see {@link refineCreditCardAccount}. */
-export const accountBaseSchema = z.object({
+/** Account fields without create-time defaults, so a partial update never supplies values the caller omitted. */
+const accountFields = {
   name: z.string().trim().min(1).max(120),
   type: z.enum(ACCOUNT_TYPES),
   identifier: z.string().trim().max(120).optional().nullable(),
-  currency: currencyCodeSchema.default("USD"),
-  initialBalance: decimalAmountSchema.default("0"),
+  currency: currencyCodeSchema,
+  initialBalance: decimalAmountSchema,
   creditLimit: positiveDecimalAmountSchema.optional().nullable(),
   statementClosingDay: z.number().int().min(1).max(31).optional().nullable(),
   paymentDueRule: z.enum(PAYMENT_DUE_RULES).optional().nullable(),
   paymentDueValue: z.number().int().min(1).optional().nullable(),
   billingTimeZone: timeZoneSchema.optional().nullable(),
   annualInterestRate: percentRateSchema.optional().nullable()
+};
+
+/** Flat account fields, kept un-refined so `.shape` stays available (MCP tool inputs). Credit-card fields are only valid for `credit_card` accounts; see {@link refineCreditCardAccount}. */
+export const accountBaseSchema = z.object({
+  ...accountFields,
+  currency: accountFields.currency.default("USD"),
+  initialBalance: accountFields.initialBalance.default("0")
 });
 
 type CreditCardAccountFields = Partial<
@@ -127,7 +134,8 @@ export const accountSchema = accountBaseSchema.superRefine(
   refineCreditCardAccount
 );
 
-export const updateAccountSchema = accountBaseSchema.partial();
+/** `PUT /accounts/:id` body: every field optional and none defaulted. */
+export const updateAccountSchema = z.object(accountFields).partial();
 
 // GET /accounts accepts a single JSON-encoded `query` param (DSQL
 // where/sort), same shape and rationale as transactions' query param — see
@@ -224,7 +232,7 @@ export const holdingUpsertSchema = z
     quantity: positiveDecimalAmountSchema.optional(),
     manualUnitPrice: positiveDecimalAmountSchema.nullable().optional(),
     manualPriceCurrency: currencyCodeSchema.optional(),
-    manualPricedAt: z.coerce.date().optional(),
+    manualPricedAt: z.union([z.string(), z.number()]).pipe(z.coerce.date()).optional(),
     exchange: z.string().trim().toUpperCase().regex(micPattern, "An exchange is a 4-character MIC").optional(),
     quoteCurrency: currencyCodeSchema.optional()
   })
