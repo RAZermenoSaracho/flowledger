@@ -264,6 +264,41 @@ describe("handleGoogleCallback", () => {
     expect(issueRefreshTokenMock).not.toHaveBeenCalled();
   });
 
+  it("enters the winner's user when a concurrent callback commits between the identity and email reads", async () => {
+    verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
+    parseCookiesMock.mockReturnValue(
+      new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
+    );
+    exchangeGoogleCodeMock.mockResolvedValue({} as never);
+    verifyGoogleIdentityMock.mockResolvedValue({
+      providerAccountId: "google-sub-1",
+      email: "ada@example.com",
+      name: "Ada",
+      picture: undefined
+    });
+    issueRefreshTokenMock.mockClear();
+
+    const tx = {
+      userAuthAccount: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ user: { id: "user-1", email: "ada@example.com" } }),
+        create: vi.fn()
+      },
+      user: { findFirst: vi.fn().mockResolvedValue({ id: "user-1" }), create: vi.fn() }
+    };
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(tx) : Promise.resolve(arg)
+    );
+
+    await handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "auth-code" });
+
+    expect(tx.userAuthAccount.findUnique).toHaveBeenCalledTimes(2);
+    expect(tx.user.create).not.toHaveBeenCalled();
+    expect(issueRefreshTokenMock).toHaveBeenCalledWith("user-1", true);
+  });
+
   it("creates a brand-new user when no account or email match exists", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
     parseCookiesMock.mockReturnValue(
