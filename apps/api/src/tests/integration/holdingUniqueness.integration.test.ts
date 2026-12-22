@@ -50,11 +50,24 @@ function expectDuplicate(response: request.Response, label: string, holding: Rec
   expect(JSON.stringify(response.body)).not.toMatch(INTERNALS);
 }
 
-function expectOneWinner(responses: request.Response[], label: string, holding: Record<string, unknown>) {
+const RETRY_MESSAGE = "The account was changed at the same time. Please retry";
+
+/**
+ * Exactly one request wins and every other one is rejected. With `allowRetryAnswer`, a loser may instead carry the
+ * documented 409 for a serialization failure that outlived the edit's retries: under heavy contention the loser can
+ * run out of attempts before it ever sees the winner's row, and that answer is part of the contract.
+ */
+function expectOneWinner(
+  responses: request.Response[],
+  label: string,
+  holding: Record<string, unknown>,
+  allowRetryAnswer = false
+) {
   expect(responses.filter((r) => r.status === 200)).toHaveLength(1);
   const losers = responses.filter((r) => r.status !== 200);
   expect(losers).toHaveLength(responses.length - 1);
   for (const loser of losers) {
+    if (allowRetryAnswer && loser.status === 409 && loser.body?.message === RETRY_MESSAGE) continue;
     expectDuplicate(loser, label, holding);
   }
 }
@@ -108,14 +121,14 @@ describe("concurrent creates of the same holding", () => {
     const accountId = await newAccount();
     expectOneWinner(await race(accountId, { kind: "fiat", code: "USD", quantity: "10" }, 5), "USD", {
       kind: "fiat", code: "USD", exchange: null
-    });
+    }, true);
     expect(await rows(accountId)).toHaveLength(1);
   });
 
   it("lets exactly one of five simultaneous unlinked stock creates win", async () => {
     const accountId = await newAccount();
     const item = { kind: "stock", code: "TSLA", quantity: "2", manualUnitPrice: "100", manualPriceCurrency: "USD" };
-    expectOneWinner(await race(accountId, item, 5), "TSLA", { kind: "stock", code: "TSLA", exchange: null });
+    expectOneWinner(await race(accountId, item, 5), "TSLA", { kind: "stock", code: "TSLA", exchange: null }, true);
     expect(await rows(accountId)).toHaveLength(1);
   });
 
@@ -125,7 +138,7 @@ describe("concurrent creates of the same holding", () => {
       kind: "stock", code: "AAPL", exchange: "XNGS", quoteCurrency: "USD",
       quantity: "2", manualUnitPrice: "100", manualPriceCurrency: "USD"
     };
-    expectOneWinner(await race(accountId, item, 5), "AAPL (XNGS)", { kind: "stock", code: "AAPL", exchange: "XNGS" });
+    expectOneWinner(await race(accountId, item, 5), "AAPL (XNGS)", { kind: "stock", code: "AAPL", exchange: "XNGS" }, true);
     expect(await rows(accountId)).toHaveLength(1);
   });
 
@@ -156,7 +169,7 @@ describe("concurrent creates of the same holding", () => {
 
     expectOneWinner(await race(accountId, { kind: "fiat", code: "USD", quantity: "100" }, 5), "USD", {
       kind: "fiat", code: "USD", exchange: null
-    });
+    }, true);
 
     const read = await request(app).get(`/accounts/${accountId}/holdings`).set(auth);
     expect(read.status).toBe(200);
