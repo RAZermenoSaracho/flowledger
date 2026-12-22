@@ -198,7 +198,8 @@ describe("credit card billing across write paths (real Postgres)", () => {
       const ledgerBefore = JSON.stringify(await prisma.transaction.findMany({ orderBy: { id: "asc" } }));
       const accountBefore = JSON.stringify(await prisma.account.findUniqueOrThrow({ where: { id: cardId } }));
 
-      const newEnd = ymd(addDays({ y: +closed.end.slice(0, 4), m: +closed.end.slice(5, 7), d: +closed.end.slice(8) }, 2));
+      // Earlier, not later: a later closing date can fall after today and turn this period into the open one.
+      const newEnd = ymd(addDays({ y: +closed.end.slice(0, 4), m: +closed.end.slice(5, 7), d: +closed.end.slice(8) }, -2));
       const patched = await ok(await patchPeriod(cardId, closed.key, { closingDate: newEnd }));
       expect(patched).toMatchObject({ key: closed.key, end: newEnd, endAdjusted: true, dueAdjusted: false, defaultEnd: closed.end });
 

@@ -14,7 +14,7 @@ export default defineConfig({
       TWELVE_DATA_API_KEY: ""
     },
     mockReset: true,
-    setupFiles: ["src/tests/helpers/loopback.setup.ts"],
+    setupFiles: ["src/tests/helpers/loopback.setup.ts", "src/tests/helpers/network.setup.ts"],
     // docker-test-vm has 2 vCPUs; default parallelism drives its load to ~30 and trips 5s test / 10s hook timeouts.
     maxWorkers: 2,
     include: ["src/**/tests/**/*.test.ts"],
