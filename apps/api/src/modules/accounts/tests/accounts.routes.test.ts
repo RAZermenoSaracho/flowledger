@@ -74,6 +74,25 @@ describe("/accounts routes", () => {
     );
     expect(deleteResponse.status).toBe(204);
   });
+
+  it("updating only the name leaves currency and initial balance unchanged", async () => {
+    const { token } = await createAuthedUser(app);
+    const auth = (req: request.Test) => req.set("Authorization", `Bearer ${token}`);
+    const created = await auth(request(app).post("/accounts")).send({
+      name: "Euro wallet",
+      type: "cash",
+      currency: "EUR",
+      initialBalance: "125.5"
+    });
+    expect(created.status).toBe(201);
+
+    const updated = await auth(request(app).put(`/accounts/${created.body.account.id}`)).send({ name: "Renamed" });
+    expect(updated.status).toBe(200);
+    expect(updated.body.account).toMatchObject({ name: "Renamed", currency: "EUR" });
+
+    const reread = await auth(request(app).get("/accounts"));
+    expect(reread.body.accounts[0]).toMatchObject({ name: "Renamed", currency: "EUR", initialBalance: "125.5" });
+  });
 });
 
 describe("/providers routes", () => {

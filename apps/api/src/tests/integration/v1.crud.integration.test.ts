@@ -119,7 +119,7 @@ describe("/v1 CRUD integration", () => {
 
   describe.each(["accounts", "categories"] as const)("%s writes", (resource) => {
     const singular = resource === "accounts" ? "account" : "category";
-    const body = { name: "Created", type: resource === "accounts" ? "checking" : "expense" };
+    const body = { name: "Created", type: resource === "accounts" ? "checking" : "expense", ...(resource === "accounts" ? { currency: "EUR", initialBalance: "10" } : {}) };
     const idOf = (actor: Actor) => resource === "accounts" ? actor.accountId : actor.categoryId;
     const routes = [
       { method: "post", suffix: "", body },
@@ -152,6 +152,7 @@ describe("/v1 CRUD integration", () => {
       }
       const updated = await write(a, "put", `/v1/${resource}/${id}`, { name: "Renamed" }, 200);
       expect(updated.body[singular]).toMatchObject({ id, name: "Renamed", type: body.type });
+      if (resource === "accounts") expect(updated.body.account).toMatchObject({ currency: "EUR", initialBalance: "10" });
       const before = await prisma.transaction.findMany({ orderBy: { id: "asc" } });
       for (const action of ["archive", "archive", "restore", "restore"] as const) {
         const res = await write(a, "post", `/v1/${resource}/${idOf(a)}/${action}`, {}, 200);

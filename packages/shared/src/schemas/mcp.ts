@@ -12,7 +12,7 @@ import {
   approveSettlementReversalFieldsSchema,
   directSettlementSchema,
   requestSettlementReversalSchema,
-  settlementReversalsQuerySchema,
+  settlementReversalsQueryFieldsSchema,
   settlementApprovalPreviewQuerySchema,
   settlementApprovalSchema,
   settlementRequestSchema
@@ -139,7 +139,7 @@ export const approveSettlementReversalToolSchema = approveSettlementReversalFiel
 export const settlementReversalIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
 /** Input of the MCP `list_settlement_reversals` tool. */
-export const listSettlementReversalsToolSchema = settlementReversalsQuerySchema.partial().strict();
+export const listSettlementReversalsToolSchema = settlementReversalsQueryFieldsSchema.strict();
 
 /** Input of the MCP `list_groups` and `list_shared_expenses` tools: an optional `id` selecting one record instead of the list. */
 export const optionalIdToolSchema = z.object({ id: z.string().min(1).optional() }).strict();

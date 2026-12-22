@@ -14,14 +14,21 @@ export const sharedExpenseParticipantSchema = z.object({
   status: z.enum(PARTICIPANT_STATUSES).default("pending")
 });
 
+const sharedExpenseStatusSchema = z.enum(SHARED_EXPENSE_STATUSES);
+
 export const sharedExpenseSchema = z.object({
   transactionId: z.string().min(1),
   title: z.string().trim().min(1).max(160),
-  status: z.enum(SHARED_EXPENSE_STATUSES).default("open"),
+  status: sharedExpenseStatusSchema.default("open"),
   participants: z.array(sharedExpenseParticipantSchema).min(1).optional()
 });
 
-export const updateSharedExpenseSchema = sharedExpenseSchema.partial().extend({
+/** Update body of a shared expense: every field optional and none defaulted. */
+export const updateSharedExpenseSchema = z.object({
+  transactionId: z.string().min(1),
+  title: z.string().trim().min(1).max(160),
+  status: sharedExpenseStatusSchema
+}).partial().extend({
   participants: z.array(sharedExpenseParticipantSchema).optional()
 });
 
