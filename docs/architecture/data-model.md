@@ -266,6 +266,20 @@ Relations: `relations` / `relatedBy` (TransactionRelation, not exposed by the re
 
 ---
 
+### TransactionIdempotencyKey
+
+The retry key of a transaction create ([rules](../api/rest-v1.md#create-a-transaction)). Lives as long as its transaction; never returned by the API.
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | String | FK → User, `onDelete: Cascade`; primary key with `key` |
+| `key` | String | Client-supplied, 1 to 128 characters |
+| `requestHash` | String | SHA-256 of the validated request body |
+| `transactionId` | String | FK → Transaction, `onDelete: Cascade` |
+| `createdAt` | DateTime | When the create happened |
+
+---
+
 ### TransactionRelation
 
 Directed relationship between two transactions.

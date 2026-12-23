@@ -171,6 +171,7 @@ model User {
   blocksReceived               UserBlock[]                   @relation("UserBlocked")
   transactionCorrections       TransactionCorrection[]
   notificationModels           NotificationModel[]
+  transactionIdempotencyKeys   TransactionIdempotencyKey[]
 }
 
 model UserBlock {
@@ -439,6 +440,7 @@ model Transaction {
   creditorSettlementRequest   SettlementRequest?           @relation("SettlementCreditorTransaction")
   providerImportedTransaction ProviderImportedTransaction?
   notificationRun             NotificationRun?
+  idempotencyKeys             TransactionIdempotencyKey[]
 
   @@index([userId, date])
   @@index([categoryId])
@@ -446,6 +448,20 @@ model Transaction {
   @@index([groupId])
   @@index([accountId])
   @@index([transferToAccountId])
+}
+
+/// Client-supplied retry key of a transaction create; the primary key makes a second create with the same key fail. Lives as long as its transaction.
+model TransactionIdempotencyKey {
+  userId        String
+  key           String
+  requestHash   String
+  transactionId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@index([transactionId])
 }
 
 enum TransactionCorrectionAction {

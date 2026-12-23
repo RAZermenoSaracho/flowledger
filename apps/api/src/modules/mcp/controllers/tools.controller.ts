@@ -1,5 +1,6 @@
 import {
   baseTransactionSchema,
+  transactionIdempotencyKeySchema,
   transactionSchema,
   transactionSearchFilterSchema,
   transactionSummaryFilterSchema,
@@ -86,13 +87,13 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "create_transaction",
     {
-      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency).",
-      inputSchema: baseTransactionSchema.shape
+      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency). Send a unique `idempotencyKey` per intended transaction and reuse it when retrying: a retry with the same arguments returns the original instead of creating another, and the same key with different arguments is an error.",
+      inputSchema: { ...baseTransactionSchema.shape, idempotencyKey: transactionIdempotencyKeySchema.optional() }
     },
     async (args) =>
       runWrite(auth, "mcp.create_transaction", null, async () => {
         const body = transactionSchema.parse(args);
-        const transaction = await createTransaction(userId, body);
+        const transaction = await createTransaction(userId, body, undefined, args.idempotencyKey);
         return { data: { transaction }, resourceId: transaction.id, status: 201 };
       })
   );
