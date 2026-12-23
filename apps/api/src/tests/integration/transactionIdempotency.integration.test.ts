@@ -144,6 +144,49 @@ describe("idempotent transaction creation", () => {
     expect(await named("cross")).toBe(1);
   });
 
+  it("creates one of two concurrent requests that reuse a key with different data", async () => {
+    const results = await Promise.all(
+      ["1", "2", "3", "4"].map((amount) => create("web", body(a, "mixed", { amount }), "mixed"))
+    );
+
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409, 409, 409]);
+    expect(await named("mixed")).toBe(1);
+  });
+
+  it("replays after the account is archived", async () => {
+    const bearer = { Authorization: `Bearer ${a.jwt}` };
+    const account = await request(app).post("/accounts").set(bearer).send({ name: "Old", type: "checking" });
+    const payload = body(a, "archived", { accountId: account.body.account.id });
+    const first = await create("web", payload, "archived");
+    await request(app).post(`/accounts/${account.body.account.id}/archive`).set(bearer).expect(200);
+
+    const replay = await create("web", payload, "archived");
+
+    expect(replay.status).toBe(201);
+    expect(replay.id).toBe(first.id);
+  });
+
+  it("does not let a read-only credential replay", async () => {
+    await create("web", body(a, "read-only"), "read-only");
+    const key = await request(app)
+      .post("/users/me/api-keys")
+      .set("Authorization", `Bearer ${a.jwt}`)
+      .send({ name: "reader", allowWrite: false });
+
+    const replay = await create("v1", body(a, "read-only"), "read-only", { ...a, apiKey: key.body.key as string });
+
+    expect(replay.status).toBe(403);
+    expect(replay.id).toBeUndefined();
+  });
+
+  it("rejects a NUL character in a key as a validation error", async () => {
+    const result = await create("mcp", body(a, "nul-key"), "a\u0000b");
+
+    expect(result.status).toBe(400);
+    expect(result.text).toContain("idempotencyKey");
+    expect(await named("nul-key")).toBe(0);
+  });
+
   it("scopes a key to its user", async () => {
     const mine = await create("web", body(a, "two-users"), "two-users");
     const theirs = await create("web", body(b, "two-users"), "two-users", b);

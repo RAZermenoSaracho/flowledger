@@ -14,7 +14,11 @@ import {
 import { sharedExpenseParticipantSchema } from "./sharedExpenses.js";
 
 /** Optional client value (`Idempotency-Key` header, MCP `idempotencyKey`) that makes a retried transaction create return the original. */
-export const transactionIdempotencyKeySchema = z.string().min(1).max(128);
+export const transactionIdempotencyKeySchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine((key) => !key.includes("\0"), "Must not contain NUL characters");
 
 export const transactionSharedExpenseSchema = z.object({
   title: z.string().trim().min(1).max(160),

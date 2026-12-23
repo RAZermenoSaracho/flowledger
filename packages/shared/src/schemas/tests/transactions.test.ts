@@ -6,6 +6,7 @@ import {
   classificationSchema,
   importProviderImportedTransactionSchema,
   importedTransactionsQueryParamSchema,
+  transactionIdempotencyKeySchema,
   transactionFilterTypeSchema,
   transactionSchema,
   transactionsQueryParamSchema,
@@ -347,5 +348,14 @@ describe("transaction applied amounts and fee", () => {
     expect(importProviderImportedTransactionSchema.safeParse({ accountAmount: 5.5 }).success).toBe(
       false
     );
+  });
+});
+
+describe("transactionIdempotencyKeySchema", () => {
+  it("accepts 1 to 128 characters without NUL", () => {
+    expect(transactionIdempotencyKeySchema.safeParse("k".repeat(128)).success).toBe(true);
+    for (const key of ["", "k".repeat(129), "a\u0000b"]) {
+      expect(transactionIdempotencyKeySchema.safeParse(key).success).toBe(false);
+    }
   });
 });
