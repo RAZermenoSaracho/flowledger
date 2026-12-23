@@ -22,6 +22,7 @@ FlowLedger is an OAuth 2.1 authorization server for `/mcp` (module `apps/api/src
 - **Verification**: `verifyCredential` checks the `flo_` token against the database on every request, so revocation is immediate. `/v1` passes `kinds: ["apiKey"]` and rejects OAuth tokens.
 - **Cleanup**: every hour the API process deletes grants whose code was never exchanged (`codeUsedAt` and `accessTokenHash` both null) and expired more than one hour ago. Exchanged, active and revoked grants are kept.
 - **Management**: `GET /users/me/oauth-grants` and `DELETE /users/me/oauth-grants/:id` (web JWT), or the client's `/revoke`.
+- **Password change**: `PATCH /auth/password` with `revokeAccess: true` revokes all the user's API keys (ingest keys included) and OAuth grants; otherwise they keep working. See [authentication](authentication.md#patch-authpassword).
 - Google login accepts a same-origin relative `redirect` up to 2048 characters (the consent URL), so a logged-out user returns to the consent page.
 - **Meta AI Muse.** Muse asks for a Client ID but hosts no client document, so FlowLedger serves one at `${PUBLIC_API_URL}/oauth/clients/meta-muse.json`. It is a public client with no secret, whose only redirect is `https://agent.meta.ai/api/hatch/oauth/callback`. The document's URL is Muse's Client ID, and the normal CIMD pipeline handles it: exact redirect match, PKCE S256, consent, scopes, rotation and revocation.
   - Values to enter for production:

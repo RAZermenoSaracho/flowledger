@@ -18,6 +18,6 @@ While implementing:
 - Add or update the matching test per `.claude/rules/testing.md` / `docs/development/testing.md` for every changed `controllers/`, `services/`, `utils/`, `hooks/`, or `components/` file.
 - Update the documentation in the same change (Definition of Done in `docs/development/workflow.md`): the canonical domain page under `docs/domains/`, `docs/architecture/` or `docs/integrations/`; `docs/api/` when a REST, `/v1` or MCP contract changes; `docs/operations/` when deployment behavior changes; and `openspec/specs/` when requirements change. Then run `npm run docs:check`.
 
-Before considering the task done, run: `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check`. Pull-request CI does not run lint, the API or shared typecheck, or the unit and integration tests, so nothing else will catch these. Fix anything they surface.
+Before considering the task done, run: `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check`. Pull-request CI also runs lint, typecheck, build, unit and integration tests, the migration check, the responsive suite and the docs check ([what CI covers](../../docs/development/testing.md#ci-coverage-matrix)), but run them locally first. Fix anything they surface.
 
 Report back what changed, file by file, and flag anything ambiguous in the task description that you had to make a judgment call on.
