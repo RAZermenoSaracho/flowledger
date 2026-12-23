@@ -15,7 +15,7 @@ const OUTCOMES = {
     flag: "notifyOnFailure",
     type: "notification_run_failed",
     title: "Notification processing failed",
-    message: (name: string) => `"${name}" could not process a notification. More failures in the same hour are not notified and may be in the logs.`
+    message: (name: string) => `"${name}" could not process a notification. More failures in the same clock hour are not notified and may be in the logs.`
   },
   skipped: {
     flag: "notifyOnSkip",

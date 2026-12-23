@@ -57,6 +57,8 @@ describe("ModelFormTab", () => {
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([false, true, false]);
     boxes.forEach((box) => expect(box.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
 
+    expect(within(general).getByText(/per clock hour\. Skipped includes messages that match no rule/)).toBeInTheDocument();
+
     const user = userEvent.setup();
     await user.click(boxes[2]!);
     await user.click(screen.getByRole("button", { name: "Save" }));

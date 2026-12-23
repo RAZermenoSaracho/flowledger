@@ -22,6 +22,10 @@ When a run reaches `completed`, `failed` or `skipped` and the matching setting i
 - **WHEN** a run ends `skipped`
 - **THEN** no notification is created
 
+#### Scenario: Message matching no rule
+- **WHEN** a run ends `skipped` because no rule matches the message
+- **THEN** it is listed in the logs whatever the settings
+
 #### Scenario: Settings off
 - **WHEN** all three settings are off
 - **THEN** ingestion and processing behave as before
@@ -38,7 +42,7 @@ The system SHALL create at most one outcome notification per run, and at most on
 - **THEN** there is one outcome notification
 
 #### Scenario: Broken script receiving a burst
-- **WHEN** ten runs of one model fail within the same hour
+- **WHEN** ten runs of one model fail within the same clock hour
 - **THEN** the owner gets one failure notification
 
 ### Requirement: Link to the exact run

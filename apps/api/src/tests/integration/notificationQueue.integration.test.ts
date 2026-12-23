@@ -327,7 +327,7 @@ def process(text, ctx):
     expect(tc.amount.toString()).toBe("300");
   }, 120_000);
 
-  it("notifies a failing run once, holds the hourly limit under concurrent failures and links only for the owner", async () => {
+  it("notifies a failing run once, holds the clock-hour limit under concurrent failures and links only for the owner", async () => {
     const owner = await createOwner();
     const stranger = await createOwner();
     const modelId = await createModel(owner);

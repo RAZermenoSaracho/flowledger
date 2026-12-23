@@ -40,7 +40,7 @@ const SCRIPT_API =
   "`amount` is a positive decimal string (helper amount(text) parses \"$1,234.50\"); account/category/group/to_account are slot KEYS; omitted account or currency fall back to the same default rules as transactions; helpers: normalize(text), parse_date(text, format), re. Max 20,000 characters.";
 
 const OUTCOME_SETTINGS =
-  "`notifyOnSuccess` (default false), `notifyOnFailure` (default true, at most one per model per hour) and `notifyOnSkip` (default false) control the owner's outcome notifications.";
+  "`notifyOnSuccess` (default false), `notifyOnFailure` (default true, at most one per model per clock hour) and `notifyOnSkip` (default false) control the owner's outcome notifications. Skipped includes messages that match no rule (for example after a bank changes its message format); they are always in the logs.";
 
 const CODE_OR_RULES =
   "Provide either `code` (the Python script, the saved source of truth) or `rules` (the visual rules model the web Form editor uses; the server generates the canonical script from it), never both.";

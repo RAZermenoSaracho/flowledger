@@ -10,7 +10,7 @@ const RUN_RETENTION_MS = 30 * 86_400_000;
 const terminal = { in: ["completed", "skipped", "failed"] as NotificationRunStatus[] };
 
 /**
- * Fails `processing` runs whose claiming worker has not been seen for 2 minutes (reason `worker_lost`)
+ * Fails `processing` runs whose claiming worker has not been seen for 2 minutes (reason `worker_lost`),
  * notifies their outcome and deletes worker rows unseen for 1 hour. Returns the number of runs failed.
  */
 export async function failLostRuns(now = new Date()) {

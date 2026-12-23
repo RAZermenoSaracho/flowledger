@@ -17,4 +17,4 @@
 ## 4. Verify
 
 - [x] 4.1 Integration test: ingest a failing run twice, one run and one notification; ownership of the run link
-- [ ] 4.2 Docs: `docs/domains/notifications/`, `docs/api/`, then tests, typecheck, lint, docs:check, openspec, security review (user data)
+- [x] 4.2 Docs: `docs/domains/notifications/`, `docs/api/`, then tests, typecheck, lint, docs:check, openspec, security review (user data)

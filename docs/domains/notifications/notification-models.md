@@ -148,7 +148,7 @@ Each model has three owner settings, editable in the Form tab (General), `POST`/
 |---|---|---|
 | `notifyOnFailure` | on | run ended `failed`, including `internal_error` and `worker_lost` |
 | `notifyOnSuccess` | off | run ended `completed` |
-| `notifyOnSkip` | off | run ended `skipped`, which is always intentional (`skip`, no result, model inactive) |
+| `notifyOnSkip` | off | run ended `skipped`, which is always intentional (`skip`, no result, model inactive). This includes messages that match no rule, for example after a bank changes its message format; they are always listed in the logs |
 
 Models that existed before these settings got the same defaults. The settings are not script `settings`: publishing, installing and updating from the library neither carry nor overwrite them.
 

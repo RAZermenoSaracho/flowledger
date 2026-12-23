@@ -22,7 +22,7 @@ A notification model that skips or fails a run is silent: the outcome is only vi
 
 1. Existing models get failure notifications **on**.
 2. Success and skipped notifications are **off** by default, for new and existing models.
-3. At most one failure notification per model per hour; every failure stays in the logs.
+3. At most one failure notification per model per clock hour; every failure stays in the logs.
 4. Reuse the existing notification infrastructure, and tell intentional skips apart from unexpected failures.
 
 ## Non-goals

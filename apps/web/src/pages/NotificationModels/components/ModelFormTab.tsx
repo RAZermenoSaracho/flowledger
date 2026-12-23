@@ -63,7 +63,7 @@ export function ModelFormTab({ draft, model, rules }: { draft: FormDraft<Notific
                 <input type="checkbox" className="h-5 w-5" checked={values[key]} onChange={(event) => draft.setField(key, event.target.checked)} />
               </EditableField>
             ))}
-            <p className="text-xs text-slate-500 sm:col-span-3 dark:text-slate-400">At most one failure notification per hour; the Logs tab lists every run.</p>
+            <p className="text-xs text-slate-500 sm:col-span-3 dark:text-slate-400">At most one failure notification per clock hour. Skipped includes messages that match no rule, for example after your bank changes its message format. The Logs tab always lists them, like every run.</p>
           </div>
           <div className="sm:col-span-2">
             <EditableField label="Description" {...field("description")}>
