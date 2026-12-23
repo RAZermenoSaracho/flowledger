@@ -61,3 +61,14 @@ describe("updateCategorySchema", () => {
     expect(updateCategorySchema.safeParse({}).success).toBe(false);
   });
 });
+
+describe("updateCategorySchema monthlyBudget", () => {
+  it("accepts a positive decimal string or null alone", () => {
+    expect(updateCategorySchema.safeParse({ monthlyBudget: "1500.50" }).success).toBe(true);
+    expect(updateCategorySchema.safeParse({ monthlyBudget: null }).success).toBe(true);
+  });
+
+  it.each(["0", "0.00", "-1", "", 100])("rejects %j", (monthlyBudget) => {
+    expect(updateCategorySchema.safeParse({ monthlyBudget }).success).toBe(false);
+  });
+});

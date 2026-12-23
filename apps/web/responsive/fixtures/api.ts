@@ -51,6 +51,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/currencies\/rate$/, () => J({ from: "USD", to: "MXN", rate: 17.5 })],
   ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
+  ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
+    categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: 1000, spent: 987654321.99, remaining: -987653321.99, percent: 98765432.19, partial: true
+  }], total: none(c) ? null : { currency: "MXN", limit: 1000, spent: 987654321.99, remaining: -987653321.99, partial: true } })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],

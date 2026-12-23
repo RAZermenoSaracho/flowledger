@@ -392,12 +392,15 @@ model Category {
 }
 
 model CategoryUser {
-  id         String   @id @default(cuid())
-  categoryId String
-  userId     String
-  createdAt  DateTime @default(now())
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                    String   @id @default(cuid())
+  categoryId            String
+  userId                String
+  /// This user's standing monthly limit for the category, in `monthlyBudgetCurrency`; null when unset.
+  monthlyBudget         Decimal? @db.Decimal(38, 18)
+  monthlyBudgetCurrency String?
+  createdAt             DateTime @default(now())
+  category              Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([categoryId, userId])
   @@index([userId])

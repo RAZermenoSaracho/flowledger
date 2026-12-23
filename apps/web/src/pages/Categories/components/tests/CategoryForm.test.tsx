@@ -62,3 +62,48 @@ describe("CategoryForm", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });
+
+describe("CategoryForm monthly budget", () => {
+  const values = { name: "Food", type: "expense" as const, color: "#ff0000", monthlyBudget: "500" };
+  const field = () => screen.queryByLabelText("Monthly budget (MXN)");
+
+  it("has no budget field without a budget currency or for income", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<CategoryForm submitLabel="Save" initialValues={values} onSubmit={vi.fn()} />);
+    expect(field()).not.toBeInTheDocument();
+    unmount();
+
+    render(<CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" onSubmit={vi.fn()} />);
+    expect(field()).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Type"), "income");
+    expect(field()).not.toBeInTheDocument();
+  });
+
+  it("leaves an untouched budget out, so a name change never rewrites it", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty("monthlyBudget");
+  });
+
+  it("sends null when the budget is cleared and reports the form dirty", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const onDirtyChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" onSubmit={onSubmit} onDirtyChange={onDirtyChange} />
+    );
+    await user.clear(field()!);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ monthlyBudget: null }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("says which currency the current limit is in when it differs", () => {
+    render(<CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" currentBudgetCurrency="USD" onSubmit={vi.fn()} />);
+    expect(screen.getByText(/currently in USD/)).toBeInTheDocument();
+  });
+});

@@ -118,7 +118,8 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "update_category",
     {
-      description: "Update the name, type or color of one of the user's categories by id.",
+      description:
+        "Update the name, type or color of one of the user's categories by id, or set its monthly budget (`monthlyBudget`, a decimal string in the preferred currency; null clears it; active personal expense categories only).",
       inputSchema: updateCategoryToolSchema.shape,
       annotations: { idempotentHint: true }
     },

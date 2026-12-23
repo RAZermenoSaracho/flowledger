@@ -26,8 +26,29 @@ function mockCategories(categories: Category[]) {
   server.use(http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })));
 }
 
+const budget = {
+  categoryId: "cat-1",
+  name: "Groceries",
+  color: null,
+  currency: "MXN",
+  limit: 500,
+  spent: 600,
+  remaining: -100,
+  percent: 120,
+  partial: true
+};
+
+function mockBudgets(budgets: (typeof budget)[] = [], total: object | null = null) {
+  server.use(
+    http.get(`${API_URL}/categories/budgets`, () =>
+      HttpResponse.json({ month: "2026-12", currency: "MXN", budgets, total })
+    )
+  );
+}
+
 beforeEach(() => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
+  mockBudgets();
 });
 
 describe("CategoriesPage", () => {
@@ -208,5 +229,57 @@ describe("CategoriesPage", () => {
       expect(screen.getByRole("heading", { level: 3, name: "expense" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 3, name: "income" })).toBeInTheDocument();
     });
+  });
+
+  it("shows progress on the card and the total, in words when over budget or partial", async () => {
+    mockCategories([makeCategory()]);
+    mockBudgets([budget], { currency: "MXN", limit: 500, spent: 600, remaining: -100, partial: true });
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByRole("progressbar", { name: "Groceries budget used" })).toHaveValue(100);
+    expect(screen.getByRole("progressbar", { name: "All budgets used" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Over budget by MX\$100\.00/)).toHaveLength(2);
+    expect(screen.getAllByText(/Partial:/)).toHaveLength(2);
+  });
+
+  it("says there is no total when budgets use different currencies", async () => {
+    mockCategories([]);
+    mockBudgets([budget, { ...budget, categoryId: "cat-2", currency: "USD" }]);
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText(/different currencies/)).toBeInTheDocument();
+  });
+
+  it("says so when budget progress cannot be loaded", async () => {
+    mockCategories([makeCategory()]);
+    server.use(http.get(`${API_URL}/categories/budgets`, () => HttpResponse.json({ message: "x" }, { status: 500 })));
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText("Budget progress is unavailable.")).toBeInTheDocument();
+  });
+
+  it("sends a changed budget with the category update", async () => {
+    mockCategories([makeCategory()]);
+    mockBudgets([budget], null);
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/categories/cat-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ category: makeCategory() });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await screen.findByRole("progressbar", { name: "Groceries budget used" });
+    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const field = screen.getByLabelText("Monthly budget (MXN)");
+    expect(field).toHaveValue("500");
+    await user.clear(field);
+    await user.type(field, "750");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(body).toMatchObject({ name: "Groceries", monthlyBudget: "750" }));
   });
 });

@@ -1,4 +1,5 @@
 import {
+  categoryBudgetsQuerySchema,
   exchangeRateToolSchema,
   getCreditCardToolSchema,
   getReportToolSchema,
@@ -9,6 +10,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { getAccountHoldings } from "../../accounts/services/holdings.read.service.js";
 import { getCreditCardBilling } from "../../accounts/services/creditCard.read.service.js";
+import { listCategoryBudgets } from "../../categories/services/budget.read.service.js";
 import { listDebts } from "../../debts/services/read.service.js";
 import { capDebtLists } from "../../debts/utils/capDebtLists.js";
 import { searchSecurities } from "../../currencies/providers/twelveData/services/search.service.js";
@@ -21,7 +23,7 @@ import {
 } from "../../reports/services/read.service.js";
 import { getTransactionById, listImportedTransactions } from "../../transactions/services/read.service.js";
 import { getCurrentUser } from "../../users/services/read.service.js";
-import { publicUser } from "../../../utils/serialize.js";
+import { publicUser, serialize } from "../../../utils/serialize.js";
 import { capList } from "../../../utils/listCap.js";
 import type { McpAuth } from "../types/mcp.types.js";
 import { runRead } from "../utils/runTool.js";
@@ -64,6 +66,17 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
             }
           : { ...cashflow };
       })
+  );
+
+  server.registerTool(
+    "list_budgets",
+    {
+      description:
+        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. `partial` means an amount had no exchange rate and is missing from the figure; `total` is null when budgets use different currencies.",
+      inputSchema: categoryBudgetsQuerySchema.shape,
+      annotations: READ_ONLY
+    },
+    ({ timeZone }) => runRead(async () => serialize(await listCategoryBudgets(userId, timeZone)))
   );
 
   server.registerTool(

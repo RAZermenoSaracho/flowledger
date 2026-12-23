@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORY_TYPES } from "../constants/index.js";
+import { positiveDecimalAmountSchema, timeZoneSchema } from "./common.js";
 
 export const categorySchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -18,12 +19,17 @@ export const categoriesQueryParamSchema = z.object({
   query: z.string().max(4000).optional()
 });
 
+/** Body of the category update. `monthlyBudget` sets the caller's monthly limit (personal expense categories only) and `null` clears it. */
 export const updateCategorySchema = categorySchema
   .partial()
+  .extend({ monthlyBudget: positiveDecimalAmountSchema.nullable().optional() })
   .refine(
     (value) => Object.keys(value).length > 0,
     "At least one category field is required"
   );
+
+/** Query of `GET /categories/budgets` and input of the MCP `list_budgets` tool. */
+export const categoryBudgetsQuerySchema = z.object({ timeZone: timeZoneSchema.optional() });
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CategoriesQueryParam = z.infer<typeof categoriesQueryParamSchema>;

@@ -223,7 +223,7 @@ Relations: `users` (CategoryUser), `transactions`, `expenseOffsetTransactions`, 
 
 ### CategoryUser
 
-Many-to-many join between Category and User. A user must be linked to a category to use it.
+Many-to-many join between Category and User. A user must be linked to a category to use it. Holds that user's `monthlyBudget` and `monthlyBudgetCurrency` (both null when unset).
 
 | Field | Notes |
 |---|---|

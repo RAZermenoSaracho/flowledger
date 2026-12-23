@@ -12,6 +12,23 @@ const openMenuItem = (label: RegExp) => async (page: Page) => {
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
+    name: "categories: edit form with a monthly budget",
+    url: "/categories",
+    open: async (page) => {
+      const card = page.locator("div.relative.rounded-md").filter({ hasText: "Food and groceries" }).first();
+      await card.getByRole("progressbar").waitFor();
+      // The edit starts from a button on the card, from the card title, or from the actions menu.
+      const direct = card.getByRole("button", { name: /^(Edit$|Food and groceries)/ }).first();
+      if (await direct.isVisible()) {
+        await direct.click();
+      } else {
+        await card.getByRole("button", { name: /^Actions for / }).click();
+        await page.getByRole("menuitem", { name: "Edit" }).click();
+      }
+      await page.getByLabel("Monthly budget (MXN)").waitFor();
+    }
+  },
+  {
     name: "debts settled history: request reversal dialog",
     url: "/debts?tab=settled",
     open: async (page) => {

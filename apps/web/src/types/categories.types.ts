@@ -18,6 +18,34 @@ export type CategoryFormValues = {
   name: string;
   type: CategoryType;
   color: string;
+  /** Present only when the edit form changed the monthly budget; `null` clears it. */
+  monthlyBudget?: string | null;
+};
+
+/** Spent against a limit for the current month. `partial` means an amount had no exchange rate and is left out. */
+export type BudgetFigures = {
+  currency: string;
+  limit: number;
+  spent: number;
+  remaining: number;
+  /** Not given for the all-budgets total. */
+  percent?: number;
+  partial: boolean;
+};
+
+/** One category's budget as `GET /categories/budgets` returns it. */
+export type CategoryBudget = BudgetFigures & {
+  categoryId: string;
+  name: string;
+  color?: string | null;
+};
+
+/** Response of `GET /categories/budgets`: `currency` is the one a new limit is stored in; `total` is null without a single shared currency. */
+export type CategoryBudgetsResponse = {
+  month: string;
+  currency: string;
+  budgets: CategoryBudget[];
+  total: BudgetFigures | null;
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

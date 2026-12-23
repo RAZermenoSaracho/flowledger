@@ -143,6 +143,7 @@ describe("personal CRUD tool schemas", () => {
     expect(updateAccountToolSchema.safeParse({ name: "x" }).success).toBe(false);
     expect(updateAccountToolSchema.parse({ id: "a", name: "x" })).toEqual({ id: "a", name: "x" });
     expect(updateCategoryToolSchema.parse({ id: "c", color: null })).toEqual({ id: "c", color: null });
+    expect(updateCategoryToolSchema.parse({ id: "c", monthlyBudget: "10" })).toEqual({ id: "c", monthlyBudget: "10" });
   });
 });
 

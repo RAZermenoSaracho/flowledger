@@ -16,7 +16,8 @@ const DEFAULT_VALUES: CategoryFormValues = {
  * Name / type / color fields with submit and optional cancel buttons. Owns its field state,
  * seeded from `initialValues`. `onSubmit` may reject: the message is shown inline and the
  * entered values are kept. `onDirtyChange` reports whether any field differs from `initialValues`.
- * Without `onCancel` no Cancel button is rendered.
+ * Without `onCancel` no Cancel button is rendered. With `budgetCurrency` an expense category also gets a monthly budget
+ * field, submitted as `monthlyBudget` only when changed (`null` when cleared).
  */
 export function CategoryForm({
   initialValues = DEFAULT_VALUES,
@@ -24,7 +25,9 @@ export function CategoryForm({
   pending,
   onSubmit,
   onCancel,
-  onDirtyChange
+  onDirtyChange,
+  budgetCurrency,
+  currentBudgetCurrency
 }: {
   initialValues?: CategoryFormValues;
   submitLabel: string;
@@ -32,16 +35,22 @@ export function CategoryForm({
   onSubmit: (values: CategoryFormValues) => Promise<unknown>;
   onCancel?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  budgetCurrency?: string;
+  currentBudgetCurrency?: string;
 }) {
   const [name, setName] = useState(initialValues.name);
   const [type, setType] = useState<CategoryType>(initialValues.type);
   const [color, setColor] = useState(initialValues.color);
+  // Compared with the value at mount, so budgets arriving later are never read as the user clearing one.
+  const [initialBudget] = useState(initialValues.monthlyBudget ?? "");
+  const [budget, setBudget] = useState(initialBudget);
   const [error, setError] = useState<string | null>(null);
 
   const dirty =
     name !== initialValues.name ||
     type !== initialValues.type ||
-    color !== initialValues.color;
+    color !== initialValues.color ||
+    budget !== initialBudget;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -51,7 +60,8 @@ export function CategoryForm({
     event.preventDefault();
     setError(null);
     try {
-      await onSubmit({ name, type, color });
+      const budgetChanged = budgetCurrency && type === "expense" && budget.trim() !== initialBudget;
+      await onSubmit({ name, type, color, ...(budgetChanged ? { monthlyBudget: budget.trim() || null } : {}) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save category.");
     }
@@ -84,6 +94,22 @@ export function CategoryForm({
           onChange={(event) => setColor(event.target.value)}
         />
       </div>
+      {budgetCurrency && type === "expense" ? (
+        <div className="grid gap-1">
+          <TextInput
+            label={`Monthly budget (${budgetCurrency})`}
+            inputMode="decimal"
+            value={budget}
+            onChange={(event) => setBudget(event.target.value)}
+          />
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Leave empty for no budget.
+            {currentBudgetCurrency && currentBudgetCurrency !== budgetCurrency
+              ? ` The limit is currently in ${currentBudgetCurrency}; a new amount is saved in ${budgetCurrency}.`
+              : ""}
+          </p>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}
