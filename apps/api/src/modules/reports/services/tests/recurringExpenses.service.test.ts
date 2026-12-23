@@ -10,16 +10,13 @@ const { getRecurringExpensesReport, MAX_RECURRING_TRANSACTIONS } = await import(
 const NOW = new Date("2026-11-20T12:00:00Z");
 const dec = (n: number | string) => new Prisma.Decimal(n);
 
-function series(name: string, amount: number, currency = "USD", shares: [string, number][] = []) {
+function series(name: string, amount: number, currency = "USD") {
   return ["2026-11-05", "2026-10-05", "2026-09-05"].map((date) => ({
     name,
     amount: dec(amount),
     executionCurrency: currency,
     date: new Date(`${date}T12:00:00Z`),
     category: { name: "Bills" },
-    sharedExpense: shares.length
-      ? { participants: shares.map(([acceptance, shareAmount]) => ({ acceptance, shareAmount: dec(shareAmount) })) }
-      : null
   }));
 }
 
@@ -66,11 +63,10 @@ describe("getRecurringExpensesReport", () => {
     });
   });
 
-  it("counts only the user's own share: accepted shares are subtracted, proposed and rejected ones are not", async () => {
-    prismaMock.transaction.findMany.mockResolvedValue(
-      series("Rent", 1000, "USD", [["accepted", 400], ["proposed", 100], ["rejected", 50]]) as never
-    );
-    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 600, items: [{ amount: 600 }] });
+  it("counts the full charge and does not read sharing data", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(series("Rent", 1000) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 1000, items: [{ amount: 1000 }] });
+    expect(prismaMock.transaction.findMany.mock.calls[0]![0]!.select).not.toHaveProperty("sharedExpense");
   });
 
   it("converts other currencies at current rates and keeps an unconvertible item listed as partial", async () => {

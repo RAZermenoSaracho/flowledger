@@ -25,17 +25,16 @@ export type CurrencyGroupedSum = {
   executionCurrency: string;
 };
 
-/** One expense considered by recurring detection: what was charged and the user's own part of it, both in `currency`. */
+/** One expense considered by recurring detection. */
 export type RecurringCandidate = {
   name: string;
   currency: string;
   category: string | null;
   date: Date;
-  charged: Prisma.Decimal;
-  own: Prisma.Decimal;
+  amount: Prisma.Decimal;
 };
 
-/** A detected monthly series: `amount` is the median own part in `currency`; `lastDate` is a local `YYYY-MM-DD`. */
+/** A detected monthly series: `amount` is the latest charge in `currency`; `lastDate` is a local `YYYY-MM-DD`. */
 export type RecurringSeries = {
   name: string;
   category: string | null;

@@ -26,9 +26,9 @@ export function RecurringExpensesSection({ currency }: { currency: string }) {
       </div>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         Estimated from your history: the same name and currency at least 3 times, 25 to 35 days apart, within 10% of the
-        typical amount, the latest in the last 45 days. It can list habits that are not subscriptions and miss renamed
-        or repriced ones. Shared expenses count your own share. Refunds are not deducted, and the date, group and
-        category filters do not apply.
+        latest charge, the newest in the last 45 days. It shows the latest charge, can list habits that are not
+        subscriptions and can miss renamed or repriced ones. Full amounts are shown, shared expenses included. The
+        Gross/Net, date, group and category filters do not apply.
       </p>
 
       <div className="mt-4 grid min-w-0 gap-3">
@@ -54,7 +54,7 @@ export function RecurringExpensesSection({ currency }: { currency: string }) {
               <ul className="grid min-w-0 gap-2">
                 {data.items.map((item) => (
                   <li
-                    key={`${item.name}-${item.currency}`}
+                    key={`${item.name}-${item.currency}-${item.amount}`}
                     className="flex min-w-0 flex-wrap justify-between gap-x-3 text-sm"
                   >
                     <span className="min-w-0 break-words [overflow-wrap:anywhere]">

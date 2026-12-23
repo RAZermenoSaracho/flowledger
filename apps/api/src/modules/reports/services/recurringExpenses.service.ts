@@ -4,7 +4,6 @@ import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
-import { isCountedShare } from "../../debts/utils/shareAcceptance.js";
 import { detectRecurringExpenses } from "../utils/recurringExpenses.js";
 import { resolveReportCurrency } from "./read.service.js";
 
@@ -13,8 +12,7 @@ export const MAX_RECURRING_TRANSACTIONS = 20_000;
 
 /**
  * Estimated monthly repeating expenses from the last 12 months of the user's history (see
- * {@link detectRecurringExpenses}); read only. The user's part of a shared expense is the amount minus the accepted
- * shares. `monthlyEstimate` is in the requested or preferred currency at current rates; an item without a rate stays
+ * {@link detectRecurringExpenses}); read only. Amounts are full charges, shared expenses included. `monthlyEstimate` is in the requested or preferred currency at current rates; an item without a rate stays
  * listed with `inEstimate: false` and makes the report `partial`, as does `truncated` history. `now` is injectable for tests.
  */
 export async function getRecurringExpensesReport(
@@ -34,8 +32,7 @@ export async function getRecurringExpensesReport(
       amount: true,
       executionCurrency: true,
       date: true,
-      category: { select: { name: true } },
-      sharedExpense: { select: { participants: { select: { shareAmount: true, acceptance: true } } } }
+      category: { select: { name: true } }
     },
     orderBy: { date: "desc" },
     take: MAX_RECURRING_TRANSACTIONS + 1
@@ -48,10 +45,7 @@ export async function getRecurringExpensesReport(
       currency: row.executionCurrency,
       category: row.category?.name ?? null,
       date: row.date,
-      charged: row.amount,
-      own: (row.sharedExpense?.participants ?? [])
-        .filter(isCountedShare)
-        .reduce((own, share) => own.minus(share.shareAmount), row.amount)
+      amount: row.amount
     })),
     timeZone,
     now

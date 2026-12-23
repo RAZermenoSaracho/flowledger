@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import type { RecurringExpensesReport } from "@flowledger/shared";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import { RecurringExpensesSection } from "../RecurringExpensesSection";
@@ -45,6 +45,23 @@ describe("RecurringExpensesSection", () => {
     expect(screen.getByText("$15.00")).toBeInTheDocument();
     expect(screen.getByText(/Streaming · 4 times · last 2026-11-05/)).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says full amounts are shown and which filters do not apply", async () => {
+    renderWith({});
+
+    expect(await screen.findByText("Netflix")).toBeInTheDocument();
+    expect(screen.getByText(/Full amounts are shown, shared expenses included/)).toBeInTheDocument();
+    expect(screen.getByText(/Gross\/Net, date, group and category filters do not apply/)).toBeInTheDocument();
+  });
+
+  it("lists two series of the same name without a duplicate key", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderWith({ items: [item, { ...item, amount: 200 }] });
+
+    expect(await screen.findByText("$200.00")).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("names the items left out of a partial total and says when history was cut", async () => {

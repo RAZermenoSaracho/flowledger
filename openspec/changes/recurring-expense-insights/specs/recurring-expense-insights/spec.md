@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Estimated monthly repeating expenses
-The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of their median amount, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data.
+The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of the latest charge, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data.
 
 #### Scenario: Subscription
 - **WHEN** an expense named "Netflix" of 199 is recorded on the 5th of three consecutive months, the last within 45 days
@@ -30,12 +30,19 @@ An item whose currency cannot be converted SHALL stay listed in its own currency
 - **WHEN** one item has no rate to the report currency
 - **THEN** the estimate excludes it and is marked partial
 
-### Requirement: Own share of shared expenses
-The amount of an item SHALL be the user's own part, the charge minus the accepted shares, while matching SHALL use the full charge.
+### Requirement: Latest full charge
+The amount of an item SHALL be its latest charge in full, shared expenses included.
 
-#### Scenario: Shared rent
-- **WHEN** a monthly expense of 1000 has an accepted share of 400 by another person
-- **THEN** it is listed with amount 600 and counted as 600
+#### Scenario: Small price change
+- **WHEN** a series of 100 is followed by a charge of 105
+- **THEN** it is listed with amount 105
+
+### Requirement: Other charges with the same name
+Charges of a different amount under the same name SHALL NOT hide a series, and identical charges on the same day SHALL count once.
+
+#### Scenario: One-off purchase
+- **WHEN** six monthly charges of 10 and one charge of 150 share a name
+- **THEN** the series of 10 is listed
 
 ### Requirement: Bounded history
 The system SHALL read a bounded number of expenses and SHALL mark the result partial when older ones were not read.

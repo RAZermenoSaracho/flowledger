@@ -60,12 +60,13 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 `GET /reports/recurring-expenses?currency=&timeZone=` (`reports/services/recurringExpenses.service.ts`, rule in `reports/utils/recurringExpenses.ts`), the Reports page section "Likely monthly expenses", and MCP `get_report` type `recurring_expenses`. It is an estimate calculated on each request from the user's `expense` transactions of the last 12 months; nothing is stored, flagged or created.
 
-- A series has the same normalized name (lowercased, trimmed, whitespace collapsed) and execution currency, at least 3 charges 25 to 35 local days apart (in `timeZone`, default the profile zone, else UTC), each within 10% of the run's median charge, the newest at most 45 days old. Only the latest consecutive run counts; charges dated after today are ignored.
-- `amount` is the median of the user's own part: the charge minus the **accepted** shares of its shared expense. Matching uses the full charge, so a share accepted only for some months does not break the series. A series whose own part is zero is omitted.
+- A series has the same normalized name (lowercased, trimmed, whitespace collapsed) and execution currency, amounts within 10% of its latest charge, at least 3 charges 25 to 35 local days apart (in `timeZone`, default the profile zone, else UTC), the newest at most 45 days old. Only the latest consecutive run counts; charges dated after today are ignored.
+- Charges of another amount under the same name form separate series, so a one-off purchase or a second subscription does not hide one. Identical charges on the same day count once.
+- `amount` is the latest charge, in full: shares of a shared expense are not deducted, and the reports' Gross/Net mode does not apply.
 - `monthlyEstimate` converts items at current rates. An item without a rate stays listed with `inEstimate: false` and makes the report `partial`.
 - At most `MAX_RECURRING_TRANSACTIONS` (20,000) expenses are read, newest first; beyond that `truncated` and `partial` are `true`.
 
-Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, price changes over 10%, descriptions that change (reference numbers), two charges in one month and fewer than 3 occurrences are missed. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
+Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, descriptions that change (reference numbers), two charges at a similar price in one month and fewer than 3 occurrences are missed. A price change over 10% starts a new series, listed once it has 3 charges; until then the old price can stay listed for up to 45 days after its last charge. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
 
 ## Financial overview
 

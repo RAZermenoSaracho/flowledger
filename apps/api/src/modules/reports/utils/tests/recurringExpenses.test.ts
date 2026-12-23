@@ -4,21 +4,20 @@ import { detectRecurringExpenses } from "../recurringExpenses.js";
 
 const NOW = new Date("2026-11-20T12:00:00Z");
 
-type Extra = { name?: string; currency?: string; own?: number | string; category?: string | null };
+type Extra = { name?: string; currency?: string; category?: string | null };
 
-function row(date: string, charged: number | string = 100, extra: Extra = {}) {
+function row(date: string, amount: number | string = 100, extra: Extra = {}) {
   return {
     name: extra.name ?? "Netflix",
     currency: extra.currency ?? "USD",
     category: extra.category ?? null,
     date: new Date(date.length === 10 ? `${date}T12:00:00Z` : date),
-    charged: new Prisma.Decimal(charged),
-    own: new Prisma.Decimal(extra.own ?? charged)
+    amount: new Prisma.Decimal(amount)
   };
 }
 
-const monthly = (charged: number | string = 100, extra: Extra = {}) =>
-  ["2026-09-05", "2026-10-05", "2026-11-05"].map((date) => row(date, charged, extra));
+const monthly = (amount: number | string = 100, extra: Extra = {}) =>
+  ["2026-09-05", "2026-10-05", "2026-11-05"].map((date) => row(date, amount, extra));
 
 const detect = (rows: ReturnType<typeof row>[], timeZone = "UTC", now = NOW) =>
   detectRecurringExpenses(rows, timeZone, now).map((item) => ({ ...item, amount: item.amount.toFixed() }));
@@ -50,10 +49,10 @@ describe("detectRecurringExpenses", () => {
 
   it.each([
     ["110", 1],
-    ["110.01", 0],
-    ["90", 1],
-    ["89.99", 0]
-  ])("keeps amounts within 10%% of the median: %s", (amount, expected) => {
+    ["111.12", 0],
+    ["91", 1],
+    ["90.90", 0]
+  ])("keeps amounts within 10%% of the latest charge: %s", (amount, expected) => {
     expect(detect([row("2026-09-05"), row("2026-10-05"), row("2026-11-05", amount)])).toHaveLength(expected);
   });
 
@@ -65,9 +64,39 @@ describe("detectRecurringExpenses", () => {
     ]);
   });
 
-  it("averages the two middle amounts of an even run, rounded to the currency", () => {
-    const rows = [row("2026-08-05", "100.00"), row("2026-09-05", "100.01"), row("2026-10-05", "100.02"), row("2026-11-05", "100.03")];
-    expect(detect(rows)).toMatchObject([{ amount: "100.02" }]);
+  it.each([
+    ["increase", "105"],
+    ["decrease", "95"]
+  ])("shows the latest charge after a small price %s", (_change, latest) => {
+    const rows = [row("2026-08-05"), row("2026-09-05"), row("2026-10-05", latest), row("2026-11-05", latest)];
+    expect(detect(rows)).toMatchObject([{ amount: latest, occurrences: 4 }]);
+  });
+
+  it.each([
+    ["increase", "150"],
+    ["decrease", "60"]
+  ])("lists a large price %s at the new price once it has three charges", (_change, latest) => {
+    const rows = [row("2026-06-05"), row("2026-07-05"), row("2026-08-05"), ...monthly(latest)];
+    expect(detect(rows)).toMatchObject([{ amount: latest, occurrences: 3 }]);
+  });
+
+  it("is not disturbed by a one-off charge of another size under the same name", () => {
+    const rows = ["2026-06-05", "2026-07-05", "2026-08-05", "2026-09-05", "2026-10-05", "2026-11-05"].map((date) =>
+      row(date, 10)
+    );
+    expect(detect([...rows, row("2026-10-20", 150)])).toMatchObject([{ amount: "10", occurrences: 6 }]);
+  });
+
+  it("ignores a duplicated charge on the same day", () => {
+    expect(detect([...monthly(), ...monthly()])).toMatchObject([{ amount: "100", occurrences: 3 }]);
+  });
+
+  it("lists two subscriptions that share a name separately", () => {
+    const rows = [
+      ...monthly(10, { name: "Apple" }),
+      ...["2026-09-12", "2026-10-12", "2026-11-12"].map((date) => row(date, 200, { name: "Apple" }))
+    ];
+    expect(detect(rows).map((item) => item.amount).sort()).toEqual(["10", "200"]);
   });
 
   it.each([
@@ -106,18 +135,5 @@ describe("detectRecurringExpenses", () => {
     expect(detect(rows.slice(0, 3), "America/Mexico_City", new Date("2026-11-01T12:00:00Z"))).toHaveLength(1);
     expect(detect(rows.slice(0, 3), "UTC", new Date("2026-11-01T12:00:00Z"))).toEqual([]);
     expect(detect(rows, "America/Mexico_City")).toMatchObject([{ lastDate: "2026-11-20", occurrences: 4 }]);
-  });
-
-  it("reports the user's own share while matching on the charged amount", () => {
-    const rows = [
-      row("2026-09-05", 1000, { own: 500 }),
-      row("2026-10-05", 1000, { own: 500 }),
-      row("2026-11-05", 1000)
-    ];
-    expect(detect(rows)).toMatchObject([{ amount: "500", occurrences: 3 }]);
-  });
-
-  it("omits a series the user pays nothing of", () => {
-    expect(detect(monthly(100, { own: 0 }))).toEqual([]);
   });
 });

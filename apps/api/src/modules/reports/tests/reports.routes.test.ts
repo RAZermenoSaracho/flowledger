@@ -194,7 +194,7 @@ describe("/reports routes", () => {
     });
   });
 
-  it("lists monthly expenses with the user's own share, without income, transfers or other users", async () => {
+  it("lists monthly expenses at their full charge, without income, transfers or other users", async () => {
     const owner = await createAuthedUser(app);
     const other = await createAuthedUser(app);
     const { prisma } = await import("../../../db/prisma.js");
@@ -235,9 +235,9 @@ describe("/reports routes", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       partial: false,
-      monthlyEstimate: 650,
+      monthlyEstimate: 1050,
       items: [
-        { name: "Rent", amount: 600, occurrences: 3 },
+        { name: "Rent", amount: 1000, occurrences: 3 },
         { name: "Gym", amount: 50, occurrences: 3 }
       ]
     });
