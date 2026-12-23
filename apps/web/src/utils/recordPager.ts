@@ -27,9 +27,13 @@ export function historyOwner() {
   return owner;
 }
 
-/** `state` unless another user left it: history outlives a sign-out in the same tab. */
+/**
+ * `state` unless another user left it: history outlives a sign-out in the same tab. State with no
+ * owner, such as a notification's highlight, holds no list and is kept.
+ */
 export function ownedState<T = StateRecord>(state: unknown): T | undefined {
-  return state && (state as { owner?: string }).owner === owner ? (state as T) : undefined;
+  const stamped = (state as { owner?: string } | null | undefined)?.owner;
+  return state && (stamped === undefined || stamped === owner) ? (state as T) : undefined;
 }
 
 /** The router state of a record opened from a list, or `undefined`. */
