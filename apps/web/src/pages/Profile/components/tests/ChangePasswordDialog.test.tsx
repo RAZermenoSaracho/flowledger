@@ -42,6 +42,42 @@ describe("ChangePasswordDialog", () => {
     expect(box).toHaveAccessibleName(/notification ingest keys/);
   });
 
+  it("shows no counts when they fail to load, and the checkbox still works", async () => {
+    let failed = 0;
+    let body: unknown;
+    const fail = () => {
+      failed += 1;
+      return new HttpResponse(null, { status: 500 });
+    };
+    server.use(
+      http.get(`${API_URL}/users/me/api-keys`, fail),
+      http.get(`${API_URL}/users/me/oauth-grants`, fail),
+      http.patch(`${API_URL}/auth/password`, async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const onChanged = vi.fn();
+    renderWithProviders(<ChangePasswordDialog onCancel={vi.fn()} onChanged={onChanged} />);
+    await waitFor(() => expect(failed).toBeGreaterThanOrEqual(2));
+    const box = screen.getByRole("checkbox", { name: /connected apps\. Integrations/ });
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    await fill("oldpassword", "newpassword123", "newpassword123");
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(body).toMatchObject({ revokeAccess: true });
+  });
+
+  it("shows zero counts when there is nothing to revoke", async () => {
+    server.use(
+      http.get(`${API_URL}/users/me/api-keys`, () => HttpResponse.json({ apiKeys: [] })),
+      http.get(`${API_URL}/users/me/oauth-grants`, () => HttpResponse.json({ grants: [] }))
+    );
+    renderWithProviders(<ChangePasswordDialog onCancel={vi.fn()} onChanged={vi.fn()} />);
+    const box = screen.getByRole("checkbox");
+    await waitFor(() => expect(box).toHaveAccessibleName(/\(0 keys, 0 apps\)/));
+  });
+
   it.each([false, true])("sends revokeAccess %s according to the checkbox", async (checked) => {
     let body: unknown;
     server.use(

@@ -9,7 +9,7 @@ import { usePasswordChange } from "../hooks/usePasswordChange";
 
 /**
  * Modal change-password form (current, new, confirm). Mount it only while open so the fields
- * start empty each time; Escape and Cancel call `onCancel`, success calls `onChanged`.
+ * start empty each time; Escape and Cancel call `onCancel`, success calls `onChanged` with whether API keys and connected apps were revoked.
  * Validation and server errors (e.g. wrong current password) render inline.
  */
 export function ChangePasswordDialog({
@@ -17,7 +17,7 @@ export function ChangePasswordDialog({
   onChanged
 }: {
   onCancel: () => void;
-  onChanged: () => void;
+  onChanged: (revokedAccess: boolean) => void;
 }) {
   const p = usePasswordChange();
   const keys = useQuery({
@@ -37,7 +37,7 @@ export function ChangePasswordDialog({
       : ` (${activeKeys} ${activeKeys === 1 ? "key" : "keys"}, ${grants.length} ${grants.length === 1 ? "app" : "apps"})`;
 
   async function submit(event: FormEvent) {
-    if (await p.submit(event)) onChanged();
+    if (await p.submit(event)) onChanged(p.revokeAccess);
   }
 
   return (

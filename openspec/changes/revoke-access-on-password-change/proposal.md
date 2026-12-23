@@ -6,6 +6,7 @@ Changing the password revokes other refresh tokens only. API keys and OAuth gran
 
 - The change-password dialog offers "Also revoke all API keys and connected apps (N keys, M apps)", unchecked by default. The text notes that integrations using them, including notification ingest keys, stop working.
 - `PATCH /auth/password` accepts optional `revokeAccess: boolean`. When true, the same database transaction also revokes every active `ApiKey` and `OAuthGrant` of the user.
+- After a change with revocation, the confirmation says API keys and connected apps were revoked.
 - Omitted or false keeps today's behavior.
 
 ## Owner decision
@@ -14,7 +15,7 @@ Decided: opt-in. An optional checkbox, unchecked by default, revokes API keys an
 
 ## Non-goals
 
-Google unlink, push subscriptions of other devices, and the up-to-15-minute lifetime of already issued access JWTs (a holder of one can still create a new key until it expires).
+Google unlink, push subscriptions of other devices, and the up-to-15-minute lifetime of already issued access JWTs (until it expires, a holder of one can still create a new key or approve a new connected app).
 
 ## Capabilities
 

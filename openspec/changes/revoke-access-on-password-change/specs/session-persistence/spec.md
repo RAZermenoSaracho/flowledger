@@ -2,7 +2,7 @@
 
 ### Requirement: Password change can revoke API keys and connected apps
 
-A password change SHALL offer, unchecked by default, to revoke all of the user's API keys and OAuth grants, showing how many of each are active. When chosen, the revocation SHALL be atomic with the password update. When not chosen, keys and grants SHALL keep working. Other users' credentials SHALL never be affected, and a failed attempt SHALL revoke nothing.
+A password change SHALL offer, unchecked by default, to revoke all of the user's API keys and OAuth grants, showing how many of each are active. When chosen, the revocation SHALL be atomic with the password update and the confirmation SHALL say that API keys and connected apps were revoked. When not chosen, keys and grants SHALL keep working. Other users' credentials SHALL never be affected, and a failed attempt SHALL revoke nothing.
 
 #### Scenario: Revocation chosen
 - **WHEN** a user changes their password with revocation chosen
