@@ -57,6 +57,55 @@ describe("CreditCardTab", () => {
     expect(within(table).getByText("Open")).toBeInTheDocument();
   });
 
+  it("shows the current-period amount and marks nothing as confirmed by default", async () => {
+    mockBilling();
+    renderTab();
+
+    expect((await screen.findByText("Current period")).parentElement).toHaveTextContent("MX$5,000.00");
+    expect(screen.queryByText(/Confirmed by you/)).not.toBeInTheDocument();
+  });
+
+  it("marks a confirmed amount next to the calculated one, names a negative current period and pays the remaining", async () => {
+    const base = makeBilling();
+    mockBilling({
+      ...base,
+      current: {
+        ...base.current!,
+        remaining: "16000",
+        closingDebt: "9000",
+        statementAmount: "20000",
+        carriedForward: "-11000",
+        currentPeriodAmount: "-7000"
+      }
+    });
+    renderTab();
+
+    const avoid = (await screen.findByText("Amount to avoid interest")).parentElement!;
+    expect(avoid).toHaveTextContent("Confirmed by you: MX$20,000.00");
+    expect(avoid).toHaveTextContent("calculated MX$9,000.00");
+    const currentPeriod = screen.getByText("Current period").parentElement!;
+    expect(currentPeriod).toHaveTextContent("-MX$7,000.00");
+    expect(currentPeriod).toHaveTextContent("billed more than FlowLedger has recorded");
+    await userEvent.click(screen.getByRole("button", { name: "Pay" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("amount=16000");
+  });
+
+  it.each([
+    ["a real credit balance", "500", { remaining: "0", statementAmount: null, carriedForward: null }, "credit balance on the card"],
+    ["the bank asking more than calculated", "0", { remaining: "16000", statementAmount: "20000", carriedForward: "-11000" }, "your bank billed more"],
+    ["later-dated payments", "0", { remaining: "4000", statementAmount: "8000", carriedForward: "1000" }, "payments dated after this statement are included"]
+  ])("explains a negative current period by %s", async (_name, creditBalance, current, message) => {
+    const base = makeBilling();
+    mockBilling({ ...base, metrics: { ...base.metrics, creditBalance }, current: { ...base.current!, ...current, currentPeriodAmount: "-500" } });
+    renderTab();
+
+    const metric = (await screen.findByText("Current period")).parentElement!;
+    expect(metric).toHaveTextContent(message);
+    for (const other of ["credit balance", "billed more", "payments dated after"]) {
+      if (!message.includes(other)) expect(metric).not.toHaveTextContent(other);
+    }
+  });
+
   it("shows confirmed interest separately from the estimate", async () => {
     mockBilling(makeBilling({ periods: [makePeriod({ confirmedInterest: "150" })] }));
     renderTab();
