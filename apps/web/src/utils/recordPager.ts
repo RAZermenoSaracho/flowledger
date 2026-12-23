@@ -1,4 +1,3 @@
-import { withoutDiscard } from "./discardState";
 import { MAX_LIST_WINDOW } from "../constants/listWindow";
 import type {
   ListViewState,
@@ -7,6 +6,7 @@ import type {
   RecordPagerConfig,
   RecordStep
 } from "../types/recordPager.types";
+import { withoutDiscard } from "./discardState";
 
 /** Most ids kept in one history entry (about 40 KB of UUIDs); longer unpaginated lists keep those around the opened record. */
 export const MAX_PAGER_IDS = 1000;
