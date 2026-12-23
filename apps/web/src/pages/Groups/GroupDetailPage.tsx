@@ -8,6 +8,7 @@ import { RelatedTransactionsList } from "../Transactions/components/RelatedTrans
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
 import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -40,7 +41,7 @@ export function GroupDetailPage() {
   const draft = useGroupForm(group);
   const management = useGroupManagement({
     selectedGroupId: id,
-    onLeave: () => navigate(routes.groups, { state: recordBackState(location.state) })
+    onLeave: () => navigate(routes.groups, { state: discardState(location.pathname, recordBackState(location.state)) })
   });
   const categoryManagement = useGroupCategoryManagement({
     selectedGroupId: id,

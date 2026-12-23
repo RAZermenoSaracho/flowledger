@@ -30,7 +30,7 @@ Full standard: [`docs/development/code-style.md`](../../docs/development/code-st
 
 ## App entry point
 
-`src/main.tsx` sets up the provider tree: `QueryClientProvider` → `ThemeProvider` → `AuthProvider` → `BrowserRouter` → routes.
+`src/main.tsx` sets up the provider tree: `QueryClientProvider` → `ThemeProvider` → `AuthProvider` → `RouterProvider`, over a data router with one catch-all route that renders `src/App.tsx`, where the routes are declared. A data router is required by `useBlocker` (the unsaved-changes guard).
 
 ---
 
@@ -264,7 +264,7 @@ Previous/next: a list links its records with `recordLinkState(location, displaye
 
 1. Create `src/pages/<Name>/<Name>Page.tsx` with a named export
 2. Add a route constant to `src/constants/routes.ts`
-3. Add the `<Route>` in `src/main.tsx` (inside the `<ProtectedRoute>` wrapper if auth-required), importing from `./pages/<Name>/<Name>Page`
+3. Add the `<Route>` in `src/App.tsx` (inside the `<ProtectedRoute>` wrapper if auth-required), importing from `./pages/<Name>/<Name>Page`
 4. If auth-required: it will render inside `AppLayout` automatically
 5. If the page needs backend data, add the calls to the relevant `services/<module>.client.ts` (create the file if the module doesn't have one yet) rather than calling `apiRequest` inline
 
@@ -322,7 +322,8 @@ See the [Development guide](../../docs/development/README.md#commands). The app 
 
 | File | Why |
 |---|---|
-| `src/main.tsx` | Router setup, provider tree, all route-to-page mappings |
+| `src/main.tsx` | Data router and provider tree |
+| `src/App.tsx` | All route-to-page mappings |
 | `src/services/api.client.ts` | `apiRequest`, `tokenStore`, `ApiError` — the only fetch layer, wrapped by every other `<module>.client.ts` |
 | `src/services/` | The per-module client files — check here first for existing request-building logic before adding new `apiRequest` usage |
 | `src/hooks/useAuth.tsx` | Auth context shape and how token/user state is managed |

@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { Route, Routes, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { AuthProvider } from "../../hooks/useAuth";
 import { AppLayout } from "../../layout/AppLayout";
 import { AccountDetailPage } from "../../pages/Accounts/AccountDetailPage";
 import { TransactionDetailPage } from "../../pages/Transactions/TransactionDetailPage";
 import { server } from "../mocks/server";
+import { TestRouter } from "../utils/TestRouter";
 
 const API_URL = "http://localhost:4000";
 
@@ -88,7 +89,7 @@ function renderAt(base: string) {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`${base}/b`]}>
+      <TestRouter initialEntries={[`${base}/b`]}>
         <AuthProvider>
           <History base={base} />
           <Routes>
@@ -98,7 +99,7 @@ function renderAt(base: string) {
             </Route>
           </Routes>
         </AuthProvider>
-      </MemoryRouter>
+      </TestRouter>
     </QueryClientProvider>
   );
 }
@@ -119,8 +120,9 @@ describe("unsaved edits stay with their record", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 
     await actor.click(screen.getByRole("button", { name: "History back" }));
+    await actor.click(screen.getByRole("button", { name: "Discard changes" }));
 
-    expect(screen.getByLabelText("Name")).toHaveValue(nameB);
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(nameB));
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 });

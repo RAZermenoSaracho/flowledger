@@ -1,15 +1,15 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { RecordPager } from "../RecordPager";
+import { TestRouter } from "../../../tests/utils/TestRouter";
 
 const config = { id: "b", path: (id: string) => `/r/${id}` };
 
 function renderWith(state: unknown, disabled?: boolean) {
   return render(
-    <MemoryRouter initialEntries={[{ pathname: "/r/b", state }]}>
+    <TestRouter initialEntries={[{ pathname: "/r/b", state }]}>
       <RecordPager config={config} disabled={disabled} />
-    </MemoryRouter>
+    </TestRouter>
   );
 }
 

@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 /** Arranges the form title, optional back link and action slot in the shared header layout. */
@@ -7,13 +7,11 @@ export function FormViewHeader({
   title,
   subtitle,
   backLink,
-  onBackClick,
   actions
 }: {
   title: string;
   subtitle?: string;
   backLink?: { to: string; label: string; state?: unknown };
-  onBackClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   actions?: ReactNode;
 }) {
   const titleBlock = (
@@ -34,7 +32,6 @@ export function FormViewHeader({
             state={backLink.state}
             aria-label={backLink.label}
             title={backLink.label}
-            onClick={onBackClick}
             className="-ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-pine focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2 dark:text-emerald-300 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-slate-950"
           >
             <ArrowLeft

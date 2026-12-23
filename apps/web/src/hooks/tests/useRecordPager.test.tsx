@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { RecordPagerConfig } from "../../types/recordPager.types";
 import { useRecordPager } from "../useRecordPager";
 
-function render(id: string, pager: unknown, fetchWindow?: RecordPagerConfig["fetchWindow"], guard?: (go: () => void) => void) {
+function render(id: string, pager: unknown, fetchWindow?: RecordPagerConfig["fetchWindow"]) {
   return renderHook(
     () => ({
-      pager: useRecordPager({ id, path: (next) => `/r/${next}`, fetchWindow }, guard),
+      pager: useRecordPager({ id, path: (next) => `/r/${next}`, fetchWindow }),
       location: useLocation()
     }),
     {
@@ -49,14 +49,5 @@ describe("useRecordPager", () => {
   it("cannot pass the edge of a list it cannot fetch", () => {
     const { result } = render("d", { ids: ["c", "d"], offset: 0, total: 6 });
     expect(result.current.pager).toMatchObject({ position: 2, hasNext: false, hasPrevious: true });
-  });
-
-  it("leaves the navigation to the guard", async () => {
-    const guard = vi.fn();
-    const { result } = render("c", snapshot, undefined, guard);
-    await act(() => result.current.pager!.step("next"));
-    expect(result.current.location.pathname).toBe("/r/c");
-    act(() => guard.mock.calls[0]![0]());
-    expect(result.current.location.pathname).toBe("/r/d");
   });
 });

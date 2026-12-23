@@ -18,6 +18,7 @@ import {
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
 import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -88,7 +89,7 @@ export function AccountDetailPage() {
       ? {
           currency: auth.user?.preferredCurrency || "USD",
           onCreated: (created) =>
-            navigate(routes.account(created.id), { replace: true })
+            navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) })
         }
       : undefined,
     holdingsBinding
@@ -179,7 +180,7 @@ export function AccountDetailPage() {
 
   async function confirmDelete() {
     await actions.deleteAccount.mutateAsync(true);
-    navigate(routes.accounts, { state: recordBackState(location.state) });
+    navigate(routes.accounts, { state: discardState(location.pathname, recordBackState(location.state)) });
   }
 
   async function archiveInstead() {

@@ -6,10 +6,9 @@ import { fetchNeighbours, readRecordState, withoutListViews } from "../utils/rec
 /**
  * Previous/next over the list the current record was opened from, or `null` when there is none.
  * Inside the held ids a step just navigates; past an edge it first fetches the neighbouring window.
- * `guard` receives the navigation itself, at the moment it would happen, so a caller can confirm it
- * first. Steps replace the history entry and keep `?tab=`, so browser Back returns to the list.
+ * Steps replace the history entry and keep `?tab=`, so browser Back returns to the list.
  */
-export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go: () => void) => void = (go) => go()) {
+export function useRecordPager(config: RecordPagerConfig | undefined) {
   const location = useLocation();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -22,8 +21,8 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
       mounted.current = false;
     };
   }, []);
-  const latest = useRef({ location, guard });
-  latest.current = { location, guard };
+  const latest = useRef(location);
+  latest.current = location;
 
   const state = readRecordState(location.state);
   const index = config && state ? state.pager.ids.indexOf(config.id) : -1;
@@ -35,15 +34,13 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
   const canFetch = Boolean(config.fetchWindow && pager.query);
 
   function open(id: string, next: PagerSnapshot, focus: RecordStep) {
-    latest.current.guard(() => {
-      const current = latest.current.location;
-      const tab = new URLSearchParams(current.search).get("tab");
-      navigate(
-        { pathname: config!.path(id), search: tab ? `?${new URLSearchParams({ tab })}` : "" },
-        // The record's own sub-list views do not apply to its neighbour.
-        { replace: true, state: { ...(withoutListViews(current.state) as object), pager: next, focus } }
-      );
-    });
+    const current = latest.current;
+    const tab = new URLSearchParams(current.search).get("tab");
+    navigate(
+      { pathname: config!.path(id), search: tab ? `?${new URLSearchParams({ tab })}` : "" },
+      // The record's own sub-list views do not apply to its neighbour.
+      { replace: true, state: { ...(withoutListViews(current.state) as object), pager: next, focus } }
+    );
   }
 
   async function step(direction: RecordStep) {

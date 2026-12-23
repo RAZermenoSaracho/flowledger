@@ -9,6 +9,7 @@ import { routes } from "../../constants/routes";
 import * as notificationModelsClient from "../../services/notificationModels.client";
 import type { FormViewTab } from "../../types/common.types";
 import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import { ModelCodeTab } from "./components/ModelCodeTab";
 import { ModelFormTab } from "./components/ModelFormTab";
 import { ModelPlaygroundTab } from "./components/ModelPlaygroundTab";
@@ -49,7 +50,7 @@ export function NotificationModelDetailPage() {
     mutationFn: () => notificationModelsClient.deleteNotificationModel(id!),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notification-models"] });
-      navigate(routes.notificationModels, { state: recordBackState(location.state) });
+      navigate(routes.notificationModels, { state: discardState(location.pathname, recordBackState(location.state)) });
     },
     onError: (error) => setActionError(error.message)
   });

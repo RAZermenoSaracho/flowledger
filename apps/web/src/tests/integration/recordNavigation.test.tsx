@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AuthProvider } from "../../hooks/useAuth";
 import { AppLayout } from "../../layout/AppLayout";
@@ -21,6 +21,7 @@ import { TransactionsPage } from "../../pages/Transactions/TransactionsPage";
 import { matchesWhere, type WhereNode } from "../../utils/searchDomain";
 import { makeNotificationModel } from "../mocks/handlers";
 import { server } from "../mocks/server";
+import { TestRouter } from "../utils/TestRouter";
 
 const API_URL = "http://localhost:4000";
 
@@ -174,7 +175,7 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[entry]}>
+      <TestRouter initialEntries={[entry]}>
         <AuthProvider>
           <HistoryBack />
           <Routes>
@@ -193,7 +194,7 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
             </Route>
           </Routes>
         </AuthProvider>
-      </MemoryRouter>
+      </TestRouter>
     </QueryClientProvider>
   );
   return userEvent.setup();

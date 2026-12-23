@@ -13,15 +13,12 @@ const BUTTON =
  */
 export function RecordPager({
   config,
-  guard,
   disabled
 }: {
   config: RecordPagerConfig | undefined;
-  /** Receives the navigation of a step, to confirm or run it. */
-  guard?: (go: () => void) => void;
   disabled?: boolean;
 }) {
-  const pager = useRecordPager(config, guard);
+  const pager = useRecordPager(config);
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const positionId = useId();

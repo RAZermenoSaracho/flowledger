@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { makeNotificationModel } from "../../../../tests/mocks/handlers";
 import { server } from "../../../../tests/mocks/server";
 import { NEW_MODEL_CODE } from "../../utils/modelTemplate";
 import { useNotificationModelForm } from "../useNotificationModelForm";
+import { TestRouter } from "../../../../tests/utils/TestRouter";
 
 const API = "http://localhost:4000";
 
@@ -15,7 +15,7 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <MemoryRouter>{children}</MemoryRouter>
+      <TestRouter>{children}</TestRouter>
     </QueryClientProvider>
   );
 }
