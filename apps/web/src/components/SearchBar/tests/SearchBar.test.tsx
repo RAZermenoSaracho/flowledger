@@ -334,6 +334,24 @@ describe("SearchBar", () => {
     ).toBeInTheDocument();
   });
 
+  it("discards the draft on Escape, keeps applied chips and returns focus to the search controls", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    await user.type(screen.getByRole("searchbox"), "rent{Enter}");
+    const menu = screen.getByRole("button", { name: "Filter, group, and sort" });
+    await user.click(menu);
+    await user.click(screen.getByRole("button", { name: "Edit filters (active)" }));
+    await user.click(screen.getByRole("button", { name: "+ Condition" }));
+
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Remove .* filter$/ })).toHaveLength(1);
+    expect(menu).toHaveFocus();
+  });
+
   it("marks 'Edit filters' as active once a condition exists", async () => {
     const user = userEvent.setup();
     renderWithProviders(

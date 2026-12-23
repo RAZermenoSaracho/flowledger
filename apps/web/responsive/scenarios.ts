@@ -197,6 +197,37 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: long filter chips stay inside the search box",
+    url: "/transactions",
+    open: async (page) => {
+      const box = page.getByRole("searchbox", { name: "Search transactions" });
+      for (const term of ["Quarterly insurance premium for the family car", "Supermarket weekly groceries run downtown", "Rent"]) {
+        await box.fill(term);
+        await box.press("Enter");
+      }
+      const removes = page.getByRole("button", { name: /^Remove .* filter$/ });
+      await expect(removes).toHaveCount(3);
+      if (page.viewportSize()!.width < 640) {
+        for (const remove of await removes.all()) await expect(remove).toBeInViewport({ ratio: 1 });
+      }
+    }
+  },
+  {
+    name: "transactions: filter editor open",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Filter, group, and sort" }).click();
+      await page.getByRole("button", { name: "Edit filters" }).click();
+      const dialog = page.getByRole("dialog", { name: "Filters" });
+      await dialog.getByRole("button", { name: "+ Condition" }).click();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await page.getByRole("button", { name: "Filter, group, and sort" }).click();
+      await page.getByRole("button", { name: "Edit filters" }).click();
+      await dialog.getByRole("button", { name: "+ Condition" }).click();
+    }
+  },
+  {
     name: "transactions: add transaction form",
     url: "/transactions/new",
     open: async (page) => {
