@@ -1,5 +1,11 @@
 import { MAX_LIST_WINDOW } from "../constants/listWindow";
-import type { ListViewState, PagerSnapshot, RecordLinkState, RecordStep } from "../types/recordPager.types";
+import type {
+  ListViewState,
+  PagerSnapshot,
+  RecordLinkState,
+  RecordPagerConfig,
+  RecordStep
+} from "../types/recordPager.types";
 
 /** Most ids kept in one history entry (about 40 KB of UUIDs); longer unpaginated lists keep those around the opened record. */
 export const MAX_PAGER_IDS = 1000;
@@ -9,9 +15,26 @@ const WINDOW_OVERLAP = 10;
 
 type StateRecord = Record<string, unknown>;
 
+let owner: string | undefined;
+
+/** Names the signed-in user whose lists history entries describe; set by `AuthProvider`. */
+export function setHistoryOwner(userId: string | undefined) {
+  owner = userId;
+}
+
+/** The signed-in user to stamp on a history entry. */
+export function historyOwner() {
+  return owner;
+}
+
+/** `state` unless another user left it: history outlives a sign-out in the same tab. */
+export function ownedState<T = StateRecord>(state: unknown): T | undefined {
+  return state && (state as { owner?: string }).owner === owner ? (state as T) : undefined;
+}
+
 /** The router state of a record opened from a list, or `undefined`. */
 export function readRecordState(state: unknown): RecordLinkState | undefined {
-  const candidate = state as Partial<RecordLinkState> | null | undefined;
+  const candidate = ownedState<Partial<RecordLinkState>>(state);
   return Array.isArray(candidate?.pager?.ids) ? (candidate as RecordLinkState) : undefined;
 }
 
@@ -31,8 +54,9 @@ export function recordLinkState(
       : 0;
   const offset = page?.offset ?? 0;
   return {
+    owner,
     from: location.pathname + location.search,
-    list: location.state,
+    list: ownedState(location.state),
     pager: {
       ids: ids.length > MAX_PAGER_IDS ? ids.slice(start, start + MAX_PAGER_IDS) : ids,
       offset: offset + start,
@@ -44,21 +68,79 @@ export function recordLinkState(
 
 /** Router state to hand back to the list: its own, moved to the page window the user ended on. */
 export function recordBackState(state: unknown): unknown {
-  const current = state as Partial<RecordLinkState> | null | undefined;
+  const current = ownedState<Partial<RecordLinkState>>(state);
   const view = current?.pager?.query?.view;
   if (!view) return current?.list;
   const list = (current.list ?? {}) as { views?: Record<string, ListViewState> };
-  return { ...list, views: { ...list.views, [view]: { ...list.views?.[view], offset: current.pager!.offset } } };
+  return { ...list, owner, views: { ...list.views, [view]: { ...list.views?.[view], offset: current.pager!.offset } } };
 }
 
 /** The window to request beyond the held one, widened so it re-reads rows next to the edge. */
 export function neighbourWindow(pager: PagerSnapshot, step: RecordStep) {
-  const size = Math.min(MAX_LIST_WINDOW, pager.query!.limit + WINDOW_OVERLAP);
+  // Never more rows than are held, or the request would start outside the held window.
+  const overlap = Math.min(WINDOW_OVERLAP, pager.ids.length);
+  const size = Math.min(MAX_LIST_WINDOW, pager.query!.limit + overlap);
   if (step === "next") {
-    return { offset: Math.max(0, pager.offset + pager.ids.length - WINDOW_OVERLAP), limit: size };
+    return { offset: Math.max(0, pager.offset + pager.ids.length - overlap), limit: size };
   }
-  const offset = Math.max(0, pager.offset + WINDOW_OVERLAP - size);
-  return { offset, limit: pager.offset - offset + WINDOW_OVERLAP };
+  const offset = Math.max(0, pager.offset + overlap - size);
+  return { offset, limit: pager.offset - offset + overlap };
+}
+
+/**
+ * The records beyond the held window in `step` direction, their position, and whether that is
+ * `unverified`. A window is proven to follow on when a held row borders the new ones. When records
+ * left the list and no held row does, it reads once more, further back by the number that left;
+ * if still unproven, the position is worked out from the totals, which is exact only if nothing
+ * changed beyond the held window.
+ */
+export async function fetchNeighbours(
+  pager: PagerSnapshot,
+  step: RecordStep,
+  fetchWindow: NonNullable<RecordPagerConfig["fetchWindow"]>
+) {
+  const held = new Set(pager.ids);
+  const request = neighbourWindow(pager, step);
+  const read = async (offset: number) => {
+    const window = await fetchWindow(pager.query!, offset, request.limit);
+    return { ...window, serverIds: window.serverIds ?? window.ids, offset };
+  };
+  let window = await read(request.offset);
+  const removed = Math.max(0, pager.total - window.total);
+  let unseen: string[];
+  let unverified: boolean;
+
+  if (step === "next") {
+    let from = 0;
+    if (window.offset > 0 && removed > 0 && !held.has(window.serverIds[0]!)) {
+      window = await read(Math.max(0, request.offset - removed));
+      const firstHeld = window.serverIds.findIndex((id) => held.has(id));
+      const estimate = Math.max(0, pager.offset + pager.ids.length - removed - window.offset);
+      // Rows before the first held one, or before where the held window now ends, were already behind.
+      from = firstHeld < 0 ? estimate : Math.min(firstHeld, estimate);
+    }
+    unverified = window.offset + from > 0 && window.serverIds.findIndex((id) => held.has(id)) !== from;
+    unseen = window.serverIds.slice(from).filter((id) => !held.has(id));
+  } else {
+    // The earliest held record still listed, taken in held order so one that moved cannot stand in.
+    const anchorOf = (ids: string[]) => pager.ids.map((id) => ids.indexOf(id)).find((index) => index >= 0) ?? -1;
+    let anchor = anchorOf(window.serverIds);
+    if (window.offset > 0 && (anchor === 0 || (anchor < 0 && removed > 0))) {
+      window = await read(Math.max(0, request.offset - Math.max(removed, pager.query!.limit)));
+      anchor = anchorOf(window.serverIds);
+    }
+    const end = anchor < 0 ? Math.max(0, pager.offset - window.offset) : anchor;
+    unverified = anchor < 0 || window.offset + anchor < pager.offset - removed;
+    unseen = window.serverIds.slice(0, end).filter((id) => !held.has(id));
+  }
+
+  const found = new Set(unseen);
+  return {
+    ids: window.ids.filter((id) => found.has(id)),
+    offset: window.offset + window.serverIds.indexOf(unseen[0]!),
+    total: window.total,
+    unverified
+  };
 }
 
 /** Adds the router state of the page with `extra`, dropping saved list views so a link's own filters apply. */

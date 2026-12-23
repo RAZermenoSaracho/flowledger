@@ -6,7 +6,7 @@ import { Card } from "../../components/Card";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { recordBackState } from "../../utils/recordPager";
+import { historyOwner, ownedState, recordBackState } from "../../utils/recordPager";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
@@ -55,7 +55,8 @@ export function SharedExpenseDetailPage() {
   const isOwner = sharedExpense.ownerUserId === auth.user?.id;
   const origin = sharedExpenseOrigin(sharedExpense);
   const transactionRoute = sharedExpense.transactionId ? routes.transaction(sharedExpense.transactionId) : null;
-  const state = { from: location.pathname, list: location.state ?? undefined };
+  const listState = ownedState(location.state);
+  const state = { from: location.pathname, ...(listState && { list: listState, owner: historyOwner() }) };
 
   const tabs: FormViewTab[] = [
     {

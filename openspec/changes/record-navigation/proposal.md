@@ -21,4 +21,4 @@ Reviewing several records means returning to the list each time, and the list ha
 
 ## Impact
 
-`apps/web` only: `components/FormView/`, a new `hooks/useRecordPager.ts` and `hooks/useListRestore.ts`, `usePagination`, `SearchBar` (initial group-by), `RecordCard` link state, the lists and detail pages above, the lists and their rows. Depends on #138 and #272. Merge after #139 (same `SearchBar` file). Does not depend on #183.
+`apps/web` only: `components/FormView/`, a new `hooks/useRecordPager.ts` and `hooks/useListView.ts`, `usePagination`, `SearchBar` (initial group-by), `RecordCard` link state, and the lists and detail pages above. Depends on #138 and #272. Merge after #139 (same `SearchBar` file). Does not depend on #183.

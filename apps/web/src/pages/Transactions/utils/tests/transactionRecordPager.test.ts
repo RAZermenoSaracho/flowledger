@@ -22,7 +22,7 @@ describe("transactionRecordPager", () => {
       60
     );
 
-    expect(window).toEqual({ ids: ["b", "a"], total: 9 });
+    expect(window).toEqual({ ids: ["b", "a"], serverIds: ["a", "b"], total: 9 });
     expect(sent).toEqual({ where, pagination: { kind: "range", offset: 40, limit: 60 } });
   });
 });

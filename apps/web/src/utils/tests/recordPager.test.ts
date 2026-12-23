@@ -62,6 +62,12 @@ describe("neighbourWindow", () => {
     expect(neighbourWindow(pager, "previous")).toEqual({ offset: 50, limit: 60 });
   });
 
+  it("re-reads no more rows than are held", () => {
+    const small = { ids: ["a", "b"], offset: 2, total: 30, query: { view: "t", limit: 2 } };
+    expect(neighbourWindow(small, "next")).toEqual({ offset: 2, limit: 4 });
+    expect(neighbourWindow(small, "previous")).toEqual({ offset: 0, limit: 4 });
+  });
+
   it("never starts before the list and stays within the server's largest window", () => {
     expect(neighbourWindow({ ...pager, offset: 5 }, "previous")).toEqual({ offset: 0, limit: 15 });
     expect(neighbourWindow({ ...pager, query: { view: "t", limit: 500 } }, "next").limit).toBe(500);

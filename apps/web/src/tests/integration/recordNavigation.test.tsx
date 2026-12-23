@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AuthProvider } from "../../hooks/useAuth";
 import { AppLayout } from "../../layout/AppLayout";
+import { ProtectedRoute } from "../../layout/ProtectedRoute";
 import { AccountDetailPage } from "../../pages/Accounts/AccountDetailPage";
 import { AccountsPage } from "../../pages/Accounts/AccountsPage";
 import { DebtsPage } from "../../pages/Debts/DebtsPage";
@@ -177,7 +178,7 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
         <AuthProvider>
           <HistoryBack />
           <Routes>
-            <Route element={<AppLayout />}>
+            <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/transactions/:id" element={<TransactionDetailPage />} />
               <Route path="/accounts" element={<AccountsPage />} />
@@ -201,8 +202,25 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
 const next = () => screen.getByRole("button", { name: "Next record" });
 const previous = () => screen.getByRole("button", { name: "Previous record" });
 const heading = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
-const open = async (actor: ReturnType<typeof userEvent.setup>, name: RegExp) =>
-  actor.click(await screen.findByRole("link", { name }));
+const open = async (actor: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+  await screen.findByRole("link", { name });
+  // The list is fetched again once its SearchBar reports, replacing the first rows.
+  await delay(100);
+  await actor.click(await screen.findByRole("link", { name }));
+};
+
+/** Holds the next list request, answering with the third record once released. */
+function holdNextWindow() {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  server.use(
+    http.get(`${API_URL}/transactions`, async () => {
+      await released;
+      return HttpResponse.json({ data: [transactions[2]], meta: { total: 5 } });
+    }, { once: true })
+  );
+  return () => release();
+}
 
 /** Two records per window, so the third record sits past a page edge. */
 const smallPages = () => window.localStorage.setItem("flowledger:list-limit:transactions", "2");
@@ -314,7 +332,7 @@ describe("previous and next on a transaction", () => {
   });
 
   it("keeps the controls on reload, when history still holds the list", async () => {
-    renderAt({ pathname: "/transactions/bravo", state: { from: "/transactions", pager: { ids: ["alpha", "bravo"], offset: 0, total: 2 } } });
+    renderAt({ pathname: "/transactions/bravo", state: { owner: "user-1", from: "/transactions", pager: { ids: ["alpha", "bravo"], offset: 0, total: 2 } } });
     expect(await screen.findByText("2 of 2")).toBeInTheDocument();
   });
 
@@ -385,15 +403,11 @@ describe("previous and next on a transaction", () => {
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
     await screen.findByText("2 of 5");
-    server.use(
-      http.get(`${API_URL}/transactions`, async () => {
-        await delay(50);
-        return HttpResponse.json({ data: [transactions[2]], meta: { total: 5 } });
-      }, { once: true })
-    );
+    const release = holdNextWindow();
 
     await actor.click(next());
     await actor.type(screen.getByLabelText("Name"), " edited");
+    release();
 
     await actor.click(await screen.findByRole("button", { name: "Keep editing" }));
     expect(screen.getByLabelText("Name")).toHaveValue("Bravo edited");
@@ -404,15 +418,11 @@ describe("previous and next on a transaction", () => {
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
     await screen.findByText("2 of 5");
-    server.use(
-      http.get(`${API_URL}/transactions`, async () => {
-        await delay(50);
-        return HttpResponse.json({ data: [transactions[2]], meta: { total: 5 } });
-      }, { once: true })
-    );
+    const release = holdNextWindow();
 
     await actor.click(next());
     await actor.click(screen.getByRole("link", { name: "Back" }));
+    release();
     await delay(120);
     expect(screen.queryByRole("heading", { level: 1, name: "Charlie" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Transactions" })).toBeInTheDocument();
@@ -455,7 +465,7 @@ describe("returning to the list", () => {
       await delay(50);
       return HttpResponse.json({ accounts: [account("acc-a", "Checking")] });
     }));
-    renderAt({ pathname: "/transactions", state: { views: { transactions: { query, offset: 2 } } } });
+    renderAt({ pathname: "/transactions", state: { owner: "user-1", views: { transactions: { query, offset: 2 } } } });
 
     expect(await screen.findByRole("link", { name: /Charlie/ })).toBeInTheDocument();
     await delay(120);
@@ -537,5 +547,174 @@ describe("the other record types", () => {
 
     expect(await heading("Checking")).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Record navigation" })).getByText("1 of 2")).toBeInTheDocument();
+  });
+});
+
+const rows = (count: number) =>
+  Array.from({ length: count }, (_, i) => transaction(`r${i + 1}`, `Row ${String(i + 1).padStart(2, "0")}`));
+const row = (n: number) => `Row ${String(n).padStart(2, "0")}`;
+
+/** Opens the transaction list on the window of `limit` rows starting after `offset`. */
+function renderListAt(offset: number, limit: number, owner = "user-1") {
+  window.localStorage.setItem("flowledger:list-limit:transactions", String(limit));
+  const query = {
+    domain: { type: "group", id: "root", connector: "and", children: [] },
+    sort: [{ field: "date", direction: "desc" }]
+  };
+  return renderAt({ pathname: "/transactions", state: { owner, views: { transactions: { query, offset } } } });
+}
+
+const openRow = (actor: ReturnType<typeof userEvent.setup>, n: number) => open(actor, new RegExp(row(n)));
+const notice = () => screen.queryByText(/some records may have been passed over/);
+
+describe("page edges with small windows", () => {
+  it.each([
+    [10, 5, 15, "Next record", 16],
+    [10, 5, 11, "Previous record", 10],
+    [2, 2, 4, "Next record", 5],
+    [2, 2, 3, "Previous record", 2]
+  ])("from offset %i with %i rows, row %i steps to the adjacent one (%s)", async (offset, limit, from, button, to) => {
+    transactions = rows(30);
+    const actor = renderListAt(offset, limit);
+    await openRow(actor, from);
+    await actor.click(await screen.findByRole("button", { name: button }));
+    expect(await heading(row(to))).toBeInTheDocument();
+    expect(screen.getByText(`${to} of 30`)).toBeInTheDocument();
+  });
+});
+
+describe("records leaving the filter while stepping", () => {
+  const remove = (...numbers: number[]) => {
+    transactions = transactions.filter((item) => !numbers.map((n) => `r${n}`).includes(item.id));
+  };
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it("skips none when every record of the first window left while being reviewed", async () => {
+    transactions = rows(40);
+    const actor = renderListAt(0, 12);
+    await openRow(actor, 1);
+    for (let n = 1; n <= 12; n += 1) {
+      await heading(row(n));
+      remove(n);
+      await actor.click(await screen.findByRole("button", { name: "Next record" }));
+    }
+    expect(await heading(row(13))).toBeInTheDocument();
+    expect(screen.getByText("1 of 28")).toBeInTheDocument();
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it("says so when no held record is left to check the next window against", async () => {
+    transactions = rows(60);
+    const actor = renderListAt(12, 12);
+    await openRow(actor, 24);
+    await screen.findByText("24 of 60");
+    remove(...range(13, 24));
+    await actor.click(next());
+    expect(await heading(row(25))).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["before the held window", range(1, 15)],
+    ["at the end of the held window", range(26, 40)],
+    ["at the start of the held window", range(21, 35)]
+  ])("reaches the next record exactly when 15 left %s", async (_where, removed) => {
+    transactions = rows(60);
+    const actor = renderListAt(20, 20);
+    await openRow(actor, 40);
+    await screen.findByText("40 of 60");
+    remove(...removed);
+    await actor.click(next());
+    expect(await heading(row(41))).toBeInTheDocument();
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it("goes back, not forward, when more than a window left before the held one", async () => {
+    transactions = rows(60);
+    const actor = renderListAt(20, 5);
+    await openRow(actor, 21);
+    await screen.findByText("21 of 60");
+    remove(...range(1, 15));
+    await actor.click(previous());
+    expect(await heading(row(20))).toBeInTheDocument();
+    expect(screen.getByText("5 of 45")).toBeInTheDocument();
+  });
+
+  it("goes back and says so when the whole held window left", async () => {
+    transactions = rows(60);
+    const actor = renderListAt(20, 12);
+    await openRow(actor, 21);
+    await screen.findByText("21 of 60");
+    remove(...range(21, 32));
+    await actor.click(previous());
+    expect(await heading(row(20))).toBeInTheDocument();
+    expect(notice()).toBeInTheDocument();
+  });
+});
+
+describe("focus and announcement", () => {
+  it("describes both buttons with the position", async () => {
+    renderAt({ pathname: "/transactions/bravo", state: { owner: "user-1", from: "/transactions", pager: { ids: ["alpha", "bravo"], offset: 0, total: 2 } } });
+    expect(await screen.findByRole("button", { name: "Next record" })).toHaveAccessibleDescription("2 of 2");
+    expect(previous()).toHaveAccessibleDescription("2 of 2");
+  });
+
+  it("returns focus to the used button after a failed fetch", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Bravo/);
+    await screen.findByText("2 of 5");
+    server.use(
+      http.get(`${API_URL}/transactions`, async () => {
+        await delay(50);
+        return HttpResponse.json({ error: "boom" }, { status: 500 });
+      }, { once: true })
+    );
+    await actor.click(next());
+    // A browser drops focus from a button once it is disabled; jsdom does not.
+    const back = screen.getByRole("link", { name: "Back" });
+    back.focus();
+    back.blur();
+    expect(document.body).toHaveFocus();
+    await screen.findByRole("alert");
+    await waitFor(() => expect(next()).toHaveFocus());
+  });
+
+  it("focuses the other button when the list shrank and the used one is disabled", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Bravo/);
+    await screen.findByText("2 of 5");
+    transactions = transactions.slice(0, 2);
+    await actor.click(next());
+    await screen.findByText("2 of 2");
+    await waitFor(() => expect(previous()).toHaveFocus());
+  });
+});
+
+describe("history left by another user", () => {
+  it("does not restore their search", async () => {
+    renderAt({
+      pathname: "/transactions",
+      state: {
+        owner: "user-2",
+        views: {
+          transactions: {
+            query: {
+              domain: { type: "group", id: "root", connector: "and", children: [{ type: "condition", id: "c", fieldName: "name", operator: "ilike", value: "secret" }] },
+              where: { field: "name", op: "ilike", value: "secret" }
+            }
+          }
+        }
+      }
+    });
+    expect(await screen.findByRole("link", { name: /Alpha/ })).toBeInTheDocument();
+    expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
+  });
+
+  it("does not offer their list's controls", async () => {
+    renderAt({ pathname: "/transactions/bravo", state: { owner: "user-2", from: "/transactions", pager: { ids: ["alpha", "bravo"], offset: 0, total: 2 } } });
+    expect(await heading("Bravo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next record" })).not.toBeInTheDocument();
   });
 });

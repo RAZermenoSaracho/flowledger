@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { SearchBarQuery } from "../components/SearchBar";
 import type { ListViewState } from "../types/recordPager.types";
+import { historyOwner, ownedState } from "../utils/recordPager";
 import { structuralEqual } from "../utils/structuralEqual";
 
 function savedViews(state: unknown) {
-  return (state as { views?: Record<string, ListViewState> } | null | undefined)?.views;
+  return ownedState<{ views?: Record<string, ListViewState> }>(state)?.views;
 }
 
 /**
@@ -40,7 +41,7 @@ export function useRememberListView(key: string, { query, offset }: ListViewStat
     const timer = setTimeout(() => {
       navigate(location, {
         replace: true,
-        state: { ...(location.state as object), views: { ...savedViews(location.state), [key]: view } }
+        state: { ...ownedState(location.state), owner: historyOwner(), views: { ...savedViews(location.state), [key]: view } }
       });
     });
     return () => clearTimeout(timer);

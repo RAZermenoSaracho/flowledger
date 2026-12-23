@@ -19,6 +19,11 @@ A record opened from a list SHALL show previous and next controls and its positi
 - **WHEN** the user saves a change that removes the current record from the list's filter
 - **THEN** previous and next still move to the neighbours it had, and no record is skipped at the next boundary
 
+#### Scenario: Many records leave the filter between pages
+
+- **WHEN** records left the list and no loaded record shows that the next window follows on from the last one
+- **THEN** the step moves in the requested direction and says that some records may have been passed over
+
 ### Requirement: No navigation without an originating list
 
 A record opened by address or from somewhere other than a list SHALL NOT show the controls.
@@ -45,6 +50,11 @@ Returning from a record to its list SHALL restore the search, filters, sorting, 
 
 - **WHEN** the user moves to a record on the next page and uses the back arrow
 - **THEN** the list shows that page with the same filters and sorting
+
+#### Scenario: Another user in the same tab
+
+- **WHEN** a user goes back to a history entry that another user created
+- **THEN** that user's search, page and record controls are not restored
 
 ### Requirement: Navigation respects permissions
 

@@ -17,6 +17,8 @@ export type PagerSnapshot = {
   total: number;
   /** Present only for server-paginated lists, which can fetch the neighbouring window. */
   query?: PagerQuery;
+  /** No held row proved that this window follows on from the last one, so records may have been passed over. */
+  unverified?: boolean;
 };
 
 /** A list's search and page window, kept in its own history entry. */
@@ -24,6 +26,8 @@ export type ListViewState = { query?: SearchBarQuery; offset?: number };
 
 /** Router state of a record opened from a list. */
 export type RecordLinkState = {
+  /** The user who built this entry; another user's entry is ignored. */
+  owner?: string;
   from: string;
   /** The list entry's own router state, handed back on return. */
   list?: unknown;
@@ -36,7 +40,12 @@ export type RecordLinkState = {
 export type RecordStep = "previous" | "next";
 
 /** One fetched window of a paginated list, in displayed order. */
-export type RecordWindow = { ids: string[]; total: number };
+export type RecordWindow = {
+  ids: string[];
+  total: number;
+  /** The ids in server order, when `ids` are regrouped for display. */
+  serverIds?: string[];
+};
 
 /** What a detail page tells `FormView` about its record so it can offer previous/next. */
 export type RecordPagerConfig = {

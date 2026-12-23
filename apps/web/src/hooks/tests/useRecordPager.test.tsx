@@ -41,7 +41,7 @@ describe("useRecordPager", () => {
     const fetchWindow = vi.fn().mockResolvedValue({ ids: ["a", "b", "c", "d"], total: 6 });
     const { result } = render("c", snapshot, fetchWindow);
     await act(() => result.current.pager!.step("previous"));
-    expect(fetchWindow).toHaveBeenCalledWith(snapshot.query, 0, 12);
+    expect(fetchWindow).toHaveBeenCalledWith(snapshot.query, 0, 4);
     expect(result.current.location.pathname).toBe("/r/b");
     expect(result.current.location.state).toMatchObject({ pager: { ids: ["a", "b"], offset: 0, total: 6 } });
   });

@@ -12,7 +12,11 @@ async function fetchTransactionWindow(query: PagerQuery, offset: number, limit: 
     pagination: { kind: "range", offset, limit }
   });
   const rows = groupByFields(data, query.groupBy, transactionGroupKey)?.flatMap((group) => group.items) ?? data;
-  return { ids: rows.map((row) => row.id), total: meta.total ?? offset + rows.length };
+  return {
+    ids: rows.map((row) => row.id),
+    serverIds: data.map((row) => row.id),
+    total: meta.total ?? offset + rows.length
+  };
 }
 
 /** Previous/next config of the transaction view. */

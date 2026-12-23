@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { PagerSnapshot, RecordPagerConfig, RecordStep } from "../types/recordPager.types";
-import { neighbourWindow, readRecordState, withoutListViews } from "../utils/recordPager";
+import { fetchNeighbours, readRecordState, withoutListViews } from "../utils/recordPager";
 
 /**
  * Previous/next over the list the current record was opened from, or `null` when there is none.
@@ -56,24 +56,20 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
     busy.current = true;
     setIsLoading(true);
     try {
-      // ponytail: more than 10 records leaving the filter within one window can still skip rows.
-      const request = neighbourWindow(pager, direction);
-      const fetched = await config!.fetchWindow!(pager.query!, request.offset, request.limit);
+      const found = await fetchNeighbours(pager, direction, config!.fetchWindow!);
       if (!mounted.current) return;
-      const ids = fetched.ids.filter((id) => !pager.ids.includes(id));
+      const { ids, unverified } = found;
       if (ids.length === 0) {
         // Nothing lies beyond this edge any more: record that, so the button disables.
         const offset = direction === "previous" ? 0 : pager.offset;
         const shrunk = direction === "next" ? pager.offset + pager.ids.length : total - pager.offset;
         navigate(location, {
           replace: true,
-          state: { ...(location.state as object), pager: { ...pager, offset, total: shrunk } }
+          state: { ...(location.state as object), pager: { ...pager, offset, total: shrunk, unverified } }
         });
         return;
       }
-      // Held rows come first in a following window; a preceding window starts with the new ones.
-      const offset = direction === "next" ? request.offset + fetched.ids.length - ids.length : request.offset;
-      open(ids[direction === "next" ? 0 : ids.length - 1]!, { ...pager, ids, offset, total: fetched.total }, direction);
+      open(ids[direction === "next" ? 0 : ids.length - 1]!, { ...pager, ...found }, direction);
     } catch {
       if (mounted.current) setError(`Could not load the ${direction} record.`);
     } finally {
@@ -89,6 +85,7 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
     hasNext: position < total && (index < pager.ids.length - 1 || canFetch),
     isLoading,
     error,
+    unverified: Boolean(pager.unverified),
     focus: state.focus,
     step
   };
