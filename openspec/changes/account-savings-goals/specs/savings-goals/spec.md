@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One goal per account
-The system SHALL let a user set, change and clear one savings goal on their own non-credit-card account: a positive target amount in the account's currency and an optional target date, through the account update on the web, REST, `/v1` and MCP. A date without an amount and a goal on a credit card SHALL be rejected with 400. Changing the account to a credit card or changing its currency SHALL clear the goal.
+The system SHALL let a user set, change and clear one savings goal on their own non-credit-card account: a positive target amount in the account's currency and an optional target date, through the account update on the web, REST, `/v1` and MCP. A date without an amount and a goal on a credit card SHALL be rejected with 400. Changing the account to a credit card or changing its currency SHALL clear the goal, unless the request states a new amount (the date is then kept); a credit card never has one.
 
 #### Scenario: Card rejected
 - **WHEN** a goal is set on a credit card account

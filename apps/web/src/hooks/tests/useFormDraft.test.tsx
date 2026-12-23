@@ -232,4 +232,23 @@ describe("useFormDraft", () => {
     expect(result.current.values.tags).toEqual([{ name: "server" }]);
     expect(result.current.isDirty).toBe(false);
   });
+
+  it("forgets the keys entered on one record when the form moves to another", async () => {
+    const { result, rerender, save } = setup();
+    act(() => result.current.setField("title", "X"));
+    act(() => result.current.setField("title", base.title));
+    rerender({ initial: { ...base, title: "Other" } });
+    act(() => result.current.setField("qty", 2));
+    await act(() => result.current.save());
+    expect(save.mock.calls[0]![2]).toEqual(new Set(["qty"]));
+  });
+
+  it("no longer reports a reverted key as entered", async () => {
+    const { result, save } = setup();
+    act(() => result.current.setField("title", "X"));
+    act(() => result.current.setField("qty", 2));
+    act(() => result.current.revertField("title"));
+    await act(() => result.current.save());
+    expect(save.mock.calls[0]![2]).toEqual(new Set(["qty"]));
+  });
 });

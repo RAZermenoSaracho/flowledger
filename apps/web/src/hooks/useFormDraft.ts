@@ -51,6 +51,8 @@ export function useFormDraft<T extends object>({
   initialRef.current = initial;
 
   if (!structuralEqual(prevInitial, initial)) {
+    // A clean draft holds no entry, so keys entered on a previous record do not follow the form to the next one.
+    if (changedKeysOf(draft, baseline).length === 0) setTouched(new Set());
     setPrevInitial(initial);
     setBaseline(initial);
     setDraft(overlayKeys(initial, draft, changedKeysOf(draft, baseline)));

@@ -7,7 +7,7 @@
 - **Storage:** `Account.goalAmount Decimal? @db.Decimal(38,18)` and `goalDate DateTime? @db.Date`. Migration `add_account_savings_goal`: two nullable columns, no backfill. One goal per account is structural, so the same money can never back two goals, and no allocation or FX rule is needed. The account name is the goal name.
 - **Rejected:** a `SavingsGoal` model with allocations. Add it when users need several goals in one account or one goal over several accounts.
 - **Writes:** `updateAccountSchema` only gains `goalAmount` (positive decimal string or null, currency precision) and `goalDate` (date or null). A date without an amount, or a goal on a credit card, is 400. MCP `update_account` inherits both.
-- **Clearing:** changing the type to credit card or changing the currency clears the goal, unless the same request supplies a new amount for a non-card.
+- **Clearing:** changing the type to credit card or changing the currency clears the goal, unless the same request supplies a new amount for a non-card (the date is then kept).
 - **Read:** `listAccounts` adds `goal: { target, targetDate, current, remaining, percent, requiredPerMonth, reached, overdue, partial, stale } | null`, computed in the service with `Decimal`, amounts as decimal strings.
   - `current`: holdings value for investment and crypto, else balance.
   - `remaining = max(0, target - current)`; `percent` is clamped to 0 at the low end and may exceed 100.
