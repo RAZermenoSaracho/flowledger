@@ -52,7 +52,7 @@ describe("BillingPeriodStatementCell", () => {
 
   it("words a positive difference as carried forward", () => {
     renderCell({ statementAmount: "8000", carriedForward: "1000" });
-    expect(screen.getByText("Difference carried forward MX$1,000.00")).toBeInTheDocument();
+    expect(screen.getByText("MX$1,000.00").parentElement).toHaveTextContent("Difference carried forward MX$1,000.00");
   });
 
   it("saves the typed amount from the keyboard and returns focus, saying it is not the minimum payment", async () => {
@@ -95,10 +95,17 @@ describe("BillingPeriodStatementCell", () => {
     expect(screen.getByText("MX$9,000.00")).toBeInTheDocument();
     expect(screen.getByText("MX$10,000.00")).toBeInTheDocument();
     expect(screen.getByText("Confirmed by you")).toBeInTheDocument();
-    expect(screen.getByText("Bank asks MX$1,000.00 more than calculated")).toBeInTheDocument();
+    expect(screen.getByText("MX$1,000.00").parentElement).toHaveTextContent("Bank asks MX$1,000.00 more than calculated");
     expect(screen.queryByText(/carried forward/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Reset bank amount for period 2027-02/ }));
     await waitFor(() => expect(bodies).toEqual([{ statementAmount: null }]));
+  });
+
+  it("keeps every amount on one line", () => {
+    renderCell(confirmed);
+    for (const amount of ["MX$9,000.00", "MX$10,000.00", "MX$1,000.00"]) {
+      expect(screen.getByText(amount)).toHaveClass("whitespace-nowrap", "tabular-nums");
+    }
   });
 
   it("shows the API error and keeps the typed value", async () => {

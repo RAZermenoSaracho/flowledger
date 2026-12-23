@@ -78,6 +78,8 @@ export type RelatedListProps<Row> = {
   /** Stable row key; use the client `tempId` for rows not yet saved. */
   rowKey: (row: Row) => string;
   columns: RelatedListColumn<Row>[];
+  /** Breakpoint from which rows form a table instead of stacked records; `xl` for tables too wide for tablets. Default `sm`. */
+  tableFrom?: "sm" | "xl";
   isLoading?: boolean;
   error?: string | null;
   emptyText: string;

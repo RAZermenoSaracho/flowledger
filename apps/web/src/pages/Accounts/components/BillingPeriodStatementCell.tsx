@@ -9,11 +9,18 @@ import { useUpdateBillingPeriod } from "../hooks/useUpdateBillingPeriod";
 const linkClassName =
   "rounded px-1 text-xs text-pine underline underline-offset-2 hover:bg-slate-100 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-slate-800";
 
+/** An amount that never breaks across lines. */
+function money(value: string, currency: string) {
+  return <span className="whitespace-nowrap tabular-nums">{formatMoney(value, currency)}</span>;
+}
+
 /** A negative difference means the bank asks for more than was calculated; nothing is carried forward then. */
 function differenceText(difference: string, currency: string) {
-  return difference.startsWith("-")
-    ? `Bank asks ${formatMoney(difference.slice(1), currency)} more than calculated`
-    : `Difference carried forward ${formatMoney(difference, currency)}`;
+  return difference.startsWith("-") ? (
+    <>Bank asks {money(difference.slice(1), currency)} more than calculated</>
+  ) : (
+    <>Difference carried forward {money(difference, currency)}</>
+  );
 }
 
 /**
@@ -78,14 +85,14 @@ export function BillingPeriodStatementCell({
   };
 
   return (
-    <div className="min-w-0 break-words">
-      <div>{period.closingDebt == null ? "—" : formatMoney(period.closingDebt, currency)}</div>
+    <div>
+      <div>{period.closingDebt == null ? "—" : money(period.closingDebt, currency)}</div>
       {confirmed != null ? (
         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
             Confirmed by you
           </span>
-          <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{formatMoney(confirmed, currency)}</span>
+          <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{money(confirmed, currency)}</span>
           {period.carriedForward != null ? (
             <span className="block">{differenceText(period.carriedForward, currency)}</span>
           ) : null}
@@ -116,7 +123,7 @@ export function BillingPeriodStatementCell({
           </span>
         </>
       ) : (
-        <span className="flex flex-wrap items-center gap-x-2 sm:justify-end">
+        <span className="flex flex-wrap items-center gap-x-2 xl:justify-end">
           {closed ? (
             <button
               ref={buttonRef}

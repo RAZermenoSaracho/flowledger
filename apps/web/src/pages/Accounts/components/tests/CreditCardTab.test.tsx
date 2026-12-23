@@ -106,6 +106,18 @@ describe("CreditCardTab", () => {
     }
   });
 
+  it("stacks the periods until there is room for the table and keeps the figures' amounts whole", async () => {
+    const base = makeBilling();
+    mockBilling({ ...base, current: { ...base.current!, statementAmount: "8000", carriedForward: "1000" } });
+    renderTab();
+
+    expect(await screen.findByRole("table")).toHaveClass("xl:table");
+    const avoid = screen.getByText("Amount to avoid interest").parentElement!;
+    for (const amount of ["MX$4,000.00", "MX$8,000.00", "MX$9,000.00"]) {
+      expect(within(avoid).getByText(amount)).toHaveClass("whitespace-nowrap");
+    }
+  });
+
   it("shows confirmed interest separately from the estimate", async () => {
     mockBilling(makeBilling({ periods: [makePeriod({ confirmedInterest: "150" })] }));
     renderTab();
