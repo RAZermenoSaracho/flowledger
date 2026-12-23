@@ -97,6 +97,13 @@ export function SearchBar({
   const inputRef = useRef<HTMLInputElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
+  // The control that opened the editor is gone once it closes, and focus() is inert until the modal unmounts.
+  const wasFilterBuilderOpen = useRef(false);
+  useEffect(() => {
+    if (wasFilterBuilderOpen.current && !isFilterBuilderOpen) menuButtonRef.current?.focus();
+    wasFilterBuilderOpen.current = isFilterBuilderOpen;
+  }, [isFilterBuilderOpen]);
+
   useDismiss(containerRef, () => setIsPanelOpen(false), isPanelOpen);
 
   const query = useMemo<SearchBarQuery>(
@@ -200,17 +207,15 @@ export function SearchBar({
   return (
     <div className="w-full">
       <div className="relative min-w-0" ref={containerRef}>
-        <div className="flex h-10 items-center overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
+        <div className="flex items-center overflow-hidden rounded-md sm:h-10 border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
           <Search
             className="ml-3 h-4 w-4 shrink-0 text-slate-400"
             aria-hidden="true"
           />
 
-          {/* Pills + free-text input scroll laterally in their own track;
-              the chevron trigger below is a normal flex sibling (not an
-              absolute overlay) so it never moves and this row's h-10 never
-              grows, no matter how many pills accumulate. */}
-          <div data-testid="scroll-x-search-chips" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
+          {/* Pills + free-text input wrap below `sm` so every pill stays visible; from `sm` up
+              they scroll laterally in their own track and the row stays h-10. */}
+          <div data-testid="scroll-x-search-chips" className="flex min-h-[2.375rem] min-w-0 flex-1 flex-wrap items-center gap-2 px-2 py-1 sm:h-full sm:flex-nowrap sm:overflow-x-auto sm:overflow-y-hidden sm:py-0 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
             {domain.children.map((child) => (
               <FilterPill
                 key={child.id}
@@ -280,7 +285,7 @@ export function SearchBar({
 
           <button
             type="button"
-            className="flex h-10 w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-500 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex min-h-[2.375rem] w-10 shrink-0 items-center justify-center self-stretch border-l border-slate-200 text-slate-500 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
             ref={menuButtonRef}
             aria-haspopup="menu"
             aria-expanded={isPanelOpen}
@@ -411,11 +416,11 @@ function FilterPill({
   onRemove: () => void;
 }) {
   return (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200">
-      <span className="max-w-64 truncate">{text}</span>
+    <span className="flex max-w-full items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200 sm:max-w-none sm:shrink-0">
+      <span className="min-w-0 max-w-64 truncate">{text}</span>
       <button
         type="button"
-        className="rounded-full text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
+        className="shrink-0 rounded-full text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
         aria-label={`Remove ${text} filter`}
         onClick={onRemove}
         onKeyDown={(event) => {

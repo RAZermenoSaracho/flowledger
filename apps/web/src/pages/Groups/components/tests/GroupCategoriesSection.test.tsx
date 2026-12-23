@@ -87,6 +87,21 @@ describe("GroupCategoriesSection", () => {
     expect(await screen.findByText("No group categories found.")).toBeInTheDocument();
   });
 
+  it("opens no other card while one is being edited, so typed input survives", async () => {
+    mockCategories([makeCategory({ id: "a", name: "Alpha" }), makeCategory({ id: "b", name: "Beta" })]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Alpha" }));
+    await user.type(screen.getByLabelText("Name"), " typed");
+    expect(screen.queryByRole("button", { name: "Beta" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Beta"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Alpha typed");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Beta" })).toBeInTheDocument();
+  });
+
   it("edits a card in place, leaving the others untouched", async () => {
     mockCategories([
       makeCategory({ id: "a", name: "Alpha" }),
@@ -103,7 +118,7 @@ describe("GroupCategoriesSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await openMenu(user, "Beta", "Edit");
+    await user.click(await screen.findByRole("button", { name: "Beta" }));
 
     const name = screen.getByLabelText("Name");
     const cell = name.closest("div.rounded-md")!;
@@ -125,7 +140,7 @@ describe("GroupCategoriesSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await openMenu(user, "Groceries", "Edit");
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();

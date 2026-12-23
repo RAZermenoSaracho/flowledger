@@ -118,6 +118,32 @@ describe("addGroupMember", () => {
     );
   });
 
+  it("throws a 400 and creates nothing when a block exists between the admin and the target", async () => {
+    getGroupAdminMock.mockResolvedValue({} as never);
+    prismaMock.group.findUnique.mockResolvedValue({ isArchived: false } as never);
+    prismaMock.user.findUnique.mockResolvedValue({ id: "user-2" } as never);
+    prismaMock.groupMember.findUnique.mockResolvedValue(null);
+    const tx = {
+      userBlock: {
+        findMany: vi.fn().mockResolvedValue([{ blockerId: "user-2", blockedId: "user-1" }])
+      },
+      group: { findUnique: vi.fn().mockResolvedValue({ id: "group-1", name: "Roommates" }) },
+      groupMember: { create: vi.fn().mockResolvedValue({ id: "member-1" }) },
+      category: { findMany: vi.fn().mockResolvedValue([]) }
+    };
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)(
+      (arg: unknown) => (arg as (tx: unknown) => unknown)(tx)
+    );
+    createNotificationsMock.mockClear();
+
+    await expect(addGroupMember("user-1", "group-1", "user-2")).rejects.toMatchObject({
+      statusCode: 400,
+      message: "This user can't be invited."
+    });
+    expect(tx.groupMember.create).not.toHaveBeenCalled();
+    expect(createNotificationsMock).not.toHaveBeenCalled();
+  });
+
   it("creates the member, grants category access, and notifies them", async () => {
     getGroupAdminMock.mockResolvedValue({} as never);
     prismaMock.group.findUnique.mockResolvedValue({ isArchived: false } as never);
@@ -130,6 +156,7 @@ describe("addGroupMember", () => {
           groupMember: {
             create: vi.fn().mockResolvedValue({ id: "member-1", userId: "user-2" })
           },
+          userBlock: { findMany: vi.fn().mockResolvedValue([]) },
           category: { findMany: vi.fn().mockResolvedValue([]) },
           categoryUser: { createMany: vi.fn() },
           notification: { create: vi.fn() },

@@ -170,6 +170,64 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: last row actions menu open",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Actions for / }).last().click();
+      await page.getByRole("menuitem", { name: "Delete" }).waitFor();
+    }
+  },
+  {
+    name: "transactions: first row menu stays above the next card",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Delete" }).click({ trial: true });
+      await expect(page).toHaveURL(/\/transactions$/);
+    }
+  },
+  {
+    name: "transactions: clicking the card body opens the record",
+    url: "/transactions",
+    open: async (page) => {
+      const card = page.getByRole("button", { name: /^Actions for / }).first().locator("xpath=../..");
+      const box = (await card.boundingBox())!;
+      await card.click({ position: { x: 8, y: box.height - 8 } });
+      await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+    }
+  },
+  {
+    name: "transactions: long filter chips stay inside the search box",
+    url: "/transactions",
+    open: async (page) => {
+      const box = page.getByRole("searchbox", { name: "Search transactions" });
+      for (const term of ["Quarterly insurance premium for the family car", "Supermarket weekly groceries run downtown", "Rent"]) {
+        await box.fill(term);
+        await box.press("Enter");
+      }
+      const removes = page.getByRole("button", { name: /^Remove .* filter$/ });
+      await expect(removes).toHaveCount(3);
+      if (page.viewportSize()!.width < 640) {
+        for (const remove of await removes.all()) await expect(remove).toBeInViewport({ ratio: 1 });
+      }
+    }
+  },
+  {
+    name: "transactions: filter editor open",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Filter, group, and sort" }).click();
+      await page.getByRole("button", { name: "Edit filters" }).click();
+      const dialog = page.getByRole("dialog", { name: "Filters" });
+      await dialog.getByRole("button", { name: "+ Condition" }).click();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await page.getByRole("button", { name: "Filter, group, and sort" }).click();
+      await page.getByRole("button", { name: "Edit filters" }).click();
+      await dialog.getByRole("button", { name: "+ Condition" }).click();
+    }
+  },
+  {
     name: "transactions: add transaction form",
     url: "/transactions/new",
     open: async (page) => {

@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { ListView } from "../../../components/ListView";
 import {
   RecordCard,
@@ -83,6 +82,7 @@ function InvitationRow({
       actions={actions}
       actionsLabel={`Actions for ${sharedExpense.title}`}
       highlightClassName={isHighlighted ? HIGHLIGHT_CLASS : undefined}
+      to={routes.sharedExpense(debt.sharedExpenseId)}
       title={<RowTitle debt={debt} />}
       subtitle={
         <p className="text-sm text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">
@@ -106,12 +106,9 @@ function InvitationRow({
 
 function RowTitle({ debt }: { debt: Debt }) {
   return (
-    <Link
-      to={routes.sharedExpense(debt.sharedExpenseId)}
-      className="font-semibold text-pine hover:underline dark:text-emerald-300 [overflow-wrap:anywhere]"
-    >
+    <span className="font-semibold text-pine dark:text-emerald-300 [overflow-wrap:anywhere]">
       {debt.sharedExpense.title}
-    </Link>
+    </span>
   );
 }
 
@@ -126,6 +123,7 @@ function RejectedRow({
     <RecordCard
       id={`share-${debt.sharedExpenseId}`}
       highlightClassName={isHighlighted ? HIGHLIGHT_CLASS : undefined}
+      to={routes.sharedExpense(debt.sharedExpenseId)}
       title={<RowTitle debt={debt} />}
       subtitle={
         <p className="text-slate-500 dark:text-slate-400">
@@ -141,7 +139,7 @@ function RejectedRow({
  * Debts tab listing shares not yet answered, in "Awaiting your response" and "Rejected" groups:
  * a participant accepts, rejects or "rejects and blocks" the owner (only the participant is offered
  * actions); an owner sees their own proposals as waiting, plus the shares that were rejected.
- * Row titles link to the Shared Expense view. `highlightedSharedExpenseId` (from a notification)
+ * Each row opens the Shared Expense view. `highlightedSharedExpenseId` (from a notification)
  * marks one row, or says the invitation was not found once `isLoading` is false and no row matches.
  */
 export function AwaitingAcceptanceTab({

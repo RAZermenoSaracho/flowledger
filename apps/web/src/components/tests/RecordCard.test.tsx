@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../tests/utils/renderWithProviders";
 import { RecordCard, type RecordCardAction } from "../RecordCard";
 
@@ -233,5 +234,58 @@ describe("RecordCard", () => {
     vi.unstubAllGlobals();
 
     expectInlineActionsVisible(false);
+  });
+});
+
+describe("RecordCard open target", () => {
+  const nested = "a button, a a, button a, button button";
+
+  it("stretches one link over the card, opens it with Enter and keeps menu actions from navigating", async () => {
+    const onDelete = vi.fn();
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <RecordCard
+              title="Groceries"
+              to="/record"
+              actions={[{ key: "delete", label: "Delete", onClick: onDelete }]}
+              actionsDisplay="menu"
+            />
+          }
+        />
+        <Route path="/record" element={<p>Record view</p>} />
+      </Routes>
+    );
+
+    const link = screen.getByRole("link", { name: "Groceries" });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(link).toHaveClass("after:absolute", "after:inset-0");
+    expect(container.querySelector(nested)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalled();
+    expect(screen.queryByText("Record view")).not.toBeInTheDocument();
+
+    screen.getByRole("link", { name: "Groceries" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Record view")).toBeInTheDocument();
+  });
+
+  it("offers a stretched button for onOpen and nothing without a target", async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(<RecordCard title="Food" onOpen={onOpen} />);
+
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Food" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    rerender(<RecordCard title="Food" />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
