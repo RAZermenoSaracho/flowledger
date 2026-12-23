@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { routes } from "../../constants/routes";
 import { AuthProvider } from "../../hooks/useAuth";
@@ -16,6 +16,7 @@ import { LoginPage } from "../../pages/Login/LoginPage";
 import type { Debt, DebtsResponse } from "../../types/debts.types";
 import type { Notification } from "../../types/notifications.types";
 import { server } from "../mocks/server";
+import { TestRouter } from "../utils/TestRouter";
 
 const API_URL = "http://localhost:4000";
 
@@ -100,7 +101,7 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
   };
 }
 
-/** Trimmed replica of main.tsx's route tree — see that file for the
+/** Trimmed replica of App.tsx's route tree — see that file for the
  * authoritative structure. */
 function App() {
   const queryClient = new QueryClient({
@@ -110,7 +111,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <MemoryRouter initialEntries={["/"]}>
+          <TestRouter initialEntries={["/"]}>
             <Routes>
               <Route path={routes.login} element={<LoginPage />} />
               <Route
@@ -129,7 +130,7 @@ function App() {
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
-          </MemoryRouter>
+          </TestRouter>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../hooks/useAuth";
 import { server } from "../../../tests/mocks/server";
@@ -16,6 +16,7 @@ import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { TransactionEditRedirect } from "../components/TransactionEditRedirect";
 import { TransactionDetailPage } from "../TransactionDetailPage";
+import { TestRouter } from "../../../tests/utils/TestRouter";
 
 const API_URL = "http://localhost:4000";
 
@@ -186,7 +187,7 @@ function renderPage(entry = "/transactions/tx-1", state?: unknown) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[{ pathname: entry.split("?")[0], search: entry.includes("?") ? `?${entry.split("?")[1]}` : "", state }]}>
+      <TestRouter initialEntries={[{ pathname: entry.split("?")[0], search: entry.includes("?") ? `?${entry.split("?")[1]}` : "", state }]}>
         <AuthProvider>
           <Routes>
             <Route
@@ -207,7 +208,7 @@ function renderPage(entry = "/transactions/tx-1", state?: unknown) {
             />
           </Routes>
         </AuthProvider>
-      </MemoryRouter>
+      </TestRouter>
     </QueryClientProvider>
   );
 }

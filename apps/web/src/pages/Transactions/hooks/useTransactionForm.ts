@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import { useFormDraft } from "../../../hooks/useFormDraft";
+import { discardState } from "../../../utils/discardState";
 import type { Account } from "../../../types/accounts.types";
 import type { Transaction } from "../../../types/transactions.types";
 import type { TransactionDraft } from "../types/transactions.types";
@@ -47,7 +48,7 @@ export function useTransactionForm({
       await Promise.all(
         INVALIDATED_ON_SAVE.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
       );
-      if (!original) navigate(routes.transaction(saved.id), { replace: true, state: location.state });
+      if (!original) navigate(routes.transaction(saved.id), { replace: true, state: discardState(location.pathname, location.state) });
     }
   });
 }

@@ -4,16 +4,17 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type ReactNode
 } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import type { FormDraftControls, FormViewTab } from "../../types/common.types";
+import type { RecordPagerConfig } from "../../types/recordPager.types";
+import { recordBackState } from "../../utils/recordPager";
 import { ActionMenu } from "../ActionMenu";
-import { Button } from "../Button";
-import { ModalDialog } from "../ModalDialog";
 import { Tabs } from "../Tabs";
 import { FormViewHeader } from "./FormViewHeader";
+import { LeaveGuard } from "./LeaveGuard";
+import { RecordPager } from "./RecordPager";
 
 const ACTION_BUTTON_SIZE = "h-9 w-9 shrink-0";
 
@@ -24,10 +25,11 @@ const ACTION_BUTTON_SIZE = "h-9 w-9 shrink-0";
  * actions" menu built from `actions` (`ActionMenuItem`s), the inline `draft.saveError`, optional
  * URL-driven tabs (`?tab=`) and plain `children` sections that never touch the draft.
  * Ctrl/Cmd+S saves when Save is enabled; `onSave` replaces `draft.save`. Cancel discards the draft
- * immediately; clicking the back link while dirty asks for confirmation before navigating. The
- * caller owns the draft hook, so the draft survives tab switches. There is no Edit mode.
+ * immediately; leaving for another path while dirty, by any route, asks for confirmation first
+ * ({@link LeaveGuard}). The caller owns the draft hook, so the draft survives tab switches. There is no Edit mode.
  * `draft` is optional: without it the view is read-only chrome (title, back link, tabs, actions) with no
- * Save/Cancel, Ctrl/Cmd+S does nothing, and the back link navigates without the dirty guard.
+ * Save/Cancel, Ctrl/Cmd+S does nothing, and nothing asks before leaving.
+ * With `recordPager`, a record opened from a list also gets previous/next controls, and the back link restores that list.
  */
 export function FormView({
   title,
@@ -39,7 +41,8 @@ export function FormView({
   onSave,
   backLink,
   isNew,
-  actions
+  actions,
+  recordPager
 }: {
   title: string;
   subtitle?: string;
@@ -51,11 +54,11 @@ export function FormView({
   backLink?: { to: string; label: string };
   isNew?: boolean;
   actions?: ReactNode;
+  recordPager?: RecordPagerConfig;
 }) {
   const reasonId = useId();
-  const dialogTitleId = useId();
-  const navigate = useNavigate();
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const location = useLocation();
+  const listState = recordBackState(location.state);
   const hasErrors = Object.keys(draft?.fieldErrors ?? {}).length > 0;
   const saveReason = draft?.isSaving
     ? "Saving..."
@@ -82,26 +85,15 @@ export function FormView({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function confirmLeave() {
-    const to = leaveTo;
-    setLeaveTo(null);
-    draft?.cancel();
-    if (to) navigate(to);
-  }
-
   return (
     <div className="grid grid-cols-1 gap-4">
       <FormViewHeader
         title={title}
         subtitle={subtitle}
-        backLink={backLink}
-        onBackClick={(event) => {
-          if (!draft?.isDirty || !backLink) return;
-          event.preventDefault();
-          setLeaveTo(backLink.to);
-        }}
+        backLink={backLink && { ...backLink, state: listState }}
         actions={
           <>
+            <RecordPager config={recordPager} disabled={draft?.isSaving} />
             {showSave ? (
               <button
                 type="button"
@@ -154,33 +146,14 @@ export function FormView({
       {headerExtra}
       {tabs && tabs.length > 0 ? <UrlTabs tabs={tabs} /> : null}
       {children}
-      {leaveTo ? (
-        <ModalDialog
-          titleId={dialogTitleId}
-          title="Discard unsaved changes?"
-          onCancel={() => setLeaveTo(null)}
-        >
-          <p className="mt-2 text-sm">Your edits will be lost.</p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setLeaveTo(null)}
-            >
-              Keep editing
-            </Button>
-            <Button type="button" variant="danger" onClick={confirmLeave}>
-              Discard changes
-            </Button>
-          </div>
-        </ModalDialog>
-      ) : null}
+      {draft?.isDirty ? <LeaveGuard onDiscard={draft.cancel} /> : null}
     </div>
   );
 }
 
 function UrlTabs({ tabs }: { tabs: FormViewTab[] }) {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const activeId = (tabs.find((t) => t.id === params.get("tab")) ?? tabs[0]!)
     .id;
 
@@ -195,7 +168,7 @@ function UrlTabs({ tabs }: { tabs: FormViewTab[] }) {
             next.set("tab", id);
             return next;
           },
-          { replace: true }
+          { replace: true, state }
         )
       }
     />

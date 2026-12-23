@@ -87,7 +87,7 @@ Fill in pass/fail and notes per row.
 - [ ] Clicking a row opens `/debts/shared-expenses/<id>`, and no form appears above the list
 - [ ] Form View: the back arrow returns to `/debts?tab=sharedExpenses`, the General tab edits title and status (Save/Cancel appear only when dirty), and the Participants tab lists shares, paid amounts, status and response
 - [ ] Record actions, then "Manage participants", opens the transaction's Sharing tab; its back arrow returns to the shared expense
-- [ ] "Add shared expense" opens `/transactions/new?shared=1&tab=sharing` with sharing on; the back arrow asks to discard, then returns to Shared Expenses
+- [ ] "Add shared expense" opens `/transactions/new?shared=1&tab=sharing` with sharing on; the back arrow (like a menu link or browser Back) asks to discard, then returns to Shared Expenses
 - [ ] Search, filters, group-by status and sort still work on the list
 - [ ] Expenses where the primary viewer is only a participant (Alex/Blair/Casey owned) are not editable by the primary viewer
 

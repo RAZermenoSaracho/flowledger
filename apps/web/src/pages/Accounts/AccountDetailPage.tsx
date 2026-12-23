@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams
@@ -15,6 +16,9 @@ import {
   editableControlClassName
 } from "../../components/EditableField";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
+import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -58,6 +62,7 @@ export function AccountDetailPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", "all"],
@@ -84,7 +89,7 @@ export function AccountDetailPage() {
       ? {
           currency: auth.user?.preferredCurrency || "USD",
           onCreated: (created) =>
-            navigate(routes.account(created.id), { replace: true })
+            navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) })
         }
       : undefined,
     holdingsBinding
@@ -145,10 +150,11 @@ export function AccountDetailPage() {
           next.delete(key);
         return next;
       },
-      { replace: true }
+      { replace: true, state: location.state }
     );
   }
 
+  const recordPager = isNew ? undefined : { id, path: routes.account };
   if (accountsQuery.isLoading || (isNew && auth.isInitializing)) {
     return <Card>Loading...</Card>;
   }
@@ -159,6 +165,7 @@ export function AccountDetailPage() {
         <Link to={routes.accounts} className="text-pine underline">
           Back to accounts
         </Link>
+        <RecordPager config={recordPager} />
       </Card>
     );
   }
@@ -173,7 +180,7 @@ export function AccountDetailPage() {
 
   async function confirmDelete() {
     await actions.deleteAccount.mutateAsync(true);
-    navigate(routes.accounts);
+    navigate(routes.accounts, { state: discardState(location.pathname, recordBackState(location.state)) });
   }
 
   async function archiveInstead() {
@@ -367,6 +374,7 @@ export function AccountDetailPage() {
           tabs={tabs}
           backLink={{ to: routes.accounts, label: "Back to accounts" }}
           isNew={isNew}
+          recordPager={recordPager}
           actions={
             account ? (
               <>

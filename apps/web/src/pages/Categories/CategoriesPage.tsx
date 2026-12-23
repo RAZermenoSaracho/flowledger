@@ -65,6 +65,9 @@ export function CategoriesPage() {
     [visibleCategories, categoryQuery.groupBy]
   );
 
+  // Opening another card would discard the unsaved form; a card a search has hidden no longer has one.
+  const isEditingCard = visibleCategories.some((category) => category.id === editingCategoryId);
+
   const createCategory = useMutation({
     mutationFn: (values: CategoryFormValues) =>
       categoriesClient.createCategory(values),
@@ -187,7 +190,7 @@ export function CategoriesPage() {
             }
             onCancelEdit={() => setEditingCategoryId(null)}
             actions={{
-              onEdit: () => setEditingCategoryId(category.id),
+              onEdit: isEditingCard ? undefined : () => setEditingCategoryId(category.id),
               onArchive: () => archiveCategory.mutate(category.id),
               onRestore: () => restoreCategory.mutate(category.id),
               onDelete: () => confirmDelete(category),

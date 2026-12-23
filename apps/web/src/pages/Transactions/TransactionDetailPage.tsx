@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import { listAccounts } from "../../services/accounts.client";
@@ -14,6 +15,8 @@ import {
   getTransaction
 } from "../../services/transactions.client";
 import type { Transaction } from "../../types/transactions.types";
+import { readRecordState, recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import { formatMoney } from "../../utils/currency";
 import { formatTransactionDate, formatTransactionTimeZone, transactionDateNowInputValue } from "../../utils/dateTime";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
@@ -24,6 +27,7 @@ import { hasRelatedSettlements, TransactionSettlementsTab } from "./components/T
 import { TransactionSharingTab } from "./components/TransactionSharingTab";
 import { useTransactionForm } from "./hooks/useTransactionForm";
 import { draftFromTransaction, newTransactionDraft } from "./utils/transactionDraft";
+import { transactionRecordPager } from "./utils/transactionRecordPager";
 import { transactionBackTarget } from "./utils/transactionBackTarget";
 import { parseTransactionPrefill } from "./utils/transactionPrefill";
 import { reconcileCardEntry } from "./utils/creditCardEntry";
@@ -90,7 +94,10 @@ export function TransactionDetailPage() {
       ]) {
         await queryClient.invalidateQueries({ queryKey: [key] });
       }
-      navigate(routes.transactions);
+      // A record opened from a list returns to it, restored.
+      navigate(readRecordState(location.state) ? backLink.to : routes.transactions, {
+        state: discardState(location.pathname, recordBackState(location.state))
+      });
     }
   });
 
@@ -131,6 +138,7 @@ export function TransactionDetailPage() {
     appliedPrefillKey.current = prefillKey;
     applyPrefill(() => prefilled);
   }, [prefilled, prefillKey, applyPrefill]);
+  const recordPager = id ? transactionRecordPager(id) : undefined;
   if (!isNew && transactionQuery.isError) {
     return (
       <Card>
@@ -138,6 +146,7 @@ export function TransactionDetailPage() {
         <Link to={routes.transactions} className="text-pine underline">
           Back to transactions
         </Link>
+        <RecordPager config={recordPager} />
       </Card>
     );
   }
@@ -197,6 +206,7 @@ export function TransactionDetailPage() {
           tabs={tabs}
           backLink={backLink}
           isNew={isNew}
+          recordPager={recordPager}
           actions={
             transaction ? (
               <ActionMenuItem

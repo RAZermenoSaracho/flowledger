@@ -40,7 +40,6 @@ describe("CategoryCard", () => {
     render(<CategoryCard category={makeCategory()} actions={actions} />);
 
     for (const [name, handler] of [
-      ["Edit", actions.onEdit],
       ["Archive", actions.onArchive],
       ["Delete", actions.onDelete]
     ] as const) {
@@ -48,6 +47,22 @@ describe("CategoryCard", () => {
       await user.click(screen.getByRole("menuitem", { name }));
       expect(handler).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("starts the edit from the card itself and has no Edit menu item", async () => {
+    const actions = makeActions();
+    const user = userEvent.setup();
+    render(<CategoryCard category={makeCategory()} actions={actions} />);
+
+    await user.click(screen.getByRole("button", { name: "Groceries" }));
+    expect(actions.onEdit).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
+    expect(screen.queryByRole("menuitem", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("is not clickable when read-only", () => {
+    render(<CategoryCard category={makeCategory()} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("offers Restore instead of Archive for an archived category", async () => {
