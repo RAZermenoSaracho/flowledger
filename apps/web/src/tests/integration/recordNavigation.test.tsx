@@ -392,11 +392,15 @@ describe("previous and next on a transaction", () => {
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
     await screen.findByText("2 of 5");
+    // Held, so the response cannot arrive between the two clicks and make the second one a new step.
+    const release = holdNextWindow();
     const before = listQueries.length;
 
     await actor.dblClick(next());
+    release();
     expect(await heading("Charlie")).toBeInTheDocument();
-    expect(listQueries.length).toBe(before + 1);
+    // The held handler records nothing, so any query here is a second fetch.
+    expect(listQueries.length).toBe(before);
   });
 
   it("confirms at the moment of moving when the user edited while the window loaded", async () => {
