@@ -11,7 +11,11 @@ import { AccountGoalProgress } from "./AccountGoalProgress";
  */
 export function AccountGoalSection({ account, draft }: { account: Account; draft: FormDraft<AccountDraft> }) {
   const { values } = draft;
-  if (values.type === "credit_card") return null;
+  if (values.type === "credit_card") {
+    return account.goalAmount && account.type !== "credit_card" ? (
+      <p className="mt-4 text-sm text-amber-700 dark:text-amber-400">Changing to a credit card removes the savings goal.</p>
+    ) : null;
+  }
 
   const field = (key: "goalAmount" | "goalDate") => ({
     error: draft.fieldErrors[key],

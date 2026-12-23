@@ -378,7 +378,7 @@ describe("updateAccount savings goal", () => {
 
     prismaMock.account.update.mockClear();
     await updateAccount("user-1", "acc-1", { currency: "USD", goalAmount: "60" });
-    expect(written()).toEqual({ currency: "USD", goalAmount: "60", goalDate: null });
+    expect(written()).toEqual({ currency: "USD", goalAmount: "60" });
   });
 
   it("clears the goal when the account becomes a credit card", async () => {
@@ -396,6 +396,13 @@ describe("updateAccount savings goal", () => {
       details: { issues: { fieldErrors: { [field]: [expect.any(String)] } } }
     });
     expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("explains a date sent with a currency change but no new amount", async () => {
+    await expect(updateAccount("user-1", "acc-1", { currency: "USD", goalDate: "2027-06-30" })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Changing the currency removes the savings goal: enter a new target amount to keep a target date"
+    });
   });
 
   it("leaves the goal alone on an unrelated edit", async () => {

@@ -68,7 +68,7 @@ describe("account savings goals (real Postgres)", () => {
     expect(res.body.account.goalAmount).toBe("1000");
 
     const after = await a.listed(id);
-    expect(after).toMatchObject({ goalAmount: "1000", goalDate: `${nextYear}T00:00:00.000Z` });
+    expect(after).toMatchObject({ goalAmount: "1000", goalDate: nextYear });
     expect(after.goal).toMatchObject({ target: "1000", targetDate: nextYear, current: "250", remaining: "750", percent: 25, overdue: false, partial: false, stale: false });
     expect(Number(after.goal.requiredPerMonth)).toBeGreaterThan(0);
     expect(after.currentBalance).toBe(before.currentBalance);
@@ -127,6 +127,39 @@ describe("account savings goals (real Postgres)", () => {
 
     await prisma.holding.create({ data: { userId: a.user.id, accountId: id, kind: "stock", code: "NONE", quantity: "1" } });
     expect((await a.listed(id)).goal).toMatchObject({ partial: true });
+  });
+
+  it("keeps the target date when a currency change states an amount, even the same one", async () => {
+    const a = await actor();
+    const id = await a.account({ name: "S", type: "savings" });
+    await a.put(id, { goalAmount: "1000", goalDate: nextYear });
+    const res = await a.put(id, { currency: "MXN", goalAmount: "1000" });
+    expect(res.body.account, JSON.stringify(res.body)).toMatchObject({ currency: "MXN", goalAmount: "1000", goalDate: nextYear });
+  });
+
+  // Each case holds the row in a second transaction, so the request has read the old row before that change commits.
+  it.each([
+    ["a goal on an account becoming a card", { type: "credit_card", goalAmount: null, goalDate: null }, { goalAmount: "10" }],
+    ["a goal on an account changing currency", { currency: "MXN", goalAmount: null, goalDate: null }, { goalAmount: "10" }],
+    ["a date on a goal being removed", { goalAmount: null, goalDate: null }, { goalDate: nextYear }]
+  ])("cannot write %s", async (_label, concurrent, body) => {
+    const a = await actor();
+    const id = await a.account({ name: "Race", type: "savings" });
+    if ("goalDate" in body) await a.put(id, { goalAmount: "100" });
+
+    let pending!: Promise<{ status: number }>;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.account.update({ where: { id }, data: concurrent as never });
+        pending = a.put(id, body).then((res) => res);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      },
+      { timeout: 10_000 }
+    );
+
+    expect((await pending).status).toBe(409);
+    const row = await prisma.account.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ goalAmount: null, goalDate: null });
   });
 
   it("isolates users and behaves the same on /v1 and MCP; a read key cannot set a goal", async () => {

@@ -82,7 +82,12 @@ function goalPatch(
   const clears = changesCurrency || (type === "credit_card" && existing.type !== "credit_card");
   const amount = body.goalAmount !== undefined ? body.goalAmount : clears ? null : existing.goalAmount;
   if (body.goalDate != null && amount == null) {
-    throw goalError("goalDate", "Set a target amount before a target date");
+    throw goalError(
+      "goalDate",
+      changesCurrency && body.goalAmount === undefined && existing.goalAmount != null
+        ? "Changing the currency removes the savings goal: enter a new target amount to keep a target date"
+        : "Set a target amount before a target date"
+    );
   }
   const currency = body.currency ?? existing.currency;
   if (body.goalAmount && exceedsCurrencyPrecision(body.goalAmount, currency)) {
@@ -92,7 +97,7 @@ function goalPatch(
   const patch: Prisma.AccountUpdateInput = {};
   if (body.goalAmount !== undefined || clears) patch.goalAmount = body.goalAmount ?? null;
   if (body.goalDate !== undefined) patch.goalDate = body.goalDate && new Date(`${body.goalDate}T00:00:00Z`);
-  else if (clears || body.goalAmount === null) patch.goalDate = null;
+  else if (body.goalAmount === null || (clears && body.goalAmount === undefined)) patch.goalDate = null;
   return patch;
 }
 
@@ -104,6 +109,7 @@ function goalPatch(
  * that check and the write run in one Serializable transaction, and a serialization failure is a 409.
  * A type change runs its holdings check and the write in one Serializable transaction too, so it cannot interleave with a concurrent holdings edit (409 on a serialization failure).
  * The savings goal follows {@link goalPatch}: 400 naming `goalAmount`/`goalDate` for a goal on a card, a date without an amount or excess precision.
+ * A request with a goal field re-reads the row and writes in one Serializable transaction (409 on a serialization failure).
  */
 export async function updateAccount(userId: string, id: string, body: UpdateAccountInput) {
   const existing = await prisma.account.findFirst({
@@ -130,7 +136,18 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   // Leaving the card type deletes the stored amounts, so their currency no longer matters.
   const changesCardCurrency = changesCurrency && existing.type === "credit_card" && !leavesCard;
   const cleared = leavesCard ? Object.fromEntries(CARD_FIELDS.map((field) => [field, null])) : {};
-  const data = { ...cleared, ...body, ...goalPatch(existing, body, changesCurrency) };
+  const setsGoal = body.goalAmount !== undefined || body.goalDate !== undefined;
+  // A goal is checked against the row as the transaction sees it, so a concurrent change of type, currency or amount
+  // cannot slip between the check and the write.
+  const write = async (tx: Prisma.TransactionClient) => {
+    const row = setsGoal ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
+    if (!row) throw notFound("Account");
+    const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
+    return tx.account.update({
+      where: { id: existing.id },
+      data: { ...cleared, ...body, ...goalPatch(row, body, currencyChanges) }
+    });
+  };
   const patch = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
   const merged = { ...existing, ...cleared, ...patch };
 
@@ -155,28 +172,25 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
           if (problem) {
             throw badRequest(`${problem}. Reset the period's adjusted dates before changing the card's billing cycle`);
           }
-          return tx.account.update({ where: { id: existing.id }, data });
+          return write(tx);
         },
         "Billing dates changed at the same time. Please retry"
       );
   }
 
-  if (leavesCard || body.type !== undefined || changesCardCurrency) {
+  if (leavesCard || body.type !== undefined || changesCardCurrency || setsGoal) {
     return runSerializable(
       async (tx) => {
         if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);
         if (body.type !== undefined) await assertTypeAcceptsHoldings(tx, existing, userId, body.type);
         if (leavesCard) await tx.creditCardPeriodOverride.deleteMany({ where: { accountId: existing.id, userId } });
-        return tx.account.update({ where: { id: existing.id }, data });
+        return write(tx);
       },
       "The account was changed at the same time. Please retry"
     );
   }
 
-  return prisma.account.update({
-    where: { id: existing.id },
-    data
-  });
+  return write(prisma);
 }
 
 /** Marks an account archived, throwing a 404 if it isn't owned by `userId`. */

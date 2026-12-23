@@ -87,8 +87,8 @@ export function useAccountForm(
 
   return useFormDraft<AccountDraft>({
     initial,
-    validate: validateAccountDraft,
-    save: async (values, changedKeys) => {
+    validate: (values) => validateAccountDraft(values, account),
+    save: async (values, changedKeys, touched) => {
       if (newAccount) {
         const { account: created } = await accountsClient.createAccount({
           name: values.name.trim(),
@@ -122,6 +122,9 @@ export function useAccountForm(
           else if (key === "goalDate" && values.type !== "credit_card")
             body.goalDate = values.goalDate || null;
         }
+        // A currency change removes the goal unless an amount comes with it, so a retyped one is sent even if unchanged.
+        if (body.currency && touched.has("goalAmount") && values.type !== "credit_card")
+          body.goalAmount = values.goalAmount.trim() || null;
         if (values.type === "credit_card") {
           Object.assign(body, creditCardBody(values, accountKeys));
         }

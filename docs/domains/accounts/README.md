@@ -19,7 +19,7 @@ An `Account` is a financial account owned by one user (module `apps/api/src/modu
 
 An account may carry one savings goal: `goalAmount` (greater than zero, in the account currency) and an optional `goalDate`, set and cleared (`null`) through the account update. The account name is the goal name. One goal per account means the same money never backs two goals.
 
-- Credit cards cannot have a goal (`400`), and a date needs an amount. Clearing the amount clears the date. Changing the currency clears the goal unless the same request states a new amount; changing the type to credit card clears it.
+- Credit cards cannot have a goal (`400`), and a date needs an amount. Clearing the amount clears the date. Changing the currency clears the goal unless the same request states a new amount (the target date is then kept); changing the type to credit card clears it.
 - `GET /accounts` returns `goal` with the progress: the current amount is the holdings value for investment and crypto accounts and the balance otherwise; `remaining` is never negative, `percent` is never below 0 (a negative balance shows 0) and may exceed 100; `requiredPerMonth` is the remaining amount over the calendar months to the date (at least one), rounded up, and is `null` without a date, once reached or after it (`overdue`, judged by the profile time zone's date).
 - `partial` means holdings are missing a value or there are none; `stale` means a linked market price has not refreshed. Synced balances are only as fresh as the last sync.
 - `goal` is `null` while the account is archived; the stored goal returns on restore. A goal never creates or changes transactions, balances, net worth or reports.

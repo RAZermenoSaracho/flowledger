@@ -8,7 +8,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 
 | Method | Path | Scope | Notes |
 |---|---|---|---|
-| GET | `/accounts` | read | each account carries `goalAmount`, `goalDate` and `goal` (`{ target, targetDate, current, remaining, percent, requiredPerMonth, reached, overdue, partial, stale }` or `null`); see [savings goals](../domains/accounts/README.md#savings-goals) |
+| GET | `/accounts` | read | each account carries `goalAmount` (decimal string), `goalDate` (`YYYY-MM-DD`) and `goal` (`{ target, targetDate, current, remaining, percent, requiredPerMonth, reached, overdue, partial, stale }` or `null`); see [savings goals](../domains/accounts/README.md#savings-goals) |
 | GET | `/accounts/:id/credit-card` | read | billing data of a credit card account; `404` for a non-card or foreign account |
 | PATCH | `/accounts/:id/credit-card/periods/:key` | write | `key` is the period's `YYYY-MM`; any of `closingDate`, `dueDate` (`YYYY-MM-DD` or `null` to reset) and `statementAmount` (the bank's payment required to avoid interest, not the minimum payment: decimal string of 0 or more in the card's precision, closed periods only, `null` resets); returns the recomputed period; no transaction is created; `404` for a non-card or foreign account |
 | GET | `/accounts/:id/holdings` | read | holdings of an `investment` or `crypto` account with valuations and the aggregate (`currency`, `value`, `status` complete/partial/empty, `missingCount`, `holdingCount`); quantities and prices are exact decimal strings; `404` if not yours |

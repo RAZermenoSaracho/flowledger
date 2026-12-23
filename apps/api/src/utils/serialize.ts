@@ -31,6 +31,9 @@ function convertDecimals(value: unknown, key?: string): unknown {
       : value.toNumber();
   }
 
+  // Calendar-date columns leave as `YYYY-MM-DD`, the form they are written in.
+  if (value instanceof Date && key === "goalDate") return value.toISOString().slice(0, 10);
+
   if (Array.isArray(value)) {
     return value.map((item) => convertDecimals(item, key));
   }
@@ -51,7 +54,7 @@ function convertDecimals(value: unknown, key?: string): unknown {
   return value;
 }
 
-/** Deep-clones `value` for a response: a `Decimal` under a `NATIVE_AMOUNT_KEYS` key becomes an exact decimal string; every other `Decimal` becomes a `number`. */
+/** Deep-clones `value` for a response: a `Decimal` under a `NATIVE_AMOUNT_KEYS` key becomes an exact decimal string; every other `Decimal` becomes a `number`; `goalDate` becomes `YYYY-MM-DD`. */
 export function serialize<T>(value: T): T {
   return JSON.parse(JSON.stringify(convertDecimals(value))) as T;
 }

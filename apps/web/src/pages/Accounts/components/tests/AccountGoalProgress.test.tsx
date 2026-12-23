@@ -23,7 +23,7 @@ describe("AccountGoalProgress", () => {
   it("states saved, target, percent, remaining and the monthly amount", () => {
     const { container } = show();
     expect(container).toHaveTextContent("Goal: $250.00 of $1,000.00 (25%)");
-    expect(container).toHaveTextContent(/\$750\.00 to go · \$50\.00 per month until .*2028/);
+    expect(container).toHaveTextContent(/\$750\.00 to go · needs \$50\.00 per month until .*2028/);
     expect(screen.getByText("$1,000.00")).toHaveClass("whitespace-nowrap");
     expect(screen.getByRole("progressbar", { name: "Savings goal progress" })).toHaveValue(25);
     expect(screen.queryByText(/Partial|Outdated/)).not.toBeInTheDocument();

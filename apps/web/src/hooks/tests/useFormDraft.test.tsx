@@ -104,7 +104,7 @@ describe("useFormDraft", () => {
     const { result, save } = setup();
     act(() => result.current.setField("title", "Coffee"));
     await act(() => result.current.save());
-    expect(save).toHaveBeenCalledWith({ ...base, title: "Coffee" }, ["title"]);
+    expect(save).toHaveBeenCalledWith({ ...base, title: "Coffee" }, ["title"], new Set(["title"]));
     expect(result.current.isDirty).toBe(false);
     expect(result.current.values.title).toBe("Coffee");
     expect(result.current.saveError).toBeNull();

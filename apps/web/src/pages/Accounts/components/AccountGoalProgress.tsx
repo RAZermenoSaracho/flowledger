@@ -23,7 +23,7 @@ export function AccountGoalProgress({ goal, currency }: { goal: SavingsGoalProgr
       <p className={goal.overdue ? "font-semibold" : "text-slate-500 dark:text-slate-400"}>
         {goal.reached ? "Goal reached" : <>{money(goal.remaining)} to go</>}
         {goal.overdue ? ` · the target date ${date} has passed` : null}
-        {!goal.reached && goal.requiredPerMonth ? <> · {money(goal.requiredPerMonth)} per month until {date}</> : null}
+        {!goal.reached && goal.requiredPerMonth ? <> · needs {money(goal.requiredPerMonth)} per month until {date}</> : null}
       </p>
       {goal.partial ? (
         <p className="text-amber-700 dark:text-amber-400">Partial: the account has no holdings or some have no value.</p>

@@ -61,7 +61,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "update_account",
     {
-      description: "Update fields of one of the user's accounts by id.",
+      description: "Update fields of one of the user's accounts by id. `goalAmount`/`goalDate` set a savings goal (not on a credit card); `null` clears it, and changing the currency without a new `goalAmount` removes it.",
       inputSchema: updateAccountToolSchema.shape,
       annotations: { idempotentHint: true }
     },

@@ -371,3 +371,34 @@ describe("useAccountForm holdings conflicts", () => {
     expect(plain.result.current.fieldErrors["holdings.0.code"]).toBeUndefined();
   });
 });
+
+describe("useAccountForm savings goal on a currency change", () => {
+  const stored = { ...account, currency: "MXN", goalAmount: "100.5", goalDate: "2027-01-31" };
+  const save = async (edit: (form: ReturnType<typeof useAccountForm>) => void) => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ account });
+      })
+    );
+    const { result } = renderHook(() => useAccountForm(stored), { wrapper });
+    act(() => edit(result.current));
+    await act(() => result.current.save());
+    return bodies;
+  };
+
+  it("sends an amount retyped as the stored one, so the goal is kept", async () => {
+    expect(
+      await save((form) => {
+        form.setField("currency", "USD");
+        form.setField("goalAmount", "1");
+        form.setField("goalAmount", "100.5");
+      })
+    ).toEqual([{ currency: "USD", goalAmount: "100.5" }]);
+  });
+
+  it("does not let an untouched stored amount block a currency with fewer decimals", async () => {
+    expect(await save((form) => form.setField("currency", "JPY"))).toEqual([{ currency: "JPY" }]);
+  });
+});

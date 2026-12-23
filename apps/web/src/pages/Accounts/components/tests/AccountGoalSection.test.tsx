@@ -33,6 +33,12 @@ describe("AccountGoalSection", () => {
     expect(screen.getByText(/Changing the currency removes the goal/)).toBeInTheDocument();
   });
 
+  it("says before saving that a change to credit card removes the goal", () => {
+    render(<AccountGoalSection account={account({ goalAmount: "10" })} draft={draft({ type: "credit_card" })} />);
+    expect(screen.getByText("Changing to a credit card removes the savings goal.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Target amount")).not.toBeInTheDocument();
+  });
+
   it("explains that an archived account shows no progress", () => {
     render(<AccountGoalSection account={account({ isArchived: true, goalAmount: "10" })} draft={draft({ goalAmount: "10" })} />);
     expect(screen.getByText(/archived/i)).toBeInTheDocument();
