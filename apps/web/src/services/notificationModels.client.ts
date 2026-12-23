@@ -20,6 +20,9 @@ export type NotificationModelBody = {
   bindings?: Record<string, string>;
   settings?: Record<string, string>;
   isActive?: boolean;
+  notifyOnSuccess?: boolean;
+  notifyOnFailure?: boolean;
+  notifyOnSkip?: boolean;
   /** Only `"private"` is accepted (unpublish); publishing goes through {@link publishNotificationModel}. */
   visibility?: "private";
 };
@@ -39,8 +42,8 @@ function toSaveError(error: unknown): never {
   throw new Error(error.message);
 }
 
-function rangeQuery(pagination: RangePagination | undefined) {
-  return { query: JSON.stringify(pagination ? { pagination } : {}) };
+function rangeQuery(pagination: RangePagination | undefined, where?: { field: string; op: "="; value: string }) {
+  return { query: JSON.stringify({ pagination, where }) };
 }
 
 /** Fetches one window of the user's notification models, newest first. */
@@ -95,10 +98,10 @@ export function listNotificationQueue(id: string, pagination?: RangePagination) 
   });
 }
 
-/** Fetches one window of the model's finished runs, newest first. */
-export function listNotificationLogs(id: string, pagination?: RangePagination) {
+/** Fetches one window of the model's finished runs, newest first; `runId` narrows it to that run. */
+export function listNotificationLogs(id: string, pagination?: RangePagination, runId?: string) {
   return apiRequest<NotificationPage<NotificationRun>>(`/notification-models/${id}/logs`, {
-    query: rangeQuery(pagination)
+    query: rangeQuery(pagination, runId ? { field: "id", op: "=", value: runId } : undefined)
   });
 }
 

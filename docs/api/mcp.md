@@ -39,4 +39,5 @@ The MCP server exposes the REST model functionality, calling the same services (
 
 - `test_notification_model` is a dry run: it persists no run and creates no transaction. Real ingestion is only via the model's ingest endpoint, which is not an MCP tool.
 - `create`/`update` accept either `code` or visual `rules` (mutually exclusive). `rules` are converted with `generateNotificationCode`, the same call the web Form editor uses, so the saved code is byte-identical.
+- `create`/`update` also accept `notifyOnSuccess`, `notifyOnFailure` and `notifyOnSkip` (see [outcome notifications](../domains/notifications/notification-models.md#outcome-notifications)).
 - An installed copy starts with empty bindings; set them with `update_notification_model` using ids from `list_accounts` / `list_categories` / `list_groups`. `visibility: "private"` unpublishes.

@@ -54,7 +54,10 @@ export async function createModel(userId: string, input: CreateNotificationModel
       bindings: bindings as Prisma.InputJsonValue,
       settings: input.settings as Prisma.InputJsonValue,
       isActive: input.isActive,
-      visibility: input.visibility
+      visibility: input.visibility,
+      notifyOnSuccess: input.notifyOnSuccess,
+      notifyOnFailure: input.notifyOnFailure,
+      notifyOnSkip: input.notifyOnSkip
     }
   });
 }

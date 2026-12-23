@@ -140,6 +140,22 @@ To resend a terminal failure, use a new idempotency key or a new text/time bucke
 
 The same maintenance timer (startup and every minute) also calls `runCreditCardReminders()` (`notifications/services/creditCardReminders.service.ts`). A failure there is logged by code only and never stops the worker or the other maintenance steps. Notifications use a `(userId, dedupeKey)` unique key with `skipDuplicates`, so several workers or restarts leave one notification per event. It evaluates all configured cards each run; pre-filtering by the date windows is the upgrade path when card counts grow. See [Credit cards](../accounts/credit-cards.md).
 
+## Outcome notifications
+
+Each model has three owner settings, editable in the Form tab (General), `POST`/`PUT /notification-models` and the MCP create/update tools:
+
+| Setting | Default | Outcome |
+|---|---|---|
+| `notifyOnFailure` | on | run ended `failed`, including `internal_error` and `worker_lost` |
+| `notifyOnSuccess` | off | run ended `completed` |
+| `notifyOnSkip` | off | run ended `skipped`, which is always intentional (`skip`, no result, model inactive) |
+
+Models that existed before these settings got the same defaults. The settings are not script `settings`: publishing, installing and updating from the library neither carry nor overwrite them.
+
+`notifyRunOutcome` (`services/notify.service.ts`) runs after a run is terminal, from the worker and from lost-run recovery, and writes a normal `Notification` row (in-app list, unread badge and browser push). The `(userId, dedupeKey)` unique key, not a prior read, limits them: success and skip use `run:<runId>`; failure uses `run-failed:<modelId>:<hour of finishedAt>`, so there is at most one failure notification per model per clock hour across workers and restarts. Every run stays in the logs, and the failure text says more may be there. Retried deliveries map to the same run. Ingest requests that are rejected create no run and no notification.
+
+The notification names the model and the outcome only, never the captured text, run reason or amounts (push bodies are fixed per type). It opens `/notification-models/:id?tab=logs&run=<runId>`, which filters the owner-scoped logs query by `id` and says when the run is no longer available. A failure to create the notification is logged by error code and never changes the run; a crash between the two writes loses that one notification.
+
 ## Retention
 
 Maintenance clears terminal run text 7 days after `finishedAt` and deletes terminal runs after 30 days. Deleting a run never deletes its transaction. Queued and processing runs are never deleted by retention, regardless of age. Deleting a model explicitly cascades its runs, including pending work.

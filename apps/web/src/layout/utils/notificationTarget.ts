@@ -111,6 +111,17 @@ export function notificationTarget(notification: Notification) {
       : routes.accounts;
   }
 
+  if (
+    notification.type === "notification_run_completed" ||
+    notification.type === "notification_run_failed" ||
+    notification.type === "notification_run_skipped"
+  ) {
+    const modelId = metadataString(metadata, "modelId");
+    const runId = metadataString(metadata, "runId");
+    if (!modelId || !runId) return routes.notificationModels;
+    return `${routes.notificationModel(encodeURIComponent(modelId), "logs")}&run=${encodeURIComponent(runId)}`;
+  }
+
   if (notification.type === "provider_transactions_pending") {
     params.set("tab", "imported");
     params.set("status", "pending");

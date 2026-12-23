@@ -18,11 +18,12 @@ A notification model that skips or fails a run is silent: the outcome is only vi
 - A retried or duplicate delivery maps to the same run (existing ingest dedupe), so it cannot notify twice; success and skip also use `dedupeKey = run:<runId>`.
 - Requests rejected at ingest (401, 404, 429, 503) create no run and no notification.
 
-## Open owner choices (defaults applied)
+## Owner decisions
 
-1. Existing models start with failure notifications **on** (the approved decision; the older task text said off).
-2. Failure throttle of one per model per hour. The alternative is one per failed run.
-3. Skips default **off**.
+1. Existing models get failure notifications **on**.
+2. Success and skipped notifications are **off** by default, for new and existing models.
+3. At most one failure notification per model per hour; every failure stays in the logs.
+4. Reuse the existing notification infrastructure, and tell intentional skips apart from unexpected failures.
 
 ## Non-goals
 
@@ -40,6 +41,8 @@ Retrying runs, email, per-user global preferences, new logging.
 
 `database/` (schema and migration), `packages/shared` (notification types, model schemas), `apps/api` `notificationModels` services and worker, `push/utils/notificationPush.ts`, `apps/web` `ModelFormTab`, `useNotificationModelForm`, `NotificationLogsList`, `notificationTarget`, `notificationLabel`. REST `/notification-models` and MCP create/update take the three fields through the shared schemas; `/v1` has no model CRUD, only ingest, so it is unchanged. Depends on #135 (General block in the Form tab).
 
-## Migration (described, not written)
+## Migration
+
+`20261223060710_notification_processing_feedback`.
 
 Additive: `NotificationModel.notifyOnSuccess BOOLEAN NOT NULL DEFAULT false`, `notifyOnFailure ... DEFAULT true`, `notifyOnSkip ... DEFAULT false`; `ALTER TYPE "NotificationType" ADD VALUE` for `notification_run_completed`, `notification_run_failed`, `notification_run_skipped`. No backfill. Rollback: old code ignores the columns; rows of the new types must be deleted first, because the old client cannot read unknown enum values.

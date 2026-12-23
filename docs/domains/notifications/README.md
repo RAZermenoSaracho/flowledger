@@ -14,6 +14,7 @@ Notifications are created by calling `createNotifications()` (`notifications/ser
 | Settlement rejected | `settlement_rejected` | Debtor |
 | Settlement payment needed | `settlement_payment_registration_needed` | Debtor |
 | Provider transactions pending | `provider_transactions_pending` | Transaction owner |
+| Notification model run completed / failed / skipped, when the model's setting is on | `notification_run_completed` / `notification_run_failed` / `notification_run_skipped` | Model owner ([details](notification-models.md#outcome-notifications)) |
 
 The `provider_transactions_pending` notification is upserted (one per user, updated with current count). It is automatically marked read when all pending imported transactions are resolved.
 

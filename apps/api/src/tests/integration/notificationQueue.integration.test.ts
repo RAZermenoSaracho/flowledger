@@ -14,6 +14,7 @@ let app: Express;
 let prisma: typeof import("../../db/prisma.js").prisma;
 let NotificationRunWorker: typeof import("../../modules/notificationModels/notificationRunWorker.js").NotificationRunWorker;
 let failLostRuns: typeof import("../../modules/notificationModels/services/maintenance.service.js").failLostRuns;
+let notifyRunOutcome: typeof import("../../modules/notificationModels/services/notify.service.js").notifyRunOutcome;
 
 type Worker = InstanceType<typeof NotificationRunWorker>;
 type Owner = { token: string; userId: string; accountId: string; key: string };
@@ -101,6 +102,7 @@ describe("notification queue (real sandbox)", () => {
     ({ prisma } = await import("../../db/prisma.js"));
     ({ NotificationRunWorker } = await import("../../modules/notificationModels/notificationRunWorker.js"));
     ({ failLostRuns } = await import("../../modules/notificationModels/services/maintenance.service.js"));
+    ({ notifyRunOutcome } = await import("../../modules/notificationModels/services/notify.service.js"));
   }, 180_000);
 
   afterAll(async () => {
@@ -323,5 +325,42 @@ def process(text, ctx):
       reason: "accountAmount is required when GBP differs from EUR"
     });
     expect(tc.amount.toString()).toBe("300");
+  }, 120_000);
+
+  it("notifies a failing run once, holds the hourly limit under concurrent failures and links only for the owner", async () => {
+    const owner = await createOwner();
+    const stranger = await createOwner();
+    const modelId = await createModel(owner);
+    const failures = () => prisma.notification.findMany({ where: { userId: owner.userId, type: "notification_run_failed" } });
+
+    const first = await ingest(owner, modelId, "no price here", "same-delivery");
+    const second = await ingest(owner, modelId, "no price here", "same-delivery");
+    expect(second.body).toMatchObject({ runId: first.body.runId, duplicate: true });
+    await drain([modelId]);
+
+    await waitFor(async () => (await failures()).length > 0, 10_000);
+    expect(await failures()).toHaveLength(1);
+    expect((await failures())[0]!.metadata).toEqual({ modelId, runId: first.body.runId });
+
+    const run = await prisma.notificationRun.findUniqueOrThrow({ where: { id: first.body.runId } });
+    expect(run.status).toBe("failed");
+    const more = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        prisma.notificationRun.create({
+          data: { modelId, userId: owner.userId, dedupeKey: `burst-${i}`, receivedAt: new Date(), finishedAt: run.finishedAt, status: "failed", reason: "boom" }
+        })
+      )
+    );
+    await Promise.all(more.map((r) => notifyRunOutcome([r.id])));
+    expect(await failures()).toHaveLength(1);
+
+    const logsFor = (token: string) =>
+      request(app)
+        .get(`/notification-models/${modelId}/logs`)
+        .set(bearer(token))
+        .query({ query: JSON.stringify({ where: { field: "id", op: "=", value: run.id } }) });
+    const mine = await logsFor(owner.token);
+    expect(mine.body.data.map((r: { id: string }) => r.id)).toEqual([run.id]);
+    expect((await logsFor(stranger.token)).status).toBe(404);
   }, 120_000);
 });

@@ -39,6 +39,9 @@ const SCRIPT_API =
   "Script API (returned from process): expense(amount, name, account=None, category=None, group=None, date=None, currency=None, notes=None), income(same args), transfer(amount, name, account, to_account, date=None, currency=None, destination_amount=None, notes=None), skip(reason). " +
   "`amount` is a positive decimal string (helper amount(text) parses \"$1,234.50\"); account/category/group/to_account are slot KEYS; omitted account or currency fall back to the same default rules as transactions; helpers: normalize(text), parse_date(text, format), re. Max 20,000 characters.";
 
+const OUTCOME_SETTINGS =
+  "`notifyOnSuccess` (default false), `notifyOnFailure` (default true, at most one per model per hour) and `notifyOnSkip` (default false) control the owner's outcome notifications.";
+
 const CODE_OR_RULES =
   "Provide either `code` (the Python script, the saved source of truth) or `rules` (the visual rules model the web Form editor uses; the server generates the canonical script from it), never both.";
 
@@ -183,7 +186,7 @@ export function registerNotificationModelWriteTools(server: McpServer, auth: Mcp
   server.registerTool(
     "create_notification_model",
     {
-      description: `Create a private, inactive notification model. ${WORKFLOW} ${CODE_OR_RULES} ${SCRIPT_API} Slots/bindings may also be set later with update_notification_model; \`isActive: true\` requires code and all required slots bound.${RETRY_NOTE}`,
+      description: `Create a private, inactive notification model. ${WORKFLOW} ${CODE_OR_RULES} ${SCRIPT_API} ${OUTCOME_SETTINGS} Slots/bindings may also be set later with update_notification_model; \`isActive: true\` requires code and all required slots bound.${RETRY_NOTE}`,
       inputSchema: createNotificationModelToolObjectSchema.shape
     },
     (args) =>
@@ -197,7 +200,7 @@ export function registerNotificationModelWriteTools(server: McpServer, auth: Mcp
   server.registerTool(
     "update_notification_model",
     {
-      description: `Update fields of one of the user's notification models by id. ${CODE_OR_RULES} Setting bindings maps slot keys to the user's own account/category/group ids. \`visibility: "private"\` unpublishes a public model (going public is publish_notification_model).`,
+      description: `Update fields of one of the user's notification models by id. ${CODE_OR_RULES} ${OUTCOME_SETTINGS} Setting bindings maps slot keys to the user's own account/category/group ids. \`visibility: "private"\` unpublishes a public model (going public is publish_notification_model).`,
       inputSchema: updateNotificationModelToolObjectSchema.shape,
       annotations: { idempotentHint: true }
     },

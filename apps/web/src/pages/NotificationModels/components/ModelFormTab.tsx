@@ -16,7 +16,13 @@ import { ModelSettingsList } from "./ModelSettingsList";
 import { ModelSlotsTable } from "./ModelSlotsTable";
 import { ModelUpdateDialog } from "./ModelUpdateDialog";
 
-/** Form tab: a General block (name, active state, read-only publication status, description), ingest endpoint with request example (saved models), slots with bindings, the processing rules builder, settings, and library origin/version. */
+const NOTIFY_FIELDS = [
+  ["notifyOnSuccess", "Notify on success"],
+  ["notifyOnFailure", "Notify on failure"],
+  ["notifyOnSkip", "Notify on skip"]
+] as const;
+
+/** Form tab: a General block (name, active state, read-only publication status, outcome notification settings, description), ingest endpoint with request example (saved models), slots with bindings, the processing rules builder, settings, and library origin/version. */
 export function ModelFormTab({ draft, model, rules }: { draft: FormDraft<NotificationModelDraft>; model: NotificationModel | null; rules: ReturnType<typeof useRulesSync> }) {
   const options = useBindingOptions();
   const [updating, setUpdating] = useState(false);
@@ -50,6 +56,14 @@ export function ModelFormTab({ draft, model, rules }: { draft: FormDraft<Notific
             <p className="text-sm font-medium">Library</p>
             <p className="mt-1 text-sm">{publicationLabel(model?.publication)}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Use Publish or Unpublish in the record menu.</p>
+          </div>
+          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+            {NOTIFY_FIELDS.map(([key, label]) => (
+              <EditableField key={key} label={label} {...field(key)}>
+                <input type="checkbox" className="h-5 w-5" checked={values[key]} onChange={(event) => draft.setField(key, event.target.checked)} />
+              </EditableField>
+            ))}
+            <p className="text-xs text-slate-500 sm:col-span-3 dark:text-slate-400">At most one failure notification per hour; the Logs tab lists every run.</p>
           </div>
           <div className="sm:col-span-2">
             <EditableField label="Description" {...field("description")}>

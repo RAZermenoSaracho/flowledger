@@ -124,3 +124,29 @@ describe("updateFromSource", () => {
     await expect(updateFromSource("u3", "c1", { versionId: "v2" })).rejects.toMatchObject({ statusCode: 404 });
   });
 });
+
+describe("outcome notification settings and the library", () => {
+  it("are never published, installed or overwritten by an update from the source", async () => {
+    const flags = { notifyOnSuccess: true, notifyOnFailure: false, notifyOnSkip: true };
+    const version = { id: "v2", modelId: "src", version: 2, name: "n", description: null, code: "c", slots: [], settings: {}, createdAt: new Date(), ...flags };
+    prismaMock.notificationModel.findFirst.mockResolvedValue({
+      id: "src", userId: "u1", user: { username: "a" }, versions: [version], sourceVersion: { modelId: "src" },
+      name: "n", description: null, code: "c", slots: [], bindings: {}, settings: {}, ...flags
+    } as never);
+    prismaMock.notificationModelVersion.aggregate.mockResolvedValue({ _max: { version: 1 } } as never);
+    prismaMock.notificationModelVersion.create.mockResolvedValue(version as never);
+    prismaMock.notificationModelVersion.findFirst.mockResolvedValue(version as never);
+    for (const fn of [prismaMock.account, prismaMock.category, prismaMock.group]) fn.findMany.mockResolvedValue([]);
+
+    await publishModel("u1", "src");
+    await installModel("u2", "src");
+    await updateFromSource("u2", "copy", { versionId: "v2" });
+
+    const written = [
+      prismaMock.notificationModelVersion.create.mock.calls[0]![0].data,
+      prismaMock.notificationModel.create.mock.calls[0]![0].data,
+      prismaMock.notificationModel.update.mock.calls.at(-1)![0].data
+    ];
+    for (const data of written) expect(Object.keys(data).filter((key) => key.startsWith("notifyOn"))).toEqual([]);
+  });
+});
