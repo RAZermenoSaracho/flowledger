@@ -7,10 +7,18 @@ import { RunStatusBadge } from "./RunStatusBadge";
 const pill = "rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300";
 
 /** One row of the notification models list: name linking to the model, active badge, publication badge (only when published) and last run status. */
-export function NotificationModelListItem({ model }: { model: NotificationModelSummary }) {
+export function NotificationModelListItem({
+  model,
+  linkState
+}: {
+  model: NotificationModelSummary;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
+}) {
   return (
     <RecordCard
       to={routes.notificationModel(model.id)}
+      linkState={linkState}
       title={<span className="break-words font-semibold">{model.name}</span>}
       subtitle={
         <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -7,14 +7,18 @@ import { getAccountTypeLabel } from "../utils/accountDisplay";
 /** One row in the accounts list: a summary that links to the account's own view. */
 export function AccountListItem({
   account,
+  linkState,
   preferredCurrency
 }: {
   account: Account;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   preferredCurrency: string | null | undefined;
 }) {
   return (
     <Link
       to={routes.account(account.id)}
+      state={linkState}
       className="grid min-w-0 gap-3 break-words rounded-md border border-slate-200 p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">

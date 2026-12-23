@@ -19,13 +19,14 @@
 - Page boundary: request the adjacent window widened by 10 rows and drop ids already held, so records that left the filter do not cause a skip. `ponytail:` more than 10 such edits in one window can skip rows; returning to the list refreshes.
 - Grouped list: a fetched window is grouped with the same `groupByFields`, matching what the list page would show for it.
 - Previous/next use `replace` navigation and keep `?tab=`; browser Back returns to the list in one step. Buttons are disabled at the two ends and while saving or loading a window; a failed window fetch shows an alert.
-- Remount detail pages per record (`key` by id), so no draft or dialog state crosses records.
+- `AppLayout` already keys the routed page by pathname (#272), so no draft or dialog state crosses records. Each step therefore remounts the page: the history state names the pager button used, and `RecordPager` focuses it again.
+- `utils/recordPager.ts` holds the snapshot rules: at most 1,000 ids (about 40 KB of UUIDs); a longer unpaginated list keeps those around the opened record.
 - Dirty draft: the pager goes through the same "Discard unsaved changes?" dialog as the back arrow. #183 is not needed; browser Back and sidebar stay unguarded until it. #183 must not prompt a second time after Discard.
 - Tab switches and other same-record `setSearchParams` calls pass the current `state`.
 - No history state (deep link, notification, refreshed new tab, link from a related record): no pager, back link as today.
 - Deleted or forbidden neighbour: the normal not-found card, which keeps the pager so the user can move on. Deleting the current record returns to the restored list, as today.
-- List restore: the list writes its view (`SearchBar` domain, sort, group-by, offset) into its own history entry with `replace`, and the back link passes it back. Its initial query state must be built from it, otherwise `usePagination`'s `resetKey` returns to offset 0. The restored offset is that of the window holding the current record. Scroll position is not restored.
-- Layout: the header action group may wrap, so at 320/375 px the pager drops to its own line beside Save, Cancel and the menu; 36 px buttons labelled "Previous record" and "Next record".
+- List restore: the list writes its view (`SearchBar` domain, sort, group-by, offset) into its own history entry with `replace`, and the back link passes it back. Its initial query state must be built from it, otherwise `usePagination`'s `resetKey` returns to offset 0. The restored offset is that of the window holding the current record (browser Back restores the window the list showed when left). Scroll position is not restored.
+- Layout: the header action group may wrap, so at 320/375 px the pager drops to its own line beside Save, Cancel and the menu; 44 px buttons labelled "Previous record" and "Next record".
 
 ## Risks / Trade-offs
 

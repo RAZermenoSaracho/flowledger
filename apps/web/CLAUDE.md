@@ -258,6 +258,8 @@ Current shared components living in `src/components/`: `Card`, `Button`, `FormFi
 
 Editable record views (Profile now; Accounts, Transactions, Groups next) use `src/hooks/useFormDraft.ts` (the only draft/dirty/validate/batch-save/`beforeunload` state machine), `src/components/FormView/` (public `FormView` via `index.ts`, with private `FormViewHeader` for header layout; draft-aware compact Save/Cancel, inline save error, Ctrl/Cmd+S, URL-driven tabs), `src/components/EditableField.tsx` (an always-rendered control with a dirty marker, plus a read-only variant) and `src/components/RelatedList.tsx` (table at `sm`+, stacked rows below, render-prop cells). Their types live in `src/types/common.types.ts`. Rules: there is no Edit button or edit mode (the input is the field), Save/Discard live in the `FormView` header (no bottom bar), and shared files name no model and import nothing from `pages/`. A new editable record view must adopt these instead of hand-writing draft state; its page-local hook is only an adapter supplying `initial`, `validate` and `save`. `AppLayout` remounts the routed page on every pathname change, so a draft never survives a move to another record; query changes (tabs) keep it.
 
+Previous/next: a list links its records with `recordLinkState(location, displayedIds, id, page?)` (`utils/recordPager.ts`) and keeps its search and window with `useListView` / `useRememberListView`; the detail page passes `recordPager={{ id, path, fetchWindow? }}` to `FormView` (and renders `RecordPager` on its not-found card). A same-record navigation on a detail page (tab, query change) must pass `location.state` on, or the controls are lost.
+
 ### Adding a new page
 
 1. Create `src/pages/<Name>/<Name>Page.tsx` with a named export

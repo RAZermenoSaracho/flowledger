@@ -5,9 +5,12 @@ import type { Group } from "../../../types/groups.types";
 /** Overview card for one group: name, description, member/category counts, the viewer's role and an Archived badge; links to the group's detail view. */
 export function GroupCard({
   group,
+  linkState,
   currentUserId
 }: {
   group: Group;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   currentUserId: string | undefined;
 }) {
   const isAdmin = group.members.some(
@@ -18,6 +21,7 @@ export function GroupCard({
     <Link
       id={`group-${group.id}`}
       to={routes.group(group.id)}
+      state={linkState}
       className="block min-w-0 rounded-md border border-slate-200 p-4 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">

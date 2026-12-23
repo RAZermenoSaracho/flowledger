@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
+import { recordBackState } from "../../utils/recordPager";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -23,6 +25,8 @@ export function GroupDetailPage() {
   const { id = "" } = useParams();
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const recordPager = { id, path: routes.group };
 
   const [isLeaving, setIsLeaving] = useState(false);
 
@@ -36,7 +40,7 @@ export function GroupDetailPage() {
   const draft = useGroupForm(group);
   const management = useGroupManagement({
     selectedGroupId: id,
-    onLeave: () => navigate(routes.groups)
+    onLeave: () => navigate(routes.groups, { state: recordBackState(location.state) })
   });
   const categoryManagement = useGroupCategoryManagement({
     selectedGroupId: id,
@@ -53,6 +57,7 @@ export function GroupDetailPage() {
         <Link to={routes.groups} className="text-pine underline">
           Back to groups
         </Link>
+        <RecordPager config={recordPager} />
       </Card>
     );
   }
@@ -122,6 +127,7 @@ export function GroupDetailPage() {
         draft={draft}
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
+        recordPager={recordPager}
         actions={
           <>
             {canManage ? (

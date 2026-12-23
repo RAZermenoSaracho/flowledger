@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
-import type { SearchBarQuery } from "../../components/SearchBar";
+import { useListView, useRememberListView } from "../../hooks/useListView";
 import * as groupsClient from "../../services/groups.client";
 import { GroupCreateCard } from "./components/GroupCreateCard";
 import { GroupsListCard } from "./components/GroupsListCard";
@@ -15,7 +14,9 @@ export function GroupsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const legacyGroupId = searchParams.get("groupId");
-  const [groupQuery, setGroupQuery] = useState<SearchBarQuery>({});
+  const view = useListView("groups");
+  const groupQuery = view.query;
+  useRememberListView("groups", { query: groupQuery });
 
   const groupsQuery = useQuery({
     queryKey: ["groups", groupQuery],
@@ -50,7 +51,8 @@ export function GroupsPage() {
         isSaving={management.createGroup.isPending}
       />
       <GroupsListCard
-        onQueryChange={setGroupQuery}
+        onQueryChange={view.setQuery}
+        searchProps={view.searchProps}
         onAddGroup={() => management.setIsCreateOpen(true)}
         visibleGroups={groupsQuery.data ?? []}
         currentUserId={auth.user?.id}

@@ -12,6 +12,24 @@ const openMenuItem = (label: RegExp) => async (page: Page) => {
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
+    name: "transaction opened from the list: record header with pager",
+    url: "/transactions",
+    open: async (page) => {
+      await page.locator("a[href='/transactions/tx-long']").click();
+      await page.getByRole("button", { name: "Next record" }).waitFor();
+    }
+  },
+  {
+    name: "transaction opened from the list: dirty record header with pager",
+    url: "/transactions",
+    open: async (page) => {
+      await page.locator("a[href='/transactions/tx-long']").click();
+      await page.getByRole("button", { name: "Next record" }).waitFor();
+      await page.getByLabel("Name", { exact: true }).fill("Edited");
+      await page.getByRole("button", { name: "Save" }).waitFor();
+    }
+  },
+  {
     name: "debts settled history: request reversal dialog",
     url: "/debts?tab=settled",
     open: async (page) => {
