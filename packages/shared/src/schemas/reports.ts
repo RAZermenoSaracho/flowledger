@@ -106,3 +106,29 @@ export type AssetAllocationReport = {
   stale: string[];
   accountsWithoutHoldings: string[];
 };
+
+/** Query for `GET /reports/recurring-expenses`: the report currency and the zone that defines local days. */
+export const recurringExpensesQuerySchema = reportFiltersSchema.pick({ currency: true, timeZone: true });
+
+export type RecurringExpensesQuery = z.infer<typeof recurringExpensesQuerySchema>;
+
+/**
+ * Response of `GET /reports/recurring-expenses`: an estimate from history. Item `amount` is the user's own part in the
+ * item's currency; `monthlyEstimate` sums the items with `inEstimate` in `currency`. `truncated` means older history
+ * was not read; `partial` means `truncated` or an item without an exchange rate.
+ */
+export type RecurringExpensesReport = {
+  currency: string;
+  monthlyEstimate: number;
+  partial: boolean;
+  truncated: boolean;
+  items: {
+    name: string;
+    category: string | null;
+    currency: string;
+    amount: number;
+    occurrences: number;
+    lastDate: string;
+    inEstimate: boolean;
+  }[];
+};

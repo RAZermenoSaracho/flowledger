@@ -193,4 +193,59 @@ describe("/reports routes", () => {
       ]
     });
   });
+
+  it("lists monthly expenses with the user's own share, without income, transfers or other users", async () => {
+    const owner = await createAuthedUser(app);
+    const other = await createAuthedUser(app);
+    const { prisma } = await import("../../../db/prisma.js");
+    const day = 86_400_000;
+
+    async function seed(userId: string, name: string, type: "expense" | "income" | "transfer", amount: string) {
+      const ids: string[] = [];
+      for (const age of [62, 32, 2]) {
+        const row = await prisma.transaction.create({
+          data: { userId, name, type, amount, accountAmount: amount, amountInPreferredCurrency: amount, date: new Date(Date.now() - age * day) }
+        });
+        ids.push(row.id);
+      }
+      return ids;
+    }
+    for (const transactionId of await seed(owner.user.id, "Rent", "expense", "1000")) {
+      await prisma.sharedExpense.create({
+        data: {
+          transactionId,
+          ownerUserId: owner.user.id,
+          title: "Rent",
+          totalAmount: "1000",
+          participants: { create: { participantName: "Ana", shareAmount: "400", acceptance: "accepted" } }
+        }
+      });
+    }
+    await seed(owner.user.id, "Gym", "expense", "50");
+    await seed(owner.user.id, "Salary", "income", "9000");
+    await seed(owner.user.id, "Gym", "income", "50"); // a refund never offsets or adds to the series
+    await seed(owner.user.id, "Card payment", "transfer", "300");
+    await seed(other.user.id, "Other rent", "expense", "700");
+
+    const response = await request(app)
+      .get("/reports/recurring-expenses")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ currency: "USD", timeZone: "UTC" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      partial: false,
+      monthlyEstimate: 650,
+      items: [
+        { name: "Rent", amount: 600, occurrences: 3 },
+        { name: "Gym", amount: 50, occurrences: 3 }
+      ]
+    });
+
+    const invalid = await request(app)
+      .get("/reports/recurring-expenses")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ timeZone: "Not/AZone" });
+    expect(invalid.status).toBe(400);
+  });
 });

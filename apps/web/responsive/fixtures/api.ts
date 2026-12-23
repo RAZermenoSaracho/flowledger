@@ -86,6 +86,15 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
       stale: ["International brokerage account · VWRA"],
       accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"]
     })],
+  ["GET", /^\/reports\/recurring-expenses$/, (c) => J(none(c)
+    ? { currency: "MXN", monthlyEstimate: 0, partial: false, truncated: false, items: [] }
+    : {
+      currency: "MXN", monthlyEstimate: 987654321.99, partial: true, truncated: true,
+      items: [
+        { name: "Averyveryverylongsubscriptiondescriptionwithoutanyspacesreference0001234567890", category: "A category with a long descriptive name", currency: "MXN", amount: 987654321.99, occurrences: 12, lastDate: "2026-11-05", inEstimate: true },
+        { name: "Hosting", category: null, currency: "XYZ", amount: 10, occurrences: 3, lastDate: "2026-11-01", inEstimate: false }
+      ]
+    })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
   })],

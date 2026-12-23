@@ -55,6 +55,17 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 - A holding valued from an outdated stored stock or ETF quote is counted and listed in `stale`. Crypto prices have no outdated flag.
 - `accountsWithoutHoldings` names holding accounts that have none.
 
+## Recurring expenses
+
+`GET /reports/recurring-expenses?currency=&timeZone=` (`reports/services/recurringExpenses.service.ts`, rule in `reports/utils/recurringExpenses.ts`), the Reports page section "Likely monthly expenses", and MCP `get_report` type `recurring_expenses`. It is an estimate calculated on each request from the user's `expense` transactions of the last 12 months; nothing is stored, flagged or created.
+
+- A series has the same normalized name (lowercased, trimmed, whitespace collapsed) and execution currency, at least 3 charges 25 to 35 local days apart (in `timeZone`, default the profile zone, else UTC), each within 10% of the run's median charge, the newest at most 45 days old. Only the latest consecutive run counts; charges dated after today are ignored.
+- `amount` is the median of the user's own part: the charge minus the **accepted** shares of its shared expense. Matching uses the full charge, so a share accepted only for some months does not break the series. A series whose own part is zero is omitted.
+- `monthlyEstimate` converts items at current rates. An item without a rate stays listed with `inEstimate: false` and makes the report `partial`.
+- At most `MAX_RECURRING_TRANSACTIONS` (20,000) expenses are read, newest first; beyond that `truncated` and `partial` are `true`.
+
+Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, price changes over 10%, descriptions that change (reference numbers), two charges in one month and fewer than 3 occurrences are missed. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
+
 ## Financial overview
 
 `GET /reports/financial-overview?timeZone=` (`reports/services/financialOverview.service.ts`), shown in the Profile General tab. Both metrics are in the user's `preferredCurrency` (USD fallback) and are computed independently: a failure in one returns `{ status: "error" }` for it while the other is still returned.

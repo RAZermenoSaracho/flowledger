@@ -66,6 +66,9 @@ function mockBaseline() {
         currency: "USD", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: []
       })
     ),
+    http.get(`${API_URL}/reports/recurring-expenses`, () =>
+      HttpResponse.json({ currency: "USD", monthlyEstimate: 0, partial: false, truncated: false, items: [] })
+    ),
     http.get(`${API_URL}/currencies`, () =>
       HttpResponse.json({
         currencies: [{ code: "USD", name: "US Dollar" }],

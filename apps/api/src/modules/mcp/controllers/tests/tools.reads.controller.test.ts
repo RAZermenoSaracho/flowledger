@@ -18,6 +18,7 @@ vi.mock("../../../reports/services/read.service.js", () => ({
   getMonthlyCashflowReport: vi.fn()
 }));
 vi.mock("../../../reports/services/assetAllocation.service.js", () => ({ getAssetAllocationReport: vi.fn() }));
+vi.mock("../../../reports/services/recurringExpenses.service.js", () => ({ getRecurringExpensesReport: vi.fn() }));
 vi.mock("../../../transactions/services/read.service.js", () => ({
   listImportedTransactions: vi.fn(),
   getTransactionById: vi.fn()
@@ -34,6 +35,7 @@ const { getSummaryReport, getByCategoryReport, getMonthlyCashflowReport } = awai
   "../../../reports/services/read.service.js"
 );
 const { getAssetAllocationReport } = await import("../../../reports/services/assetAllocation.service.js");
+const { getRecurringExpensesReport } = await import("../../../reports/services/recurringExpenses.service.js");
 const { listImportedTransactions, getTransactionById } = await import("../../../transactions/services/read.service.js");
 const { registerPersonalReadTools } = await import("../tools.reads.controller.js");
 
@@ -97,6 +99,14 @@ describe("registerPersonalReadTools", () => {
     const result = await run("get_report", { type: "asset_allocation", currency: "USD" });
 
     expect(getAssetAllocationReport).toHaveBeenCalledWith("u1", { currency: "USD" });
+    expect(result.structuredContent).toEqual({ currency: "USD" });
+  });
+
+  it("get_report recurring_expenses calls the recurring service with the filters", async () => {
+    vi.mocked(getRecurringExpensesReport).mockResolvedValue({ currency: "USD" } as never);
+    const result = await run("get_report", { type: "recurring_expenses", timeZone: "UTC" });
+
+    expect(getRecurringExpensesReport).toHaveBeenCalledWith("u1", { timeZone: "UTC" });
     expect(result.structuredContent).toEqual({ currency: "USD" });
   });
 

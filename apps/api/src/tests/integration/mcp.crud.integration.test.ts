@@ -430,6 +430,7 @@ describe("MCP personal CRUD tools", () => {
       ["get_report", { type: "by_category" }, "/v1/reports/by-category"],
       ["get_report", { type: "monthly_cashflow" }, "/v1/reports/monthly-cashflow"],
       ["get_report", { type: "asset_allocation" }, "/v1/reports/asset-allocation"],
+      ["get_report", { type: "recurring_expenses" }, "/v1/reports/recurring-expenses"],
       ["get_exchange_rate", { from: "USD", to: "USD" }, "/v1/currencies/rate?from=USD&to=USD"]
     ])("%s %j returns the same data as GET %s", async (tool, args, path) => {
       const mcp = await call(a.read, tool, args);

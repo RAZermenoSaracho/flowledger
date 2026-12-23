@@ -1,7 +1,7 @@
 ## 1. API
 
-- [ ] 1.1 Pure detection util with tests: each threshold boundary, normalization, separate currencies, time zone day gaps, stopped series
-- [ ] 1.2 Service (user-scoped query, conversion, partial), shared schema and type, REST and `/v1` routes, MCP `get_report` type; isolation and contract tests
+- [x] 1.1 Pure detection util with tests: each threshold boundary, normalization, separate currencies, time zone day gaps, stopped series
+- [x] 1.2 Service (user-scoped query, conversion, partial), shared schema and type, REST and `/v1` routes, MCP `get_report` type; isolation and contract tests
 
 ## 2. Web
 
@@ -9,5 +9,5 @@
 
 ## 3. Docs and verify
 
-- [ ] 3.1 Update `reports.md` with the rule and its limits, `rest-v1.md`, `mcp.md`
-- [ ] 3.2 Touched tests, integration suite for reports, typecheck, lint, `docs:check`, `openspec validate --all --strict`
+- [x] 3.1 Update `reports.md` with the rule and its limits, `rest-v1.md`, `mcp.md`
+- [x] 3.2 Touched tests, integration suite for reports, typecheck, lint, `docs:check`, `openspec validate --all --strict`
