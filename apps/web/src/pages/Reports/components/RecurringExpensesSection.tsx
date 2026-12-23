@@ -27,7 +27,7 @@ export function RecurringExpensesSection({ currency }: { currency: string }) {
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         Estimated from your history: the same name and currency at least 3 times, 25 to 35 days apart, within 10% of the
         latest charge, the newest in the last 45 days. It shows the latest charge, can list habits that are not
-        subscriptions and can miss renamed or repriced ones. Full amounts are shown, shared expenses included. The
+        subscriptions and can miss renamed, repriced or crowded-out ones (many other charges under the same name). Full amounts are shown, shared expenses included. The
         Gross/Net, date, group and category filters do not apply.
       </p>
 

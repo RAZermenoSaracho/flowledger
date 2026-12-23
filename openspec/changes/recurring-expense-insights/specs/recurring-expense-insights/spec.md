@@ -50,3 +50,10 @@ The system SHALL read a bounded number of expenses and SHALL mark the result par
 #### Scenario: Too much history
 - **WHEN** more expenses than the limit exist in the last 12 months
 - **THEN** the newest are used and the result is marked partial
+
+### Requirement: Frequent spending is not a series
+A series SHALL be listed only if it is at least a third of the same-name, same-currency charges dated within its run. This reduces but does not remove coincidental matches in weekly or two-weekly spending of varying amounts, and it hides a subscription among more than two other same-name charges per occurrence.
+
+#### Scenario: Weekly purchases
+- **WHEN** a store is charged every week with amounts cycling through 80, 95, 120, 70, 105, 88, 132 and 99
+- **THEN** no item is listed

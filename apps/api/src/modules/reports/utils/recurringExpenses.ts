@@ -3,6 +3,8 @@ import type { RecurringCandidate, RecurringSeries } from "../types/reports.types
 
 const DAY_MS = 86_400_000;
 const MIN_OCCURRENCES = 3;
+/** A series must be at least one in this many of the same-name charges dated within its run. */
+const MAX_CHARGES_PER_OCCURRENCE = 3;
 const MIN_GAP_DAYS = 25;
 const MAX_GAP_DAYS = 35;
 const MAX_AGE_DAYS = 45;
@@ -32,7 +34,9 @@ function groupByAmount(charges: DatedCharge[]) {
 /**
  * The monthly series among `rows`: same normalized name and currency, amounts within 10% of the series' latest charge,
  * at least 3 charges 25 to 35 local days apart, the newest at most 45 days old. Charges of another size under the same
- * name form their own series, and charges dated after today are ignored. The reported amount is the latest charge.
+ * name form their own series, but a series must be at least a third of the same-name charges dated within its run, so
+ * frequent spending at one place is not read as monthly. Charges dated after today are ignored. The reported amount is
+ * the latest charge.
  */
 export function detectRecurringExpenses(
   rows: RecurringCandidate[],
@@ -51,8 +55,12 @@ export function detectRecurringExpenses(
   }
 
   return [...byName.values()]
-    .flatMap((charges) => groupByAmount(charges.sort((a, b) => b.date.getTime() - a.date.getTime())))
-    .flatMap((group) => {
+    .flatMap((charges) => {
+      const groups = groupByAmount(charges.sort((a, b) => b.date.getTime() - a.date.getTime()));
+      const distinct = groups.flat();
+      return groups.map((group) => ({ group, distinct }));
+    })
+    .flatMap(({ group, distinct }) => {
       const latest = group[0]!;
       if (today - latest.day > MAX_AGE_DAYS) return [];
 
@@ -63,6 +71,9 @@ export function detectRecurringExpenses(
       });
       const occurrences = end === -1 ? group.length : end;
       if (occurrences < MIN_OCCURRENCES) return [];
+      const oldest = group[occurrences - 1]!.day;
+      const inRun = distinct.filter((charge) => charge.day >= oldest && charge.day <= latest.day).length;
+      if (inRun > occurrences * MAX_CHARGES_PER_OCCURRENCE) return [];
 
       const { y, m, d } = localDateOf(latest.date, timeZone);
       return [

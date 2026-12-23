@@ -62,11 +62,12 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 - A series has the same normalized name (lowercased, trimmed, whitespace collapsed) and execution currency, amounts within 10% of its latest charge, at least 3 charges 25 to 35 local days apart (in `timeZone`, default the profile zone, else UTC), the newest at most 45 days old. Only the latest consecutive run counts; charges dated after today are ignored.
 - Charges of another amount under the same name form separate series, so a one-off purchase or a second subscription does not hide one. Identical charges on the same day count once.
+- A series is listed only if it is at least a third of the same-name, same-currency charges dated from its first to its last occurrence, so weekly spending at one place is not read as monthly.
 - `amount` is the latest charge, in full: shares of a shared expense are not deducted, and the reports' Gross/Net mode does not apply.
 - `monthlyEstimate` converts items at current rates. An item without a rate stays listed with `inEstimate: false` and makes the report `partial`.
 - At most `MAX_RECURRING_TRANSACTIONS` (20,000) expenses are read, newest first; beyond that `truncated` and `partial` are `true`.
 
-Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, descriptions that change (reference numbers), two charges at a similar price in one month and fewer than 3 occurrences are missed. A price change over 10% starts a new series, listed once it has 3 charges; until then the old price can stay listed for up to 45 days after its last charge. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
+Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, descriptions that change (reference numbers), two charges at a similar price in one month and fewer than 3 occurrences are missed. The one-third rule also hides a real subscription among more than two other same-name charges for each of its own (for example four subscriptions under one name), and it does not remove every coincidence: in simulation, random amounts from 50 to 150 still produced an item for about 4% of weekly and 6% of two-weekly spenders. A price change over 10% starts a new series, listed once it has 3 charges; until then the old price can stay listed for up to 45 days after its last charge. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
 
 ## Financial overview
 

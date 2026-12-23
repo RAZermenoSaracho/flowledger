@@ -136,4 +136,27 @@ describe("detectRecurringExpenses", () => {
     expect(detect(rows.slice(0, 3), "UTC", new Date("2026-11-01T12:00:00Z"))).toEqual([]);
     expect(detect(rows, "America/Mexico_City")).toMatchObject([{ lastDate: "2026-11-20", occurrences: 4 }]);
   });
+
+  it("does not list weekly spending at one store as monthly", () => {
+    const amounts = [80, 95, 120, 70, 105, 88, 132, 99];
+    const rows = Array.from({ length: 52 }, (_, week) =>
+      row(new Date(NOW.getTime() - week * 7 * 86_400_000).toISOString(), amounts[week % 8]!)
+    );
+    expect(detect(rows)).toEqual([]);
+  });
+
+  it.each([
+    [6, 1],
+    [7, 0]
+  ])("needs the series to be a third of the same-name charges within its run: %i others", (others, expected) => {
+    const rest = Array.from({ length: others }, (_, i) => row(`2026-09-${10 + i}`, 300 + i * 100));
+    expect(detect([...monthly(), ...rest])).toHaveLength(expected);
+  });
+
+  it("lists three subscriptions that share a name", () => {
+    const rows = [5, 10, 15].flatMap((day, i) =>
+      ["09", "10", "11"].map((month) => row(`2026-${month}-${String(day).padStart(2, "0")}`, [10, 50, 200][i]!))
+    );
+    expect(detect(rows).map((item) => item.amount).sort()).toEqual(["10", "200", "50"]);
+  });
 });

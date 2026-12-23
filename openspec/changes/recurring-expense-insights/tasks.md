@@ -5,7 +5,7 @@
 
 ## 2. Web
 
-- [ ] 2.1 Recurring expenses section on the Reports page with client, component tests (empty, partial) and responsive fixture with a long name at 320, 375 and desktop
+- [x] 2.1 Recurring expenses section on the Reports page with client, component tests (empty, partial) and responsive fixture with a long name at 320, 375 and desktop
 
 ## 3. Docs and verify
 
