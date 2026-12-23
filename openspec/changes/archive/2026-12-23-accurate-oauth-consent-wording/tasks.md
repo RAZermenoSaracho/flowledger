@@ -5,4 +5,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Web tests, typecheck, lint, `openspec validate --all --strict`; check the page at 320/375 px and desktop; code and security review
+- [x] 2.1 Web tests, typecheck, lint, `openspec validate --all --strict`; check the page at 320/375 px and desktop; code and security review

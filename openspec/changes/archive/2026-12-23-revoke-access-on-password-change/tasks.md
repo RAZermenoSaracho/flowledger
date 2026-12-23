@@ -12,4 +12,4 @@
 ## 3. Docs and verification
 
 - [x] 3.1 Update `authentication.md` (`PATCH /auth/password`) and `api-keys-and-oauth.md`
-- [ ] 3.2 Tests, typecheck, lint, `docs:check`, `openspec validate --all --strict`, 320/375 px check, code and security review
+- [x] 3.2 Tests, typecheck, lint, `docs:check`, `openspec validate --all --strict`, 320/375 px check, code and security review

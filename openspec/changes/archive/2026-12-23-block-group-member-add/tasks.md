@@ -6,4 +6,4 @@
 ## 2. Docs and verification
 
 - [x] 2.1 Update "Blocking" in `docs/domains/sharing/README.md` and the blocking paragraph in `docs/api/rest-v1.md`
-- [ ] 2.2 Touched tests, typecheck, lint, `docs:check`, `openspec validate --all --strict`, code and security review
+- [x] 2.2 Touched tests, typecheck, lint, `docs:check`, `openspec validate --all --strict`, code and security review
