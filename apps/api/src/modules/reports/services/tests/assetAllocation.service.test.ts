@@ -1,0 +1,172 @@
+import { Prisma } from "@prisma/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
+
+vi.mock("../../../currencies/services/read.service.js", () => ({
+  getExchangeRate: vi.fn()
+}));
+vi.mock("../../../currencies/providers/binance/services/read.service.js", () => ({
+  getCryptoUsdtPrice: vi.fn()
+}));
+vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
+  getBinanceTickerFetchedAt: vi.fn(() => new Date("2026-11-10T11:00:00Z"))
+}));
+
+const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
+const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
+const { getAssetAllocationReport } = await import("../assetAllocation.service.js");
+
+const dec = (n: number | string) => new Prisma.Decimal(n);
+
+const account = (id: string, currency = "USD", type = "investment") => ({ id, name: `Acct ${id}`, type, currency });
+
+let sequence = 0;
+function holding(accountId: string, kind: string, extra: Record<string, unknown> = {}) {
+  sequence += 1;
+  return {
+    id: `h${sequence}`,
+    accountId,
+    kind,
+    code: null,
+    name: `Holding ${sequence}`,
+    unit: null,
+    quantity: dec(1),
+    manualUnitPrice: null,
+    manualPriceCurrency: null,
+    manualPricedAt: null,
+    exchange: null,
+    quoteCurrency: null,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    ...extra
+  };
+}
+
+const manual = (price: number | string, currency = "USD") => ({
+  manualUnitPrice: dec(price),
+  manualPriceCurrency: currency,
+  manualPricedAt: new Date("2026-11-01T00:00:00Z")
+});
+
+function quoteRow(symbol: string, extra: Record<string, unknown> = {}) {
+  return {
+    symbol,
+    exchange: "XNGS",
+    price: dec(100),
+    currency: "USD",
+    quotedAt: new Date("2026-11-10T10:00:00Z"),
+    checkedAt: new Date("2026-11-10T10:00:00Z"),
+    marketOpen: false,
+    failedAt: null,
+    failureReason: null,
+    ...extra
+  };
+}
+
+function seed(accounts: ReturnType<typeof account>[], holdings: ReturnType<typeof holding>[], quotes: unknown[] = []) {
+  prismaMock.account.findMany.mockResolvedValue(accounts as never);
+  prismaMock.holding.findMany.mockResolvedValue(holdings as never);
+  prismaMock.securityQuote.findMany.mockResolvedValue(quotes as never);
+}
+
+describe("getAssetAllocationReport", () => {
+  beforeEach(() => {
+    vi.mocked(getExchangeRate).mockReset();
+    vi.mocked(getCryptoUsdtPrice).mockReset();
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "usd" } as never);
+  });
+
+  it("sums holdings per kind with percentages, largest first", async () => {
+    seed(
+      [account("a1"), account("a2", "USD", "crypto")],
+      [
+        holding("a1", "etf", manual(250)),
+        holding("a2", "crypto", manual(500)),
+        holding("a2", "crypto", manual(250))
+      ]
+    );
+
+    await expect(getAssetAllocationReport("u1", {})).resolves.toEqual({
+      currency: "USD",
+      total: 1000,
+      partial: false,
+      rows: [
+        { kind: "crypto", value: 750, percent: 75 },
+        { kind: "etf", value: 250, percent: 25 }
+      ],
+      excluded: [],
+      stale: [],
+      accountsWithoutHoldings: []
+    });
+  });
+
+  it("reads only the user's non-archived holding accounts", async () => {
+    seed([], []);
+    await getAssetAllocationReport("u1", {});
+    expect(prismaMock.account.findMany.mock.calls[0]![0]!.where).toEqual({
+      userId: "u1",
+      isArchived: false,
+      type: { in: ["investment", "crypto"] }
+    });
+  });
+
+  it("sums exact values before rounding once per account currency and kind", async () => {
+    seed(
+      [account("a1")],
+      [holding("a1", "other", manual("0.004")), holding("a1", "other", manual("0.004"))]
+    );
+    const report = await getAssetAllocationReport("u1", {});
+    expect(report.total).toBe(0.01);
+  });
+
+  it("converts each account currency into the requested currency", async () => {
+    vi.mocked(getExchangeRate).mockResolvedValue(20);
+    seed([account("a1")], [holding("a1", "stock", manual(10))]);
+    const report = await getAssetAllocationReport("u1", { currency: "MXN" });
+    expect(report).toMatchObject({ currency: "MXN", total: 200, partial: false });
+  });
+
+  it("names a holding without a price and computes over the valued total", async () => {
+    seed([account("a1")], [holding("a1", "etf", manual(100)), holding("a1", "other", { name: "Art" })]);
+    const report = await getAssetAllocationReport("u1", {});
+    expect(report).toMatchObject({
+      partial: true,
+      total: 100,
+      rows: [{ kind: "etf", value: 100, percent: 100 }],
+      excluded: ["Acct a1 · Art"]
+    });
+  });
+
+  it("names accounts whose currency cannot be converted to the report currency", async () => {
+    vi.mocked(getExchangeRate).mockRejectedValue(new Error("no rate"));
+    seed(
+      [account("a1"), account("a2", "XYZ")],
+      [holding("a1", "etf", manual(100)), holding("a2", "etf", manual(5, "XYZ"))]
+    );
+    const report = await getAssetAllocationReport("u1", {});
+    expect(report).toMatchObject({ partial: true, total: 100, excluded: ["Acct a2"] });
+  });
+
+  it("counts a stale stored price but names it, and ignores staleness under a manual price", async () => {
+    const stale = { failedAt: new Date("2026-11-10T11:00:00Z") };
+    seed(
+      [account("a1")],
+      [
+        holding("a1", "stock", { code: "AAA", exchange: "XNGS", quoteCurrency: "USD" }),
+        holding("a1", "etf", { code: "BBB", exchange: "XNGS", quoteCurrency: "USD", ...manual(50) })
+      ],
+      [quoteRow("AAA", stale), quoteRow("BBB", stale)]
+    );
+    const report = await getAssetAllocationReport("u1", {});
+    expect(report).toMatchObject({ partial: false, total: 150, stale: ["Acct a1 · AAA"], excluded: [] });
+  });
+
+  it("names accounts without holdings and returns no rows", async () => {
+    seed([account("a1")], []);
+    await expect(getAssetAllocationReport("u1", {})).resolves.toMatchObject({
+      total: 0,
+      rows: [],
+      partial: false,
+      accountsWithoutHoldings: ["Acct a1"]
+    });
+  });
+});

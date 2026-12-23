@@ -1,4 +1,4 @@
-import type { FinancialOverview } from "@flowledger/shared";
+import type { AssetAllocationReport, FinancialOverview } from "@flowledger/shared";
 import { activeTimeZone } from "../utils/dateTime";
 import { apiRequest } from "./api.client";
 import type {
@@ -40,6 +40,11 @@ export function getMonthlyCashflowReport(query: ReportQuery) {
     "/reports/monthly-cashflow",
     { query: { ...query, timeZone: activeTimeZone() } }
   );
+}
+
+/** Fetches current holdings value per asset kind in `currency`. */
+export function getAssetAllocationReport(currency: string) {
+  return apiRequest<AssetAllocationReport>("/reports/asset-allocation", { query: { currency } });
 }
 
 /** Fetches estimated net worth and last-month savings rate, using the active time zone to pick the month. */

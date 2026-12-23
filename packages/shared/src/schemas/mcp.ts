@@ -56,7 +56,7 @@ export const updateCategoryToolSchema = categorySchema.partial().extend({ id: z.
 
 /** Input of the MCP `get_report` tool: which report to run plus the shared report filters. */
 export const getReportToolSchema = reportFiltersSchema.extend({
-  type: z.enum(["summary", "by_category", "monthly_cashflow"])
+  type: z.enum(["summary", "by_category", "monthly_cashflow", "asset_allocation"])
 });
 
 /** Input of the MCP `get_exchange_rate` tool: the REST rate query, strict so unknown keys are rejected. */

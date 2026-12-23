@@ -6,7 +6,7 @@
 
 - Reuse `valueAccountHoldings` for the caller's non-archived investment and crypto accounts. Give it an optional `onExact(holding, exact)` callback so kind sums use unrounded values instead of re-adding display strings. No second valuation.
 - Sum exact values per (account currency, kind), convert each sum once with `valueInCurrency`, then add per kind. `total` is the sum of the rows, so rows always add up. Against net worth it can differ by at most rounding of one minor unit per account and kind.
-- `GET /reports/asset-allocation?currency=` returns `{ currency, total, partial, rows: [{ kind, value, percent }], excluded: [label], accountsWithoutHoldings: [name] }`. `excluded` lists holdings with no price or rate, and accounts whose conversion fails. Percentages are of the valued total, one decimal, so they may not add to exactly 100.0.
+- `GET /reports/asset-allocation?currency=` returns `{ currency, total, partial, rows: [{ kind, value, percent }], excluded: [label], stale: [label], accountsWithoutHoldings: [name] }`. `stale` names counted holdings valued from an outdated stored quote (`marketQuote.stale`). `excluded` lists holdings with no price or rate, and accounts whose conversion fails. Percentages are of the valued total, one decimal, so they may not add to exactly 100.0.
 - MCP: `get_report` gains type `asset_allocation`.
 - UI: a section of `ReportsPage` with its own query and heading "Holdings only, current estimate"; it follows the currency selector and ignores the date, group and category filters, and says so. Hidden detail: empty state when there are no holdings.
 

@@ -17,6 +17,7 @@ vi.mock("../../../reports/services/read.service.js", () => ({
   getByCategoryReport: vi.fn(),
   getMonthlyCashflowReport: vi.fn()
 }));
+vi.mock("../../../reports/services/assetAllocation.service.js", () => ({ getAssetAllocationReport: vi.fn() }));
 vi.mock("../../../transactions/services/read.service.js", () => ({
   listImportedTransactions: vi.fn(),
   getTransactionById: vi.fn()
@@ -32,6 +33,7 @@ const { getCurrentUser } = await import("../../../users/services/read.service.js
 const { getSummaryReport, getByCategoryReport, getMonthlyCashflowReport } = await import(
   "../../../reports/services/read.service.js"
 );
+const { getAssetAllocationReport } = await import("../../../reports/services/assetAllocation.service.js");
 const { listImportedTransactions, getTransactionById } = await import("../../../transactions/services/read.service.js");
 const { registerPersonalReadTools } = await import("../tools.reads.controller.js");
 
@@ -87,6 +89,14 @@ describe("registerPersonalReadTools", () => {
     const result = await run("get_report", { type, dateFrom: "2024-01-01" });
 
     expect(service).toHaveBeenCalledWith("u1", expect.objectContaining({ dateFrom: "2024-01-01" }));
+    expect(result.structuredContent).toEqual({ currency: "USD" });
+  });
+
+  it("get_report asset_allocation calls the allocation service with the filters", async () => {
+    vi.mocked(getAssetAllocationReport).mockResolvedValue({ currency: "USD" } as never);
+    const result = await run("get_report", { type: "asset_allocation", currency: "USD" });
+
+    expect(getAssetAllocationReport).toHaveBeenCalledWith("u1", { currency: "USD" });
     expect(result.structuredContent).toEqual({ currency: "USD" });
   });
 

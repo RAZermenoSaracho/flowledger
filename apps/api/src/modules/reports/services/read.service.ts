@@ -23,7 +23,7 @@ async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Pr
 }
 
 /** Resolves the currency a report renders in: the user's explicit filter choice, or their profile's preferred currency. */
-async function resolveReportCurrency(userId: string, filters: ReportFilters) {
+export async function resolveReportCurrency(userId: string, filters: Pick<ReportFilters, "currency">) {
   if (filters.currency) return filters.currency;
 
   const user = await prisma.user.findUniqueOrThrow({

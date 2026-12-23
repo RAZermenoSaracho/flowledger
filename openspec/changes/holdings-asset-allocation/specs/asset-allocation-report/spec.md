@@ -25,3 +25,10 @@ A holding without a price or exchange rate SHALL be listed as excluded, the repo
 #### Scenario: Unpriced holding
 - **WHEN** one holding has no price
 - **THEN** the report is partial, names it, and computes percentages over the valued total
+
+### Requirement: Outdated prices are labelled
+A holding valued from a stored market quote that is outdated SHALL be counted and named as outdated.
+
+#### Scenario: Stale quote
+- **WHEN** a holding is valued from a stored quote marked stale
+- **THEN** the report counts it and names it as using an outdated price

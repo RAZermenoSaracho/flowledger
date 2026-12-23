@@ -1,0 +1,83 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { Card } from "../../../components/Card";
+import { routes } from "../../../constants/routes";
+import * as reportsClient from "../../../services/reports.client";
+import { formatMoney } from "../../../utils/currency";
+import { HOLDING_KIND_LABELS } from "../../../utils/enumLabels";
+
+const WARNING =
+  "break-words rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100";
+
+/** Current holdings value per asset kind. Only the currency applies; the page's other filters do not. */
+export function AssetAllocationSection({ currency }: { currency: string }) {
+  const { data, isError } = useQuery({
+    queryKey: ["asset-allocation", currency],
+    queryFn: () => reportsClient.getAssetAllocationReport(currency)
+  });
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="min-w-0 text-lg font-semibold">Holdings only, current estimate</h2>
+        {data && data.rows.length > 0 ? (
+          <span className="min-w-0 break-all text-right text-sm font-semibold text-slate-600 dark:text-slate-300">
+            {formatMoney(data.total, data.currency)}
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Holdings by asset kind at today&apos;s values. Bank balances are not included, and the date, group and category
+        filters do not apply.{" "}
+        <Link className="underline" to={routes.accounts}>
+          Check prices in Accounts
+        </Link>
+      </p>
+
+      <div className="mt-4 grid min-w-0 gap-3">
+        {isError ? (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            The holdings report could not be loaded.
+          </p>
+        ) : !data ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
+        ) : (
+          <>
+            {data.partial ? (
+              <p role="status" className={WARNING}>
+                Partial total: no price or exchange rate for {data.excluded.join(", ")}. Not counted.
+              </p>
+            ) : null}
+            {data.stale.length > 0 ? (
+              <p role="status" className={WARNING}>
+                Outdated price: {data.stale.join(", ")}. The value uses the last stored price.
+              </p>
+            ) : null}
+            {data.rows.length > 0 ? (
+              <ul className="grid min-w-0 gap-2">
+                {data.rows.map((row) => (
+                  <li key={row.kind} className="flex min-w-0 flex-wrap justify-between gap-x-3 text-sm">
+                    <span className="text-slate-700 dark:text-slate-300">{HOLDING_KIND_LABELS[row.kind]}</span>
+                    <span className="min-w-0 break-all text-right font-semibold">
+                      <span>{formatMoney(row.value, data.currency)}</span>{" "}
+                      <span className="text-slate-500 dark:text-slate-400">{row.percent}%</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : data.partial ? null : (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No holdings yet. Add them to an investment or crypto account.
+              </p>
+            )}
+            {data.accountsWithoutHoldings.length > 0 ? (
+              <p className="break-words text-xs text-slate-500 dark:text-slate-400">
+                No holdings recorded in: {data.accountsWithoutHoldings.join(", ")}.
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}

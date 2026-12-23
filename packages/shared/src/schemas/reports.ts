@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { HoldingKind } from "../types/index.js";
 import { currencyCodeSchema, optionalDateStringSchema, timeZoneSchema } from "./common.js";
 
 const optionalIdArraySchema = z
@@ -86,3 +87,22 @@ export const financialOverviewResponseSchema = z.object({
 });
 
 export type FinancialOverview = z.infer<typeof financialOverviewResponseSchema>;
+
+/** Query for `GET /reports/asset-allocation`: holdings are current values, so only the report currency applies. */
+export const assetAllocationQuerySchema = reportFiltersSchema.pick({ currency: true });
+
+export type AssetAllocationQuery = z.infer<typeof assetAllocationQuerySchema>;
+
+/**
+ * Response of `GET /reports/asset-allocation`: holdings only (no bank balances), current estimate. `excluded` names
+ * holdings or accounts left out (`partial` is then true); `stale` names counted holdings whose stored price is outdated.
+ */
+export type AssetAllocationReport = {
+  currency: string;
+  total: number;
+  partial: boolean;
+  rows: { kind: HoldingKind; value: number; percent: number }[];
+  excluded: string[];
+  stale: string[];
+  accountsWithoutHoldings: string[];
+};

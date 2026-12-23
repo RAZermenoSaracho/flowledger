@@ -30,6 +30,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
+| GET | `/reports/asset-allocation` | read | `currency` only; returns `{ currency, total, partial, rows: [{ kind, value, percent }], excluded, stale, accountsWithoutHoldings }` for current holdings (no bank balances); `excluded` names what a partial total leaves out, `stale` names outdated prices (same data as MCP `get_report` type `asset_allocation`) |
 | GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`) |
 | GET | `/currencies` | read | |
 | GET | `/currencies/rate?from=USD&to=MXN` | read | |
