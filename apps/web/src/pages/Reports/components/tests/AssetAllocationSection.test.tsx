@@ -4,6 +4,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
+import { formatValuationTime } from "../../../../utils/dateTime";
 import { AssetAllocationSection } from "../AssetAllocationSection";
 
 const report: AssetAllocationReport = {
@@ -16,7 +17,8 @@ const report: AssetAllocationReport = {
   ],
   excluded: [],
   stale: [],
-  accountsWithoutHoldings: []
+  accountsWithoutHoldings: [],
+  oldestPriceAt: null
 };
 
 function renderWith(body: Partial<AssetAllocationReport>) {
@@ -39,6 +41,28 @@ describe("AssetAllocationSection", () => {
     expect(screen.getByText("ETF")).toBeInTheDocument();
     expect(screen.getByText("$1,000.00")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says which prices are used and dates the oldest one", async () => {
+    renderWith({ oldestPriceAt: "2026-03-02T15:30:00.000Z" });
+
+    expect(
+      await screen.findByText(`Oldest price used: ${formatValuationTime("2026-03-02T15:30:00.000Z")}.`)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/latest stored or entered prices/)).toBeInTheDocument();
+    expect(screen.queryByText(/today’s|today's/)).not.toBeInTheDocument();
+  });
+
+  it("shows a share that rounds to zero as under 1%", async () => {
+    renderWith({
+      rows: [
+        { kind: "crypto", value: 1000, percent: 100 },
+        { kind: "fiat", value: 0.01, percent: 0 }
+      ]
+    });
+
+    expect(await screen.findByText("<1%")).toBeInTheDocument();
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
   });
 
   it("names what a partial total leaves out, outdated prices and accounts without holdings", async () => {

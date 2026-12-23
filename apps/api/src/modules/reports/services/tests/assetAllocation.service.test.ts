@@ -95,7 +95,8 @@ describe("getAssetAllocationReport", () => {
       ],
       excluded: [],
       stale: [],
-      accountsWithoutHoldings: []
+      accountsWithoutHoldings: [],
+      oldestPriceAt: "2026-11-01T00:00:00.000Z"
     });
   });
 
@@ -158,6 +159,25 @@ describe("getAssetAllocationReport", () => {
     );
     const report = await getAssetAllocationReport("u1", {});
     expect(report).toMatchObject({ partial: false, total: 150, stale: ["Acct a1 · AAA"], excluded: [] });
+  });
+
+  it("dates the oldest price behind the total, ignoring cash and holdings left out", async () => {
+    vi.mocked(getExchangeRate).mockRejectedValue(new Error("no rate"));
+    seed(
+      [account("a1"), account("a2", "XYZ")],
+      [
+        holding("a1", "stock", { code: "AAA", exchange: "XNGS", quoteCurrency: "USD" }),
+        holding("a1", "other", { ...manual(5), manualPricedAt: new Date("2026-03-02T00:00:00Z") }),
+        holding("a2", "other", { ...manual(5, "XYZ"), manualPricedAt: new Date("2025-01-01T00:00:00Z") })
+      ],
+      [quoteRow("AAA")]
+    );
+    await expect(getAssetAllocationReport("u1", {})).resolves.toMatchObject({
+      oldestPriceAt: "2026-03-02T00:00:00.000Z"
+    });
+
+    seed([account("a1")], [holding("a1", "fiat", { code: "USD" })]);
+    await expect(getAssetAllocationReport("u1", {})).resolves.toMatchObject({ total: 1, oldestPriceAt: null });
   });
 
   it("names accounts without holdings and returns no rows", async () => {

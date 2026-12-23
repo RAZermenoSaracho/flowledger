@@ -32,3 +32,10 @@ A holding valued from a stored market quote that is outdated SHALL be counted an
 #### Scenario: Stale quote
 - **WHEN** a holding is valued from a stored quote marked stale
 - **THEN** the report counts it and names it as using an outdated price
+
+### Requirement: Price age is shown
+The report SHALL say that it uses the latest stored or entered prices and SHALL give the date of the oldest price in the total.
+
+#### Scenario: Old manual price
+- **WHEN** a counted holding has a manual price entered months ago and it is the oldest price
+- **THEN** the report shows that date

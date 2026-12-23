@@ -78,13 +78,14 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
   ["GET", /^\/reports\/asset-allocation$/, (c) => J(none(c)
-    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [] }
+    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null }
     : {
       currency: "MXN", total: 987654321.99, partial: true,
       rows: [{ kind: "crypto", value: 987000000, percent: 99.9 }, { kind: "etf", value: 654321.99, percent: 0.1 }],
       excluded: ["Averyveryveryverylonginvestmentaccountnamewithoutanyspaces · UNPRICEDSYMBOLWITHAVERYLONGCODE"],
       stale: ["International brokerage account · VWRA"],
-      accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"]
+      accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"],
+      oldestPriceAt: "2025-01-05T10:00:00.000Z"
     })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []

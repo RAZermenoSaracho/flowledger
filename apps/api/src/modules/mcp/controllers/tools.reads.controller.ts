@@ -48,7 +48,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow` or `asset_allocation` (current holdings value per asset kind, holdings only; only `currency` applies; `excluded` names what a partial total leaves out and `stale` names outdated prices). Optional date range, group/category and currency filters. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow` or `asset_allocation` (current holdings value per asset kind, holdings only; only `currency` applies; `excluded` names what a partial total leaves out `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
