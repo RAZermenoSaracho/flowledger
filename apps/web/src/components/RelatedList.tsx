@@ -1,9 +1,32 @@
 import type { RelatedListProps } from "../types/common.types";
 import { Button } from "./Button";
 
+/** Literal class names per breakpoint, so Tailwind can see them. */
+const LAYOUT = {
+  sm: {
+    table: "sm:table",
+    head: "sm:table-header-group",
+    body: "sm:table-row-group",
+    row: "sm:table-row sm:py-0",
+    cell: "sm:table-cell sm:py-2",
+    right: "sm:text-right",
+    label: "sm:hidden"
+  },
+  xl: {
+    table: "xl:table",
+    head: "xl:table-header-group",
+    body: "xl:table-row-group",
+    row: "xl:table-row xl:py-0",
+    cell: "xl:table-cell xl:py-2",
+    right: "xl:text-right",
+    label: "xl:hidden"
+  }
+};
+
 /**
- * A titled list of rows with caller-rendered cells: a `<table>` from `sm` up, stacked
- * label/value rows below (same DOM, switched by CSS, so an `EditableField` in a cell exists once).
+ * A titled list of rows with caller-rendered cells: a `<table>` from `tableFrom` (default `sm`) up, stacked
+ * label/value rows below (same DOM, switched by CSS, so an `EditableField` in a cell exists once). The header row is
+ * not rendered while stacked, where each cell carries its own label.
  * Holds no domain logic; whether rows live in a draft or are saved immediately is the caller's
  * choice. Loading, error and empty states replace the rows, and `footer` only follows real rows.
  */
@@ -12,6 +35,7 @@ export function RelatedList<Row>({
   rows,
   rowKey,
   columns,
+  tableFrom = "sm",
   isLoading = false,
   error,
   emptyText,
@@ -23,6 +47,7 @@ export function RelatedList<Row>({
   headerActions
 }: RelatedListProps<Row>) {
   const showRows = !isLoading && !error && rows.length > 0;
+  const layout = LAYOUT[tableFrom];
 
   return (
     <section aria-label={title} className="grid gap-3">
@@ -50,9 +75,9 @@ export function RelatedList<Row>({
       ) : rows.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">{emptyText}</p>
       ) : (
-        <table className="block w-full text-sm sm:table">
-          <thead className="sr-only sm:table-header-group sm:not-sr-only">
-            <tr className="sm:table-row">
+        <table className={`block w-full text-sm ${layout.table}`}>
+          <thead className={`hidden ${layout.head}`}>
+            <tr>
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -69,25 +94,25 @@ export function RelatedList<Row>({
               ) : null}
             </tr>
           </thead>
-          <tbody className="block sm:table-row-group">
+          <tbody className={`block ${layout.body}`}>
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className="block border-t border-slate-200 py-2 sm:table-row sm:py-0 dark:border-slate-700"
+                className={`block border-t border-slate-200 py-2 dark:border-slate-700 ${layout.row}`}
               >
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`block px-2 py-1 sm:table-cell sm:py-2 ${column.align === "right" ? "sm:text-right" : ""}`}
+                    className={`block px-2 py-1 ${layout.cell} ${column.align === "right" ? layout.right : ""}`}
                   >
-                    <span aria-hidden="true" className="block text-xs font-medium text-slate-500 sm:hidden dark:text-slate-400">
+                    <span className={`block text-xs font-medium text-slate-500 dark:text-slate-400 ${layout.label}`}>
                       {column.header}
                     </span>
                     {column.cell(row)}
                   </td>
                 ))}
                 {onRemove ? (
-                  <td className="block px-2 py-1 sm:table-cell sm:py-2 sm:text-right">
+                  <td className={`block px-2 py-1 ${layout.cell} ${layout.right}`}>
                     {canRemove(row) ? (
                       <Button type="button" variant="secondary" onClick={() => onRemove(row)}>
                         Remove
