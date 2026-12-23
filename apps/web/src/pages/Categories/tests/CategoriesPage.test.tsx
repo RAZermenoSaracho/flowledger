@@ -99,8 +99,7 @@ describe("CategoriesPage", () => {
     renderWithProviders(<CategoriesPage />);
 
     await waitFor(() => expect(screen.getByText("Groceries")).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
-    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Groceries" }));
 
     const editNameInput = screen.getByLabelText("Name");
     await user.clear(editNameInput);

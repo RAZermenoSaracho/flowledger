@@ -103,7 +103,7 @@ describe("GroupCategoriesSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await openMenu(user, "Beta", "Edit");
+    await user.click(await screen.findByRole("button", { name: "Beta" }));
 
     const name = screen.getByLabelText("Name");
     const cell = name.closest("div.rounded-md")!;
@@ -125,7 +125,7 @@ describe("GroupCategoriesSection", () => {
     const user = userEvent.setup();
     renderSection();
 
-    await openMenu(user, "Groceries", "Edit");
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();

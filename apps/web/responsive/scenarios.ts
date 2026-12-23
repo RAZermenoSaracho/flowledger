@@ -178,6 +178,25 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: first row menu stays above the next card",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Delete" }).click({ trial: true });
+      await expect(page).toHaveURL(/\/transactions$/);
+    }
+  },
+  {
+    name: "transactions: clicking the card body opens the record",
+    url: "/transactions",
+    open: async (page) => {
+      const card = page.getByRole("button", { name: /^Actions for / }).first().locator("xpath=../..");
+      const box = (await card.boundingBox())!;
+      await card.click({ position: { x: 8, y: box.height - 8 } });
+      await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+    }
+  },
+  {
     name: "transactions: add transaction form",
     url: "/transactions/new",
     open: async (page) => {
