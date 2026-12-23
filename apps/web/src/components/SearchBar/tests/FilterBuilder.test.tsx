@@ -88,11 +88,21 @@ describe("FilterBuilder", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
-  it("closes without applying when the backdrop is clicked", async () => {
-    const user = userEvent.setup();
+  it("closes without applying when the backdrop is clicked", () => {
     const { onClose, onApply } = renderBuilder();
 
-    await user.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    fireEvent.click(screen.getByRole("dialog"), { clientX: 5, clientY: 5 });
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("is a modal dialog that closes without applying on Escape", () => {
+    const { onClose, onApply } = renderBuilder();
+    const dialog = screen.getByRole("dialog", { name: "Filters" });
+
+    expect(dialog.tagName).toBe("DIALOG");
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(onApply).not.toHaveBeenCalled();

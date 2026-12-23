@@ -26,4 +26,15 @@ describe("ModalDialog", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole("dialog")).toHaveAttribute("open");
   });
+
+  it("reports a click outside its box as a backdrop click, not one on its own padding", () => {
+    const onBackdropClick = vi.fn();
+    render(<ModalDialog titleId="t" title="Hello" onBackdropClick={onBackdropClick}>x</ModalDialog>);
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.click(dialog, { clientX: 0, clientY: 0 });
+    expect(onBackdropClick).not.toHaveBeenCalled();
+    fireEvent.click(dialog, { clientX: 5, clientY: 5 });
+    expect(onBackdropClick).toHaveBeenCalledOnce();
+  });
 });
