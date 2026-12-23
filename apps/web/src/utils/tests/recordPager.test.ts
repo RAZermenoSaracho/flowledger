@@ -152,6 +152,22 @@ describe("fetchNeighbours while the list changes", () => {
     expect(seen.filter((id) => id.startsWith("r"))).toEqual(expect.arrayContaining(numbered(200).slice(99)));
   });
 
+  it.each([14, 15, 18])("reads on when %i rows were added above and 20 removed further down", async (added) => {
+    const seen = await walk({
+      list: numbered(100),
+      limit: 20,
+      offset: 20,
+      step: "next",
+      change: (list, _current, visit) => {
+        if (visit !== 0) return;
+        list.unshift(...numbered(added, "n"));
+        list.splice(added + 60, 20);
+      }
+    });
+    expect(seen.slice(0, 21)).toEqual(numbered(41).slice(20));
+    expect(seen).toEqual(expect.arrayContaining(numbered(100).slice(80)));
+  });
+
   it("goes on backwards in a grouped list after rows above were removed", async () => {
     const seen = await walk({
       list: numbered(200),
