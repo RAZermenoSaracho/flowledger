@@ -11,3 +11,11 @@ export function discardState(from: string, state?: unknown) {
 export function discardsDraftOf(from: string, state: unknown) {
   return (state as { discard?: unknown } | null)?.discard === from;
 }
+
+/** `state` without that mark, which holds for its one redirect: apply it to state copied into a later navigation. */
+export function withoutDiscard<T>(state: T): T {
+  if (!state || typeof state !== "object" || !("discard" in state)) return state;
+  const rest = { ...state };
+  delete rest.discard;
+  return rest;
+}

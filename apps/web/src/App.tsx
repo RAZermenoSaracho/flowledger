@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { RouteError } from "./components/RouteError";
 import { routes } from "./constants/routes";
 import { AppLayout } from "./layout/AppLayout";
 import { ProtectedRoute } from "./layout/ProtectedRoute";
@@ -24,6 +25,9 @@ import { ReportsPage } from "./pages/Reports/ReportsPage";
 import { TransactionDetailPage } from "./pages/Transactions/TransactionDetailPage";
 import { TransactionEditRedirect } from "./pages/Transactions/components/TransactionEditRedirect";
 import { TransactionsPage } from "./pages/Transactions/TransactionsPage";
+
+/** The data router's single catch-all route: `App` keeps declaring the routes, and the router supplies `useBlocker`. */
+export const appRoutes = [{ path: "*", element: <App />, errorElement: <RouteError /> }];
 
 /** The route tree and the listeners that need the router but no route. `main.tsx` mounts it under a data router, which `useBlocker` requires. */
 export function App() {

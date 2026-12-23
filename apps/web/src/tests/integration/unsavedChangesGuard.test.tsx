@@ -525,6 +525,22 @@ describe("unsaved changes: redirects after create, delete and leave", () => {
     await expectLeft("/groups");
   });
 
+  it.each(["Archive", "Leave group"])("still asks on the back arrow of a group reopened after %s", async (item) => {
+    server.use(http.post(`${API_URL}/groups/g-1/archive`, () => HttpResponse.json({ group })));
+    const actor = renderAt("/groups/g-1");
+    await field();
+    await deleteFromMenu(actor, item);
+    if (item === "Leave group") await confirm(actor, "Leave group");
+    await expectLeft("/groups");
+    await actor.click(await screen.findByRole("link", { name: /Home/ }));
+    await edit(actor);
+
+    await actor.click(screen.getByRole("link", { name: "Back to groups" }));
+
+    expect(modals()).toHaveLength(1);
+    expect(path()).toBe("/groups/g-1");
+  });
+
   it("does not ask again when a shared expense with edits is deleted", async () => {
     const actor = renderAt("/debts/shared-expenses/se-1");
     await edit(actor, "Title");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recordBackState, recordLinkState, withoutListViews } from "../recordPager";
 import { discardState, discardsDraftOf } from "../discardState";
 
 describe("discardState", () => {
@@ -10,5 +11,15 @@ describe("discardState", () => {
     expect(discardsDraftOf("/b", state)).toBe(false);
     expect(discardsDraftOf("/a", discardState("/a"))).toBe(true);
     expect(discardsDraftOf("/a", null)).toBe(false);
+  });
+
+  it("does not survive into the state of a record opened later", () => {
+    const list = { pathname: "/groups", search: "", state: discardState("/groups/g") };
+    const record = recordLinkState(list, ["g"], "g");
+
+    expect(discardsDraftOf("/groups/g", recordBackState(record))).toBe(false);
+    const view = { ...record, pager: { ...record.pager, query: { view: "v", limit: 2 } } };
+    expect(discardsDraftOf("/groups/g", recordBackState(view))).toBe(false);
+    expect(discardsDraftOf("/groups/g", withoutListViews(list.state))).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { withoutDiscard } from "./discardState";
 import { MAX_LIST_WINDOW } from "../constants/listWindow";
 import type {
   ListViewState,
@@ -74,8 +75,8 @@ export function recordLinkState(
 export function recordBackState(state: unknown): unknown {
   const current = ownedState<Partial<RecordLinkState>>(state);
   const view = current?.pager?.query?.view;
-  if (!view) return current?.list;
-  const list = (current.list ?? {}) as { views?: Record<string, ListViewState> };
+  if (!view) return withoutDiscard(current?.list);
+  const list = withoutDiscard(current.list ?? {}) as { views?: Record<string, ListViewState> };
   return { ...list, owner, views: { ...list.views, [view]: { ...list.views?.[view], offset: current.pager!.offset } } };
 }
 
@@ -165,5 +166,5 @@ export async function fetchNeighbours(
 
 /** Adds the router state of the page with `extra`, dropping saved list views so a link's own filters apply. */
 export function withoutListViews(state: unknown) {
-  return state ? { ...(state as StateRecord), views: undefined } : state;
+  return state ? { ...(withoutDiscard(state) as StateRecord), views: undefined } : state;
 }
