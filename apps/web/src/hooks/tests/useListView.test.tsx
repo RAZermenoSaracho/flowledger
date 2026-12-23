@@ -1,6 +1,6 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render as renderTree, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { useListView, useRememberListView } from "../useListView";
 
@@ -47,5 +47,37 @@ describe("useListView", () => {
 
   it("leaves the search bar's defaults alone without a saved view", () => {
     expect(render().result.current.view.searchProps).toEqual({});
+  });
+
+  it("does not undo a navigation that has not rendered yet when the view is written", async () => {
+    let redirect = () => {};
+    function Page() {
+      const location = useLocation();
+      const navigate = useNavigate();
+      redirect = () => void navigate("/y");
+      useRememberListView("list", { offset: 2 });
+      return <p>{location.pathname}</p>;
+    }
+    // From Node's check phase the due timer runs before React's scheduled render.
+    await new Promise((resolve) => setImmediate(resolve));
+    renderTree(
+      <MemoryRouter initialEntries={["/x"]}>
+        <Page />
+      </MemoryRouter>
+    );
+    // Outside act, React schedules the navigation as it does in a browser.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previous = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      redirect();
+      // A loaded machine: the write is due before React renders the redirect.
+      const until = Date.now() + 20;
+      while (Date.now() < until);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByText("/y")).toBeInTheDocument();
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = previous;
+    }
   });
 });

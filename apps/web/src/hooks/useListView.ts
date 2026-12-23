@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { startTransition, useEffect, useState } from "react";
+import { useLocation, useNavigate, type Location } from "react-router-dom";
 import type { SearchBarQuery } from "../components/SearchBar";
 import type { ListViewState } from "../types/recordPager.types";
 import { historyOwner, ownedState } from "../utils/recordPager";
@@ -30,20 +30,21 @@ export function useListView(key: string) {
 export function useRememberListView(key: string, { query, offset }: ListViewState) {
   const location = useLocation();
   const navigate = useNavigate();
+  const [pending, setPending] = useState<{ location: Location; view: ListViewState }>();
 
   useEffect(() => {
     // A SearchBar has not reported yet while the query has no domain.
     if (query && !query.domain) return;
-    const view = { query, offset };
-    if (structuralEqual(savedViews(location.state)?.[key], view)) return;
-    // Deferred so a redirect or tab change made in the same commit wins: it changes `location`, which
-    // cancels this write and schedules it again on top of the new entry.
-    const timer = setTimeout(() => {
-      navigate(location, {
-        replace: true,
-        state: { ...ownedState(location.state), owner: historyOwner(), views: { ...savedViews(location.state), [key]: view } }
-      });
+    // In a transition, like the router's own updates: a redirect or tab change still waiting to
+    // render then renders together with this, and wins over the write below.
+    startTransition(() => setPending({ location, view: { query, offset } }));
+  }, [query, offset, location]);
+
+  useEffect(() => {
+    if (pending?.location !== location || structuralEqual(savedViews(location.state)?.[key], pending.view)) return;
+    navigate(location, {
+      replace: true,
+      state: { ...ownedState(location.state), owner: historyOwner(), views: { ...savedViews(location.state), [key]: pending.view } }
     });
-    return () => clearTimeout(timer);
-  }, [key, query, offset, location, navigate]);
+  }, [pending, key, location, navigate]);
 }
