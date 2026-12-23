@@ -170,6 +170,14 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: last row actions menu open",
+    url: "/transactions",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Actions for / }).last().click();
+      await page.getByRole("menuitem", { name: "Delete" }).waitFor();
+    }
+  },
+  {
     name: "transactions: add transaction form",
     url: "/transactions/new",
     open: async (page) => {

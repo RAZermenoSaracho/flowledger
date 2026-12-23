@@ -144,6 +144,11 @@ export function TransactionsPage() {
 
   return (
     <div className="grid gap-6">
+      {deleteTransaction.error && activeTab === "transactions" ? (
+        <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-700 dark:bg-red-950/30 dark:text-red-200">
+          {deleteTransaction.error.message}
+        </p>
+      ) : null}
       <Tabs
         label="Transaction views"
         variant="buttons"

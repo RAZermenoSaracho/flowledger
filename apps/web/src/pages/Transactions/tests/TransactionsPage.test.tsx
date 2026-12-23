@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
@@ -257,6 +257,40 @@ describe("TransactionsPage", () => {
     await user.click(screen.getByRole("button", { name: "Delete transaction" }));
 
     await waitFor(() => expect(deleted).toBe(true));
+  });
+
+  it("keeps Delete in the row menu even on a card wide enough for inline actions", async () => {
+    mockBaseline();
+    const width = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1200 } as DOMRect);
+    renderWithProviders(<TransactionsPage />, { withAuth: true });
+
+    const trigger = await screen.findByRole("button", { name: "Actions for Groceries" });
+    expect(trigger.parentElement).not.toHaveClass("hidden");
+    const inline = screen
+      .getAllByText("Delete", { selector: "button" })
+      .filter((button) => !button.closest("[aria-hidden]"));
+    inline.forEach((button) => expect(button.parentElement).toHaveClass("hidden"));
+    width.mockRestore();
+  });
+
+  it("reports a rejected delete on the list and keeps the row", async () => {
+    mockBaseline();
+    server.use(
+      http.delete(`${API_URL}/transactions/tx-1`, () =>
+        HttpResponse.json({ message: "Transaction has settlements" }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionsPage />, { withAuth: true });
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete transaction" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Transaction has settlements");
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
   });
 
   it("does not delete when the confirmation is dismissed", async () => {
