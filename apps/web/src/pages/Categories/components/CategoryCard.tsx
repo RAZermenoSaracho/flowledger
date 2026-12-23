@@ -4,8 +4,8 @@ import { CategoryForm } from "./CategoryForm";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
 
 /**
- * Category list card: color dot, name, Archived badge and type. Pass `actions` to offer
- * Edit / Archive-or-Restore / Delete; omit it for a read-only card. While `isEditing` the card
+ * Category list card: color dot, name, Archived badge and type. Pass `actions` to start the edit
+ * by clicking the card and to offer Archive-or-Restore / Delete; omit it for a read-only card. While `isEditing` the card
  * is replaced in place by a `CategoryForm` (Save changes / Cancel) wired to `onSave` / `onCancelEdit`.
  */
 export function CategoryCard({
@@ -42,7 +42,6 @@ export function CategoryCard({
   }
 
   const menu: RecordCardAction[] | undefined = actions && [
-    { key: "edit", label: "Edit", onClick: actions.onEdit },
     category.isArchived
       ? {
           key: "restore",
@@ -73,15 +72,16 @@ export function CategoryCard({
           style={{ background: category.color ?? "#cbd5e1" }}
         />
       }
+      onOpen={actions?.onEdit}
       title={
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-semibold">{category.name}</p>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="truncate font-semibold">{category.name}</span>
           {category.isArchived ? (
             <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               Archived
             </span>
           ) : null}
-        </div>
+        </span>
       }
       subtitle={
         <p className="text-slate-500 dark:text-slate-400">

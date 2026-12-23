@@ -186,7 +186,6 @@ export function TransactionsPage() {
                   <TransactionRow
                     transaction={transaction}
                     isDeleting={deleteTransaction.isPending}
-                    onEdit={(row) => navigate(routes.transaction(row.id))}
                     onDelete={(row) => {
                       deleteTransaction.reset();
                       setTransactionToDelete(row);

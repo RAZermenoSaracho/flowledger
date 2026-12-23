@@ -454,7 +454,7 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(imported).toBe(true));
   });
 
-  it("navigates to the transaction view from a transaction's Edit action", async () => {
+  it("opens the transaction view from the row's link", async () => {
     mockBaseline();
     const user = userEvent.setup();
     renderWithProviders(
@@ -468,10 +468,7 @@ describe("TransactionsPage", () => {
     await waitFor(() =>
       expect(screen.getByText("Groceries")).toBeInTheDocument()
     );
-    await user.click(
-      screen.getByRole("button", { name: "Actions for Groceries" })
-    );
-    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    await user.click(screen.getByRole("link", { name: "Groceries" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent(
       /^\/transactions\/tx-1$/
