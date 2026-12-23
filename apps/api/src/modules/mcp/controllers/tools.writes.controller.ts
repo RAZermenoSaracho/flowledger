@@ -7,12 +7,15 @@ import {
   setArchivedToolSchema,
   transactionIdToolSchema,
   updateAccountSchema,
+  updateBillingPeriodSchema,
+  updateCreditCardPeriodToolSchema,
   updateAccountToolSchema,
   updateCategorySchema,
   updateCategoryToolSchema,
   updateHoldingsToolSchema
 } from "@flowledger/shared";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { updateBillingPeriodOverride } from "../../accounts/services/creditCard.update.service.js";
 import { createAccount } from "../../accounts/services/create.service.js";
 import { deleteAccount } from "../../accounts/services/delete.service.js";
 import {
@@ -99,6 +102,22 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
         const { id, ...rest } = updateHoldingsToolSchema.parse(args);
         const body = await applyHoldingChanges(userId, id, holdingsChangeSetSchema.parse(rest));
         return { data: { ...body }, resourceId: id, status: 200 };
+      })
+  );
+
+  server.registerTool(
+    "update_credit_card_period",
+    {
+      description:
+        "Adjust one billing period (`key` = `YYYY-MM`, from get_credit_card) of the user's credit card. `statementAmount` is the amount the bank statement says must be paid to avoid interest, before later payments; it is not the minimum payment, is a decimal string, applies to closed periods only and `null` resets it to the calculated figure. `closingDate`/`dueDate` (`YYYY-MM-DD`, `null` resets) adjust the period's dates. No transaction is created and no balance changes.",
+      inputSchema: updateCreditCardPeriodToolSchema.shape,
+      annotations: { idempotentHint: true }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.update_credit_card_period", args.id, async () => {
+        const { id, key, ...body } = updateCreditCardPeriodToolSchema.parse(args);
+        const period = await updateBillingPeriodOverride(userId, id, key, updateBillingPeriodSchema.parse(body));
+        return { data: { period }, resourceId: id, status: 200 };
       })
   );
 

@@ -26,6 +26,7 @@ function parseDay(value: string) {
 /**
  * Pure evaluation of one card's billing into the notifications that currently hold (see the credit-card-reminders spec):
  * closed / due soon / partially paid / paid for the latest closed period, overdue for the most recent period past its due date.
+ * Every rule uses the period's required amount: the confirmed statement amount when one is stored, else the closing debt.
  * Each carries a `cc:<type>:<accountId>:<closingDate>` dedupe key with no amounts, so later history edits never resend an event.
  */
 export function evaluateCardReminders(
@@ -43,14 +44,17 @@ export function evaluateCardReminders(
 
   const push = (type: NotificationType, period: BillingPeriod, dueText: string) => {
     const closingDebt = period.closingDebt ?? "0";
-    const remaining = period.remaining ?? "0";
     const currency = billing.metrics.currency;
+    const owed = period.statementAmount
+      ? `amount confirmed by you ${moneyText(period.statementAmount, currency)} (calculated closing debt ${moneyText(closingDebt, currency)})`
+      : `closing debt ${moneyText(closingDebt, currency)}`;
+    const remaining = period.remaining ?? "0";
     out.push({
       userId,
       type,
       title: TITLES[type]!,
       message:
-        `${cardName}: closing debt ${moneyText(closingDebt, currency)}, remaining ${moneyText(remaining, currency)}, ` +
+        `${cardName}: ${owed}, remaining ${moneyText(remaining, currency)}, ` +
         `due ${period.dueDate}, ${dueText}, status ${period.status}.`,
       metadata: { accountId: billing.accountId, closingDate: period.end },
       dedupeKey: `cc:${type}:${billing.accountId}:${period.end}`
@@ -59,10 +63,10 @@ export function evaluateCardReminders(
 
   const latest = closed[0];
   if (latest && latest.closingDebt != null && latest.remaining != null) {
-    const closingDebt = Number(latest.closingDebt);
+    const required = Number(latest.statementAmount ?? latest.closingDebt);
     const remaining = Number(latest.remaining);
     const daysLeft = daysBetween(today, parseDay(latest.dueDate));
-    if (closingDebt > 0) {
+    if (required > 0) {
       push("credit_card_period_closed", latest, `${daysLeft} days remaining`);
       if (remaining === 0) push("credit_card_period_paid", latest, `${daysLeft} days remaining`);
     }

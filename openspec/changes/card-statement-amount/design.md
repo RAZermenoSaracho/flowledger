@@ -58,11 +58,17 @@ An account currency change is rejected while an amount is stored, because the am
 
 ### 8. Surfaces
 
-- Response: each period gets `statementAmount` and `carriedForward` (string or null); `current` gets `statementAmount`, `carriedForward` and `currentPeriodAmount`. All exact strings.
+- Response: each period gets `statementAmount` and `carriedForward` (string or null); `current` gets `closingDebt` (calculated, so the tab can show it beside the confirmed amount on any page), `statementAmount`, `carriedForward` and `currentPeriodAmount`. All exact strings.
 - `/v1`: mount the same route with `write` scope and audit `account.credit-card.period.update`.
 - MCP: write tool `update_credit_card_period` calling the same service with the same schema fields.
 - Web: in the periods table, the "Debt at closing" cell shows the calculated figure and lets a closed period enter the bank amount (same pattern as `BillingPeriodDateCell`), with a "Confirmed by you" badge, the difference and a reset. The Credit card tab marks the amount to avoid interest as confirmed and adds a "Current period" figure.
 - Interest estimate: `avoidAmount` follows the required amount; the daily-balance estimate still uses the real ledger balance.
+
+## Owner decisions (task #236, approved)
+
+- The entered amount is the original bank statement amount required to avoid interest, before later payments.
+- Amounts above total debt are accepted when financially valid, with a clearly labelled negative current-period amount.
+- Web, API and MCP stay in parity; all earlier financial invariants are preserved.
 
 ## Worked examples
 

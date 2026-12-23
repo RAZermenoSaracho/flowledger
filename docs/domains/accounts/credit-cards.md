@@ -1,6 +1,6 @@
 # Credit cards
 
-A credit card is an `Account` of type `credit_card`. There are no statement, payment or allocation tables: billing is a pure function of the card configuration, its ledger rows and `now` (`accounts/utils/creditCardBilling.ts`, `buildCardBilling`), exposed through `GET /accounts/:id/credit-card`, its `/v1` mirror and the MCP tool `get_credit_card`. The reminder service reuses the same calculator.
+A credit card is an `Account` of type `credit_card`. There are no statement, payment or allocation tables: billing is a pure function of the card configuration, its ledger rows, the per-period overrides (dates and the [confirmed statement amount](#confirmed-statement-amount)) and `now` (`accounts/utils/creditCardBilling.ts`, `buildCardBilling`), exposed through `GET /accounts/:id/credit-card`, its `/v1` mirror and the MCP tool `get_credit_card`. The reminder service reuses the same calculator.
 
 ## Accounting and transaction semantics
 
@@ -24,6 +24,26 @@ Periods are half-open intervals in the card's `billingTimeZone`, computed with `
 - **Carry-forward:** the next closing debt already contains the unpaid remainder, so the amount currently owed is the latest closed period's `remaining`, never a sum. Older unpaid periods stay `overdue` as history.
 - **Status:** `open`, `pending`, `partially_paid`, `paid`, `paid_late` (settled but after the due date) or `overdue`.
 
+## Confirmed statement amount
+
+Banks can allocate transactions around a closing date differently from FlowLedger. For any closed period the owner can store the **bank-reported amount required to avoid interest**: the figure printed on the statement, before payments made after closing. It is not the minimum payment. It is one nullable column on the period's override row, set and reset (`null`) through the same `PATCH` as the dates, on web, `/v1` and MCP (`update_credit_card_period`).
+
+```
+required(N)  = statementAmount(N) ?? closingDebt(N)
+remaining(N) = max(0, required(N) - credits(N))
+onTime(N)    = max(0, required(N) - onTimeCredits(N))
+paid         = required(N) = 0 or onTime(N) = 0
+carried(N)   = closingDebt(N) - statementAmount(N)        (signed; null when not confirmed)
+currentPeriodAmount = -balance - remaining(latest closed)  (signed, never clamped)
+```
+
+- **Ledger untouched:** no row or balance is created or changed, so debt, available credit, utilization, net worth and reports are identical with or without it.
+- **Calculated figure kept:** `closingDebt` stays the calculated value and is shown next to the confirmed one; `current` returns `closingDebt`, `statementAmount`, `carriedForward` and `currentPeriodAmount`, and `current.remaining + current.currentPeriodAmount` always equals the total owed.
+- **Payments:** recorded before or after the entry, they reduce it the same way.
+- **No carry chain:** later closing debts are ledger balances and already contain whatever was not paid.
+- **Limits:** 0 or more, at most the card currency's decimals. It may exceed the calculated or total debt; `currentPeriodAmount` is then negative and labelled as more billed than recorded. The open period rejects it (`400`), and the account currency cannot change while one is stored.
+- **Stability:** later ledger, closing-day and date-override changes keep the stored value on the same `YYYY-MM` period; a period that is open again ignores it.
+
 ## Reporting: Gross and Net
 
 Card income and transfers into cards are excluded from income totals (`nonCardIncomeWhere` in `reports/utils/reportFilters.ts`) in the summary, category, cashflow, financial-overview savings-rate and `/transactions/summary` reports, so a card payment is not income. `offsetReportWhere` is unchanged, so a classified card refund still lowers Net Expenses. The report summary adds `creditCardCredits` (card repayments and card income with a per-kind breakdown), identical in Gross and Net modes. Users without cards see unchanged totals. Net worth treats card debt as a liability; the credit limit is never wealth.
@@ -34,7 +54,7 @@ Syncfy accounts are typed by `normalizeAccountType`, which matches debit before 
 
 ## Interest estimate
 
-When `annualInterestRate` is set and `onTimeRemaining > 0`, the estimate is `rate / 100 / 365 x sum of end-of-day debt` over the local days of the payment window (days after `now` use current debt), rounded to the currency's minor units. While before the due date it is a projection and `avoidAmount` is the amount to pay to avoid it. Limitations: simple daily interest on a 365-day year, the grace period assumed lost on the whole balance, no tax, no installment, promotional or deferred-interest balances; without a rate it is `unavailable`. It is never stored; confirmed interest is a `creditCardKind: interest` expense. Results are estimates, not issuer statements.
+When `annualInterestRate` is set and `onTimeRemaining > 0` (which follows the confirmed statement amount when one is stored), the estimate is `rate / 100 / 365 x sum of end-of-day debt` over the local days of the payment window (days after `now` use current debt), rounded to the currency's minor units. While before the due date it is a projection and `avoidAmount` is the amount to pay to avoid it. Limitations: simple daily interest on a 365-day year, the grace period assumed lost on the whole balance, no tax, no installment, promotional or deferred-interest balances; without a rate it is `unavailable`. It is never stored; confirmed interest is a `creditCardKind: interest` expense. Results are estimates, not issuer statements.
 
 ## Reminders
 

@@ -153,3 +153,26 @@ describe("runCreditCardReminders", () => {
     expect(overdue.map((n) => n.type)).toContain("credit_card_payment_overdue");
   });
 });
+
+describe("confirmed statement amount", () => {
+  const confirm = (amount: number) => async (_userId: string, ids: string[]) =>
+    new Map(ids.map((id) => [id, new Map([[2027 * 12, { statementAmount: D(amount) }]])]));
+
+  it("sends no overdue notice once the confirmed amount is paid, though less than calculated", async () => {
+    const entries = [purchase, payment("2027-02-01T18:00:00Z", 6000)];
+    const types = async (now: string, overrides = noOverrides) =>
+      (await run(entries, now, [card("c1", "u1")], overrides)).map((n) => n.type);
+    expect(await types("2027-02-22T18:00:00Z")).toContain("credit_card_payment_overdue");
+    expect(await types("2027-02-22T18:00:00Z", confirm(6000))).not.toContain("credit_card_payment_overdue");
+    expect(await types("2027-02-18T18:00:00Z", confirm(6000))).toContain("credit_card_period_paid");
+  });
+
+  it("sends a due-soon notice for an amount confirmed above a zero calculation, with unchanged keys", async () => {
+    const inputs = await run([], "2027-02-18T18:00:00Z", [card("c1", "u1")], confirm(500));
+    const dueSoon = inputs.find((n) => n.type === "credit_card_payment_due_soon")!;
+    expect(dueSoon.dedupeKey).toBe("cc:credit_card_payment_due_soon:c1:2027-01-20");
+    expect(dueSoon.message).toContain("amount confirmed by you 500 MXN");
+    expect(dueSoon.message).toContain("calculated closing debt 0 MXN");
+    expect(dueSoon.message).toContain("remaining 500 MXN");
+  });
+});

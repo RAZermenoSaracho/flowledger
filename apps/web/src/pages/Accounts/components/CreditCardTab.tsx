@@ -127,6 +127,22 @@ export function CreditCardTab({ account }: { account: Account }) {
               <span className={`block text-xs font-normal ${periodStatusClass(current.status)}`}>
                 {periodStatusLabel(current.status)} · due {formatFilterValue(current.dueDate)}
               </span>
+              {current.statementAmount != null ? (
+                <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                  Confirmed by you: {formatMoney(current.statementAmount, currency)} (calculated{" "}
+                  {formatMoney(current.closingDebt, currency)})
+                </span>
+              ) : null}
+            </Metric>
+            <Metric label="Current period">
+              {formatMoney(current.currentPeriodAmount, currency)}
+              {current.currentPeriodAmount.startsWith("-") ? (
+                <span className="block text-xs font-normal text-amber-700 dark:text-amber-300">
+                  {current.statementAmount != null && canPay
+                    ? "Negative: your bank billed more than FlowLedger has recorded"
+                    : "Negative: credit balance on the card"}
+                </span>
+              ) : null}
             </Metric>
             <EstimateMetric billing={billing} />
             <Metric label="Confirmed interest">

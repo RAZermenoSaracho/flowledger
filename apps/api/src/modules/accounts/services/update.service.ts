@@ -49,9 +49,20 @@ async function assertTypeAcceptsHoldings(
   if (message) throw badRequest(message, { issues: { formErrors: [], fieldErrors: { type: [message] } } });
 }
 
+/** Rejects (400 on `currency`) a currency change that would change the meaning of a stored confirmed statement amount. */
+async function assertNoStatementAmount(tx: Prisma.TransactionClient, accountId: string, userId: string) {
+  const stored = await tx.creditCardPeriodOverride.findFirst({
+    where: { accountId, userId, statementAmount: { not: null } },
+    select: { id: true }
+  });
+  if (!stored) return;
+  const message = "Reset the card's confirmed statement amounts before changing its currency";
+  throw badRequest(message, { issues: { formErrors: [], fieldErrors: { currency: [message] } } });
+}
+
 /**
  * Updates an account's editable fields, throwing a 404 if it isn't owned by `userId`, a 400 naming `currency` when the currency changes
- * while any transaction references the account, and a 400 naming the offending field when the merged stored + patched account breaks the credit-card rules.
+ * while any transaction references the account or a confirmed statement amount is stored, and a 400 naming the offending field when the merged stored + patched account breaks the credit-card rules.
  * Changing to a type that cannot hold holdings while holdings exist is a 400 naming `type`. Moving the type away from `credit_card` clears the six card fields
  * and deletes the card's billing period overrides. A change of the card's cycle fields is a 400 naming the period when it would invalidate an existing period override;
  * that check and the write run in one Serializable transaction, and a serialization failure is a 409.
@@ -63,7 +74,9 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   });
   if (!existing) throw notFound("Account");
 
-  if (body.currency !== undefined && body.currency !== existing.currency) {
+  const changesCurrency = body.currency !== undefined && body.currency !== existing.currency;
+  const changesCardCurrency = changesCurrency && existing.type === "credit_card";
+  if (changesCurrency) {
     const referenced = await prisma.transaction.findFirst({
       where: { OR: [{ accountId: existing.id }, { transferToAccountId: existing.id }] },
       select: { id: true }
@@ -93,6 +106,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   if (existing.type === "credit_card" && !leavesCard && CYCLE_FIELDS.some((field) => body[field] !== undefined)) {
     return runSerializable(
         async (tx) => {
+          if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);
           if (body.type !== undefined) await assertTypeAcceptsHoldings(tx, existing, userId, body.type);
           const overrides = (await loadCardOverrides(userId, [existing.id], tx)).get(existing.id)!;
           const config = overrides.size > 0 ? toCycleConfig(merged as CardBillingAccount, overrides) : null;
@@ -108,9 +122,10 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
       );
   }
 
-  if (leavesCard || body.type !== undefined) {
+  if (leavesCard || body.type !== undefined || changesCardCurrency) {
     return runSerializable(
       async (tx) => {
+        if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);
         if (body.type !== undefined) await assertTypeAcceptsHoldings(tx, existing, userId, body.type);
         if (leavesCard) await tx.creditCardPeriodOverride.deleteMany({ where: { accountId: existing.id, userId } });
         return tx.account.update({ where: { id: existing.id }, data: { ...cleared, ...body } });

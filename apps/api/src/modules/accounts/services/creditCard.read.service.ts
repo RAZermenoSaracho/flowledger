@@ -69,6 +69,7 @@ export async function loadCardOverrides(
     const dueDate = toLocalDate(row.dueDate);
     if (closingDate) override.closingDate = closingDate;
     if (dueDate) override.dueDate = dueDate;
+    if (row.statementAmount != null) override.statementAmount = row.statementAmount;
     result.get(row.accountId)?.set(row.monthIndex, override);
   }
   return result;

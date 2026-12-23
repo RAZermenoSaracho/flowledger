@@ -1,4 +1,6 @@
 import {
+  billingPeriodKeyParamsSchema,
+  updateBillingPeriodSchema,
   accountSchema,
   accountDeleteQuerySchema,
   accountsQueryParamSchema,
@@ -25,6 +27,7 @@ import { createRateLimiter } from "../../utils/rateLimit.js";
 import { postIngest } from "../notificationModels/controllers/ingest.controller.js";
 import { postAccount } from "../accounts/controllers/create.controller.js";
 import { getCreditCard } from "../accounts/controllers/creditCard.read.controller.js";
+import { patchBillingPeriod } from "../accounts/controllers/creditCard.update.controller.js";
 import { getHoldings, patchHoldings } from "../accounts/controllers/holdings.controller.js";
 import { getAccounts } from "../accounts/controllers/read.controller.js";
 import { deleteAccountHandler } from "../accounts/controllers/delete.controller.js";
@@ -80,6 +83,14 @@ v1Router.get(
   asyncHandler(getAccounts)
 );
 v1Router.get("/accounts/:id/credit-card", requireScope("read"), asyncHandler(getCreditCard));
+v1Router.patch(
+  "/accounts/:id/credit-card/periods/:key",
+  auditV1Write("account.credit-card.period.update"),
+  requireScope("write"),
+  validate(billingPeriodKeyParamsSchema, "params"),
+  validate(updateBillingPeriodSchema),
+  asyncHandler(patchBillingPeriod)
+);
 v1Router.get("/accounts/:id/holdings", requireScope("read"), asyncHandler(getHoldings));
 v1Router.patch(
   "/accounts/:id/holdings",

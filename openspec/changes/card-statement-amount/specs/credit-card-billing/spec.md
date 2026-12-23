@@ -46,7 +46,7 @@ Storing or removing it SHALL NOT create, change or delete any ledger row or bala
 
 ### Requirement: Statement and current-period figures
 
-Each period SHALL include `statementAmount` and `carriedForward` (closing debt minus statement amount, signed), both null when not confirmed, and `closingDebt` SHALL remain the calculated figure. `current` SHALL include the latest closed period's `statementAmount` and `carriedForward`, and `currentPeriodAmount` = total balance owed (signed) minus that period's remaining. All SHALL be exact decimal strings and identical on web, `/v1` and MCP.
+Each period SHALL include `statementAmount` and `carriedForward` (closing debt minus statement amount, signed), both null when not confirmed, and `closingDebt` SHALL remain the calculated figure. `current` SHALL include the latest closed period's `closingDebt`, `statementAmount` and `carriedForward`, and `currentPeriodAmount` = total balance owed (signed) minus that period's remaining. All SHALL be exact decimal strings and identical on web, `/v1` and MCP.
 
 #### Scenario: Figures add up
 - **WHEN** a configured card with at least one closed period is read
@@ -158,7 +158,7 @@ The owner SHALL be able to override, independently, the closing date and the pay
 
 ### Requirement: Override endpoint and response flags
 
-`PATCH /accounts/:id/credit-card/periods/:key` SHALL require authentication and ownership of a `credit_card` account, accept `closingDate`, `dueDate` (`YYYY-MM-DD` or null) and `statementAmount` (decimal string or null), at least one field,, and return the updated period. Another user's account or a non-card account SHALL return 404. Each period of `GET /accounts/:id/credit-card` SHALL include `key`, `endAdjusted`, `dueAdjusted`, `defaultEnd` and `defaultDue`.
+`PATCH /accounts/:id/credit-card/periods/:key` SHALL require authentication and ownership of a `credit_card` account, accept `closingDate`, `dueDate` (`YYYY-MM-DD` or null) and `statementAmount` (decimal string or null), at least one field, and return the updated period. Another user's account or a non-card account SHALL return 404. Each period of `GET /accounts/:id/credit-card` SHALL include `key`, `endAdjusted`, `dueAdjusted`, `defaultEnd` and `defaultDue`.
 
 #### Scenario: Concurrent edits
 - **WHEN** two requests that are each valid but jointly invalid run at the same time
