@@ -6,7 +6,7 @@ import { ChangePasswordDialog } from "./ChangePasswordDialog";
 /** Password row (label, description, action) that opens `ChangePasswordDialog`; shows a confirmation after a successful change and returns focus to the trigger on close. */
 export function PasswordSection() {
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
   const wasOpen = useRef(false);
@@ -34,7 +34,7 @@ export function PasswordSection() {
             type="button"
             className="min-h-11"
             onClick={() => {
-              setDone(false);
+              setDone(null);
               setOpen(true);
             }}
           >
@@ -44,14 +44,16 @@ export function PasswordSection() {
       </div>
       {done ? (
         <p role="status" className="mt-3 text-sm text-pine dark:text-emerald-300">
-          Password updated
+          {done}
         </p>
       ) : null}
       {open ? (
         <ChangePasswordDialog
           onCancel={close}
-          onChanged={() => {
-            setDone(true);
+          onChanged={(revokedAccess) => {
+            setDone(
+              revokedAccess ? "Password updated. All API keys and connected apps were revoked." : "Password updated"
+            );
             close();
           }}
         />

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
+import { assertNoBlockedInvitees } from "../../users/services/read.service.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { groupInclude } from "../utils/groupInclude.js";
 import { getGroupAdmin } from "./read.service.js";
@@ -49,7 +50,7 @@ export async function createGroup(
   }));
 }
 
-/** Adds a member to a group; requires `userId` to be a group admin and the group to be active. */
+/** Adds a member to a group; requires `userId` to be a group admin, the group to be active and no block between the two users. */
 export async function addGroupMember(
   userId: string,
   groupId: string,
@@ -89,6 +90,8 @@ export async function addGroupMember(
   }
 
   return prisma.$transaction(async (tx) => {
+    await assertNoBlockedInvitees(userId, [memberUserId], tx);
+
     const group = await tx.group.findUnique({
       where: { id: groupId },
       select: { id: true, name: true }

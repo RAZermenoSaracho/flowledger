@@ -404,6 +404,20 @@ describe("/v1 group, shared-expense and settlement routes", () => {
       await call(a, "post", `/v1/groups/${gid}/members`, { userId: target.userId }, 409, "group.add_member");
     });
 
+    it("refuses to add a member when a block exists in either direction, creating nothing", async () => {
+      const { user: other } = await createAuthedUser(app, { name: "Blocked Pair" });
+      await request(app).post(`/groups/${gid}/categories`).set(bearer(a.jwt)).send({ name: "Blocked adds", type: "expense" }).expect(201);
+      for (const [blockerId, blockedId] of [[other.id, a.userId], [a.userId, other.id]] as [string, string][]) {
+        await prisma.userBlock.create({ data: { blockerId, blockedId } });
+        const res = await call(a, "post", `/v1/groups/${gid}/members`, { userId: other.id }, 400, "group.add_member");
+        expect(JSON.stringify(res.body)).toContain("This user can't be invited.");
+        expect(await prisma.groupMember.count({ where: { groupId: gid, userId: other.id } })).toBe(0);
+        expect(await prisma.categoryUser.count({ where: { userId: other.id, category: { groupId: gid } } })).toBe(0);
+        expect(await prisma.notification.count({ where: { userId: other.id } })).toBe(0);
+        await prisma.userBlock.deleteMany({ where: { blockerId, blockedId } });
+      }
+    });
+
     it("lets only an admin create a group category visible to all members", async () => {
       const body = { name: "Rent", type: "expense" };
       const before = await prisma.category.count();
