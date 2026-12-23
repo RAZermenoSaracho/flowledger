@@ -10,6 +10,7 @@ const NATIVE_AMOUNT_KEYS = new Set([
   "initialBalance",
   "currentBalance",
   "creditLimit",
+  "goalAmount",
   "annualInterestRate",
   "shareAmount",
   "paidAmount",

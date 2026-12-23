@@ -18,7 +18,9 @@ export function validateAccountDraft(values: AccountDraft): FormErrors {
       hidesBalance || values.initialBalance.trim() === ""
         ? undefined
         : values.initialBalance,
-    ...(values.type === "credit_card" ? creditCardFields(values) : {})
+    ...(values.type === "credit_card"
+      ? creditCardFields(values)
+      : { goalAmount: values.goalAmount.trim() || null, goalDate: values.goalDate || null })
   });
   const errors: FormErrors = {};
   if (!result.success) {
@@ -30,6 +32,12 @@ export function validateAccountDraft(values: AccountDraft): FormErrors {
   if (!errors.initialBalance && !hidesBalance && values.initialBalance.trim() !== "") {
     const precision = amountPrecisionError(values.initialBalance, values.currency);
     if (precision) errors.initialBalance = precision;
+  }
+  if (type !== "credit_card") {
+    const goal = values.goalAmount.trim();
+    if (values.goalDate && !goal) errors.goalAmount ??= "Set a target amount, or clear the date";
+    const precision = goal && !errors.goalAmount ? amountPrecisionError(goal, currency) : null;
+    if (precision) errors.goalAmount = precision;
   }
   return { ...validateHoldingRows(values.holdings), ...errors };
 }

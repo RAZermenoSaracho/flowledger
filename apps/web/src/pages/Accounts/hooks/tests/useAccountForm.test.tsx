@@ -52,6 +52,8 @@ describe("useAccountForm", () => {
       paymentDueValue: "",
       billingTimeZone: "",
       annualInterestRate: "",
+      goalAmount: "",
+      goalDate: "",
       holdings: []
     });
 
@@ -189,6 +191,8 @@ describe("useAccountForm", () => {
         paymentDueValue: "",
         billingTimeZone: "",
         annualInterestRate: "",
+        goalAmount: "",
+        goalDate: "",
         holdings: []
       });
       expect(result.current.isDirty).toBe(false);

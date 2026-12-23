@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { AccountType } from "@flowledger/shared";
 import type { DataSieveQuery } from "datasieve";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
@@ -51,6 +52,8 @@ export interface AccountListRecord {
   initialBalance: number;
   isArchived: boolean;
   archivedAt: Date | null;
+  goalAmount: Prisma.Decimal | null;
+  goalDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
   providerAccounts: AccountProviderAccountRef[];

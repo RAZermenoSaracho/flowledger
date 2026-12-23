@@ -15,6 +15,17 @@ An `Account` is a financial account owned by one user (module `apps/api/src/modu
 - The balance is `initialBalance` plus the persisted native amounts of the account's transactions, computed by one function, and is shown in the account currency. Its conversion into the user's preferred currency is a valuation at the current rate and never alters the native balance. See [Account balance calculation](../transactions/README.md#account-balance-calculation) and [Currency](../transactions/README.md#currency).
 - Cross-currency writes must state the applied amount; the server never derives it from a current rate. See [Decimal-string amounts](../../api/README.md#breaking-decimal-string-amounts).
 
+## Savings goals
+
+An account may carry one savings goal: `goalAmount` (greater than zero, in the account currency) and an optional `goalDate`, set and cleared (`null`) through the account update. The account name is the goal name. One goal per account means the same money never backs two goals.
+
+- Credit cards cannot have a goal (`400`), and a date needs an amount. Clearing the amount clears the date. Changing the currency clears the goal unless the same request states a new amount; changing the type to credit card clears it.
+- `GET /accounts` returns `goal` with the progress: the current amount is the holdings value for investment and crypto accounts and the balance otherwise; `remaining` is never negative, `percent` is never below 0 (a negative balance shows 0) and may exceed 100; `requiredPerMonth` is the remaining amount over the calendar months to the date (at least one), rounded up, and is `null` without a date, once reached or after it (`overdue`, judged by the profile time zone's date).
+- `partial` means holdings are missing a value or there are none; `stale` means a linked market price has not refreshed. Synced balances are only as fresh as the last sync.
+- `goal` is `null` while the account is archived; the stored goal returns on restore. A goal never creates or changes transactions, balances, net worth or reports.
+
+There are no contributions, projections, several goals per account or notifications.
+
 ## Archiving and deletion
 
 - Deleting an account is permanent: its transactions are kept but lose their account link (a transfer loses that leg), holdings and credit-card period overrides are deleted, imported-transaction links are cleared. When transactions or holdings reference it, the delete requires explicit confirmation on every surface (`?confirm=true` on REST and `/v1`, `confirm: true` on MCP `delete_account`; otherwise 409 with `transactionCount` and `holdingCount`); the web app always shows a dialog before any delete request (even for an unreferenced account), with the counts from `GET /accounts` (`transactionCount`, `holdingsValuation.holdingCount`), an "Archive instead" action and a typed account-name check. The count and delete run in one Serializable transaction.

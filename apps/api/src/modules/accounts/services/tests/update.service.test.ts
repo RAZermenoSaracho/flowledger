@@ -346,3 +346,60 @@ describe("updateAccount currency lock for a confirmed statement amount", () => {
     expect(prismaMock.account.update).toHaveBeenCalled();
   });
 });
+
+describe("updateAccount savings goal", () => {
+  const stored = {
+    id: "acc-1",
+    type: "savings",
+    currency: "MXN",
+    goalAmount: new Prisma.Decimal("1000"),
+    goalDate: new Date("2027-01-31T00:00:00Z")
+  };
+  const written = () => prismaMock.account.update.mock.calls[0]![0].data as Record<string, unknown>;
+
+  beforeEach(() => {
+    prismaMock.account.findFirst.mockResolvedValue(stored as never);
+    prismaMock.transaction.findFirst.mockResolvedValue(null);
+  });
+
+  it("stores the date as a calendar date", async () => {
+    await updateAccount("user-1", "acc-1", { goalAmount: "500", goalDate: "2027-06-30" });
+    expect(written()).toEqual({ goalAmount: "500", goalDate: new Date("2027-06-30T00:00:00Z") });
+  });
+
+  it("clears the date together with the amount", async () => {
+    await updateAccount("user-1", "acc-1", { goalAmount: null });
+    expect(written()).toEqual({ goalAmount: null, goalDate: null });
+  });
+
+  it("clears the goal on a currency change, unless the same request states a new amount", async () => {
+    await updateAccount("user-1", "acc-1", { currency: "USD" });
+    expect(written()).toEqual({ currency: "USD", goalAmount: null, goalDate: null });
+
+    prismaMock.account.update.mockClear();
+    await updateAccount("user-1", "acc-1", { currency: "USD", goalAmount: "60" });
+    expect(written()).toEqual({ currency: "USD", goalAmount: "60", goalDate: null });
+  });
+
+  it("clears the goal when the account becomes a credit card", async () => {
+    await updateAccount("user-1", "acc-1", { type: "credit_card" });
+    expect(written()).toMatchObject({ goalAmount: null, goalDate: null });
+  });
+
+  it.each([
+    ["a date without an amount", { goalAmount: null, goalDate: "2027-01-01" }, "goalDate"],
+    ["a goal on a card", { type: "credit_card" as const, goalAmount: "10" }, "goalAmount"],
+    ["more decimals than the currency has", { goalAmount: "1.001" }, "goalAmount"]
+  ])("rejects %s, naming the field", async (_label, body, field) => {
+    await expect(updateAccount("user-1", "acc-1", body)).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { [field]: [expect.any(String)] } } }
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves the goal alone on an unrelated edit", async () => {
+    await updateAccount("user-1", "acc-1", { name: "Trip" });
+    expect(written()).toEqual({ name: "Trip" });
+  });
+});

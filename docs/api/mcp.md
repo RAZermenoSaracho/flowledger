@@ -8,6 +8,8 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 28 tools (`l
 
 **Tool input schemas.** `tools/list` returns each tool input as a JSON Schema object. Unknown arguments are ignored before the handler runs, so the schemas do not advertise `additionalProperties: false`; alternatives of a union appear as `oneOf`. Validation errors of a tool call use the same Zod 4 wording and datetime and integer limits as the REST API (see [the API overview](README.md)). Update tools change only the fields you send.
 
+**Savings goals.** `list_accounts` returns each account's `goal` progress and `update_account` sets it with `goalAmount` / `goalDate` (`null` clears), with the [REST rules](../domains/accounts/README.md#savings-goals).
+
 **Dates and time zones.** `create_transaction` and `update_transaction` accept a datetime or a bare `YYYY-MM-DD` (12:00 local on that date) plus an optional IANA `timeZone`; `search_transactions`, `get_transaction_summary` and `get_report` read bare `dateFrom`/`dateTo` as whole local days in `timeZone`. When `timeZone` is omitted the profile zone applies (`update_preferences` sets it; `get_profile` shows it), else UTC. A datetime `dateTo` is exclusive.
 
 ## Grok (xAI API) with a personal API key

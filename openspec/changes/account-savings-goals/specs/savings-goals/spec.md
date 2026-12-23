@@ -26,6 +26,10 @@ The system SHALL report the current amount (the account balance, or holdings val
 - **WHEN** a holding of the account has no price
 - **THEN** the goal is marked partial
 
+#### Scenario: Outdated price
+- **WHEN** a holding is valued at a market price that has not refreshed
+- **THEN** the goal is marked stale
+
 ### Requirement: Archived accounts show no goal
 While an account is archived its goal SHALL NOT be reported; restoring the account SHALL show the same goal again.
 
