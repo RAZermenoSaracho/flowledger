@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
-import type { SearchBarQuery } from "../../components/SearchBar";
+import { useListView, useRememberListView } from "../../hooks/useListView";
 import { useAuth } from "../../hooks/useAuth";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
@@ -18,9 +18,9 @@ export function SharedExpensesPage() {
   const [searchParams] = useSearchParams();
   const highlightedSharedExpenseId = searchParams.get("sharedExpenseId");
   const highlightedParticipantId = searchParams.get("participantId");
-  const [sharedExpenseQuery, setSharedExpenseQuery] = useState<SearchBarQuery>(
-    {}
-  );
+  const view = useListView("sharedExpenses");
+  const sharedExpenseQuery = view.query;
+  useRememberListView("sharedExpenses", { query: sharedExpenseQuery });
 
   const sharedExpensesQuery = useQuery({
     queryKey: ["shared-expenses", sharedExpenseQuery],
@@ -64,7 +64,8 @@ export function SharedExpensesPage() {
     <div className="grid gap-6">
       <HighlightMissingNotice show={isHighlightMissing} />
       <SharedExpensesListCard
-        onQueryChange={setSharedExpenseQuery}
+        onQueryChange={view.setQuery}
+        searchProps={view.searchProps}
         sharedExpenses={visibleSharedExpenses}
         groupedSharedExpenses={groupedSharedExpenses}
         isLoading={sharedExpensesQuery.isLoading}

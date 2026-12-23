@@ -1,12 +1,13 @@
 import type { CreditCardBilling } from "@flowledger/shared";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { routes } from "../../../constants/routes";
 import { Button } from "../../../components/Button";
 import { formatMoney } from "../../../utils/currency";
 import { formatFilterValue } from "../../../utils/dateTime";
 import { isNonZero, isPositive } from "../../../utils/money";
+import { withoutListViews } from "../../../utils/recordPager";
 import type { Account } from "../../../types/accounts.types";
 import { useCreditCard } from "../hooks/useCreditCard";
 import { periodStatusClass, periodStatusLabel } from "../utils/creditCardDisplay";
@@ -68,6 +69,7 @@ function EstimateMetric({ billing }: { billing: CreditCardBilling }) {
  */
 export function CreditCardTab({ account }: { account: Account }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [page, setPage] = useState(1);
   const query = useCreditCard(account.id, page);
   const billing = query.data;
@@ -90,7 +92,7 @@ export function CreditCardTab({ account }: { account: Account }) {
       {!billing.configured ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
           Set the statement closing day, payment due rule and time zone on the{" "}
-          <Link to={`${routes.account(account.id)}?tab=general`} className="font-semibold underline">
+          <Link to={`${routes.account(account.id)}?tab=general`} state={withoutListViews(location.state)} className="font-semibold underline">
             General tab
           </Link>{" "}
           to see billing periods.

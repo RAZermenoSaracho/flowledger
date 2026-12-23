@@ -1,10 +1,11 @@
 import type { BillingPeriod, CreditCardBilling } from "@flowledger/shared";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ListViewPagination } from "../../../components/ListView";
 import { RelatedList } from "../../../components/RelatedList";
 import { formatMoney } from "../../../utils/currency";
 import { formatFilterValue } from "../../../utils/dateTime";
 import { isNonZero } from "../../../utils/money";
+import { withoutListViews } from "../../../utils/recordPager";
 import { BillingPeriodDateCell } from "./BillingPeriodDateCell";
 import { periodStatusClass, periodStatusLabel } from "../utils/creditCardDisplay";
 import { periodTransactionsPath } from "../utils/creditCardLinks";
@@ -25,6 +26,7 @@ export function CreditCardPeriodsTable({
   isFetching: boolean;
   onPageChange: (page: number) => void;
 }) {
+  const location = useLocation();
   const currency = billing.metrics.currency;
   const money = (value: string | null) => (value == null ? "—" : formatMoney(value, currency));
   const currentClosing = billing.current?.closingDate;
@@ -53,6 +55,7 @@ export function CreditCardPeriodsTable({
           cell: (period) => (
             <Link
               to={periodTransactionsPath(accountId, period)}
+              state={withoutListViews(location.state)}
               className="font-medium text-pine underline-offset-2 hover:underline dark:text-emerald-300"
             >
               {formatFilterValue(period.start)}
