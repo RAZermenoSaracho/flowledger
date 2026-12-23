@@ -1,8 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
@@ -257,6 +257,73 @@ describe("TransactionsPage", () => {
     await user.click(screen.getByRole("button", { name: "Delete transaction" }));
 
     await waitFor(() => expect(deleted).toBe(true));
+  });
+
+  it("keeps Delete in the row menu even on a card wide enough for inline actions", async () => {
+    mockBaseline();
+    const width = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1200 } as DOMRect);
+    renderWithProviders(<TransactionsPage />, { withAuth: true });
+
+    const trigger = await screen.findByRole("button", { name: "Actions for Groceries" });
+    expect(trigger.parentElement).not.toHaveClass("hidden");
+    const inline = screen
+      .getAllByText("Delete", { selector: "button" })
+      .filter((button) => !button.closest("[aria-hidden]"));
+    inline.forEach((button) => expect(button.parentElement).toHaveClass("hidden"));
+    width.mockRestore();
+  });
+
+  it("keeps the dialog open with the error when a delete is rejected, and reopens clean", async () => {
+    mockBaseline();
+    server.use(
+      http.delete(`${API_URL}/transactions/tx-1`, () =>
+        HttpResponse.json({ message: "Transaction has settlements" }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionsPage />, { withAuth: true });
+    const openDialog = async () => {
+      await user.click(await screen.findByRole("button", { name: "Actions for Groceries" }));
+      await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+      return screen.findByRole("dialog", { name: "Delete transaction?" });
+    };
+
+    const dialog = await openDialog();
+    await user.click(screen.getByRole("button", { name: "Delete transaction" }));
+
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Transaction has settlements"));
+    expect(dialog).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Transaction has settlements")).not.toBeInTheDocument();
+    expect(within(await openDialog()).getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  it("cannot be dismissed while the delete is in flight, and closes on success", async () => {
+    mockBaseline();
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.delete(`${API_URL}/transactions/tx-1`, async () => {
+        await gate;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransactionsPage />, { withAuth: true });
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete transaction" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    finish();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("does not delete when the confirmation is dismissed", async () => {

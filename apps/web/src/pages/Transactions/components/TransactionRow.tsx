@@ -103,6 +103,7 @@ export function TransactionRow({
         </span>
       }
       actions={actions}
+      actionsDisplay="menu"
       actionsLabel={`Actions for ${transaction.name}`}
     >
       {isPendingClassification ? (
