@@ -144,6 +144,9 @@ describe("personal CRUD tool schemas", () => {
     expect(updateAccountToolSchema.parse({ id: "a", name: "x" })).toEqual({ id: "a", name: "x" });
     expect(updateCategoryToolSchema.parse({ id: "c", color: null })).toEqual({ id: "c", color: null });
     expect(updateCategoryToolSchema.parse({ id: "c", monthlyBudget: "10" })).toEqual({ id: "c", monthlyBudget: "10" });
+    expect(updateCategoryToolSchema.safeParse({ id: "c", monthlyBudget: "5,000" }).error!.issues[0]!.message).toMatch(
+      /^Enter the monthly budget/
+    );
   });
 });
 

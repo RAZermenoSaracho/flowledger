@@ -22,8 +22,8 @@ export const categoriesQueryParamSchema = z.object({
 const MONTHLY_BUDGET_MESSAGE =
   "Enter the monthly budget as a number greater than 0, without commas or symbols (for example 5000.50)";
 
-// A positive decimal amount with a message a person can act on.
-const monthlyBudgetSchema = z
+/** A positive decimal amount whose message a person can act on. */
+export const monthlyBudgetSchema = z
   .string()
   .regex(DECIMAL_AMOUNT_PATTERN, MONTHLY_BUDGET_MESSAGE)
   .refine((value) => !value.startsWith("-") && /[1-9]/.test(value), MONTHLY_BUDGET_MESSAGE);

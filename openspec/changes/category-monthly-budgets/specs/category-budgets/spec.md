@@ -27,11 +27,11 @@ For each budget the system SHALL report limit, spent, remaining and percentage f
 - **THEN** the next read reflects it
 
 ### Requirement: Partial figures are labelled
-When an amount cannot be converted to the budget currency the system SHALL exclude it, mark that budget and the total as partial, and still return the others.
+When an amount cannot be converted to the budget currency the system SHALL exclude it, mark that budget and the total as partial, say so in the same `note` sentence on every surface, and still return the others. Budget, spent and remaining amounts SHALL be exact decimal strings.
 
 #### Scenario: Missing rate
 - **WHEN** one category has spending in a currency with no available rate
-- **THEN** that budget is marked partial and the request succeeds
+- **THEN** that budget is marked partial, carries the `note`, and the request succeeds
 
 ### Requirement: Inactive categories are left out
 Budgets of archived categories and of categories that are no longer expense categories SHALL be excluded from the list and the total without erasing the stored limit. Deleting the category SHALL delete the limit.
