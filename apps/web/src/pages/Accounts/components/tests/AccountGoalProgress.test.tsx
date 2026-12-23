@@ -21,9 +21,10 @@ const show = (overrides: Partial<SavingsGoalProgress> = {}) =>
 
 describe("AccountGoalProgress", () => {
   it("states saved, target, percent, remaining and the monthly amount", () => {
-    show();
-    expect(screen.getByText("Goal: $250.00 of $1,000.00 (25%)")).toBeInTheDocument();
-    expect(screen.getByText(/\$750\.00 to go · \$50\.00 per month until .*2028/)).toBeInTheDocument();
+    const { container } = show();
+    expect(container).toHaveTextContent("Goal: $250.00 of $1,000.00 (25%)");
+    expect(container).toHaveTextContent(/\$750\.00 to go · \$50\.00 per month until .*2028/);
+    expect(screen.getByText("$1,000.00")).toHaveClass("whitespace-nowrap");
     expect(screen.getByRole("progressbar", { name: "Savings goal progress" })).toHaveValue(25);
     expect(screen.queryByText(/Partial|Outdated/)).not.toBeInTheDocument();
   });
@@ -35,8 +36,8 @@ describe("AccountGoalProgress", () => {
   });
 
   it("says in words that the date passed", () => {
-    show({ targetDate: "2020-01-01", requiredPerMonth: null, overdue: true });
-    expect(screen.getByText(/\$750\.00 to go · the target date .*2020 has passed/)).toBeInTheDocument();
+    const { container } = show({ targetDate: "2020-01-01", requiredPerMonth: null, overdue: true });
+    expect(container).toHaveTextContent(/\$750\.00 to go · the target date .*2020 has passed/);
   });
 
   it("labels partial and outdated values", () => {

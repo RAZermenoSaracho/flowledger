@@ -52,12 +52,16 @@ export interface AccountListRecord {
   initialBalance: number;
   isArchived: boolean;
   archivedAt: Date | null;
-  goalAmount: Prisma.Decimal | null;
-  goalDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
   providerAccounts: AccountProviderAccountRef[];
 }
+
+/** The savings goal columns of an account row. Kept out of {@link AccountListRecord}, whose fields are filterable. */
+export type AccountGoalColumns = {
+  goalAmount: Prisma.Decimal | null;
+  goalDate: Date | null;
+};
 
 /**
  * Untrusted shape of the decoded `query` request param for `GET /accounts`.

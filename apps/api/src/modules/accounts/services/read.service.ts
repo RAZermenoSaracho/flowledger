@@ -11,7 +11,7 @@ import { calculateAccountContributions, withAccountBalances } from "../../transa
 import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { goalProgress } from "../utils/goalProgress.js";
 import { valueAccountHoldings } from "./holdings.read.service.js";
-import type { AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
+import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
 
 const accountsSieve = createSieve(prisma.account);
 
@@ -162,7 +162,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
   ]);
 
   const accountsWithBalances = await withPreferredCurrencyBalances(
-    withAccountBalances(accountsResult.data, transactions),
+    withAccountBalances(accountsResult.data as (AccountListRecord & AccountGoalColumns)[], transactions),
     user.preferredCurrency
   );
 
