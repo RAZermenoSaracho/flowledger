@@ -57,6 +57,8 @@ export function GroupCategoriesSection({
 
   const categories = groupCategoriesQuery.data ?? [];
   const { editingCategoryId } = categoryManagement;
+  // Opening another card would discard the unsaved form; a card a search has hidden no longer has one.
+  const isEditingCard = categories.some((category) => category.id === editingCategoryId);
 
   function requestCloseCreate() {
     if (createDirty && !window.confirm("Discard unsaved changes?")) return;
@@ -109,8 +111,9 @@ export function GroupCategoriesSection({
             actions={
               canManageActive
                 ? {
-                    onEdit: () =>
-                      categoryManagement.openCategoryEditForm(category),
+                    onEdit: isEditingCard
+                      ? undefined
+                      : () => categoryManagement.openCategoryEditForm(category),
                     onArchive: () =>
                       categoryManagement.archiveCategory.mutate(category.id),
                     onRestore: () =>

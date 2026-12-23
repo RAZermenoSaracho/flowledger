@@ -109,6 +109,39 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(updatedBody).toMatchObject({ name: "Food" }));
   });
 
+  it("opens no other card while one is being edited, so typed input survives", async () => {
+    mockCategories([makeCategory(), makeCategory({ id: "cat-2", name: "Rent" })]);
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
+    await user.type(screen.getByLabelText("Name"), " typed");
+    expect(screen.queryByRole("button", { name: "Rent" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Rent"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Groceries typed");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Rent" })).toBeInTheDocument();
+  });
+
+  it("lets cards open again when a search hides the card being edited", async () => {
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        const searched = decodeURIComponent(request.url).includes("Rent");
+        const rent = makeCategory({ id: "cat-2", name: "Rent" });
+        return HttpResponse.json({ categories: searched ? [rent] : [makeCategory(), rent] });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
+    await user.type(screen.getByRole("searchbox"), "Rent{Enter}");
+
+    expect(await screen.findByRole("button", { name: "Rent" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+  });
+
   it("archives an active category and restores an archived one", async () => {
     mockCategories([makeCategory()]);
     let archived = false;

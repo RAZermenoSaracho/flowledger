@@ -5,7 +5,7 @@ Transaction rows show a destructive Delete button inline whenever it fits (Odoo 
 ## What Changes
 
 - Transaction rows always put their actions in the three-dot menu (`RecordCard actionsDisplay="menu"`, which already exists).
-- A failed list delete shows the server message as an alert.
+- A failed list delete keeps the confirmation dialog open and shows the server message there.
 - No change to the confirmation dialog, API or deletion rules.
 
 ## Capabilities

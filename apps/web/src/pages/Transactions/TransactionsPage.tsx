@@ -144,11 +144,6 @@ export function TransactionsPage() {
 
   return (
     <div className="grid gap-6">
-      {deleteTransaction.error && activeTab === "transactions" ? (
-        <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-700 dark:bg-red-950/30 dark:text-red-200">
-          {deleteTransaction.error.message}
-        </p>
-      ) : null}
       <Tabs
         label="Transaction views"
         variant="buttons"
@@ -191,7 +186,10 @@ export function TransactionsPage() {
                   <TransactionRow
                     transaction={transaction}
                     isDeleting={deleteTransaction.isPending}
-                    onDelete={setTransactionToDelete}
+                    onDelete={(row) => {
+                      deleteTransaction.reset();
+                      setTransactionToDelete(row);
+                    }}
                   />
                 )}
               />
@@ -230,10 +228,16 @@ export function TransactionsPage() {
       {transactionToDelete ? (
         <DeleteTransactionDialog
           pending={deleteTransaction.isPending}
-          onCancel={() => setTransactionToDelete(null)}
+          error={deleteTransaction.error?.message}
+          onCancel={() => {
+            // Dismissing mid-request would leave a rejection with nowhere to be reported.
+            if (deleteTransaction.isPending) return;
+            deleteTransaction.reset();
+            setTransactionToDelete(null);
+          }}
           onConfirm={() =>
             deleteTransaction.mutate(transactionToDelete.id, {
-              onSettled: () => setTransactionToDelete(null)
+              onSuccess: () => setTransactionToDelete(null)
             })
           }
         />

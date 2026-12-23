@@ -17,6 +17,7 @@ Opening a record differs from list to list (Odoo #138). Accounts, Groups, Shared
 ### Modified Capabilities
 
 - `list-view`: record cards open their record from the whole card.
+- `group-overview`: clicking a Group category card starts its edit; the menu no longer has Edit.
 
 ## Impact
 

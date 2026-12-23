@@ -24,6 +24,11 @@ A list card whose record has a detail view or edit form SHALL open it when the u
 - **WHEN** a user who may edit a category clicks its card
 - **THEN** the existing inline edit form opens
 
+#### Scenario: Another card while editing
+
+- **WHEN** a category card is being edited and the user clicks another category card
+- **THEN** the other card does not open and the typed input is kept
+
 #### Scenario: Read-only card
 
 - **WHEN** the user may not edit a category

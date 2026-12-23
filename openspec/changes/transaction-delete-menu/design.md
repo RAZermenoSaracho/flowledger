@@ -5,7 +5,7 @@
 ## Decisions
 
 - One prop on `TransactionRow`; `RecordCard` is not changed.
-- Render `deleteTransaction.error.message` with `role="alert"` above the list, using the same classes as the Form View's delete error. The next delete attempt clears it (TanStack mutation state).
+- The dialog closes only on success and shows `deleteTransaction.error.message` in a `role="alert"` region, so the error is visible however far down the row is. Cancel and reopening reset the mutation; Cancel and Escape are ignored while the request is in flight.
 - Edit stays in the menu here; #138 removes it once the card is clickable.
 
 ## Risks / Trade-offs

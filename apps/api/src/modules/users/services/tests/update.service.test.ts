@@ -382,6 +382,43 @@ describe("updatePassword", () => {
   });
 });
 
+describe("updatePassword with revokeAccess", () => {
+  const input = { currentPassword: "correct", newPassword: "newpassword", confirmPassword: "newpassword", revokeAccess: true };
+  const activeOfUser = { where: { userId: "user-1", revokedAt: null }, data: { revokedAt: expect.any(Date) } };
+
+  beforeEach(() => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ passwordHash: "hash" } as never);
+    vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+    vi.mocked(bcrypt.hash).mockResolvedValue("new-hash" as never);
+    prismaMock.$transaction.mockClear();
+    prismaMock.apiKey.updateMany.mockClear();
+    prismaMock.oAuthGrant.updateMany.mockClear();
+  });
+
+  it("revokes the user's API keys and OAuth grants in the password transaction", async () => {
+    await updatePassword("user-1", input);
+
+    expect(prismaMock.apiKey.updateMany).toHaveBeenCalledWith(activeOfUser);
+    expect(prismaMock.oAuthGrant.updateMany).toHaveBeenCalledWith(activeOfUser);
+    expect(vi.mocked(prismaMock.$transaction).mock.calls[0]![0]).toHaveLength(4);
+  });
+
+  it.each([undefined, false])("leaves keys and grants alone when revokeAccess is %s", async (revokeAccess) => {
+    await updatePassword("user-1", { ...input, revokeAccess });
+
+    expect(prismaMock.apiKey.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.oAuthGrant.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("revokes nothing when the current password is wrong", async () => {
+    vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+
+    await expect(updatePassword("user-1", input)).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.apiKey.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.oAuthGrant.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("updatePlan", () => {
   it("updates the user's plan type", async () => {
     prismaMock.user.update.mockResolvedValue({} as never);

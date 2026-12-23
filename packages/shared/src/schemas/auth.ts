@@ -69,7 +69,9 @@ export const updateUserPasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),
     newPassword: z.string().min(8).max(128),
-    confirmPassword: z.string().min(8).max(128)
+    confirmPassword: z.string().min(8).max(128),
+    /** Also revoke every API key and connected app. */
+    revokeAccess: z.boolean().optional()
   })
   .refine((input) => input.newPassword === input.confirmPassword, {
     message: "New password and confirmation must match",

@@ -166,7 +166,7 @@ export async function updateEmail(
   }
 }
 
-/** Changes a user's password after verifying `input.currentPassword` (400 on mismatch), and atomically revokes every refresh token except `currentRefreshToken`, or all of them if it is absent. */
+/** Changes a user's password after verifying `input.currentPassword` (400 on mismatch), and atomically revokes every refresh token except `currentRefreshToken`, or all of them if it is absent. With `input.revokeAccess`, the same transaction revokes all their API keys and OAuth grants. */
 export async function updatePassword(
   userId: string,
   input: UpdateUserPasswordInput,
@@ -182,6 +182,7 @@ export async function updatePassword(
   }
 
   const passwordHash = await bcrypt.hash(input.newPassword, 12);
+  const active = { where: { userId, revokedAt: null }, data: { revokedAt: new Date() } };
   await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
     prisma.refreshToken.updateMany({
@@ -193,7 +194,10 @@ export async function updatePassword(
           : {})
       },
       data: { revokedAt: new Date() }
-    })
+    }),
+    ...(input.revokeAccess
+      ? [prisma.apiKey.updateMany(active), prisma.oAuthGrant.updateMany(active)]
+      : [])
   ]);
 }
 

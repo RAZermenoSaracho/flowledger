@@ -15,6 +15,7 @@ const lifetimeOptions: { value: CredentialLifetime; label: string }[] = [
 ];
 
 const radioLabel = "flex min-h-11 items-center gap-2 text-sm";
+const permissionLabel = "flex min-h-11 items-start gap-2 py-2 text-sm";
 
 /** True when the page is rendered inside any frame (or when the check itself is blocked). */
 function isFramed() {
@@ -96,14 +97,23 @@ export function OAuthAuthorizePage() {
 
         <fieldset className="mt-5">
           <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">Permissions</legend>
-          <label className={radioLabel}>
-            <input type="checkbox" checked disabled />
-            Read your accounts, categories and transactions
+          <label className={permissionLabel}>
+            <input type="checkbox" className="mt-1 shrink-0" checked disabled />
+            <span className="min-w-0">
+              Read your FlowLedger data: profile, accounts, holdings, categories and transactions; reports; bank imports; debts, settlements, groups and shared expenses; blocked users; notifications; and notification models, including the message text they captured. It can also search for other users by username.
+            </span>
           </label>
           {data.scopes.requested.includes("write") ? (
-            <label className={radioLabel}>
-              <input type="checkbox" checked={allowWrite} onChange={(event) => setAllowWrite(event.target.checked)} />
-              Also create and update transactions
+            <label className={permissionLabel}>
+              <input
+                type="checkbox"
+                className="mt-1 shrink-0"
+                checked={allowWrite}
+                onChange={(event) => setAllowWrite(event.target.checked)}
+              />
+              <span className="min-w-0">
+                Also make changes. It can create, edit and permanently delete your records and accounts, import or ignore bank transactions, and change your preferences. It can share expenses and request, approve or reverse settlements, which can affect other people's balances. It can manage groups and blocked users, and create, install, publish and delete notification models.
+              </span>
             </label>
           ) : null}
         </fieldset>
@@ -123,7 +133,7 @@ export function OAuthAuthorizePage() {
           ))}
           {lifetime === "never" ? (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              This app keeps access until you revoke it in Developer settings.
+              This app keeps access until you revoke it in Profile › Security &amp; API.
             </p>
           ) : null}
         </fieldset>
