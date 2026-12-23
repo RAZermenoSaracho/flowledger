@@ -1,0 +1,65 @@
+## ADDED Requirements
+
+### Requirement: Previous and next follow the originating list
+
+A record opened from a list SHALL show previous and next controls and its position and total, and SHALL move through that list's records in its displayed order with its filters, search and sorting. The controls SHALL be disabled at the first and last record.
+
+#### Scenario: Filtered and sorted list
+
+- **WHEN** the user opens the second of three filtered transactions and chooses Next
+- **THEN** the third filtered transaction opens, showing "3 of 3" and Next disabled
+
+#### Scenario: Page boundary
+
+- **WHEN** the user is on the last record of a loaded page and more records match
+- **THEN** Next fetches the following window with the same filters and sorting and opens its first record
+
+#### Scenario: Record leaves the filter
+
+- **WHEN** the user saves a change that removes the current record from the list's filter
+- **THEN** previous and next still move to the neighbours it had, and no record is skipped at the next boundary
+
+### Requirement: No navigation without an originating list
+
+A record opened by address or from somewhere other than a list SHALL NOT show the controls.
+
+#### Scenario: Deep link
+
+- **WHEN** the user loads a record address directly
+- **THEN** no previous or next control is shown
+
+### Requirement: Edits never cross records
+
+Choosing previous or next with unsaved edits SHALL ask to keep editing or discard. No unsaved value SHALL appear on or be saved to another record.
+
+#### Scenario: Dirty draft
+
+- **WHEN** the user edits a field and chooses Next
+- **THEN** a confirmation appears, and Keep editing leaves the record and its edit in place
+
+### Requirement: The list is restored on return
+
+Returning from a record to its list SHALL restore the search, filters, sorting, grouping and page window.
+
+#### Scenario: Back arrow after paging
+
+- **WHEN** the user moves to a record on the next page and uses the back arrow
+- **THEN** the list shows that page with the same filters and sorting
+
+### Requirement: Navigation respects permissions
+
+Neighbouring records SHALL be read only through the existing user-scoped endpoints. A record that is no longer accessible SHALL show the standard not-found state.
+
+#### Scenario: Access revoked
+
+- **WHEN** the next record was deleted or is no longer shared with the user
+- **THEN** the not-found state is shown with the controls, and no record data
+
+### Requirement: Controls fit narrow screens
+
+The record header SHALL show the controls without horizontal overflow at 320 px and SHALL label them for assistive technology.
+
+#### Scenario: Phone
+
+- **WHEN** a dirty record with the controls is viewed at 320 px
+- **THEN** Previous, Next, Save, Cancel and the actions menu are all reachable without horizontal scrolling
