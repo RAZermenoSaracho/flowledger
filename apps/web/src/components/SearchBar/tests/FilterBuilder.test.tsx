@@ -91,6 +91,7 @@ describe("FilterBuilder", () => {
   it("closes without applying when the backdrop is clicked", () => {
     const { onClose, onApply } = renderBuilder();
 
+    fireEvent.pointerDown(screen.getByRole("dialog"), { clientX: 5, clientY: 5 });
     fireEvent.click(screen.getByRole("dialog"), { clientX: 5, clientY: 5 });
 
     expect(onClose).toHaveBeenCalledOnce();
