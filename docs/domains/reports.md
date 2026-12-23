@@ -46,6 +46,16 @@ The report reads at most `MAX_CASHFLOW_TRANSACTIONS` (100,000) rows, oldest firs
 
 The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `filters.amountMode` the same way as the summary report. Transfers are excluded from cashflow. Category filters apply to both `categoryId` and `expenseOffsetCategoryId`.
 
+## Asset allocation
+
+`GET /reports/asset-allocation?currency=` (`reports/services/assetAllocation.service.ts`), the Reports page section "Holdings only, current estimate", and MCP `get_report` type `asset_allocation`. It splits the value of the holdings in non-archived investment and crypto accounts by asset kind, using the same valuation as account holdings and net worth (see [Holdings and valuations](accounts/holdings.md)). Bank balances are not included, and date, group and category filters do not apply.
+
+- Exact holding values are summed per account currency and kind, converted once, then added per kind; `total` is the sum of the rows. Net worth instead rounds each account in the account's currency and then converts, so the two can differ, per account, by up to half a minor unit of the account currency times the rate, plus the rounding of each kind (USD 10.005 at 20 MXN is 200.20 in net worth and 200.10 here). Percentages have one decimal and may not add to exactly 100.
+- A holding without a price or exchange rate (`<account> · <code or name>`), and an account whose currency cannot be converted (its name), are listed in `excluded`; the report is then `partial` and they are never counted as zero.
+- A holding valued from an outdated stored stock or ETF quote is counted and listed in `stale`. Crypto prices have no outdated flag.
+- Prices are the latest stored or entered ones. `oldestPriceAt` is when the oldest one in the total was stored (market) or entered (manual); cash and USDT carry no date, and it is `null` when nothing counted has one.
+- `accountsWithoutHoldings` names holding accounts that have none.
+
 ## Financial overview
 
 `GET /reports/financial-overview?timeZone=` (`reports/services/financialOverview.service.ts`), shown in the Profile General tab. Both metrics are in the user's `preferredCurrency` (USD fallback) and are computed independently: a failure in one returns `{ status: "error" }` for it while the other is still returned.
