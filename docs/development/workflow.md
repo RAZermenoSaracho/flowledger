@@ -45,7 +45,18 @@ Every PR into `razs_ai` or `main`, and every push to `main`, runs two workflows 
 
 `gate` runs `if: always()` and fails unless every other `ci.yml` job is `success`, so a failed, cancelled or skipped job never reads as green. `ci.yml` cancels superseded runs only on pull requests; a cancelled run on `main` would block that commit's production deploy. Coverage matrix and exclusions: [testing](testing.md#ci-coverage-matrix). Locally, still run the checks for what you touched; the full Docker-backed suite is optional because CI runs it.
 
-Required checks are repository settings that the owner maintains: `gate`, `docs` and `responsive` should be required on `razs_ai` and `main`, and the production poller lists its required checks in `REQUIRED_CHECKS` ([pull-deploy](../operations/pull-deploy.md)).
+The `required-checks` repository ruleset, maintained by the owner, requires `gate`, `docs` and `responsive` (from GitHub Actions) on `razs_ai` and `main`; branches need not be up to date, and there are no bypass actors. It also rejects a direct push of a commit that has not passed them, so changes reach both branches through pull requests. The production poller separately lists its required checks in `REQUIRED_CHECKS` ([pull-deploy](../operations/pull-deploy.md)).
+
+#### When a required check never reports
+
+A PR stays at "Expected" and cannot be merged when a workflow did not run for its head commit. Fix the cause:
+
+- **`[skip ci]` (or another skip marker) in the head commit message:** push a new commit without it. Never put the marker on a commit that will head a PR.
+- **Merge conflicts:** GitHub runs no `pull_request` workflows on a conflicted PR; resolve the conflicts.
+- **Cancelled or failed run, or a GitHub Actions outage:** re-run the workflow, or push a new commit.
+- **A job or workflow was renamed or removed:** the ruleset still expects the old name; the owner updates the ruleset together with that change.
+
+As a last resort, and only with the owner's explicit approval, the owner sets the `required-checks` ruleset to Disabled (repository Settings > Rules > Rulesets), merges, and sets it back to Active.
 
 ## Atomic pull requests and task isolation
 
@@ -67,7 +78,7 @@ Promoting `razs_ai` to `main` is a separate, explicit step.
 
 - It needs the owner's explicit approval for that specific promotion; an earlier approval does not carry forward.
 - Back up production first (see [Deployment](../operations/deployment.md#backups)). Staging is disposable and needs no backup.
-- Promotions run CI by default. Skipping CI with `[skip ci]` is allowed only for documentation-only promotions and only with explicit owner approval for that promotion.
+- Promotions run CI by default. Skipping CI with `[skip ci]` is allowed only for documentation-only promotions and only with explicit owner approval for that promotion. The marker goes only in the merge commit message: in the PR's head commit it leaves the required checks unreported and the PR unmergeable.
 - After the deploy, verify health, then close the task, archive the OpenSpec change and clean up.
 
 ## Cleanup and checkout hygiene
