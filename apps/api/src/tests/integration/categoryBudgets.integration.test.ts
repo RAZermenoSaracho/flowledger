@@ -30,6 +30,7 @@ let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 let server: Server;
 
 // UTC+14 and UTC-11: the local month differs from the UTC month for many hours around each boundary.
+const PARTIAL = "Partial figure: amounts without an exchange rate are not included.";
 const ZONES = ["Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Mexico_City"];
 
 /** First instant of the current local month in `zone`, shifted by `ms`; `next` picks the following month. */
@@ -69,8 +70,8 @@ async function actor() {
     return res.body as {
       month: string;
       currency: string;
-      budgets: { categoryId: string; limit: number; currency: string; spent: number; remaining: number; percent: number; partial: boolean }[];
-      total: null | { currency: string; limit: number; spent: number; remaining: number; partial: boolean };
+      budgets: { categoryId: string; limit: string; currency: string; spent: string; remaining: string; percent: number; partial: boolean; note?: string }[];
+      total: null | { currency: string; limit: string; spent: string; remaining: string; partial: boolean; note?: string };
     };
   };
   const budgetOf = async (id: string, timeZone = "UTC") => (await budgets(timeZone)).budgets.find((b) => b.categoryId === id);
@@ -115,8 +116,9 @@ describe("category monthly budgets (real Postgres)", () => {
     const budget = await a.budgetOf(food);
     const reported = await a.reportTotal(food);
     expect(reported).toBeGreaterThan(0);
-    expect(budget).toMatchObject({ currency: "MXN", limit: 5000, spent: reported, partial: false });
-    expect(budget!.remaining).toBeCloseTo(5000 - reported, 2);
+    expect(budget).toMatchObject({ currency: "MXN", limit: "5000", partial: false });
+    expect(Number(budget!.spent)).toBe(reported);
+    expect(Number(budget!.remaining)).toBeCloseTo(5000 - reported, 2);
   });
 
   it("can go negative from reimbursements alone, exactly as the report does", async () => {
@@ -127,7 +129,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await a.tx({ type: "income", amount: "50", accountId: mxn, categoryId: salary, expenseOffsetCategoryId: food });
     await a.setBudget(food, "100");
 
-    expect(await a.budgetOf(food)).toMatchObject({ spent: -50, remaining: 150 });
+    expect(await a.budgetOf(food)).toMatchObject({ spent: "-50", remaining: "150" });
     expect(await a.reportTotal(food)).toBe(-50);
   });
 
@@ -137,7 +139,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await a.tx({ amount: "250", accountId: await a.account("MXN"), categoryId: food });
     await a.setBudget(food, "200");
 
-    expect(await a.budgetOf(food)).toMatchObject({ spent: 250, remaining: -50, percent: 125 });
+    expect(await a.budgetOf(food)).toMatchObject({ spent: "250", remaining: "-50", percent: 125 });
   });
 
   it("counts a shared expense in full for the payer and nothing for a participant without their own record, as the report does", async () => {
@@ -155,10 +157,10 @@ describe("category monthly budgets (real Postgres)", () => {
     await a.setBudget(foodA, "1000");
     await b.setBudget(foodB, "1000");
 
-    expect((await a.budgetOf(foodA))!.spent).toBe(await a.reportTotal(foodA));
-    expect((await a.budgetOf(foodA))!.spent).toBe(900);
-    expect((await b.budgetOf(foodB))!.spent).toBe(await b.reportTotal(foodB));
-    expect((await b.budgetOf(foodB))!.spent).toBe(0);
+    expect(Number((await a.budgetOf(foodA))!.spent)).toBe(await a.reportTotal(foodA));
+    expect((await a.budgetOf(foodA))!.spent).toBe("900");
+    expect(Number((await b.budgetOf(foodB))!.spent)).toBe(await b.reportTotal(foodB));
+    expect((await b.budgetOf(foodB))!.spent).toBe("0");
   });
 
   it.each(ZONES)("uses the local month boundaries of %s, as the report does", async (zone) => {
@@ -171,7 +173,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await a.tx({ amount: "1000", accountId: mxn, categoryId: food, date: monthEdge(zone, 0, true) });
     await a.setBudget(food, "500");
 
-    expect((await a.budgetOf(food, zone))!.spent).toBe(110);
+    expect((await a.budgetOf(food, zone))!.spent).toBe("110");
     expect(await a.reportTotal(food, zone)).toBe(110);
     const { y, m } = localDateOf(new Date(), zone);
     expect((await a.budgets(zone)).month).toBe(`${y}-${String(m).padStart(2, "0")}`);
@@ -186,7 +188,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await a.setBudget(food, "500");
 
     const res = await request(app).get("/categories/budgets").set(a.auth);
-    expect(res.body.budgets[0].spent).toBe(10);
+    expect(res.body.budgets[0].spent).toBe("10");
   });
 
   it("labels a figure partial when a rate is missing and still returns the others; mixed currencies give no total", async () => {
@@ -202,21 +204,22 @@ describe("category monthly budgets (real Postgres)", () => {
 
     rates.missing.add("GBP");
     try {
-      expect(await a.budgetOf(food)).toMatchObject({ spent: 100, partial: true });
-      expect(await a.budgetOf(fun)).toMatchObject({ spent: 30, partial: false });
-      expect((await a.budgets()).total).toEqual({ currency: "MXN", limit: 1500, spent: 130, remaining: 1370, partial: true });
+      expect(await a.budgetOf(food)).toMatchObject({ spent: "100", partial: true, note: PARTIAL });
+      expect(await a.budgetOf(fun)).toMatchObject({ spent: "30", partial: false });
+      expect(await a.budgetOf(fun)).not.toHaveProperty("note");
+      expect((await a.budgets()).total).toEqual({ currency: "MXN", limit: "1500", spent: "130", remaining: "1370", partial: true, note: PARTIAL });
     } finally {
       rates.missing.clear();
     }
-    expect((await a.budgets()).total).toMatchObject({ spent: 330, partial: false });
+    expect((await a.budgets()).total).toMatchObject({ spent: "330", partial: false });
 
     await prisma.user.update({ where: { id: a.user.id }, data: { preferredCurrency: "USD" } });
     await a.setBudget(fun, "25");
     const mixed = await a.budgets();
     expect(mixed.total).toBeNull();
     expect((await a.budgetOf(food))!.currency).toBe("MXN");
-    expect(await a.budgetOf(fun)).toMatchObject({ currency: "USD", spent: 1.5 });
-    expect((await a.budgetOf(fun))!.spent).toBe(await a.reportTotal(fun, "UTC", "USD"));
+    expect(await a.budgetOf(fun)).toMatchObject({ currency: "USD", spent: "1.5" });
+    expect(Number((await a.budgetOf(fun))!.spent)).toBe(await a.reportTotal(fun, "UTC", "USD"));
   });
 
   it("rejects a zero, negative or over-precise limit, and income or group categories; null clears", async () => {
@@ -248,16 +251,29 @@ describe("category monthly budgets (real Postgres)", () => {
     expect((await a.budgets()).budgets).toEqual([]);
     expect((await a.setBudget(food, "20")).status).toBe(400);
     await request(app).post(`/categories/${food}/restore`).set(a.auth);
-    expect((await a.budgetOf(food))!.limit).toBe(10);
+    expect((await a.budgetOf(food))!.limit).toBe("10");
 
     await request(app).put(`/categories/${food}`).set(a.auth).send({ type: "income" });
     expect((await a.budgets()).budgets).toEqual([]);
     await request(app).put(`/categories/${food}`).set(a.auth).send({ type: "expense" });
-    expect((await a.budgetOf(food))!.limit).toBe(10);
+    expect((await a.budgetOf(food))!.limit).toBe("10");
 
     expect((await request(app).delete(`/categories/${food}`).set(a.auth)).status).toBe(204);
     expect((await a.budgets()).budgets).toEqual([]);
     expect(await prisma.categoryUser.count({ where: { categoryId: food } })).toBe(0);
+  });
+
+  it("returns amounts as exact decimal strings, however large or small", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    await a.tx({ amount: "12345678901234567.89", accountId: await a.account("MXN"), categoryId: food });
+    await a.setBudget(food, "12345678901234567.90");
+    expect(await a.budgetOf(food)).toMatchObject({ limit: "12345678901234567.9", spent: "12345678901234567.89", remaining: "0.01" });
+
+    const sats = await a.category("Sats");
+    await prisma.user.update({ where: { id: a.user.id }, data: { preferredCurrency: "BTC" } });
+    await a.setBudget(sats, "0.00000001");
+    expect(await a.budgetOf(sats)).toMatchObject({ limit: "0.00000001", spent: "0", remaining: "0.00000001" });
   });
 
   it("isolates users and serves the same figures on /v1 and MCP; a read key cannot set a limit", async () => {
@@ -283,6 +299,6 @@ describe("category monthly budgets (real Postgres)", () => {
     const result = await client.callTool({ name: "list_budgets", arguments: { timeZone: "UTC" } });
     expect(result.structuredContent).toEqual(internal);
     await client.close();
-    expect((await a.budgetOf(food))!.limit).toBe(10);
+    expect((await a.budgetOf(food))!.limit).toBe("10");
   });
 });

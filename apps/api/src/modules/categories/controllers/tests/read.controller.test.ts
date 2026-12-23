@@ -35,12 +35,12 @@ describe("getCategories", () => {
 
 describe("getCategoryBudgets", () => {
   it("passes the time zone through and serializes Decimals as numbers", async () => {
-    vi.mocked(listCategoryBudgets).mockResolvedValue({ month: "2026-12", budgets: [], total: { limit: new Prisma.Decimal("10.5") } } as never);
+    vi.mocked(listCategoryBudgets).mockResolvedValue({ month: "2026-12", total: { limit: "10.5" }, budgets: [{ percent: new Prisma.Decimal("10.5") }] } as never);
     const res = mockResponse();
 
     await getCategoryBudgets(mockRequest({ query: { timeZone: "UTC" } }), res);
 
     expect(listCategoryBudgets).toHaveBeenCalledWith("user-1", "UTC");
-    expect(res.json).toHaveBeenCalledWith({ month: "2026-12", budgets: [], total: { limit: 10.5 } });
+    expect(res.json).toHaveBeenCalledWith({ month: "2026-12", total: { limit: "10.5" }, budgets: [{ percent: 10.5 }] });
   });
 });

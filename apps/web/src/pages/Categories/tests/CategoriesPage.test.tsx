@@ -31,11 +31,12 @@ const budget = {
   name: "Groceries",
   color: null,
   currency: "MXN",
-  limit: 500,
-  spent: 600,
-  remaining: -100,
+  limit: "500",
+  spent: "600",
+  remaining: "-100",
   percent: 120,
-  partial: true
+  partial: true,
+  note: "Partial figure: amounts without an exchange rate are not included."
 };
 
 function mockBudgets(budgets: (typeof budget)[] = [], total: object | null = null) {
@@ -233,13 +234,13 @@ describe("CategoriesPage", () => {
 
   it("shows progress on the card and the total, in words when over budget or partial", async () => {
     mockCategories([makeCategory()]);
-    mockBudgets([budget], { currency: "MXN", limit: 500, spent: 600, remaining: -100, partial: true });
+    mockBudgets([budget], { currency: "MXN", limit: "500", spent: "600", remaining: "-100", partial: true, note: budget.note });
     renderWithProviders(<CategoriesPage />);
 
     expect(await screen.findByRole("progressbar", { name: "Groceries budget used" })).toHaveValue(100);
     expect(screen.getByRole("progressbar", { name: "All budgets used" })).toBeInTheDocument();
     expect(screen.getAllByText(/Over budget by MX\$100\.00/)).toHaveLength(2);
-    expect(screen.getAllByText(/Partial:/)).toHaveLength(2);
+    expect(screen.getAllByText(/Partial figure:/)).toHaveLength(2);
   });
 
   it("says there is no total when budgets use different currencies", async () => {

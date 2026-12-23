@@ -72,7 +72,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "list_budgets",
     {
       description:
-        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. `partial` means an amount had no exchange rate and is missing from the figure; `total` is null when budgets use different currencies.",
+        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. Amounts are decimal strings. `partial` means an amount had no exchange rate and is missing from the figure, and `note` says so; `total` is null when budgets use different currencies.",
       inputSchema: categoryBudgetsQuerySchema.shape,
       annotations: READ_ONLY
     },

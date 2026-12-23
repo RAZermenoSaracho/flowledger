@@ -4,6 +4,19 @@ import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { getCategoryTotals } from "../../reports/services/read.service.js";
 
+const PARTIAL_NOTE = "Partial figure: amounts without an exchange rate are not included.";
+
+// Amounts leave as exact decimal strings; a partial figure also says so in words.
+function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean) {
+  return {
+    limit: limit.toFixed(),
+    spent: spent.toFixed(),
+    remaining: limit.minus(spent).toFixed(),
+    partial,
+    ...(partial ? { note: PARTIAL_NOTE } : {})
+  };
+}
+
 /**
  * The caller's category budgets with the current local month's progress. `spent` comes from the category report's own
  * calculation, so the two cannot differ. Archived, group and non-expense categories are left out. `partial` marks a
@@ -56,27 +69,20 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
       name: row.category.name,
       color: row.category.color,
       currency,
-      limit,
-      spent,
-      remaining: limit.minus(spent),
+      ...figures(limit, spent, totals.unconverted.has(key) || totals.unconverted.has(row.categoryId)),
       // Rounded down so the figure never reads 100 before the limit is reached.
-      percent: spent.div(limit).times(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN),
-      partial: totals.unconverted.has(key) || totals.unconverted.has(row.categoryId)
+      percent: spent.div(limit).times(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN)
     };
   });
 
+  const sum = (pick: (budget: (typeof budgets)[number]) => string) =>
+    budgets.reduce((acc, budget) => acc.plus(pick(budget)), zero);
   const total =
     currencies.length === 1
-      ? budgets.reduce(
-          (sum, budget) => ({
-            currency: sum.currency,
-            limit: sum.limit.plus(budget.limit),
-            spent: sum.spent.plus(budget.spent),
-            remaining: sum.remaining.plus(budget.remaining),
-            partial: sum.partial || budget.partial
-          }),
-          { currency: currencies[0]!, limit: zero, spent: zero, remaining: zero, partial: false }
-        )
+      ? {
+          currency: currencies[0]!,
+          ...figures(sum((b) => b.limit), sum((b) => b.spent), budgets.some((b) => b.partial))
+        }
       : null;
 
   return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total };

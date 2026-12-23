@@ -72,3 +72,12 @@ describe("updateCategorySchema monthlyBudget", () => {
     expect(updateCategorySchema.safeParse({ monthlyBudget }).success).toBe(false);
   });
 });
+
+describe("updateCategorySchema monthlyBudget message", () => {
+  it.each(["5,000", "0", "-5"])("explains why %j is refused", (monthlyBudget) => {
+    const result = updateCategorySchema.safeParse({ monthlyBudget });
+    expect(result.error!.flatten().fieldErrors.monthlyBudget).toEqual([
+      "Enter the monthly budget as a number greater than 0, without commas or symbols (for example 5000.50)"
+    ]);
+  });
+});

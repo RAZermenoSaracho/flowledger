@@ -29,8 +29,8 @@ describe("listCategoryBudgets", () => {
 
     expect(prismaMock.categoryUser.findMany.mock.calls[0]![0]!.where).toMatchObject({ userId: "user-1" });
     expect(result.budgets.map((b) => b.percent.toString())).toEqual(["99.99", "150"]);
-    expect(result.total!.spent.toString()).toBe("449.999");
-    expect(result.total!.remaining.toString()).toBe("-49.999");
+    expect(result.total!.spent).toBe("449.999");
+    expect(result.total!.remaining).toBe("-49.999");
     expect(getCategoryTotals).toHaveBeenCalledTimes(1);
     expect(result.currency).toBe("MXN");
   });
@@ -46,6 +46,7 @@ describe("listCategoryBudgets", () => {
     const result = await listCategoryBudgets("user-1", "UTC");
 
     expect(result.budgets.map((b) => b.partial)).toEqual([true, false]);
+    expect(result.budgets.map((b) => "note" in b)).toEqual([true, false]);
     expect(result.total).toBeNull();
   });
 });

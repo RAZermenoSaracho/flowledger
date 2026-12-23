@@ -2,6 +2,7 @@ import { CATEGORY_TYPES } from "@flowledger/shared";
 import type { CategoryType } from "@flowledger/shared";
 import { FormEvent, useEffect, useState } from "react";
 import type { CategoryFormValues } from "../../../types/categories.types";
+import { getFieldError } from "../../../services/api.client";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Button } from "../../../components/Button";
 import { SelectField, TextInput } from "../../../components/FormField";
@@ -41,16 +42,17 @@ export function CategoryForm({
   const [name, setName] = useState(initialValues.name);
   const [type, setType] = useState<CategoryType>(initialValues.type);
   const [color, setColor] = useState(initialValues.color);
-  // Compared with the value at mount, so budgets arriving later are never read as the user clearing one.
-  const [initialBudget] = useState(initialValues.monthlyBudget ?? "");
-  const [budget, setBudget] = useState(initialBudget);
+  // Follows the stored value until the user types, so budgets arriving after the form opened are shown, not cleared.
+  const [typedBudget, setBudget] = useState<string | null>(null);
+  const storedBudget = initialValues.monthlyBudget ?? "";
+  const budget = typedBudget ?? storedBudget;
   const [error, setError] = useState<string | null>(null);
 
   const dirty =
     name !== initialValues.name ||
     type !== initialValues.type ||
     color !== initialValues.color ||
-    budget !== initialBudget;
+    budget !== storedBudget;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -60,10 +62,10 @@ export function CategoryForm({
     event.preventDefault();
     setError(null);
     try {
-      const budgetChanged = budgetCurrency && type === "expense" && budget.trim() !== initialBudget;
+      const budgetChanged = budgetCurrency && type === "expense" && budget.trim() !== storedBudget;
       await onSubmit({ name, type, color, ...(budgetChanged ? { monthlyBudget: budget.trim() || null } : {}) });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save category.");
+      setError(getFieldError(err)?.message ?? (err instanceof Error ? err.message : "Could not save category."));
     }
   }
 

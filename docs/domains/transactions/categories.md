@@ -21,7 +21,8 @@ A user can set one standing monthly limit on their own active personal expense c
 
 - `spent` is the [category report](../reports.md#category-report)'s net expense for that month and currency, computed by the same function (`getCategoryTotals()`). Transfers, including card payments, never count; card purchases do. A refund or reimbursement counts only when recorded as income with the category as expense offset, and can make `spent` negative. A shared expense counts in full for whoever paid it until the other shares are recorded as offsets.
 - `remaining` is negative when over budget; `percent` is rounded down.
-- `partial` marks a budget with an amount that had no exchange rate and is left out. `total` is `null` unless every budget uses one currency.
+- `limit`, `spent` and `remaining` are exact decimal strings.
+- `partial` marks a budget with an amount that had no exchange rate and is left out; `note` says so, in the same words on every surface. `total` is `null` unless every budget uses one currency.
 - Archived categories and categories changed to income are left out; the stored limit returns if reverted. Deleting the category deletes the limit.
 
 There are no alerts, per-month amounts, rollover or past-month view.

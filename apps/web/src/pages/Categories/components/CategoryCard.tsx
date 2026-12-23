@@ -37,7 +37,7 @@ export function CategoryCard({
             name: category.name,
             type: category.type,
             color: category.color ?? "#176b52",
-            monthlyBudget: budget ? String(budget.limit) : ""
+            monthlyBudget: budget ? budget.limit : ""
           }}
           budgetCurrency={category.isArchived ? undefined : budgetCurrency}
           currentBudgetCurrency={budget?.currency}

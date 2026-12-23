@@ -25,12 +25,15 @@ export type CategoryFormValues = {
 /** Spent against a limit for the current month. `partial` means an amount had no exchange rate and is left out. */
 export type BudgetFigures = {
   currency: string;
-  limit: number;
-  spent: number;
-  remaining: number;
+  /** Amounts are exact decimal strings. */
+  limit: string;
+  spent: string;
+  remaining: string;
   /** Not given for the all-budgets total. */
   percent?: number;
   partial: boolean;
+  /** The API's sentence for a partial figure. */
+  note?: string;
 };
 
 /** One category's budget as `GET /categories/budgets` returns it. */
