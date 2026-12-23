@@ -17,4 +17,8 @@ The SPA SHALL provide `/oauth/authorize` outside the application layout showing 
 
 #### Scenario: Write wording matches the scope
 - **WHEN** the page loads for a client that requested write
-- **THEN** the write label names permanent deletions and settlement approval
+- **THEN** the write label says the app can create, edit and permanently delete records and accounts; share expenses and request, approve or reverse settlements, which can affect other people's balances; manage groups and blocked users; and create, install and publish notification models
+
+#### Scenario: Read wording matches the scope
+- **WHEN** the page loads
+- **THEN** the read label names categories, bank imports, blocked users, and notification models with the message text they captured

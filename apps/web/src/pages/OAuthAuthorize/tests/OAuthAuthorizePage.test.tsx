@@ -44,10 +44,13 @@ describe("OAuthAuthorizePage", () => {
     renderPage();
 
     const read = await screen.findByRole("checkbox", { name: /^Read your/ });
-    expect(read).toHaveAccessibleName(/debts, groups/);
+    for (const item of [/categories/, /bank imports/, /debts/, /groups/, /blocked users/, /notification models, including the message text they captured/, /other users by username/]) {
+      expect(read).toHaveAccessibleName(item);
+    }
     const write = screen.getByRole("checkbox", { name: /^Also/ });
-    expect(write).toHaveAccessibleName(/permanent deletions/);
-    expect(write).toHaveAccessibleName(/approve or reverse settlements/);
+    for (const item of [/create, edit and permanently delete your records and accounts/, /share expenses and request, approve or reverse settlements/, /affect other people's balances/, /manage groups and blocked users/, /create, install, publish and delete notification models/]) {
+      expect(write).toHaveAccessibleName(item);
+    }
   });
 
   it("shows an error and stays on the page when 'Not you?' sign-out fails", async () => {
@@ -65,7 +68,7 @@ describe("OAuthAuthorizePage", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByLabelText("Never"));
-    expect(screen.getByText(/keeps access until you revoke/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps access until you revoke it in Profile › Security & API\./)).toBeInTheDocument();
   });
 
   it("sends the decision with allowWrite and redirects the browser", async () => {
