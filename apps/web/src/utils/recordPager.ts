@@ -124,14 +124,12 @@ export async function fetchNeighbours(
       from = firstHeld < 0 ? estimate : Math.min(firstHeld, estimate);
     }
     // With nothing removed, rows added above only push the held ones down: go on from the first of them.
-    if (removed === 0) {
-      from = Math.max(from, window.serverIds.findIndex((id) => held.has(id)));
-      // New rows can fill the window up to the held ones: read on from the last held row.
-      const full = window.offset + window.serverIds.length < window.total;
-      if (full && window.serverIds.slice(from).every((id) => held.has(id))) {
-        window = await read(window.offset + window.serverIds.length - 1);
-        from = 0;
-      }
+    if (removed === 0) from = Math.max(from, window.serverIds.findIndex((id) => held.has(id)));
+    // New rows can fill the window up to the held ones: read on from the last held row.
+    const full = window.offset + window.serverIds.length < window.total;
+    if (full && window.serverIds.slice(from).every((id) => held.has(id))) {
+      window = await read(window.offset + window.serverIds.length - 1);
+      from = 0;
     }
     unverified = window.offset + from > 0 && window.serverIds.findIndex((id) => held.has(id)) !== from;
     unseen = window.serverIds.slice(from).filter((id) => !held.has(id));
