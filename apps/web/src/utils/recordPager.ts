@@ -123,17 +123,35 @@ export async function fetchNeighbours(
       // Rows before the first held one, or before where the held window now ends, were already behind.
       from = firstHeld < 0 ? estimate : Math.min(firstHeld, estimate);
     }
+    // With nothing removed, rows added above only push the held ones down: go on from the first of them.
+    if (removed === 0) {
+      from = Math.max(from, window.serverIds.findIndex((id) => held.has(id)));
+      // New rows can fill the window up to the held ones: read on from the last held row.
+      const full = window.offset + window.serverIds.length < window.total;
+      if (full && window.serverIds.slice(from).every((id) => held.has(id))) {
+        window = await read(window.offset + window.serverIds.length - 1);
+        from = 0;
+      }
+    }
     unverified = window.offset + from > 0 && window.serverIds.findIndex((id) => held.has(id)) !== from;
     unseen = window.serverIds.slice(from).filter((id) => !held.has(id));
   } else {
     // The earliest held record still listed, taken in held order so one that moved cannot stand in.
-    const anchorOf = (ids: string[]) => pager.ids.map((id) => ids.indexOf(id)).find((index) => index >= 0) ?? -1;
+    // Held rows right before it belong to the same run: a grouped list holds them out of server order.
+    const anchorOf = (ids: string[]) => {
+      let index = pager.ids.map((id) => ids.indexOf(id)).find((found) => found >= 0) ?? -1;
+      while (index > 0 && held.has(ids[index - 1]!)) index -= 1;
+      return index;
+    };
     let anchor = anchorOf(window.serverIds);
+    const first = window;
     if (window.offset > 0 && (anchor === 0 || (anchor < 0 && removed > 0))) {
       window = await read(Math.max(0, request.offset - Math.max(removed, pager.query!.limit)));
       anchor = anchorOf(window.serverIds);
     }
-    const end = anchor < 0 ? Math.max(0, pager.offset - window.offset) : anchor;
+    // No held row further back either, so they left: only the other departures moved earlier rows.
+    if (anchor < 0) window = first;
+    const end = anchor < 0 ? Math.max(0, pager.offset - Math.max(0, removed - pager.ids.length) - window.offset) : anchor;
     unverified = anchor < 0 || window.offset + anchor < pager.offset - removed;
     unseen = window.serverIds.slice(0, end).filter((id) => !held.has(id));
   }

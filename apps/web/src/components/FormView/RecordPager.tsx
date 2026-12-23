@@ -25,6 +25,7 @@ export function RecordPager({
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const positionId = useId();
+  const warningId = useId();
   const clicked = useRef<RecordStep | null>(null);
   const focus = pager?.focus;
   const isLoading = pager?.isLoading;
@@ -56,6 +57,8 @@ export function RecordPager({
 
   if (!pager) return null;
 
+  const describedBy = pager.unverified ? `${positionId} ${warningId}` : positionId;
+
   return (
     <nav aria-label="Record navigation" className="flex flex-wrap items-center justify-end gap-1">
       <button
@@ -65,7 +68,7 @@ export function RecordPager({
         title="Previous record"
         className={BUTTON}
         disabled={disabled || pager.isLoading || !pager.hasPrevious}
-        aria-describedby={positionId}
+        aria-describedby={describedBy}
         onClick={() => step("previous")}
       >
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -80,13 +83,13 @@ export function RecordPager({
         title="Next record"
         className={BUTTON}
         disabled={disabled || pager.isLoading || !pager.hasNext}
-        aria-describedby={positionId}
+        aria-describedby={describedBy}
         onClick={() => step("next")}
       >
         <ChevronRight className="h-5 w-5" aria-hidden="true" />
       </button>
       {pager.unverified ? (
-        <span role="status" className="w-full text-right text-sm text-amber-700 dark:text-amber-300">
+        <span id={warningId} role="status" className="w-full text-right text-sm text-amber-700 dark:text-amber-300">
           The list changed, so some records may have been passed over. Return to the list to check.
         </span>
       ) : null}

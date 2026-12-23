@@ -612,6 +612,9 @@ describe("records leaving the filter while stepping", () => {
     await actor.click(next());
     expect(await heading(row(25))).toBeInTheDocument();
     expect(notice()).toBeInTheDocument();
+    // The status mounts with its text, so the buttons describe it too.
+    expect(next()).toHaveAccessibleDescription(/of 48 The list changed/);
+    expect(previous()).toHaveAccessibleDescription(/of 48 The list changed/);
   });
 
   it.each([

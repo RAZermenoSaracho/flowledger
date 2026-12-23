@@ -24,6 +24,21 @@ A record opened from a list SHALL show previous and next controls and its positi
 - **WHEN** records left the list and no loaded record shows that the next window follows on from the last one
 - **THEN** the step moves in the requested direction and says that some records may have been passed over
 
+#### Scenario: Records added above the loaded ones
+
+- **WHEN** records were added earlier in the list, and none were removed, while a loaded record is still within the next window
+- **THEN** Next continues after the loaded records without returning to earlier ones
+
+#### Scenario: More records added than the next window reaches
+
+- **WHEN** so many records were added that the next window holds no loaded record
+- **THEN** records already visited can be shown again, and the user is told that the list changed
+
+#### Scenario: Previous after records were added
+
+- **WHEN** records were added earlier in the list and Previous fetches an earlier window that cannot be shown to border the loaded records
+- **THEN** records can be passed over, and the user is told
+
 ### Requirement: No navigation without an originating list
 
 A record opened by address or from somewhere other than a list SHALL NOT show the controls.
