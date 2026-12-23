@@ -7,7 +7,7 @@ import {
   type SecurityMarketQuote,
   type SecurityQuoteFailureReason
 } from "@flowledger/shared";
-import type { SecurityQuote } from "@prisma/client";
+import type { Prisma, SecurityQuote } from "@prisma/client";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
@@ -47,11 +47,13 @@ function toMarketQuote(row: SecurityQuote | undefined): SecurityMarketQuote {
 /**
  * Values the holdings of every given account (one `holding.findMany` scoped by `userId`) and returns the full
  * holdings response for every investment or crypto account, including empty accounts.
- * This is the single valuation used by the account endpoints and net worth.
+ * This is the single valuation used by the account endpoints, net worth and the asset allocation report.
+ * `onExact` receives each valued holding's unrounded value in its account currency; unvalued holdings are skipped.
  */
 export async function valueAccountHoldings(
   userId: string,
-  accounts: AccountForHoldings[]
+  accounts: AccountForHoldings[],
+  onExact?: (holding: Holding, exact: Prisma.Decimal) => void
 ): Promise<Map<string, AccountHoldings>> {
   const result = new Map<string, AccountHoldings>();
   accounts = accounts.filter((account) => (HOLDING_ACCOUNT_TYPES as readonly string[]).includes(account.type));
@@ -107,6 +109,9 @@ export async function valueAccountHoldings(
         marketQuote: row.exchange && row.code ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange))) : null,
         valuation: valued.valuations[index]!
       }));
+      if (onExact) {
+        valued.exact.forEach((exact, index) => exact && onExact(holdings[index]!, exact));
+      }
       result.set(account.id, {
         accountId: account.id,
         holdings,

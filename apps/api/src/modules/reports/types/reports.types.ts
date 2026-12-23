@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 /** Per-category totals for one report period, in the report's target currency. */
 export type CategoryReportRow = {
   categoryId: string | null;
@@ -21,4 +23,23 @@ export type ReportAmountMode = "net" | "gross";
 export type CurrencyGroupedSum = {
   _sum: { amount: import("@prisma/client").Prisma.Decimal | null };
   executionCurrency: string;
+};
+
+/** One expense considered by recurring detection. */
+export type RecurringCandidate = {
+  name: string;
+  currency: string;
+  category: string | null;
+  date: Date;
+  amount: Prisma.Decimal;
+};
+
+/** A detected monthly series: `amount` is the latest charge in `currency`; `lastDate` is a local `YYYY-MM-DD`. */
+export type RecurringSeries = {
+  name: string;
+  category: string | null;
+  currency: string;
+  amount: Prisma.Decimal;
+  occurrences: number;
+  lastDate: string;
 };

@@ -8,6 +8,8 @@ import {
   holdingsChangeSetSchema,
   importedTransactionsQueryParamSchema,
   notificationIngestSchema,
+  assetAllocationQuerySchema,
+  recurringExpensesQuerySchema,
   reportFiltersSchema,
   securitySearchQuerySchema,
   transactionSchema,
@@ -45,8 +47,10 @@ import { getCurrencies, getRate, getSecurities } from "../currencies/controllers
 import { securitySearchLimiter } from "../currencies/utils/currencyRateLimits.js";
 import { getNotifications } from "../notifications/controllers/read.controller.js";
 import {
+  getAssetAllocation,
   getByCategory,
   getMonthlyCashflow,
+  getRecurringExpenses,
   getSummary
 } from "../reports/controllers/read.controller.js";
 import { deleteTransactionHandler } from "../transactions/controllers/delete.controller.js";
@@ -161,6 +165,18 @@ v1Router.get(
   requireScope("read"),
   validate(reportFiltersSchema, "query"),
   asyncHandler(getMonthlyCashflow)
+);
+v1Router.get(
+  "/reports/asset-allocation",
+  requireScope("read"),
+  validate(assetAllocationQuerySchema, "query"),
+  asyncHandler(getAssetAllocation)
+);
+v1Router.get(
+  "/reports/recurring-expenses",
+  requireScope("read"),
+  validate(recurringExpensesQuerySchema, "query"),
+  asyncHandler(getRecurringExpenses)
 );
 v1Router.get("/currencies", requireScope("read"), asyncHandler(getCurrencies));
 v1Router.get(

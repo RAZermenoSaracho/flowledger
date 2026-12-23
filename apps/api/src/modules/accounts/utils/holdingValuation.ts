@@ -94,6 +94,7 @@ export async function valueHoldings(
   const known = results.flatMap((result) => (result.exact ? [result.exact] : []));
   return {
     valuations: results.map((result) => result.valuation),
+    exact: results.map((result) => result.exact),
     value: Prisma.Decimal.sum(0, ...known).toDecimalPlaces(digits),
     missingCount: results.length - known.length
   };
