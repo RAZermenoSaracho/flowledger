@@ -14,7 +14,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
 
   return (
     <>
-      <p className="mt-2 text-2xl font-bold">{formatMoney(netWorth.total, currency)}</p>
+      <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl">{formatMoney(netWorth.total, currency)}</p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">
           Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}

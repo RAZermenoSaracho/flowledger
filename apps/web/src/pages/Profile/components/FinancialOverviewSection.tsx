@@ -21,7 +21,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
 
   return (
     <div>
-      <p className="text-2xl font-semibold">{money(netWorth.total)}</p>
+      <p className="whitespace-nowrap tabular-nums text-lg font-semibold xl:text-xl">{money(netWorth.total)}</p>
       <p className="text-sm text-slate-500 dark:text-slate-400">
         Estimate based on recorded balances, in {currency}
       </p>

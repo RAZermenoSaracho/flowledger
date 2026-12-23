@@ -58,7 +58,7 @@ export function DashboardPage() {
   return (
     <div className="grid gap-6">
       <div className="grid gap-2">
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 lg:grid-cols-3">
           <Metric title="Total income" period={month} value={summaryValue("totalIncome")} failed={summaryQuery.isError} />
           <Metric title="Net expenses" period={month} value={summaryValue("totalNetExpenses")} failed={summaryQuery.isError} />
           <NetWorthCard query={overviewQuery} />
@@ -130,7 +130,7 @@ function BlockError({ children }: { children: string }) {
 
 function Metric({ title, period, value, failed }: { title: string; period: string; value: string | null; failed: boolean }) {
   return (
-    <Card className="[overflow-wrap:anywhere]">
+    <Card>
       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</p>
       <p className="text-xs text-slate-500 dark:text-slate-400">{period}</p>
       {failed ? (
@@ -138,7 +138,7 @@ function Metric({ title, period, value, failed }: { title: string; period: strin
       ) : value === null ? (
         <p className="mt-2 text-sm">Loading...</p>
       ) : (
-        <p className="mt-2 text-2xl font-bold">{value}</p>
+        <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl">{value}</p>
       )}
     </Card>
   );
