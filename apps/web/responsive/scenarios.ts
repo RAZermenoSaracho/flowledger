@@ -181,6 +181,15 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transaction detail: unsaved changes confirmation",
+    url: "/transactions/tx-long",
+    open: async (page) => {
+      await page.getByRole("textbox", { name: "Name", exact: true }).fill("An edited name that was never saved");
+      await page.getByRole("link", { name: "Back to transactions" }).click();
+      await page.getByRole("dialog", { name: "Discard unsaved changes?" }).waitFor();
+    }
+  },
+  {
     name: "debts balances: mobile/desktop action menu open",
     url: "/debts?tab=balances",
     open: async (page) => {

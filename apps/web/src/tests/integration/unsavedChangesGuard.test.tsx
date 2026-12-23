@@ -559,3 +559,25 @@ describe("unsaved changes: every Form View with a draft", () => {
     expect(path()).toBe(entry);
   });
 });
+
+describe("routes under the data router", () => {
+  it.each([
+    ["/shared-expenses", "/debts?tab=sharedExpenses"],
+    ["/profile/developer", "/profile?tab=security"],
+    ["/profile/edit", "/profile"],
+    ["/notification-library", "/notification-models?tab=public"],
+    ["/transactions/alpha/edit", "/transactions/alpha"],
+    ["/no-such-page", "/"],
+    ["/oauth/authorize?client_id=c", "/oauth/authorize?client_id=c"]
+  ])("%s resolves", async (entry, expected) => {
+    server.use(http.all(`${API_URL}/*`, () => HttpResponse.json({ error: "Not found" }, { status: 404 })));
+    mockApi();
+
+    renderAt(entry);
+
+    await waitFor(() => {
+      const { pathname, search } = router.state.location;
+      expect(pathname + search).toBe(expected);
+    });
+  });
+});

@@ -1,5 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { TestRouter, createTestRouter } from "../../../tests/utils/TestRouter";
 import { discardState } from "../../../utils/discardState";
@@ -43,5 +44,27 @@ describe("LeaveGuard", () => {
     await actor.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(onDiscard).toHaveBeenCalledOnce();
     expect(router.state.location.pathname).toBe("/b");
+  });
+});
+
+describe("LeaveGuard with the browser history", () => {
+  it("holds browser Back until the user discards", async () => {
+    const actor = userEvent.setup();
+    window.history.replaceState(null, "", "/");
+    const router = createBrowserRouter([{ path: "*", element: <LeaveGuard onDiscard={() => {}} /> }]);
+    render(<RouterProvider router={router} />);
+    await act(() => router.navigate("/first"));
+    // The guard itself asks on this push.
+    await actor.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    act(() => window.history.back());
+    await actor.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/first"));
+
+    act(() => window.history.back());
+    await actor.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/"));
+    expect(router.state.location.pathname).toBe("/");
+    router.dispose();
   });
 });
