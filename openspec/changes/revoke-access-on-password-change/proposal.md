@@ -10,7 +10,7 @@ Changing the password revokes other refresh tokens only. API keys and OAuth gran
 
 ## Owner decision
 
-Opt-in (this proposal, as written in the task) versus automatic revocation on every password change. Automatic silently breaks legitimate connectors and ingest keys on a routine rotation.
+Decided: opt-in. An optional checkbox, unchecked by default, revokes API keys and connected apps in the same database transaction as the password change. Automatic revocation on every password change was rejected because it silently breaks legitimate connectors and ingest keys on a routine rotation.
 
 ## Non-goals
 
