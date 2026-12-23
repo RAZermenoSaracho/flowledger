@@ -1,7 +1,7 @@
 ## 1. Implementation
 
-- [ ] 1.1 Regression test first (must fail) in `OAuthAuthorizePage.test.tsx`: write label names permanent deletions and settlement approval; read label names debts and groups; update the three existing label lookups
-- [ ] 1.2 Change the three strings in `OAuthAuthorizePage.tsx`
+- [x] 1.1 Regression test first (must fail) in `OAuthAuthorizePage.test.tsx`: write label names permanent deletions and settlement approval; read label names debts and groups; update the three existing label lookups
+- [x] 1.2 Change the three strings in `OAuthAuthorizePage.tsx`
 
 ## 2. Verification
 

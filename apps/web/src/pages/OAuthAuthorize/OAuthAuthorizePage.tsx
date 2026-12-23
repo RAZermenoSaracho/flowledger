@@ -98,12 +98,12 @@ export function OAuthAuthorizePage() {
           <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">Permissions</legend>
           <label className={radioLabel}>
             <input type="checkbox" checked disabled />
-            Read your accounts, categories and transactions
+            Read your FlowLedger data: profile, accounts and holdings, transactions, reports, debts, groups, shared expenses and notifications
           </label>
           {data.scopes.requested.includes("write") ? (
             <label className={radioLabel}>
               <input type="checkbox" checked={allowWrite} onChange={(event) => setAllowWrite(event.target.checked)} />
-              Also create and update transactions
+              Also make changes, including permanent deletions: edit or delete your records and accounts, approve or reverse settlements, manage groups and blocked users, and publish notification models
             </label>
           ) : null}
         </fieldset>
@@ -123,7 +123,7 @@ export function OAuthAuthorizePage() {
           ))}
           {lifetime === "never" ? (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              This app keeps access until you revoke it in Developer settings.
+              This app keeps access until you revoke it in Profile › Security &amp; API.
             </p>
           ) : null}
         </fieldset>

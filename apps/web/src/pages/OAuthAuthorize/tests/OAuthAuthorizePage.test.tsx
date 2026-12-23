@@ -34,9 +34,20 @@ describe("OAuthAuthorizePage", () => {
 
     expect(await screen.findByText("Claude Code")).toBeInTheDocument();
     expect(screen.getByText(/Signed in as jane@example.com/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Read your accounts, categories and transactions")).toBeDisabled();
-    expect(screen.queryByLabelText("Also create and update transactions")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Read your FlowLedger data/)).toBeDisabled();
+    expect(screen.queryByLabelText(/^Also make changes/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("1 month")).toBeChecked();
+  });
+
+  it("describes everything the read and write scopes allow", async () => {
+    mockContext(["read", "write"]);
+    renderPage();
+
+    const read = await screen.findByRole("checkbox", { name: /^Read your/ });
+    expect(read).toHaveAccessibleName(/debts, groups/);
+    const write = screen.getByRole("checkbox", { name: /^Also/ });
+    expect(write).toHaveAccessibleName(/permanent deletions/);
+    expect(write).toHaveAccessibleName(/approve or reverse settlements/);
   });
 
   it("shows an error and stays on the page when 'Not you?' sign-out fails", async () => {
@@ -71,7 +82,7 @@ describe("OAuthAuthorizePage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByLabelText("Also create and update transactions"));
+    await user.click(await screen.findByLabelText(/^Also make changes/));
     await user.click(screen.getByLabelText("1 year"));
     await user.click(screen.getByRole("button", { name: "Allow" }));
 
@@ -92,7 +103,7 @@ describe("OAuthAuthorizePage", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByLabelText("Also create and update transactions"));
+    await user.click(await screen.findByLabelText(/^Also make changes/));
     await user.click(screen.getByRole("button", { name: "Deny" }));
     await waitFor(() => expect(body.approve).toBe(false));
     expect(body.allowWrite).toBe(false);
