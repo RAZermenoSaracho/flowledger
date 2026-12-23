@@ -17,7 +17,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
       <p className="mt-2 text-2xl font-bold">{formatMoney(netWorth.total, currency)}</p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">
-          Partial: excluded for a missing exchange rate: {netWorth.excluded.join(", ")}
+          Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}
         </p>
       ) : null}
       {netWorth.awaitingAcceptance > 0 ? (
@@ -41,7 +41,7 @@ export function NetWorthCard({ query }: { query: UseQueryResult<FinancialOvervie
   return (
     <Card className="[overflow-wrap:anywhere]">
       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Net worth (estimate)</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Based on recorded balances</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Based on balances and holdings</p>
       {query.isError ? (
         <p className="mt-2 text-sm text-red-600 dark:text-red-400">Net worth could not be loaded.</p>
       ) : query.data ? (

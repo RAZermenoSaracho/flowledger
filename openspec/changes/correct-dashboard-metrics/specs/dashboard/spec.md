@@ -15,7 +15,7 @@ The Dashboard SHALL show income and net expenses for the current calendar month 
 The Dashboard SHALL show the financial overview net worth labelled as an estimate and SHALL NOT present income minus expenses as a balance. It SHALL show the overview's partial exclusions, awaiting-acceptance count and disclosures.
 
 #### Scenario: Partial net worth
-- **WHEN** an item has no exchange rate
+- **WHEN** an item has no price or exchange rate
 - **THEN** the figure is marked partial and the excluded items are named
 
 ### Requirement: Dashboard chart matches its cards

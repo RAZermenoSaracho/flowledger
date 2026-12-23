@@ -31,7 +31,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
       </p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-          Partial: excluded for a missing exchange rate: {netWorth.excluded.join(", ")}
+          Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}
         </p>
       ) : null}
       {netWorth.awaitingAcceptance > 0 ? (
