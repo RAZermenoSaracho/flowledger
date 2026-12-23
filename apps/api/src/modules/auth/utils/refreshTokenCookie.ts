@@ -19,26 +19,30 @@ export const sessionPresenceCookieName = isProduction
   ? "flowledger_session"
   : "flowledger_dev_session";
 
-/** Parses a raw `Cookie` header into a name-to-value map, URI-decoding values. */
-export function parseCookies(header: string | undefined) {
-  const cookies = new Map<string, string>();
+// Only the header's own whitespace: `trim()` also strips characters such as U+00A0, which are part of a cookie's name.
+const trimHeaderSpace = (text: string) => text.replace(/^[ \t]+|[ \t]+$/g, "");
+
+/** URI-decoded value of the cookie named exactly `name` in a raw `Cookie` header; a malformed value counts as absent. Other cookies are never decoded. */
+function readCookie(header: string | undefined, name: string) {
+  let found: string | undefined;
 
   for (const part of header?.split(";") ?? []) {
     const separatorIndex = part.indexOf("=");
-    if (separatorIndex === -1) continue;
+    if (separatorIndex === -1 || trimHeaderSpace(part.slice(0, separatorIndex)) !== name) continue;
 
-    const name = part.slice(0, separatorIndex).trim();
-    const value = part.slice(separatorIndex + 1).trim();
-    if (name) cookies.set(name, decodeURIComponent(value));
+    try {
+      found = decodeURIComponent(trimHeaderSpace(part.slice(separatorIndex + 1)));
+    } catch {
+      continue;
+    }
   }
 
-  return cookies;
+  return found;
 }
 
 /** Reads the refresh token value out of a raw `Cookie` header, if present. The unprefixed cookie counts only when there is no current one, so it can never override it. */
 export function readRefreshTokenCookie(cookieHeader: string | undefined) {
-  const cookies = parseCookies(cookieHeader);
-  return cookies.get(refreshTokenCookieName) ?? cookies.get(unprefixedRefreshName);
+  return readCookie(cookieHeader, refreshTokenCookieName) ?? readCookie(cookieHeader, unprefixedRefreshName);
 }
 
 /** `Secure` in production and on any deployment served over HTTPS, so staging doesn't depend on `NODE_ENV` for it. */

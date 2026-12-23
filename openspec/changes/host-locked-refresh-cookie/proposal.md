@@ -13,6 +13,7 @@ FlowLedger shares `razs.dev` with other applications. A sibling subdomain can se
 - `__Host-` requires `Path=/`, so it cannot keep `Path=/auth`. `__Secure-` allows the path but still lets a sibling set the cookie, so it gives no protection. The cost of `Path=/` is that the API host receives the cookie on every request; only `/auth` handlers read it, and request logs do not include headers.
 - The presence cookie holds no credential and needs a parent `Domain` for the landing gateway, so it is unchanged.
 - The fallback read keeps the old weakness for browsers without the new cookie, so it is temporary: remove it in a follow-up task 30 days (the default `REFRESH_TOKEN_EXPIRES_IN_DAYS`; confirm the deployed values) after production release. Sessions idle past then have expired anyway.
+- A session accepted through the old name during those 30 days is rotated into the new cookie, so removing the fallback does not end it.
 - Rolling the release back signs out users who had already refreshed.
 
 ## Non-goals
@@ -29,4 +30,4 @@ Domain move, presence cookie, Google link cookie.
 
 ## Impact
 
-`apps/api/src/modules/auth/utils/refreshTokenCookie.ts` and its tests, two integration tests that name the cookie, `docs/domains/identity/authentication.md`. No web, gateway, env or database change.
+`apps/api/src/modules/auth/utils/refreshTokenCookie.ts` and its tests, one new integration test, `docs/domains/identity/authentication.md`. No web, gateway, env or database change.

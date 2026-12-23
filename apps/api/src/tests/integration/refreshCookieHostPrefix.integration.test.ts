@@ -61,6 +61,17 @@ describe("host-locked refresh cookie (HTTPS)", () => {
     expect((await refresh(`${host}=${tokenFrom(moved)}`)).status).toBe(200);
   });
 
+  it("refreshes and logs out with an unrelated malformed cookie present", async () => {
+    const session = await register();
+    const refreshed = await refresh(`other=%; ${host}=${session.token}`);
+    expect(refreshed.status).toBe(200);
+
+    const token = tokenFrom(refreshed);
+    const logout = await request(app).post("/auth/logout").set("Cookie", `other=%; ${host}=${token}`);
+    expect(logout.status).toBe(204);
+    expect((await refresh(`${host}=${token}`)).status).toBe(401);
+  });
+
   it("does not let an older cookie override the __Host- one", async () => {
     const mine = await register();
     const planted = await register();

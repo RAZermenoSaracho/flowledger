@@ -38,7 +38,7 @@ Built/read by `apps/api/src/modules/auth/utils/refreshTokenCookie.ts`.
 - `Max-Age` derived from the refresh token's `expiresAt` for a persistent session; omitted for a browser session
 - No `Domain` attribute — host-only, so only the API host receives it. Each session response also expires any older copy scoped to `REFRESH_TOKEN_COOKIE_DOMAIN`
 - `Secure` in production and on any deployment whose `WEB_APP_URL` uses HTTPS
-- Transition from the unprefixed name: on HTTPS it is still read when the `__Host-` cookie is absent, never over it, and every response that sets or clears the session expires it. A browser without a `__Host-` cookie therefore stays open to planting until this fallback is removed
+- Transition from the unprefixed name: on HTTPS it is still read when the `__Host-` cookie is absent, never over it, and every response that sets or clears the session expires it. A browser without a `__Host-` cookie therefore stays open to planting until this fallback is removed. A session accepted through the old name during the 30 days is rotated into the `__Host-` cookie, so removing the fallback does not end it
 
 ### Session presence cookie
 

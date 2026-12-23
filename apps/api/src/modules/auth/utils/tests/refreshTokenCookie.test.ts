@@ -4,7 +4,6 @@ import {
   buildSessionCookies,
   clearPresenceCookie,
   clearSessionCookies,
-  parseCookies,
   readRefreshTokenCookie,
   refreshTokenCookieName,
   secureAttribute,
@@ -15,31 +14,18 @@ vi.mock("../../../../config/env.js", () => ({
   env: { NODE_ENV: "development", REFRESH_TOKEN_COOKIE_DOMAIN: undefined }
 }));
 
-describe("parseCookies", () => {
-  it("parses a header with multiple cookies", () => {
-    const cookies = parseCookies("a=1; b=2");
-    expect(cookies.get("a")).toBe("1");
-    expect(cookies.get("b")).toBe("2");
-  });
-
-  it("URI-decodes values", () => {
-    expect(parseCookies("token=a%20b").get("token")).toBe("a b");
-  });
-
-  it("returns an empty map for undefined", () => {
-    expect(parseCookies(undefined).size).toBe(0);
-  });
-
-  it("skips malformed parts without an '='", () => {
-    expect(parseCookies("garbage; a=1").get("a")).toBe("1");
-  });
-});
-
 describe("readRefreshTokenCookie", () => {
   it("reads the refresh token cookie value", () => {
     expect(
       readRefreshTokenCookie(`${refreshTokenCookieName}=abc123`)
     ).toBe("abc123");
+  });
+
+  it("finds it among other cookies and URI-decodes the value", () => {
+    expect(
+      readRefreshTokenCookie(`garbage; b=2; ${refreshTokenCookieName}=a%20b`)
+    ).toBe("a b");
+    expect(readRefreshTokenCookie(undefined)).toBeUndefined();
   });
 
   it("returns undefined when the cookie is absent", () => {
@@ -274,6 +260,23 @@ describe("host-locked refresh cookie on HTTPS", () => {
 
     expect(mod.readRefreshTokenCookie(`${old}=planted; ${host}=real`)).toBe("real");
     expect(mod.readRefreshTokenCookie(`${host}=real; ${old}=planted`)).toBe("real");
+  });
+
+  it("matches cookie names exactly, ignoring only spaces and tabs around them", async () => {
+    const mod = await load();
+    const lookalike = `\u00a0${host}=other`;
+
+    expect(mod.readRefreshTokenCookie(`${host}=real; ${lookalike}`)).toBe("real");
+    expect(mod.readRefreshTokenCookie(lookalike)).toBeUndefined();
+    expect(mod.readRefreshTokenCookie(`a=1;\t ${host} =real\t`)).toBe("real");
+  });
+
+  it("ignores malformed encoding in other cookies and treats it as absent in its own", async () => {
+    const mod = await load();
+
+    expect(mod.readRefreshTokenCookie(`other=%; ${host}=real`)).toBe("real");
+    expect(mod.readRefreshTokenCookie(`${host}=%; ${old}=legacy`)).toBe("legacy");
+    expect(mod.readRefreshTokenCookie(`${host}=%`)).toBeUndefined();
   });
 
   it("falls back to the unprefixed cookie when there is no __Host- one", async () => {
