@@ -211,9 +211,9 @@ describe("cookie names", () => {
     return import("../refreshTokenCookie.js");
   }
 
-  it("uses the unprefixed names in production", async () => {
+  it("uses the production names, host-locking the refresh cookie", async () => {
     const mod = await namesFor("production");
-    expect(mod.refreshTokenCookieName).toBe("flowledger_refresh_token");
+    expect(mod.refreshTokenCookieName).toBe("__Host-flowledger_refresh_token");
     expect(mod.sessionPresenceCookieName).toBe("flowledger_session");
     const [refresh, presence] = mod.clearSessionCookies();
     expect(refresh).toContain("flowledger_refresh_token=;");
@@ -225,5 +225,60 @@ describe("cookie names", () => {
     const mod = await namesFor("test");
     expect(mod.refreshTokenCookieName).toBe("flowledger_dev_refresh_token");
     expect(mod.sessionPresenceCookieName).toBe("flowledger_dev_session");
+  });
+});
+
+describe("host-locked refresh cookie on HTTPS", () => {
+  const host = "__Host-flowledger_dev_refresh_token";
+  const old = "flowledger_dev_refresh_token";
+
+  async function load(domain?: string) {
+    vi.resetModules();
+    vi.doMock("../../../../config/env.js", () => ({
+      env: { NODE_ENV: "test", WEB_APP_URL: "https://app.example.com", REFRESH_TOKEN_COOKIE_DOMAIN: domain }
+    }));
+    return import("../refreshTokenCookie.js");
+  }
+
+  const expired = (name: string, path: string) =>
+    expect.stringMatching(new RegExp(`^${name}=;.*Path=${path};.*Max-Age=0`));
+
+  it("sets the __Host- cookie with Path=/ and no Domain, and expires the unprefixed one", async () => {
+    const mod = await load();
+    const [refresh, presence, old1, ...rest] = mod.buildSessionCookies({ token: "t", expiresAt: future(), persistent: true });
+
+    expect(mod.refreshTokenCookieName).toBe(host);
+    expect(refresh?.split("; ")).toEqual(
+      expect.arrayContaining([`${host}=t`, "HttpOnly", "SameSite=Strict", "Path=/", "Secure"])
+    );
+    expect(refresh).not.toContain("Domain=");
+    expect(presence).toContain("flowledger_dev_session=1");
+    expect(old1).toEqual(expired(old, "/auth"));
+    expect(old1).not.toContain("Domain=");
+    expect(rest).toEqual([]);
+  });
+
+  it("clears the new name and both older copies on logout", async () => {
+    const mod = await load(".example.com");
+    const cookies = mod.clearSessionCookies();
+
+    expect(cookies).toContainEqual(expired(host, "/"));
+    const olds = cookies.filter((cookie) => cookie.startsWith(`${old}=;`));
+    expect(olds).toHaveLength(2);
+    expect(olds.filter((cookie) => cookie.includes("Domain=.example.com"))).toHaveLength(1);
+    for (const cookie of olds) expect(cookie).toEqual(expired(old, "/auth"));
+  });
+
+  it("reads the __Host- cookie over an unprefixed one, in either order", async () => {
+    const mod = await load();
+
+    expect(mod.readRefreshTokenCookie(`${old}=planted; ${host}=real`)).toBe("real");
+    expect(mod.readRefreshTokenCookie(`${host}=real; ${old}=planted`)).toBe("real");
+  });
+
+  it("falls back to the unprefixed cookie when there is no __Host- one", async () => {
+    const mod = await load();
+
+    expect(mod.readRefreshTokenCookie(`${old}=legacy`)).toBe("legacy");
   });
 });

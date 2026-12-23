@@ -24,7 +24,7 @@ import {
   registerLimiter
 } from "./utils/authRateLimits.js";
 
-/** Express router for `/auth` — register, login, refresh, logout, `me`, password and email change (here so the `Path=/auth` refresh cookie identifies the current device), and mounts the Google OAuth sub-router. */
+/** Express router for `/auth` — register, login, refresh, logout, `me`, password and email change (here so the refresh cookie identifies the current device), and mounts the Google OAuth sub-router. */
 export const authRouter = Router();
 
 authRouter.post(

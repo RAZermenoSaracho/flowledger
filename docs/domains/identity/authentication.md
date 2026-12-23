@@ -31,19 +31,20 @@ Deliberately not persisting the access token means a page reload always starts w
 
 Built/read by `apps/api/src/modules/auth/utils/refreshTokenCookie.ts`.
 
-- Name: `flowledger_refresh_token` in production, `flowledger_dev_refresh_token` elsewhere, because environments on sibling subdomains share one cookie domain and would otherwise overwrite each other's session
+- Name: `flowledger_refresh_token` in production, `flowledger_dev_refresh_token` elsewhere, because environments on sibling subdomains share one cookie domain and would otherwise overwrite each other's session. On HTTPS (production, or an HTTPS `WEB_APP_URL`) it is prefixed `__Host-`, so a sibling subdomain cannot plant a copy
 - `HttpOnly` — inaccessible to JavaScript
 - `SameSite=Strict`
-- `Path=/auth` — only sent on `/auth/*` requests (refresh, logout), not on every API call
+- On HTTPS `Path=/`, which `__Host-` requires: the API host receives it on every request, but only `/auth` handlers read it and request logs carry no headers. Over plain HTTP (local development), no prefix and `Path=/auth`
 - `Max-Age` derived from the refresh token's `expiresAt` for a persistent session; omitted for a browser session
 - No `Domain` attribute — host-only, so only the API host receives it. Each session response also expires any older copy scoped to `REFRESH_TOKEN_COOKIE_DOMAIN`
 - `Secure` in production and on any deployment whose `WEB_APP_URL` uses HTTPS
+- Transition from the unprefixed name: on HTTPS it is still read when the `__Host-` cookie is absent, never over it, and every response that sets or clears the session expires it. A browser without a `__Host-` cookie therefore stays open to planting until this fallback is removed
 
 ### Session presence cookie
 
 A rejected refresh (401) expires only the presence cookie, never the refresh cookie, because another tab's rotation may have just set a valid one. The next successful refresh sets it again.
 
-`Path=/auth` means browsers never send the refresh cookie on `/`, so the `flowledger_landing` gateway cannot use it to choose between the landing page and the app. The API therefore also sets `flowledger_session=1` (`flowledger_dev_session` outside production): `HttpOnly`, `SameSite=Lax` so a link from another site still reaches the app, `Path=/`, same `Domain`, `Secure`, and lifetime as the refresh cookie. It holds no credential and only says a session probably exists; the app still validates it through `/auth/refresh`.
+The refresh cookie is host-only on the API host, so the `flowledger_landing` gateway cannot use it to choose between the landing page and the app. The API therefore also sets `flowledger_session=1` (`flowledger_dev_session` outside production): `HttpOnly`, `SameSite=Lax` so a link from another site still reaches the app, `Path=/`, same `Domain`, `Secure`, and lifetime as the refresh cookie. It holds no credential and only says a session probably exists; the app still validates it through `/auth/refresh`.
 
 ## Session modes
 
@@ -126,7 +127,7 @@ GET /auth/google/callback?code=<code>&state=<state>
 
 Controller: `apps/api/src/modules/auth/controllers/update.controller.ts`. Not behind `requireAuth` — authenticated by the refresh cookie instead.
 
-1. Read the refresh token from the `flowledger_refresh_token` cookie → 401 if absent
+1. Read the refresh token from the [refresh cookie](#refresh-token-cookie) → 401 if absent
 2. `rotateRefreshToken` (`services/update.service.ts`):
    - Hash the plaintext value and look up the `RefreshToken` row; 401 if missing, revoked, or expired
    - Issue a new access+refresh token pair in the same session mode, with `previousTokenId` pointing at the presented row
@@ -255,7 +256,7 @@ Requires auth (access token). Fetches the current user from the database and ret
 - Refresh tokens are opaque and stored only as a SHA-256 hash — a database leak doesn't expose usable tokens directly
 - Refresh tokens rotate on every `/auth/refresh`; a token is rejected once its successor has been used
 - Changing a password revokes the user's other refresh tokens
-- The refresh cookie is `HttpOnly` (no JS access), `SameSite=Strict` (not sent on cross-site navigations or requests), and scoped to `Path=/auth` (not attached to every API call). The session presence cookie carries no credential
+- The refresh cookie is `HttpOnly` (no JS access), `SameSite=Strict` (not sent on cross-site navigations or requests), and host-only, with the `__Host-` prefix on HTTPS (see [Refresh token cookie](#refresh-token-cookie)). The session presence cookie carries no credential
 - The access token is kept in memory on the frontend, never in `localStorage`/`sessionStorage`, limiting exposure to XSS reading persisted storage
 - The nonce in the OAuth cookie prevents CSRF during the OAuth handshake
 - The nonce cookie uses the `__Host-` prefix on HTTPS (`Secure; Path=/`, no `Domain`), so a sibling subdomain cannot plant it for the API host; the callback has no fallback to the unprefixed name. Plain-HTTP development keeps the unprefixed name and `Path=/auth/google/callback`, and has no planting protection
