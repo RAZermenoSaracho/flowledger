@@ -1,16 +1,7 @@
-import type { FinancialOverview, FinancialOverviewDisclosure } from "@flowledger/shared";
+import type { FinancialOverview } from "@flowledger/shared";
+import { useFinancialOverview } from "../../../hooks/useFinancialOverview";
 import { formatMoney } from "../../../utils/currency";
-import { useFinancialOverview } from "../hooks/useFinancialOverview";
-
-const DISCLOSURE_TEXT: Record<FinancialOverviewDisclosure, string> = {
-  archived_balance_excluded: "An archived account with a balance is excluded from net worth.",
-  rates_missing: "Some items have no exchange rate and are excluded.",
-  past_month_current_rates: "Last month's amounts in other currencies are converted at current rates.",
-  investment_recorded_balance: "Investment and crypto accounts without holdings count at recorded balance, not market value.",
-  investment_without_holdings: "Investment and crypto accounts without holdings count as zero until you add holdings.",
-  crypto_usdt_as_usd: "Crypto prices are Binance USDT quotes, converted as USDT = USD.",
-  synced_balances: "Synced account balances come from recorded transactions and may differ from the bank."
-};
+import { DISCLOSURE_TEXT } from "../../../utils/financialDisclosures";
 
 function monthName(month: string) {
   const [year, number] = month.split("-").map(Number) as [number, number];

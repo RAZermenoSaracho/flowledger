@@ -25,3 +25,7 @@ None.
 ## Impact
 
 Web only: `pages/Dashboard`, the financial overview hook and disclosure texts (moved to shared folders because the Dashboard is their second consumer), `ReportQuery` gains the optional `timeZone` the API already accepts. No API, `/v1`, MCP, schema or migration change. `summary.currentBalance` stays in the API contract; only its meaning is documented.
+
+## Owner decision
+
+Approved: show the estimated net worth, clearly labeled when incomplete; never present a misleading financial figure.
