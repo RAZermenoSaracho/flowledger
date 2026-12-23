@@ -333,6 +333,13 @@ describe("updateAccount currency lock for a confirmed statement amount", () => {
     expect(prismaMock.account.update).not.toHaveBeenCalled();
   });
 
+  it("allows it when the account also stops being a card, which deletes the amount", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue({ id: "o-1" } as never);
+    await updateAccount("user-1", "card-1", { currency: "USD", type: "checking" });
+    expect(prismaMock.creditCardPeriodOverride.deleteMany).toHaveBeenCalledWith({ where: { accountId: "card-1", userId: "user-1" } });
+    expect(prismaMock.account.update).toHaveBeenCalled();
+  });
+
   it("allows it when none is stored", async () => {
     prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue(null);
     await updateAccount("user-1", "card-1", { currency: "USD" });

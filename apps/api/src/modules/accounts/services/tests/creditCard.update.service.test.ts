@@ -301,6 +301,22 @@ describe("updateBillingPeriodOverride", () => {
       await expect(patch({ statementAmount: null }, "2026-12")).resolves.toMatchObject({ status: "open" });
     });
 
+    it.each([
+      ["before the first period", "2026-06", 2026 * 12 + 5],
+      ["after the open period", "2027-02", 2027 * 12 + 1]
+    ])("accepts a reset of a stored amount %s and returns its period", async (_name, key, monthIndex) => {
+      rows = [stored({ monthIndex, statementAmount: new Prisma.Decimal(5) })];
+      await expect(patch({ statementAmount: null }, key)).resolves.toMatchObject({ key, statementAmount: null });
+      expect(rows).toEqual([]);
+    });
+
+    it("edits a stored amount on a month before the first transaction", async () => {
+      rows = [stored({ monthIndex: 2026 * 12 + 5, statementAmount: new Prisma.Decimal(5) })];
+      await expect(patch({ statementAmount: "7" }, "2026-06")).resolves.toMatchObject({ key: "2026-06", statementAmount: "7" });
+      await expect(patch({ statementAmount: "7" }, "2026-07")).resolves.toMatchObject({ key: "2026-07" });
+      await expect(patch({ statementAmount: "7" }, "2026-05")).rejects.toMatchObject({ statusCode: 400 });
+    });
+
     it("rejects periods outside the card's range and foreign or non-card accounts", async () => {
       await expect(patch({ statementAmount: "1" }, "2026-08")).rejects.toMatchObject({ statusCode: 400 });
       prismaMock.account.findFirst.mockResolvedValue(null);

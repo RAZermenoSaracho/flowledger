@@ -4,9 +4,9 @@
 
 The owner SHALL be able to store, per card and closed billing period, the bank-reported amount required to avoid interest. It is the statement figure before payments made after closing, and is not the minimum payment. There SHALL be at most one value per card and period, identified by the same `YYYY-MM` key as date overrides: a new value replaces it and `null` removes it.
 
-It SHALL be a decimal string of 0 or more with at most the card currency's fraction digits and 20 integer digits. It MAY exceed the calculated closing debt or the total debt. Setting it on the open period, on a period outside the card's periods, or with an invalid value SHALL be a 400; another user's account or a non-card account SHALL be a 404. An account currency change SHALL be rejected while an amount is stored.
+It SHALL be a decimal string of 0 or more with at most the card currency's fraction digits and 20 integer digits. It MAY exceed the calculated closing debt or the total debt. Setting it on the open period, on a period outside the card's periods, or with an invalid value SHALL be a 400; another user's account or a non-card account SHALL be a 404. An account currency change SHALL be rejected while an amount is stored, unless the same change leaves `credit_card`, which deletes it.
 
-Storing or removing it SHALL NOT create, change or delete any ledger row or balance, and SHALL NOT change debt, available credit, utilization, net worth or reports. Removing it SHALL restore exactly the earlier response. Later ledger, closing-day or date-override changes SHALL keep the stored value and recalculate everything else; a period that is open again ignores it.
+Storing or removing it SHALL NOT create, change or delete any ledger row or balance, and SHALL NOT change debt, available credit, utilization, net worth or reports. Removing it SHALL restore exactly the earlier response. Later ledger, closing-day or date-override changes SHALL keep the stored value and recalculate everything else; a period that is open again returns it without applying it. A month with a stored amount SHALL stay listed, and `null` SHALL be accepted for every stored row.
 
 #### Scenario: Bank amount below calculated
 - **WHEN** a closed period has calculated debt 15000, 3000 is purchased after closing, and the owner enters 10000
@@ -43,6 +43,14 @@ Storing or removing it SHALL NOT create, change or delete any ledger row or bala
 #### Scenario: Closing day changed
 - **WHEN** the card's closing day changes after an amount is stored
 - **THEN** the amount stays on the same `YYYY-MM` period and that period's calculated figure follows its new dates
+
+#### Scenario: Period open again
+- **WHEN** the closing day moves so that a confirmed month is open again
+- **THEN** the open row returns the amount, no figure uses it, and it can be reset
+
+#### Scenario: Transactions deleted
+- **WHEN** the only transaction that made a confirmed month exist is deleted
+- **THEN** the month stays listed with its amount, and resetting it is accepted
 
 ### Requirement: Statement and current-period figures
 

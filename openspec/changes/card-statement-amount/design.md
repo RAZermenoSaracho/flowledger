@@ -34,7 +34,7 @@ It is what the bank printed for the closed period, before payments made after cl
 
 ### 3. Period identity
 
-The amount is keyed by the same `monthIndex` as date overrides, never by a closing date. Changing the closing day or a date override recalculates the period's calculated figure and leaves the amount on the same statement month. A period that becomes open again, or falls before the first period, ignores its amount until it is closed again. The amount is shown next to the period dates so the user can reset it.
+The amount is keyed by the same `monthIndex` as date overrides, never by a closing date. Changing the closing day or a date override recalculates the period's calculated figure and leaves the amount on the same statement month. A stored amount is always visible and resettable. A period that becomes open again returns it on the open row, not applied until it closes. A month with a stored amount stays in the listed periods (it lowers the first-period bound) even after the transactions that created it are deleted, and `null` is accepted wherever a row is stored.
 
 ### 4. Later ledger changes
 
@@ -54,7 +54,7 @@ Any closed period from the first one. Setting an amount on the open period is a 
 
 Reuse `updateBillingPeriodOverride` and `PATCH /accounts/:id/credit-card/periods/:key`, adding `statementAmount` (absent = unchanged, `null` = reset). One row and an upsert inside the existing Serializable transaction: repeated edits replace, concurrent edits end with one value or a 409. Ownership stays in the query (`id`, `userId`, `type`).
 
-An account currency change is rejected while an amount is stored, because the amount would change meaning (today it is rejected only once transactions exist).
+An account currency change is rejected while an amount is stored (unless the same change leaves `credit_card`, which deletes it), because the amount would change meaning (today it is rejected only once transactions exist).
 
 ### 8. Surfaces
 

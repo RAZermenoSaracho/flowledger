@@ -261,7 +261,7 @@ export const CARD_BILLING = {
     closingDebt: "987654321.99", statementAmount: "1234568890.12", carriedForward: "-246914568.13", currentPeriodAmount: "-246913568.13"
   },
   periods: [
-    cardPeriod("2026-12", { status: "open", closingDebt: null, remaining: null, onTimeRemaining: null }),
+    cardPeriod("2026-12", { status: "open", closingDebt: null, remaining: null, onTimeRemaining: null, statementAmount: "1234568890.12" }),
     cardPeriod("2026-11", { statementAmount: "1234568890.12", carriedForward: "-246914568.13", remaining: "1234567890.12" }),
     cardPeriod("2026-10", {})
   ],

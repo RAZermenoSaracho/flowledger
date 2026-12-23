@@ -90,6 +90,22 @@ describe("CreditCardTab", () => {
     expect(screen.getByTestId("url")).toHaveTextContent("amount=16000");
   });
 
+  it.each([
+    ["a real credit balance", "500", { remaining: "0", statementAmount: null, carriedForward: null }, "credit balance on the card"],
+    ["the bank asking more than calculated", "0", { remaining: "16000", statementAmount: "20000", carriedForward: "-11000" }, "your bank billed more"],
+    ["later-dated payments", "0", { remaining: "4000", statementAmount: "8000", carriedForward: "1000" }, "payments dated after this statement are included"]
+  ])("explains a negative current period by %s", async (_name, creditBalance, current, message) => {
+    const base = makeBilling();
+    mockBilling({ ...base, metrics: { ...base.metrics, creditBalance }, current: { ...base.current!, ...current, currentPeriodAmount: "-500" } });
+    renderTab();
+
+    const metric = (await screen.findByText("Current period")).parentElement!;
+    expect(metric).toHaveTextContent(message);
+    for (const other of ["credit balance", "billed more", "payments dated after"]) {
+      if (!message.includes(other)) expect(metric).not.toHaveTextContent(other);
+    }
+  });
+
   it("shows confirmed interest separately from the estimate", async () => {
     mockBilling(makeBilling({ periods: [makePeriod({ confirmedInterest: "150" })] }));
     renderTab();

@@ -115,6 +115,8 @@ export function buildCardBilling(input: {
   now: Date;
   page: number;
   overrides?: PeriodOverrides;
+  /** Extends the listed periods to this month index, so a period that a reset just removed can still be returned. */
+  include?: number;
 }): CreditCardBilling {
   const { account, now, page } = input;
   const entries = [...input.entries].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -173,6 +175,10 @@ export function buildCardBilling(input: {
     entries.length > 0 && entries[0]!.date < account.createdAt ? entries[0]!.date : account.createdAt;
   const indexes = enumeratePeriodIndexes(config, firstInstant, now);
   const openIndex = indexes[indexes.length - 1]!;
+  if (input.include !== undefined) {
+    while (input.include < indexes[0]!) indexes.unshift(indexes[0]! - 1);
+    while (input.include > indexes[indexes.length - 1]!) indexes.push(indexes[indexes.length - 1]! + 1);
+  }
 
   // Interest accrues only until the next closing, even when the due date falls later: it posts on the next statement.
   const estimateFor = (bounds: PeriodBounds, nextClose: Date, remaining: Prisma.Decimal, onTimeRemaining: Prisma.Decimal) => {
@@ -217,12 +223,13 @@ export function buildCardBilling(input: {
       if (entries[i]!.role === "interest") interest = interest.minus(entries[i]!.delta);
     }
 
-    if (monthIndex === openIndex) {
+    if (monthIndex >= openIndex) {
       return {
         ...base,
         status: "open",
         closingDebt: null,
-        statementAmount: null,
+        // Stored before the month reopened: shown so it can be reset, applied only once the period closes.
+        statementAmount: override?.statementAmount?.toFixed() ?? null,
         carriedForward: null,
         credits: "0",
         creditsBreakdown: { transfers: "0", payments: "0", refunds: "0", cashback: "0", other: "0" },
@@ -282,7 +289,7 @@ export function buildCardBilling(input: {
 
   const newestFirst = rows.reverse();
   const open = periodBounds(config, openIndex);
-  const latestClosed = newestFirst[1];
+  const latestClosed = newestFirst.find((row) => row.status !== "open");
   const today = localDateOf(now, zone);
 
   return {

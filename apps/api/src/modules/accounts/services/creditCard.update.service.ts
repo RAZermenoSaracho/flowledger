@@ -12,6 +12,7 @@ import type {
 } from "../types/creditCardBilling.types.js";
 import { toCycleConfig } from "../utils/creditCardBilling.js";
 import {
+  enumeratePeriodIndexes,
   monthIndexOfKey,
   parseLocalDate,
   periodIndexContaining,
@@ -44,7 +45,7 @@ function patchDate(
  * Sets or resets (null) the closing date, due date and/or bank-reported statement amount of one billing period of an owned credit card,
  * then returns the recomputed period. An amount with more decimals than the card currency allows, or set on the open period, is a 400.
  * Overrides are pure billing inputs: no ledger row or balance is touched. Throws a 404 when the card isn't owned by `userId`, and a 400 when
- * the card has no cycle, the period is outside the first-to-open range, or the new dates would break the period sequence (see `validateCycleSequence`).
+ * the card has no cycle, the period is outside the first-to-open range (a reset of a stored value is exempt), or the new dates would break the period sequence (see `validateCycleSequence`).
  * The row is deleted when none of the three values remains. The validation and write run in one Serializable transaction, so concurrent edits cannot jointly leave an invalid sequence; a serialization failure is a 409.
  */
 export async function updateBillingPeriodOverride(
@@ -55,6 +56,7 @@ export async function updateBillingPeriodOverride(
   now: Date = new Date()
 ): Promise<BillingPeriod> {
   const monthIndex = monthIndexOfKey(key);
+  let resetsStored = false;
 
   await runSerializable(
       async (tx) => {
@@ -91,9 +93,12 @@ export async function updateBillingPeriodOverride(
         ]
           .filter((date): date is Date => date != null)
           .reduce((min, date) => (date < min ? date : min));
+        // A stored value can always be reset, even once its month left the card's periods.
+        resetsStored = overrides.has(monthIndex) && Object.values(body).every((value) => value == null);
         if (
-          monthIndex > periodIndexContaining(config, now) ||
-          monthIndex < periodIndexContaining(config, earliest)
+          !resetsStored &&
+          (monthIndex > periodIndexContaining(config, now) ||
+            monthIndex < enumeratePeriodIndexes(config, earliest, now)[0]!)
         ) {
           throw badRequest(
             `Period ${key} is outside the card's billing periods`
@@ -151,7 +156,7 @@ export async function updateBillingPeriodOverride(
       "Billing dates changed at the same time. Please retry"
     );
 
-  const period = await getBillingPeriod(userId, accountId, key, now);
+  const period = await getBillingPeriod(userId, accountId, key, now, resetsStored);
   if (!period)
     throw badRequest(`Period ${key} is outside the card's billing periods`);
   return period;

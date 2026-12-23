@@ -138,9 +138,11 @@ export function CreditCardTab({ account }: { account: Account }) {
               {formatMoney(current.currentPeriodAmount, currency)}
               {current.currentPeriodAmount.startsWith("-") ? (
                 <span className="block text-xs font-normal text-amber-700 dark:text-amber-300">
-                  {current.statementAmount != null && canPay
-                    ? "Negative: your bank billed more than FlowLedger has recorded"
-                    : "Negative: credit balance on the card"}
+                  {isNonZero(metrics.creditBalance)
+                    ? "Negative: credit balance on the card"
+                    : current.carriedForward?.startsWith("-")
+                      ? "Negative: your bank billed more than FlowLedger has recorded"
+                      : "Negative: payments dated after this statement are included"}
                 </span>
               ) : null}
             </Metric>

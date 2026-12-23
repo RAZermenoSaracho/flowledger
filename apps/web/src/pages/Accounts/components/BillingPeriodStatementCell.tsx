@@ -9,10 +9,18 @@ import { useUpdateBillingPeriod } from "../hooks/useUpdateBillingPeriod";
 const linkClassName =
   "rounded px-1 text-xs text-pine underline underline-offset-2 hover:bg-slate-100 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-slate-800";
 
+/** A negative difference means the bank asks for more than was calculated; nothing is carried forward then. */
+function differenceText(difference: string, currency: string) {
+  return difference.startsWith("-")
+    ? `Bank asks ${formatMoney(difference.slice(1), currency)} more than calculated`
+    : `Difference carried forward ${formatMoney(difference, currency)}`;
+}
+
 /**
  * "Debt at closing" of one billing period: the calculated figure and, once the period is closed, the bank-reported amount
  * required to avoid interest. The amount is entered in place (Enter or blur saves, Escape or an empty value closes); a
- * confirmed one is shown beside the calculated figure with the signed difference carried forward and a reset.
+ * confirmed one is shown beside the calculated figure with the difference and a reset. A month that is open again shows its
+ * stored amount as not applied, with the reset only.
  */
 export function BillingPeriodStatementCell({
   accountId,
@@ -38,9 +46,9 @@ export function BillingPeriodStatementCell({
     }
   }, [editing]);
 
-  if (period.closingDebt == null) return <>—</>;
-
+  const closed = period.closingDebt != null;
   const confirmed = period.statementAmount;
+  if (!closed && confirmed == null) return <>—</>;
   const error = invalid
     ? `Enter an amount of 0 or more with at most ${currencyFractionDigits(currency)} decimals, without separators.`
     : update.error?.message;
@@ -71,7 +79,7 @@ export function BillingPeriodStatementCell({
 
   return (
     <div className="min-w-0 break-words">
-      <div>{formatMoney(period.closingDebt, currency)}</div>
+      <div>{period.closingDebt == null ? "—" : formatMoney(period.closingDebt, currency)}</div>
       {confirmed != null ? (
         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
@@ -79,8 +87,9 @@ export function BillingPeriodStatementCell({
           </span>
           <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{formatMoney(confirmed, currency)}</span>
           {period.carriedForward != null ? (
-            <span className="block">Difference carried forward {formatMoney(period.carriedForward, currency)}</span>
+            <span className="block">{differenceText(period.carriedForward, currency)}</span>
           ) : null}
+          {closed ? null : <span className="block">Not applied until this period closes</span>}
         </div>
       ) : null}
       {editing ? (
@@ -102,27 +111,30 @@ export function BillingPeriodStatementCell({
             }}
           />
           <span className="block text-xs text-slate-500 dark:text-slate-400">
-            Your statement&apos;s payment to avoid interest, not the minimum payment.
+            Enter the amount printed on your statement (not the minimum payment); payments dated after closing are
+            subtracted automatically.
           </span>
         </>
       ) : (
         <span className="flex flex-wrap items-center gap-x-2 sm:justify-end">
-          <button
-            ref={buttonRef}
-            type="button"
-            className={linkClassName}
-            aria-label={`${confirmed == null ? "Enter" : "Edit"} bank amount for period ${period.key}`}
-            disabled={update.isPending}
-            onClick={() => {
-              finished.current = false;
-              update.reset();
-              setInvalid(false);
-              setDraft(confirmed ?? "");
-              setEditing(true);
-            }}
-          >
-            {confirmed == null ? "Enter bank amount" : "Edit"}
-          </button>
+          {closed ? (
+            <button
+              ref={buttonRef}
+              type="button"
+              className={linkClassName}
+              aria-label={`${confirmed == null ? "Enter" : "Edit"} bank amount for period ${period.key}`}
+              disabled={update.isPending}
+              onClick={() => {
+                finished.current = false;
+                update.reset();
+                setInvalid(false);
+                setDraft(confirmed ?? "");
+                setEditing(true);
+              }}
+            >
+              {confirmed == null ? "Enter bank amount" : "Edit"}
+            </button>
+          ) : null}
           {confirmed != null ? (
             <button
               type="button"

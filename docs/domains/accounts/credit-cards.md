@@ -26,7 +26,7 @@ Periods are half-open intervals in the card's `billingTimeZone`, computed with `
 
 ## Confirmed statement amount
 
-Banks can allocate transactions around a closing date differently from FlowLedger. For any closed period the owner can store the **bank-reported amount required to avoid interest**: the figure printed on the statement, before payments made after closing. It is not the minimum payment. It is one nullable column on the period's override row, set and reset (`null`) through the same `PATCH` as the dates, on web, `/v1` and MCP (`update_credit_card_period`).
+Banks can allocate transactions around a closing date differently from FlowLedger. For any closed period the owner can store the **bank-reported amount required to avoid interest**: the figure printed on the statement, before payments made after closing. It is not the minimum payment. **Enter the amount printed on the statement; payments dated after closing are subtracted automatically.** It is one nullable column on the period's override row, set and reset (`null`) through the same `PATCH` as the dates, on web, `/v1` and MCP (`update_credit_card_period`).
 
 ```
 required(N)  = statementAmount(N) ?? closingDebt(N)
@@ -41,8 +41,9 @@ currentPeriodAmount = -balance - remaining(latest closed)  (signed, never clampe
 - **Calculated figure kept:** `closingDebt` stays the calculated value and is shown next to the confirmed one; `current` returns `closingDebt`, `statementAmount`, `carriedForward` and `currentPeriodAmount`, and `current.remaining + current.currentPeriodAmount` always equals the total owed.
 - **Payments:** recorded before or after the entry, they reduce it the same way.
 - **No carry chain:** later closing debts are ledger balances and already contain whatever was not paid.
-- **Limits:** 0 or more, at most the card currency's decimals. It may exceed the calculated or total debt; `currentPeriodAmount` is then negative and labelled as more billed than recorded. The open period rejects it (`400`), and the account currency cannot change while one is stored.
-- **Stability:** later ledger, closing-day and date-override changes keep the stored value on the same `YYYY-MM` period; a period that is open again ignores it.
+- **Limits:** 0 or more, at most the card currency's decimals. It may exceed the calculated or total debt; `currentPeriodAmount` is then negative and labelled as more billed than recorded (it is also negative for a credit balance or for payments dated after the statement, each labelled as such). The open period rejects it (`400`), and the account currency cannot change while one is stored, unless the account stops being a card, which deletes it.
+- **Stability:** later ledger, closing-day and date-override changes keep the stored value on the same `YYYY-MM` period. A stored amount is always visible and resettable: a period that is open again returns it on the open row, not applied until it closes, and a month with a stored amount stays listed even after the transactions that created it are deleted.
+- **Double subtraction:** a refund or payment that the bank already deducted from the printed amount, but that FlowLedger dates after closing, is subtracted twice. Date it inside the period, or enter the printed amount plus that credit.
 
 ## Reporting: Gross and Net
 

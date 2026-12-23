@@ -203,6 +203,30 @@ describe("confirmed credit card statement amount (real Postgres)", () => {
     expect(await prisma.creditCardPeriodOverride.count({ where: { accountId: cardId } })).toBe(0);
   }, 60_000);
 
+  it("keeps a confirmed month resettable after the transaction that created it is deleted", async () => {
+    const closing = closingDateOf(CYCLE, periodIndexContaining(CYCLE, new Date()) - 3);
+    const date = new Date(startOfLocalDay(addDays(closing, -5), ZONE).getTime() + 12 * 3_600_000).toISOString();
+    const create = async (name: string) => {
+      const accountId = (await ok(await post("/accounts", { name, type: "credit_card", currency: "MXN", ...CYCLE }))).account.id as string;
+      const purchase = await ok(await post("/transactions", { name: "Old", amount: "100", type: "expense", date, accountId, categoryId }));
+      const key = (await billing(accountId)).periods.at(-1).key as string;
+      await ok(await patch(accountId, key, { statementAmount: "100" }));
+      expect((await request(app).delete(`/transactions/${purchase.transaction.id}`).set(bearer(jwt))).status).toBeLessThan(300);
+      return { accountId, key };
+    };
+    const kept = await create("Backdated");
+    const leaving = await create("Leaving");
+    const update = (id: string, body: Json) => request(app).put(`/accounts/${id}`).set(bearer(jwt)).send(body);
+
+    expect((await billing(kept.accountId)).periods.at(-1)).toMatchObject({ key: kept.key, statementAmount: "100" });
+    expect((await update(kept.accountId, { currency: "USD" })).status).toBe(400);
+    await ok(await patch(kept.accountId, kept.key, { statementAmount: null }));
+    await ok(await update(kept.accountId, { currency: "USD" }));
+
+    await ok(await update(leaving.accountId, { type: "checking", currency: "USD" }));
+    expect(await prisma.creditCardPeriodOverride.count({ where: { accountId: leaving.accountId } })).toBe(0);
+  }, 60_000);
+
   it("keeps one row when two edits run concurrently, and blocks a currency change while it is stored", async () => {
     const cardId = (await ok(await post("/accounts", { name: "Empty", type: "credit_card", currency: "MXN", ...CYCLE }))).account.id as string;
     await prisma.account.update({ where: { id: cardId }, data: { createdAt: new Date(inClosed) } });

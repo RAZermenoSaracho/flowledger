@@ -175,4 +175,14 @@ describe("confirmed statement amount", () => {
     expect(dueSoon.message).toContain("calculated closing debt 0 MXN");
     expect(dueSoon.message).toContain("remaining 500 MXN");
   });
+
+  it.each([
+    ["calculated debt fully paid, bank asked more", [charge("2027-01-10T18:00:00Z", 15000), payment("2027-02-01T18:00:00Z", 15000)], 17000, "2000"],
+    ["zero calculated debt", [], 500, "500"]
+  ])("sends an overdue notice for the confirmed remaining when card debt is 0: %s", async (_name, entries, amount, remaining) => {
+    const inputs = await run(entries, "2027-02-22T18:00:00Z", [card("c1", "u1")], confirm(amount));
+    const overdue = inputs.find((n) => n.type === "credit_card_payment_overdue")!;
+    expect(overdue.dedupeKey).toBe("cc:credit_card_payment_overdue:c1:2027-01-20");
+    expect(overdue.message).toContain(`remaining ${remaining} MXN`);
+  });
 });

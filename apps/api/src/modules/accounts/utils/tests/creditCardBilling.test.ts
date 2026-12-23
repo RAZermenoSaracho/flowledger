@@ -804,8 +804,19 @@ describe("confirmed statement amount", () => {
     expect(due10th(12000)).toMatchObject({ status: "overdue", remaining: "2000" });
   });
 
-  it("ignores an amount stored for the open period", () => {
-    expect(confirmed(base, [[DEC, 1]])).toEqual(build(base, NOW));
+  it("returns but does not apply an amount stored for a month that is open again", () => {
+    const moved = { statementClosingDay: 27 };
+    const reopened = confirmed(base, [[NOV, 10000]], "2026-11-23", moved);
+    const plain = build(base, "2026-11-23", moved);
+    expect(reopened.periods[0]).toEqual({ ...plain.periods[0], statementAmount: "10000" });
+    expect(reopened.current).toEqual(plain.current);
+    expect(reopened.periods.slice(1)).toEqual(plain.periods.slice(1));
+  });
+
+  it("keeps listing a month with a stored amount that precedes the first transaction", () => {
+    const billing = confirmed([], [[2026 * 12 + 5, 100]]);
+    expect(billing.periods.at(-1)).toMatchObject({ key: "2026-06", statementAmount: "100", remaining: "100" });
+    expect(billing.totalPeriods).toBe(7);
   });
 
   it("keeps the amount on its statement month when the closing day changes", () => {

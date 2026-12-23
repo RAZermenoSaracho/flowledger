@@ -1,5 +1,5 @@
 import type { BillingPeriod, CreditCardBilling } from "@flowledger/shared";
-import type { NotificationType } from "@prisma/client";
+import { Prisma, type NotificationType } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { loadCardEntries, loadCardOverrides } from "../../accounts/services/creditCard.read.service.js";
 import { daysBetween, formatLocalDate, localDateOf } from "../../accounts/utils/creditCardCycle.js";
@@ -81,7 +81,9 @@ export function evaluateCardReminders(
   }
 
   const pastDue = closed.find((period) => period.dueDate < todayText);
-  if (pastDue && Number(pastDue.remaining ?? 0) > 0 && Number(billing.metrics.debt) > 0) {
+  // A confirmed amount can exceed the recorded debt, so its own remaining figure decides, not the card's debt.
+  const stillOwed = (value: string | null) => new Prisma.Decimal(value ?? 0).gt(0);
+  if (pastDue && stillOwed(pastDue.remaining) && (pastDue.statementAmount != null || stillOwed(billing.metrics.debt))) {
     const overdueDays = daysBetween(parseDay(pastDue.dueDate), today);
     push("credit_card_payment_overdue", pastDue, `${overdueDays} days overdue`);
   }
