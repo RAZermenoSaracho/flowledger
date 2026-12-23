@@ -4,6 +4,7 @@ import { Card } from "../../../components/Card";
 import { routes } from "../../../constants/routes";
 import * as reportsClient from "../../../services/reports.client";
 import { formatMoney } from "../../../utils/currency";
+import { formatValuationTime } from "../../../utils/dateTime";
 import { HOLDING_KIND_LABELS } from "../../../utils/enumLabels";
 
 const WARNING =
@@ -27,8 +28,8 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
         ) : null}
       </div>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Holdings by asset kind at today&apos;s values. Bank balances are not included, and the date, group and category
-        filters do not apply.{" "}
+        Holdings by asset kind, at the latest stored or entered prices. Bank balances are not included, and the date,
+        group and category filters do not apply.{" "}
         <Link className="underline" to={routes.accounts}>
           Check prices in Accounts
         </Link>
@@ -60,7 +61,7 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
                     <span className="text-slate-700 dark:text-slate-300">{HOLDING_KIND_LABELS[row.kind]}</span>
                     <span className="min-w-0 break-all text-right font-semibold">
                       <span>{formatMoney(row.value, data.currency)}</span>{" "}
-                      <span className="text-slate-500 dark:text-slate-400">{row.percent}%</span>
+                      <span className="text-slate-500 dark:text-slate-400">{row.percent === 0 && row.value > 0 ? "<1" : row.percent}%</span>
                     </span>
                   </li>
                 ))}
@@ -70,6 +71,11 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
                 No holdings yet. Add them to an investment or crypto account.
               </p>
             )}
+            {data.oldestPriceAt ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Oldest price used: {formatValuationTime(data.oldestPriceAt)}.
+              </p>
+            ) : null}
             {data.accountsWithoutHoldings.length > 0 ? (
               <p className="break-words text-xs text-slate-500 dark:text-slate-400">
                 No holdings recorded in: {data.accountsWithoutHoldings.join(", ")}.

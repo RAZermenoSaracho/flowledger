@@ -16,7 +16,7 @@ import { resolveReportCurrency } from "./read.service.js";
  * Value of the user's holdings per asset kind over non-archived accounts, in the requested or preferred currency.
  * Exact values are summed per account currency and kind and converted once. Holdings without a price or rate, and
  * accounts whose currency cannot be converted, are named in `excluded` and make the report partial. Holdings valued
- * from an outdated stored quote are counted and named in `stale`.
+ * from an outdated stored quote are counted and named in `stale`. `oldestPriceAt` dates the oldest price in the total.
  */
 export async function getAssetAllocationReport(
   userId: string,
@@ -42,6 +42,7 @@ export async function getAssetAllocationReport(
   const excluded: string[] = [];
   const stale: string[] = [];
   const accountsWithoutHoldings: string[] = [];
+  const priceDates: string[] = [];
   const currencyById = new Map<string, string>();
   for (const account of accounts) {
     const { holdings } = valued.get(account.id)!;
@@ -53,6 +54,7 @@ export async function getAssetAllocationReport(
         const label = `${account.name} · ${holding.code ?? holding.name}`;
         if (holding.valuation.value === null) excluded.push(label);
         else if (holding.valuation.source === "market" && holding.marketQuote?.stale) stale.push(label);
+        if (holding.valuation.value !== null && holding.valuation.valuedAt) priceDates.push(holding.valuation.valuedAt);
       }
     }
   }
@@ -83,6 +85,7 @@ export async function getAssetAllocationReport(
       })),
     excluded,
     stale,
-    accountsWithoutHoldings
+    accountsWithoutHoldings,
+    oldestPriceAt: priceDates.sort()[0] ?? null
   };
 }
