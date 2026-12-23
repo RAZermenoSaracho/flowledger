@@ -21,3 +21,7 @@ None.
 ## Impact
 
 `apps/web/src/pages/NotificationModels/components/ModelFormTab.tsx` and `apps/web/src/components/CopyRow.tsx` (also used by Profile connect-client instructions, which get the same layout). No API change.
+
+## Owner decision
+
+Approved: a titled General block on the Form tab, not a separate General tab.
