@@ -9,6 +9,67 @@ const openMenuItem = (label: RegExp) => async (page: Page) => {
   await page.getByRole("menuitem", { name: label }).first().click();
 };
 
+/** Adds up to 8 long filters, checking at 0, 1, 3 and 8 that the bar keeps its height, then removes the last chip. */
+async function expectSingleRowSearchBar(page: Page) {
+  const input = page.getByRole("searchbox", { name: "Search transactions" });
+  const track = page.getByTestId("scroll-x-search-chips");
+  const bar = track.locator("xpath=..");
+  const menu = page.getByRole("button", { name: "Filter, group, and sort" });
+  const removes = page.getByRole("button", { name: /^Remove .* filter$/ });
+  const expectFixedControls = async () => {
+    expect((await bar.boundingBox())!.height).toBe(40);
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(bar.locator(":scope > svg")).toBeInViewport({ ratio: 1 });
+  };
+
+  await input.waitFor();
+  while (await removes.count()) await removes.first().click();
+  await expectFixedControls();
+
+  for (let count = 1; count <= 8; count++) {
+    await input.fill(`Quarterly insurance premium for the family car ${count}`);
+    await input.press("Enter");
+    await expect(removes).toHaveCount(count);
+    if (count === 1 || count === 3 || count === 8) {
+      await expectFixedControls();
+      await expect(input).toBeInViewport();
+    }
+  }
+
+  expect(await track.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  // Removing a chip from the middle of the row leaves the row where the user scrolled it.
+  await removes.nth(3).evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "center" }));
+  const scrolled = await track.evaluate((el) => el.scrollLeft);
+  await removes.nth(3).click();
+  await expect(removes).toHaveCount(7);
+  expect(await track.evaluate((el) => el.scrollLeft)).toBe(scrolled);
+  await removes.first().focus();
+  await expect(removes.first()).toBeInViewport({ ratio: 1 });
+  if (page.viewportSize()!.width < 640) {
+    const chip = (await removes.first().locator("xpath=..").boundingBox())!;
+    expect(chip.width).toBeLessThan((await track.boundingBox())!.width);
+    const target = (await removes.first().boundingBox())!;
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24);
+  }
+
+  await removes.last().scrollIntoViewIfNeeded();
+  await removes.last().click();
+  await expect(removes).toHaveCount(6);
+  await expect(page.getByRole("button", { name: /car 8 filter$/ })).toHaveCount(0);
+  await expectFixedControls();
+}
+
+/** Adds long filters to the search bar of a related-transactions tab; the bar must not widen its column. */
+async function expectChipsContained(page: Page) {
+  const input = page.getByRole("searchbox", { name: "Search transactions" });
+  for (let count = 1; count <= 4; count++) {
+    await input.fill(`Quarterly insurance premium for the family car ${count}`);
+    await input.press("Enter");
+  }
+  await expect(page.getByRole("button", { name: "Filter, group, and sort" })).toBeInViewport({ ratio: 1 });
+}
+
 /**
  * Puts the last card's menu trigger just above the bottom bar (or the bottom edge), opens it, and checks that the menu
  * flipped above the trigger with its first and last items clickable, so neither the header nor the bar covers them.
@@ -255,19 +316,33 @@ export const scenarios: Scenario[] = [
     }
   },
   {
-    name: "transactions: long filter chips stay inside the search box",
+    name: "transactions: search bar stays one row with any number of filters",
     url: "/transactions",
     open: async (page) => {
-      const box = page.getByRole("searchbox", { name: "Search transactions" });
-      for (const term of ["Quarterly insurance premium for the family car", "Supermarket weekly groceries run downtown", "Rent"]) {
-        await box.fill(term);
-        await box.press("Enter");
+      const { width, height } = page.viewportSize()!;
+      await expectSingleRowSearchBar(page);
+      if (width === 390) {
+        await page.setViewportSize({ width: 430, height });
+        await page.reload();
+        await expectSingleRowSearchBar(page);
+        await page.setViewportSize({ width, height });
       }
-      const removes = page.getByRole("button", { name: /^Remove .* filter$/ });
-      await expect(removes).toHaveCount(3);
-      if (page.viewportSize()!.width < 640) {
-        for (const remove of await removes.all()) await expect(remove).toBeInViewport({ ratio: 1 });
-      }
+    }
+  },
+  {
+    name: "account transactions: long filter chips do not widen the page",
+    url: "/accounts/acc-checking",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Transactions" }).click();
+      await expectChipsContained(page);
+    }
+  },
+  {
+    name: "group transactions: long filter chips do not widen the page",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Transactions" }).click();
+      await expectChipsContained(page);
     }
   },
   {
