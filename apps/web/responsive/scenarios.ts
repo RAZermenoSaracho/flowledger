@@ -27,7 +27,14 @@ const deleteDialogScenarios: Scenario[] = [
   { name: "group list card", url: "/groups", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Trip/ }).click() },
   { name: "group view", url: "/groups/grp-1", menu: (page: Page) => page.getByRole("button", { name: "Record actions" }).click() },
   { name: "personal category", url: "/categories", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Food/ }).click() },
-  { name: "group category", url: "/groups/grp-1", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Food/ }).click() }
+  {
+    name: "group category",
+    url: "/groups/grp-1",
+    menu: async (page: Page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("button", { name: /^Actions for Food/ }).click();
+    }
+  }
 ].flatMap(({ name, url, menu }) =>
   [false, true].map((refuse) => ({
     name: `${name}: delete dialog${refuse ? " refused by the server" : ""}`,
