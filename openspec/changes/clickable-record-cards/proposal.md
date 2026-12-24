@@ -8,7 +8,9 @@ Opening a record differs from list to list (Odoo #138). Accounts, Groups, Shared
 - Transactions, My notification models and Awaiting-acceptance rows use `to`.
 - Categories use `onOpen` to start the existing inline edit form (there is no category page and none is added).
 - The redundant Edit action is removed from transaction and category menus.
-- Lists that are already fully clickable are not touched. Records with no detail view (group members, API keys, connected apps, library entries) stay as they are.
+- A clickable card highlights as a whole on hover, exactly like the Outstanding Balances cards, and its title is not underlined. `RecordCard` owns that style; Balances and Shared expenses use `to` instead of wrapping the card in a link. Cards that cannot be opened do not highlight.
+- Accounts and Groups cards move onto `RecordCard` with the #220 card menus and inherit the style.
+- Records with no detail view (group members, API keys, connected apps, library entries) stay as they are.
 
 ## Capabilities
 
@@ -21,4 +23,4 @@ Opening a record differs from list to list (Odoo #138). Accounts, Groups, Shared
 
 ## Impact
 
-`apps/web/src/components/RecordCard.tsx`, `TransactionRow.tsx`, `TransactionsPage.tsx`, `NotificationModelListItem.tsx`, `AwaitingAcceptanceTab.tsx`, `CategoryCard.tsx` and tests. Web only. Merge after #219.
+`apps/web/src/components/RecordCard.tsx`, `TransactionRow.tsx`, `TransactionsPage.tsx`, `NotificationModelListItem.tsx`, `AwaitingAcceptanceTab.tsx`, `BalancesTab.tsx`, `SharedExpenseListItem.tsx`, `CategoryCard.tsx` and tests. Web only. Merge after #219.

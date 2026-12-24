@@ -33,3 +33,17 @@ A list card whose record has a detail view or edit form SHALL open it when the u
 
 - **WHEN** the user may not edit a category
 - **THEN** its card is not clickable
+
+### Requirement: Clickable record cards highlight as a whole
+
+A record card that can be opened SHALL highlight its entire surface, with a pointer cursor, while the pointer is anywhere over it, identically on every list (the Outstanding Balances card is the reference), and SHALL NOT underline its title. A card that the user cannot open, permanently or at that moment, SHALL NOT change on hover.
+
+#### Scenario: Hover away from the title
+
+- **WHEN** the pointer is over an empty corner of a clickable card
+- **THEN** the whole card is highlighted
+
+#### Scenario: Card that cannot be opened
+
+- **WHEN** the pointer is over a read-only card, or over another category card while one is being edited
+- **THEN** the card does not highlight

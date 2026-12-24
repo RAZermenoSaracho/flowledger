@@ -10,6 +10,8 @@
 - While a category card is being edited the other cards get no `onOpen`, so a stray tap cannot discard the form.
 - Categories: `onOpen` only when `actions` are passed (read-only cards stay inert). The title markup becomes `span`s so it is valid inside a button.
 
+- Hover style derived from `to`/`onOpen` inside `RecordCard`, not passed by callers, so "clickable" and "looks clickable" cannot drift.
+
 ## Risks / Trade-offs
 
 - Text under the overlay cannot be selected by dragging. Accepted.
