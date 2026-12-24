@@ -159,6 +159,7 @@ export function AccountDetailPage() {
         <Link to={routes.accounts} className="text-pine underline">
           Back to accounts
         </Link>
+        {recordActions.dialog}
       </Card>
     );
   }

@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -227,30 +228,134 @@ describe("GroupsPage card actions", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("asks before deleting and shows a refusal on the card", async () => {
-    mockBaseline({ groups: [makeGroup()], authed: true });
+  async function openDelete(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await openMenu(user, name);
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    return within(screen.getByRole("dialog", { name: "Delete group?" }));
+  }
+
+  it("deletes only after the typed name, keeping the dialog open on an error that allows a retry", async () => {
+    let groups = [makeGroup()];
     let requests = 0;
+    mockBaseline({ authed: true });
     server.use(
+      http.get(`${API_URL}/groups`, () => HttpResponse.json({ groups })),
       http.delete(`${API_URL}/groups/group-1`, () => {
         requests += 1;
-        return HttpResponse.json({ message: "Try again" }, { status: 409 });
+        if (requests === 1) {
+          return HttpResponse.json({ message: "Records changed at the same time. Please retry" }, { status: 409 });
+        }
+        groups = [];
+        return new HttpResponse(null, { status: 204 });
       })
     );
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
     const user = userEvent.setup();
     renderOverview();
     await screen.findByText(/· Admin/);
 
-    await openMenu(user, "Roommates");
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    let dialog = await openDelete(user, "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(requests).toBe(0);
 
-    confirm.mockReturnValue(true);
-    await openMenu(user, "Roommates");
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+    dialog = await openDelete(user, "Roommates");
+    const button = dialog.getByRole("button", { name: "Delete group" });
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "roommates{Enter}");
+    expect(button).toBeDisabled();
+    await user.clear(dialog.getByLabelText(/Type Roommates to confirm/));
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(button);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Please retry");
+
+    await user.click(button);
+    expect(await screen.findByText("No groups found.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(requests).toBe(2);
+    expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByTestId("location")).not.toBeInTheDocument();
-    confirm.mockRestore();
+  });
+
+  it("refreshes the list when the group is already gone, keeping the dialog without Delete", async () => {
+    let groups = [makeGroup()];
+    mockBaseline({ authed: true });
+    server.use(
+      http.get(`${API_URL}/groups`, () => HttpResponse.json({ groups })),
+      http.delete(`${API_URL}/groups/group-1`, () => {
+        groups = [];
+        return HttpResponse.json({ message: "Group not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderOverview();
+    await screen.findByText(/· Admin/);
+
+    const dialog = await openDelete(user, "Roommates");
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Delete group" }));
+
+    expect(await screen.findByText("No groups found.")).toBeInTheDocument();
+    expect(dialog.getByRole("alert")).toHaveTextContent("Group not found");
+    expect(dialog.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+  });
+
+  it("shows the refusal in the dialog, removes deletion and keeps a failed archive open", async () => {
+    mockBaseline({ groups: [makeGroup()], authed: true });
+    server.use(
+      http.delete(`${API_URL}/groups/group-1`, () =>
+        HttpResponse.json({ message: OTHER_USERS_GROUP_RECORDS_MESSAGE }, { status: 409 })
+      ),
+      http.post(`${API_URL}/groups/group-1/archive`, () =>
+        HttpResponse.json({ message: "Archive failed" }, { status: 500 })
+      )
+    );
+    const user = userEvent.setup();
+    renderOverview();
+    await screen.findByText(/· Admin/);
+
+    const dialog = await openDelete(user, "Roommates");
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Delete group" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(OTHER_USERS_GROUP_RECORDS_MESSAGE);
+
+    await user.click(dialog.getByRole("button", { name: "Archive instead" }));
+    expect(await dialog.findByText("Archive failed")).toBeInTheDocument();
+    expect(dialog.getByText(OTHER_USERS_GROUP_RECORDS_MESSAGE)).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText(/to confirm/)).not.toBeInTheDocument();
+  });
+
+  it("does not let a pending delete that is cancelled touch another group's dialog", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockBaseline({
+      groups: [makeGroup(), makeGroup({ id: "group-2", name: "Trip" })],
+      authed: true
+    });
+    server.use(
+      http.delete(`${API_URL}/groups/group-1`, async () => {
+        await gate;
+        return HttpResponse.json({ message: OTHER_USERS_GROUP_RECORDS_MESSAGE }, { status: 409 });
+      })
+    );
+    const user = userEvent.setup();
+    renderOverview();
+    await screen.findAllByText(/· Admin/);
+
+    let dialog = await openDelete(user, "Roommates");
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Delete group" }));
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    dialog = await openDelete(user, "Trip");
+    await user.type(dialog.getByLabelText(/Type Trip to confirm/), "Trip");
+    release();
+
+    // The refusal lands on the group that asked, never in the dialog now open.
+    expect(await screen.findByRole("alert")).toHaveTextContent(OTHER_USERS_GROUP_RECORDS_MESSAGE);
+    expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Delete group" })).toBeEnabled();
   });
 });
 
