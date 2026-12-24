@@ -69,12 +69,12 @@ export function useGroupManagement({
   });
 
   const leaveGroup = useMutation({
-    mutationFn: (userId: string) =>
-      groupsClient.removeGroupMember(selectedGroupId!, userId),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
+    mutationFn: ({ groupId, userId }: { groupId: string; userId: string }) =>
+      groupsClient.removeGroupMember(groupId, userId),
+    onSuccess: async (_data, { groupId }) => {
+      queryClient.removeQueries({ queryKey: ["groups", groupId] });
       onLeave?.();
-      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
+      await queryClient.invalidateQueries({ queryKey: ["groups"] });
     }
   });
 

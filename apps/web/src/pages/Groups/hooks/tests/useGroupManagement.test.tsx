@@ -204,7 +204,7 @@ describe("useGroupManagement", () => {
     const { result, onLeave } = renderManagement(makeGroup());
 
     await act(async () => {
-      await result.current.leaveGroup.mutateAsync("user-1");
+      await result.current.leaveGroup.mutateAsync({ groupId: "group-1", userId: "user-1" });
     });
 
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -219,7 +219,7 @@ describe("useGroupManagement", () => {
     const { result, onLeave } = renderManagement(makeGroup());
 
     await act(async () => {
-      await result.current.leaveGroup.mutateAsync("user-1").catch(() => undefined);
+      await result.current.leaveGroup.mutateAsync({ groupId: "group-1", userId: "user-1" }).catch(() => undefined);
     });
 
     await waitFor(() => expect(result.current.leaveGroup.error?.message).toBe("A group needs at least one admin."));
