@@ -6,5 +6,5 @@
 ## 2. Verification
 
 - [x] 2.1 Tests: no inline Delete at a wide card width; menu Delete opens the dialog; rejected delete shows the alert (fails before the change)
-- [ ] 2.2 Responsive: existing suite passes; check 320, 375 and desktop with the menu open on the last row
-- [ ] 2.3 typecheck, lint, web tests, `openspec validate --all --strict`, independent review
+- [x] 2.2 Responsive: existing suite passes; check 320, 375 and desktop with the menu open on the last row
+- [x] 2.3 typecheck, lint, web tests, `openspec validate --all --strict`, independent review

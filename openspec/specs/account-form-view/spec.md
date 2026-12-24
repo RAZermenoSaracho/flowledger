@@ -124,7 +124,7 @@ All figures in the Credit card tab SHALL come from the API. The web app SHALL NO
 
 ### Requirement: Account actions remain available
 
-The account view SHALL show the account's sync status and sync controls where the account is synced, and SHALL offer archive (or restore) and delete in the header "Record actions" menu. The view SHALL link back with "Back to accounts". Delete SHALL always open, before any delete request is sent (even for an account with no transactions or holdings), an accessible confirmation dialog that states the deletion is irreversible, that the account's transactions are kept but lose their account link (transfers lose that leg) and that its holdings are deleted, recommends archiving and offers "Archive instead", and SHALL require typing the account name before the delete is enabled. After delete the user SHALL return to the accounts list.
+The account view SHALL show the account's sync status and sync controls where the account is synced, and SHALL offer archive (or restore) and delete in the header "Record actions" menu. The view SHALL link back with "Back to accounts". Delete SHALL always open, before any delete request is sent (even for an account with no transactions or holdings), an accessible confirmation dialog that states the deletion is irreversible, that the account's transactions are kept but lose their account link (transfers lose that leg) and that its holdings are deleted, recommends archiving and offers "Archive instead" (not offered for an account that is already archived), and SHALL require typing the account name before the delete is enabled. After delete the user SHALL return to the accounts list.
 
 #### Scenario: Synced account
 - **WHEN** a synced account is opened
@@ -388,3 +388,19 @@ In the Credit card tab's Billing periods table, the Period end and Payment due c
 #### Scenario: Reset
 - **WHEN** the owner activates the reset button of an adjusted date
 - **THEN** the date returns to the default and its "Adjusted" marker disappears
+
+### Requirement: Account cards carry the account's actions
+
+Each account card on `/accounts` SHALL have a three-dot menu offering the same actions as the account view's menu (Archive, or Restore for an archived account, then Delete), with the same confirmation before deleting and the same error display. Opening the menu or choosing an action SHALL NOT open the account. After an action the user SHALL stay on the list, which refreshes. A refused action SHALL show the server's message on that card, or inside the confirmation dialog while it is open. The menu SHALL stay inside the viewport.
+
+#### Scenario: Archive from the list
+- **WHEN** the user chooses Archive on an account card
+- **THEN** the account is archived, the list refreshes and the account view is not opened
+
+#### Scenario: Delete from the list
+- **WHEN** the user chooses Delete on an account card
+- **THEN** no request is sent until the account name is typed and the deletion confirmed
+
+#### Scenario: Refused action
+- **WHEN** the server refuses an action taken from a card
+- **THEN** its message is shown and the account stays in the list
