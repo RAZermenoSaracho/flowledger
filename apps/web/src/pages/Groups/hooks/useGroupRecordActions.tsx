@@ -21,7 +21,7 @@ export function useGroupRecordActions({
   management: ReturnType<typeof useGroupManagement>;
   currentUserId: string | undefined;
 }) {
-  const { archiveGroup, restoreGroup, deleteGroup, leaveGroup } = management;
+  const { archiveGroup, restoreGroup, leaveGroup } = management;
   const [leaving, setLeaving] = useState<Group | null>(null);
   const requests = useRecordRequests();
 
