@@ -6,4 +6,4 @@
 ## 2. Verify
 
 - [x] 2.1 Web tests, `npm run typecheck`, `npm run lint`, `openspec validate --all --strict`
-- [ ] 2.2 Responsive suite for `/transactions/new` and `/transactions/:id` at 320, 375 and desktop
+- [x] 2.2 Responsive suite for `/transactions/new` and `/transactions/:id` at 320, 375 and desktop
