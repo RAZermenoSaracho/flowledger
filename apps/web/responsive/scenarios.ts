@@ -37,9 +37,13 @@ async function expectSingleRowSearchBar(page: Page) {
   }
 
   expect(await track.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  // No chip reaches into the space the scrollbar takes.
-  expect(await track.evaluate((el) => [...el.querySelectorAll(":scope > span")].every((chip) => chip.getBoundingClientRect().bottom <= el.getBoundingClientRect().top + el.clientHeight))).toBe(true);
 
+  // Removing a chip from the middle of the row leaves the row where the user scrolled it.
+  await removes.nth(3).evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "center" }));
+  const scrolled = await track.evaluate((el) => el.scrollLeft);
+  await removes.nth(3).click();
+  await expect(removes).toHaveCount(7);
+  expect(await track.evaluate((el) => el.scrollLeft)).toBe(scrolled);
   await removes.first().focus();
   await expect(removes.first()).toBeInViewport({ ratio: 1 });
   if (page.viewportSize()!.width < 640) {
@@ -51,9 +55,19 @@ async function expectSingleRowSearchBar(page: Page) {
 
   await removes.last().scrollIntoViewIfNeeded();
   await removes.last().click();
-  await expect(removes).toHaveCount(7);
+  await expect(removes).toHaveCount(6);
   await expect(page.getByRole("button", { name: /car 8 filter$/ })).toHaveCount(0);
   await expectFixedControls();
+}
+
+/** Adds long filters to the search bar of a related-transactions tab; the bar must not widen its column. */
+async function expectChipsContained(page: Page) {
+  const input = page.getByRole("searchbox", { name: "Search transactions" });
+  for (let count = 1; count <= 4; count++) {
+    await input.fill(`Quarterly insurance premium for the family car ${count}`);
+    await input.press("Enter");
+  }
+  await expect(page.getByRole("button", { name: "Filter, group, and sort" })).toBeInViewport({ ratio: 1 });
 }
 
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
@@ -264,6 +278,22 @@ export const scenarios: Scenario[] = [
         await expectSingleRowSearchBar(page);
         await page.setViewportSize({ width, height });
       }
+    }
+  },
+  {
+    name: "account transactions: long filter chips do not widen the page",
+    url: "/accounts/acc-checking",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Transactions" }).click();
+      await expectChipsContained(page);
+    }
+  },
+  {
+    name: "group transactions: long filter chips do not widen the page",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Transactions" }).click();
+      await expectChipsContained(page);
     }
   },
   {

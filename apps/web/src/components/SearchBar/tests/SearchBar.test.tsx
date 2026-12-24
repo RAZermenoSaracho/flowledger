@@ -365,6 +365,27 @@ describe("SearchBar", () => {
     expect(track.scrollLeft).toBe(900);
   });
 
+  it("does not move the chip row when a chip is removed with the pointer, but shows focus after a keyboard removal", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    const track = screen.getByTestId("scroll-x-search-chips");
+    Object.defineProperty(track, "scrollWidth", { value: 900 });
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "a{Enter}b{Enter}c{Enter}");
+    track.scrollLeft = 100;
+    const focus = vi.spyOn(input, "focus");
+
+    await user.click(screen.getByRole("button", { name: "Remove Name contains b filter" }));
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    expect(track.scrollLeft).toBe(100);
+
+    screen.getByRole("button", { name: "Remove Name contains a filter" }).focus();
+    await user.keyboard("{Enter}");
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+  });
+
   it("marks 'Edit filters' as active once a condition exists", async () => {
     const user = userEvent.setup();
     renderWithProviders(

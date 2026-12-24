@@ -98,11 +98,14 @@ export function SearchBar({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  // A chip added or removed while typing would otherwise leave the input scrolled out of the row.
+  // A chip added while typing would otherwise leave the input scrolled out of the row.
   const chipCount = domain.children.length + groupBys.length;
+  const previousChipCount = useRef(chipCount);
   useEffect(() => {
     const track = trackRef.current;
-    if (track && document.activeElement === inputRef.current) track.scrollLeft = track.scrollWidth;
+    const grew = chipCount > previousChipCount.current;
+    previousChipCount.current = chipCount;
+    if (grew && track && document.activeElement === inputRef.current) track.scrollLeft = track.scrollWidth;
   }, [chipCount]);
 
   // The control that opened the editor is gone once it closes, and focus() is inert until the modal unmounts.
@@ -137,17 +140,20 @@ export function SearchBar({
     );
   }
 
-  /** Single removal path for every chip: updates state, announces, and moves focus off the removed button. */
-  function removeChip(chip: {
-    kind: "filter" | "group";
-    id: string;
-    text: string;
-  }) {
+  /** Single removal path for every chip: updates state, announces, and moves focus off the removed button. A pointer removal does not scroll the chip row. */
+  function removeChip(
+    chip: {
+      kind: "filter" | "group";
+      id: string;
+      text: string;
+    },
+    byPointer = false
+  ) {
     if (chip.kind === "filter")
       setDomain((current) => removeNode(current, chip.id));
     else toggleGroupBy(chip.id);
     setAnnouncement(`Removed ${chip.text} filter`);
-    (inputRef.current ?? menuButtonRef.current)?.focus();
+    (inputRef.current ?? menuButtonRef.current)?.focus({ preventScroll: byPointer });
   }
 
   function groupChipText(groupById: string) {
@@ -213,7 +219,7 @@ export function SearchBar({
   }, [domain]);
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <div className="relative min-w-0" ref={containerRef}>
         <div className="flex items-center h-10 overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
           <Search
@@ -227,12 +233,15 @@ export function SearchBar({
               <FilterPill
                 key={child.id}
                 text={domainToSummaryText(child, fields)}
-                onRemove={() =>
-                  removeChip({
-                    kind: "filter",
-                    id: child.id,
-                    text: domainToSummaryText(child, fields)
-                  })
+                onRemove={(byPointer) =>
+                  removeChip(
+                    {
+                      kind: "filter",
+                      id: child.id,
+                      text: domainToSummaryText(child, fields)
+                    },
+                    byPointer
+                  )
                 }
               />
             ))}
@@ -244,8 +253,8 @@ export function SearchBar({
                 <FilterPill
                   key={`group-${groupById}`}
                   text={text}
-                  onRemove={() =>
-                    removeChip({ kind: "group", id: groupById, text })
+                  onRemove={(byPointer) =>
+                    removeChip({ kind: "group", id: groupById, text }, byPointer)
                   }
                 />
               );
@@ -420,7 +429,7 @@ function FilterPill({
   onRemove
 }: {
   text: string;
-  onRemove: () => void;
+  onRemove: (byPointer: boolean) => void;
 }) {
   return (
     <span className="flex max-w-[80%] shrink-0 items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200 sm:max-w-none">
@@ -429,14 +438,15 @@ function FilterPill({
         type="button"
         className="-m-1.5 shrink-0 rounded-full p-1.5 sm:m-0 sm:p-0 text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
         aria-label={`Remove ${text} filter`}
-        onClick={onRemove}
+        // A keyboard activation is a click with no click count.
+        onClick={(event) => onRemove(event.detail > 0)}
         onKeyDown={(event) => {
           if (
             (event.key === "Backspace" || event.key === "Delete") &&
             !event.repeat
           ) {
             event.preventDefault();
-            onRemove();
+            onRemove(false);
           }
         }}
       >
