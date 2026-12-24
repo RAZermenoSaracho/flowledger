@@ -8,6 +8,8 @@
 - [x] 2.2 My notification models and Awaiting acceptance: use `to`
 - [x] 2.3 Categories (personal and group): use `onOpen`, remove Edit
 
+- [x] 2.4 Whole-card hover from `RecordCard`, no title underline; Balances and Shared expenses use `to`
+
 ## 3. Verification
 
 - [x] 3.1 Component tests: link/button rendered once, no interactive element inside another, menu actions do not navigate, Enter opens, read-only category card inert

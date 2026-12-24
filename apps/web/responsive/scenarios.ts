@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Variant } from "./fixtures/api";
 
 /** A page state reached by interacting after load (dialogs, expanded forms, menus), audited like a route. */
@@ -30,6 +30,31 @@ const openLastCardMenu = (path: RegExp) => async (page: Page) => {
   await menu.getByRole("menuitem").last().click({ trial: true });
   await expect(page).toHaveURL(path);
 };
+
+/** Hovers the bottom-left corner of the first card holding `target` and checks the card's background, i.e. whether it looks clickable. */
+const hoverCard = async (page: Page, target: Locator, highlighted: boolean) => {
+  const card = target.first().locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' relative ')][1]");
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  await card.hover({ position: { x: 4, y: box.height - 4 } });
+  await expect(card).toHaveCSS("background-color", highlighted ? "rgb(248, 250, 252)" : "rgba(0, 0, 0, 0)");
+};
+
+const cardHoverScenarios: Scenario[] = [
+  "/accounts",
+  "/groups",
+  "/transactions",
+  "/categories",
+  "/notification-models",
+  "/debts?tab=awaiting",
+  "/debts?tab=balances",
+  "/debts?tab=sharedExpenses"
+].map((url) => ({
+  name: `card hover: whole card highlights on ${url}`,
+  url,
+  // The class marks the title link or button that RecordCard stretches over its card.
+  open: (page) => hoverCard(page, page.locator("[class*='after:inset-0']"), true)
+}));
 
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
@@ -260,6 +285,15 @@ export const scenarios: Scenario[] = [
   },
   { name: "accounts: last card actions menu stays in the viewport", url: "/accounts", open: openLastCardMenu(/\/accounts$/) },
   { name: "groups: last card actions menu stays in the viewport", url: "/groups", open: openLastCardMenu(/\/groups$/) },
+  ...cardHoverScenarios,
+  {
+    name: "card hover: a card that cannot be opened stays flat",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Members" }).click();
+      await hoverCard(page, page.getByRole("button", { name: /^Actions for / }), false);
+    }
+  },
   {
     name: "group members: open row actions menu",
     url: "/groups/grp-1",
