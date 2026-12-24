@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
 import type { NotificationModelSummary } from "../../../types/notificationModels.types";
@@ -11,11 +10,8 @@ const pill = "rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-
 export function NotificationModelListItem({ model }: { model: NotificationModelSummary }) {
   return (
     <RecordCard
-      title={
-        <Link to={routes.notificationModel(model.id)} className="break-words font-semibold hover:underline">
-          {model.name}
-        </Link>
-      }
+      to={routes.notificationModel(model.id)}
+      title={<span className="break-words font-semibold">{model.name}</span>}
       subtitle={
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={pill}>{model.isActive ? "Active" : "Inactive"}</span>

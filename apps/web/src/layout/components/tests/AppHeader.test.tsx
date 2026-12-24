@@ -17,6 +17,8 @@ describe("AppHeader", () => {
     );
 
     renderWithProviders(<AppHeader />);
+    // `ActionMenu` measures this to keep its menu out from under the header.
+    expect(document.querySelector("header")).toHaveAttribute("data-viewport-inset", "top");
 
     expect(screen.getByRole("link", { name: "Go to Dashboard" })).toBeInTheDocument();
     await waitFor(() =>

@@ -2,8 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import * as groupsClient from "../../../services/groups.client";
 import { searchUsers } from "../../../services/users.client";
-import { deleteOrOfferArchive } from "../../../utils/blockedDelete";
-import type { Group, GroupMember } from "../../../types/groups.types";
+import type { GroupMember } from "../../../types/groups.types";
 
 /**
  * State and handlers for creating a group and for the immediate group actions (add member, set member role,
@@ -69,12 +68,12 @@ export function useGroupManagement({
   });
 
   const leaveGroup = useMutation({
-    mutationFn: (userId: string) =>
-      groupsClient.removeGroupMember(selectedGroupId!, userId),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
+    mutationFn: ({ groupId, userId }: { groupId: string; userId: string }) =>
+      groupsClient.removeGroupMember(groupId, userId),
+    onSuccess: async (_data, { groupId }) => {
+      queryClient.removeQueries({ queryKey: ["groups", groupId] });
       onLeave?.();
-      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
+      await queryClient.invalidateQueries({ queryKey: ["groups"] });
     }
   });
 
@@ -94,6 +93,7 @@ export function useGroupManagement({
 
   const deleteGroup = useMutation({
     mutationFn: (groupId: string) => groupsClient.deleteGroup(groupId),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["groups"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -110,17 +110,6 @@ export function useGroupManagement({
     setName("");
     setDescription("");
     setIsCreateOpen(false);
-  }
-
-  async function confirmDeleteGroup(group: Group) {
-    const confirmed = window.confirm(
-      `Delete "${group.name}" permanently? This cannot be undone. Related transactions, categories, members, and shared financial data may also be deleted or disconnected from this group.`
-    );
-    if (!confirmed) return;
-    await deleteOrOfferArchive(
-      () => deleteGroup.mutateAsync(group.id),
-      () => archiveGroup.mutateAsync(group.id)
-    );
   }
 
   return {
@@ -144,7 +133,6 @@ export function useGroupManagement({
     restoreGroup,
     deleteGroup,
     submitCreate,
-    closeCreateForm,
-    confirmDeleteGroup
+    closeCreateForm
   };
 }
