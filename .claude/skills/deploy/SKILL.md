@@ -16,7 +16,7 @@ merge to `main` (does not deploy)
   → host launchd poller verifies it and runs a deploy script that lives outside this repository
 ```
 
-The repository has no Dockerfile, process-manager config or compose file. The deployer checks the signature, `main` ancestry and the commit's CI checks only, and pull-request CI does not run lint, the API or shared typecheck, or the unit and integration tests. Run `npm run typecheck`, `npm run lint`, `npm run test` and `npm run docs:check` yourself before a change reaches `main`.
+The repository has no Dockerfile, process-manager config or compose file. The deployer checks the signature, `main` ancestry and the commit's CI checks only. Pull-request CI runs lint, typecheck, build, unit and integration tests, the migration check, the responsive suite and the docs check; `gate`, `docs` and `responsive` are required to merge ([what CI covers](../../../docs/development/workflow.md#what-ci-covers)).
 
 ## What this skill does not cover
 

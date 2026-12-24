@@ -1,16 +1,7 @@
-import type { FinancialOverview, FinancialOverviewDisclosure } from "@flowledger/shared";
+import type { FinancialOverview } from "@flowledger/shared";
+import { useFinancialOverview } from "../../../hooks/useFinancialOverview";
 import { formatMoney } from "../../../utils/currency";
-import { useFinancialOverview } from "../hooks/useFinancialOverview";
-
-const DISCLOSURE_TEXT: Record<FinancialOverviewDisclosure, string> = {
-  archived_balance_excluded: "An archived account with a balance is excluded from net worth.",
-  rates_missing: "Some items have no exchange rate and are excluded.",
-  past_month_current_rates: "Last month's amounts in other currencies are converted at current rates.",
-  investment_recorded_balance: "Investment and crypto accounts without holdings count at recorded balance, not market value.",
-  investment_without_holdings: "Investment and crypto accounts without holdings count as zero until you add holdings.",
-  crypto_usdt_as_usd: "Crypto prices are Binance USDT quotes, converted as USDT = USD.",
-  synced_balances: "Synced account balances come from recorded transactions and may differ from the bank."
-};
+import { DISCLOSURE_TEXT } from "../../../utils/financialDisclosures";
 
 function monthName(month: string) {
   const [year, number] = month.split("-").map(Number) as [number, number];
@@ -30,7 +21,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
 
   return (
     <div>
-      <p className="text-2xl font-semibold">{money(netWorth.total)}</p>
+      <p className="whitespace-nowrap tabular-nums text-lg font-semibold xl:text-xl">{money(netWorth.total)}</p>
       <p className="text-sm text-slate-500 dark:text-slate-400">
         Estimate based on recorded balances, in {currency}
       </p>
@@ -40,7 +31,7 @@ function NetWorth({ data }: { data: FinancialOverview }) {
       </p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-          Partial: excluded for a missing exchange rate: {netWorth.excluded.join(", ")}
+          Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}
         </p>
       ) : null}
       {netWorth.awaitingAcceptance > 0 ? (

@@ -1,0 +1,19 @@
+import type { UseQueryResult } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import type { FinancialOverview } from "@flowledger/shared";
+import { describe, expect, it } from "vitest";
+import { NetWorthCard } from "../NetWorthCard";
+
+const query = (value: Partial<UseQueryResult<FinancialOverview>>) =>
+  ({ isError: false, data: undefined, ...value }) as UseQueryResult<FinancialOverview>;
+
+describe("NetWorthCard", () => {
+  it("shows no figure while loading or after an error", () => {
+    const { rerender } = render(<NetWorthCard query={query({})} />);
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+
+    rerender(<NetWorthCard query={query({ isError: true })} />);
+    expect(screen.getByText("Net worth could not be loaded.")).toBeInTheDocument();
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+  });
+});

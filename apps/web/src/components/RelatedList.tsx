@@ -52,18 +52,18 @@ export function RelatedList<Row>({
       ) : (
         <table className="block w-full text-sm sm:table">
           <thead className="sr-only sm:table-header-group sm:not-sr-only">
-            <tr className="sm:table-row">
+            <tr className="block sm:table-row">
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={`px-2 py-2 font-medium text-slate-500 dark:text-slate-400 ${column.align === "right" ? "text-right" : "text-left"}`}
+                  className={`block px-2 py-2 font-medium sm:table-cell text-slate-500 dark:text-slate-400 ${column.align === "right" ? "text-right" : "text-left"}`}
                 >
                   {column.header}
                 </th>
               ))}
               {onRemove ? (
-                <th scope="col" className="px-2 py-2">
+                <th scope="col" className="block px-2 py-2 sm:table-cell">
                   <span className="sr-only">Actions</span>
                 </th>
               ) : null}

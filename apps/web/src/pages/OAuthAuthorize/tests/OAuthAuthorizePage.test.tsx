@@ -34,9 +34,23 @@ describe("OAuthAuthorizePage", () => {
 
     expect(await screen.findByText("Claude Code")).toBeInTheDocument();
     expect(screen.getByText(/Signed in as jane@example.com/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Read your accounts, categories and transactions")).toBeDisabled();
-    expect(screen.queryByLabelText("Also create and update transactions")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Read your FlowLedger data/)).toBeDisabled();
+    expect(screen.queryByLabelText(/^Also make changes/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("1 month")).toBeChecked();
+  });
+
+  it("describes everything the read and write scopes allow", async () => {
+    mockContext(["read", "write"]);
+    renderPage();
+
+    const read = await screen.findByRole("checkbox", { name: /^Read your/ });
+    for (const item of [/categories/, /bank imports/, /debts/, /groups/, /blocked users/, /notification models, including the message text they captured/, /other users by username/]) {
+      expect(read).toHaveAccessibleName(item);
+    }
+    const write = screen.getByRole("checkbox", { name: /^Also/ });
+    for (const item of [/create, edit and permanently delete your records and accounts/, /share expenses and request, approve or reverse settlements/, /affect other people's balances/, /manage groups and blocked users/, /create, install, publish and delete notification models/]) {
+      expect(write).toHaveAccessibleName(item);
+    }
   });
 
   it("shows an error and stays on the page when 'Not you?' sign-out fails", async () => {
@@ -54,7 +68,7 @@ describe("OAuthAuthorizePage", () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByLabelText("Never"));
-    expect(screen.getByText(/keeps access until you revoke/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps access until you revoke it in Profile › Security & API\./)).toBeInTheDocument();
   });
 
   it("sends the decision with allowWrite and redirects the browser", async () => {
@@ -71,7 +85,7 @@ describe("OAuthAuthorizePage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByLabelText("Also create and update transactions"));
+    await user.click(await screen.findByLabelText(/^Also make changes/));
     await user.click(screen.getByLabelText("1 year"));
     await user.click(screen.getByRole("button", { name: "Allow" }));
 
@@ -92,7 +106,7 @@ describe("OAuthAuthorizePage", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByLabelText("Also create and update transactions"));
+    await user.click(await screen.findByLabelText(/^Also make changes/));
     await user.click(screen.getByRole("button", { name: "Deny" }));
     await waitFor(() => expect(body.approve).toBe(false));
     expect(body.allowWrite).toBe(false);

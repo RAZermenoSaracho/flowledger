@@ -18,7 +18,7 @@ function setup() {
   );
   return {
     invalidate,
-    ...renderHook(() => useAccountActions("acc-1"), { wrapper })
+    ...renderHook(() => useAccountActions(), { wrapper })
   };
 }
 
@@ -32,7 +32,7 @@ describe("useAccountActions", () => {
       })
     );
     const { result, invalidate } = setup();
-    await act(() => result.current.archiveAccount.mutateAsync());
+    await act(() => result.current.archiveAccount.mutateAsync("acc-1"));
     expect(hit).toBe(true);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] });
   });
@@ -46,7 +46,7 @@ describe("useAccountActions", () => {
       })
     );
     const { result, invalidate } = setup();
-    await act(() => result.current.restoreAccount.mutateAsync());
+    await act(() => result.current.restoreAccount.mutateAsync("acc-1"));
     expect(hit).toBe(true);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] });
   });
@@ -60,7 +60,7 @@ describe("useAccountActions", () => {
       })
     );
     const { result, invalidate } = setup();
-    await act(() => result.current.deleteAccount.mutateAsync(true));
+    await act(() => result.current.deleteAccount.mutateAsync("acc-1"));
     await waitFor(() => expect(hit).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["transactions"] });

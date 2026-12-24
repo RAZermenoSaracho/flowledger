@@ -35,11 +35,12 @@ export function uploadAvatar(file: File) {
   });
 }
 
-/** Changes the user's password, ending their sessions on other devices. */
+/** Changes the user's password, ending their sessions on other devices; `revokeAccess` also revokes their API keys and connected apps. */
 export function updatePassword(body: {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
+  revokeAccess?: boolean;
 }) {
   return apiRequest<void>("/auth/password", {
     method: "PATCH",

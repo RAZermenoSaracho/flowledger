@@ -151,10 +151,10 @@ Controller: `apps/api/src/modules/auth/controllers/delete.controller.ts`. Also u
 Requires auth. Mounted under `/auth` so the refresh cookie identifies the current device; the controller and service live in the `users` module.
 
 1. Verify the current password → `400` if wrong
-2. In one transaction, update the hash and revoke all the user's refresh tokens except the current device's (or all of them when no cookie is present)
+2. In one transaction, update the hash and revoke all the user's refresh tokens except the current device's (or all of them when no cookie is present). With `revokeAccess: true` in the body (optional, default `false`; the dialog's checkbox is unchecked by default), the same transaction also revokes all the user's API keys and MCP OAuth grants
 3. Respond `204`
 
-Access JWTs on other devices stay valid until they expire, up to `JWT_EXPIRES_IN`. API keys and MCP OAuth grants are managed separately and aren't revoked.
+Access JWTs on other devices stay valid until they expire, up to `JWT_EXPIRES_IN`. Without `revokeAccess`, API keys and MCP OAuth grants keep working.
 
 
 ## Frontend session handling
