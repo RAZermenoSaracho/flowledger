@@ -4,14 +4,15 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type { RecordCardAction } from "../../../components/RecordCard";
 import { useRecordRequests } from "../../../hooks/useRecordRequests";
 import type { Group } from "../../../types/groups.types";
+import { DeleteGroupDialog } from "../components/DeleteGroupDialog";
 import { isGroupAdmin } from "../utils/groupRoles";
 import type { useGroupManagement } from "./useGroupManagement";
 
 /**
  * The record actions of groups, shared by the list cards and the group view: `actionsFor` gives the viewer's menu for
- * a group (admins: Archive or Restore, then Delete; every member: Leave group), `dialog` is the leave confirmation and
- * must be rendered once outside any card, and `errorFor` is the server's refusal of that group's last action
- * (while that group's leave dialog is open it shows inside the dialog instead). Groups are independent of each
+ * a group (admins: Archive or Restore, then Delete; every member: Leave group), `dialog` is the delete or leave
+ * confirmation and must be rendered once outside any card, and `errorFor` is the server's refusal of that group's last action
+ * (while one of that group's dialogs is open it shows inside the dialog instead). Groups are independent of each
  * other. Where the viewer goes afterwards is `management`'s `onLeave`.
  */
 export function useGroupRecordActions({
@@ -21,8 +22,9 @@ export function useGroupRecordActions({
   management: ReturnType<typeof useGroupManagement>;
   currentUserId: string | undefined;
 }) {
-  const { archiveGroup, restoreGroup, leaveGroup } = management;
+  const { archiveGroup, restoreGroup, deleteGroup, leaveGroup } = management;
   const [leaving, setLeaving] = useState<Group | null>(null);
+  const [deleting, setDeleting] = useState<Group | null>(null);
   const requests = useRecordRequests();
 
   function actionsFor(group: Group): RecordCardAction[] {
@@ -44,9 +46,8 @@ export function useGroupRecordActions({
           variant: "danger",
           disabled: requests.isBusy(group.id),
           onClick: () => {
-            void requests.run(group.id, () =>
-              management.confirmDeleteGroup(group)
-            );
+            requests.clearError(group.id);
+            setDeleting(group);
           }
         }
       );
@@ -74,7 +75,35 @@ export function useGroupRecordActions({
     }
   }
 
-  const dialog = leaving ? (
+  /** Runs a request from the delete dialog, then closes it unless it has moved on to another group. */
+  async function runFromDelete(groupId: string, request: () => Promise<unknown>) {
+    if (!(await requests.run(groupId, request))) return;
+    setDeleting((current) => (current?.id === groupId ? null : current));
+  }
+
+  const deleteDialog = deleting ? (
+    <DeleteGroupDialog
+      key={deleting.id}
+      group={deleting}
+      pending={requests.isBusy(deleting.id)}
+      error={requests.errorOf(deleting.id)}
+      onConfirm={() =>
+        void runFromDelete(deleting.id, () => deleteGroup.mutateAsync(deleting.id))
+      }
+      onArchive={
+        deleting.isArchived
+          ? undefined
+          : () =>
+              void runFromDelete(deleting.id, () => archiveGroup.mutateAsync(deleting.id))
+      }
+      onCancel={() => {
+        requests.clearError(deleting.id);
+        setDeleting(null);
+      }}
+    />
+  ) : null;
+
+  const leaveDialog = leaving ? (
     <ConfirmDialog
       title={`Leave ${leaving.name}?`}
       body={
@@ -96,7 +125,9 @@ export function useGroupRecordActions({
   return {
     actionsFor,
     errorFor: (groupId: string) =>
-      leaving?.id === groupId ? undefined : requests.errorOf(groupId),
-    dialog
+      leaving?.id === groupId || deleting?.id === groupId
+        ? undefined
+        : requests.errorOf(groupId),
+    dialog: deleteDialog ?? leaveDialog
   };
 }

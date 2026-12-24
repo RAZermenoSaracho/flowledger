@@ -1,19 +1,14 @@
-import { ActionError } from "../../../components/ActionMenu";
-import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { DeleteRecordDialog } from "../../../components/DeleteRecordDialog";
 
 /**
- * Typed-name confirmation shown before every account delete request. States the consequences with the
- * account's reference counts and offers archiving as the safer alternative. `error` shows a refused request.
+ * The delete confirmation of an account, with the account's reference counts. Omit `onArchive` for an account
+ * that is already archived. `error` shows a refused request.
  */
 export function DeleteAccountDialog({
   accountName,
   transactionCount,
   holdingCount,
-  pending,
-  error,
-  onConfirm,
-  onArchive,
-  onCancel
+  ...dialog
 }: {
   accountName: string;
   transactionCount: number;
@@ -21,34 +16,18 @@ export function DeleteAccountDialog({
   pending?: boolean;
   error?: string;
   onConfirm: () => void;
-  onArchive: () => void;
+  onArchive?: () => void;
   onCancel: () => void;
 }) {
   return (
-    <ConfirmDialog
-      title="Delete account?"
-      body={
-        <div className="grid gap-2 break-words">
-          <p>Deleting this account is permanent and cannot be undone.</p>
-          <ul className="list-disc pl-5">
-            <li>
-              {transactionCount} {transactionCount === 1 ? "transaction is" : "transactions are"} kept but lose their
-              account link (a transfer loses that leg).
-            </li>
-            <li>
-              {holdingCount} {holdingCount === 1 ? "holding is" : "holdings are"} deleted.
-            </li>
-          </ul>
-          <p>Archiving instead hides the account and keeps everything.</p>
-          <ActionError message={error} />
-        </div>
-      }
-      confirmLabel="Delete account"
-      requireText={accountName}
-      pending={pending}
-      secondaryAction={{ label: "Archive instead", onClick: onArchive }}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
+    <DeleteRecordDialog
+      kind="account"
+      name={accountName}
+      consequences={[
+        `${transactionCount} ${transactionCount === 1 ? "transaction is" : "transactions are"} kept but lose their account link (a transfer loses that leg).`,
+        `${holdingCount} ${holdingCount === 1 ? "holding is" : "holdings are"} deleted.`
+      ]}
+      {...dialog}
     />
   );
 }

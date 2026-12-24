@@ -4,6 +4,38 @@ import type { Variant } from "./fixtures/api";
 /** A page state reached by interacting after load (dialogs, expanded forms, menus), audited like a route. */
 export type Scenario = { name: string; url: string; variant?: Variant; open: (page: Page) => Promise<void> };
 
+/** Opens a delete dialog through `openMenu`, checks its buttons can be reached and, when `refuse`, has the server refuse. */
+const deleteDialog = (openMenu: (page: Page) => Promise<void>, refuse: boolean) => async (page: Page) => {
+  await openMenu(page);
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Delete (group|category)\?$/ });
+  const remove = dialog.getByRole("button", { name: /^Delete (group|category)$/ });
+  await expect(remove).toBeDisabled();
+  if (refuse) {
+    await dialog.getByRole("textbox").fill(await dialog.locator("label span").innerText());
+    await remove.click();
+    await dialog.getByRole("alert").waitFor();
+    await expect(remove).toHaveCount(0);
+  }
+  for (const button of await dialog.getByRole("button").all()) {
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+};
+
+const deleteDialogScenarios: Scenario[] = [
+  { name: "group list card", url: "/groups", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Trip/ }).click() },
+  { name: "group view", url: "/groups/grp-1", menu: (page: Page) => page.getByRole("button", { name: "Record actions" }).click() },
+  { name: "personal category", url: "/categories", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Food/ }).click() },
+  { name: "group category", url: "/groups/grp-1", menu: (page: Page) => page.getByRole("button", { name: /^Actions for Food/ }).click() }
+].flatMap(({ name, url, menu }) =>
+  [false, true].map((refuse) => ({
+    name: `${name}: delete dialog${refuse ? " refused by the server" : ""}`,
+    url,
+    open: deleteDialog(menu, refuse)
+  }))
+);
+
 const openMenuItem = (label: RegExp) => async (page: Page) => {
   await page.locator("[aria-haspopup=menu]:visible").first().click();
   await page.getByRole("menuitem", { name: label }).first().click();
@@ -372,6 +404,7 @@ export const scenarios: Scenario[] = [
   { name: "accounts: last card actions menu stays in the viewport", url: "/accounts", open: openLastCardMenu(/\/accounts$/) },
   { name: "groups: last card actions menu stays in the viewport", url: "/groups", open: openLastCardMenu(/\/groups$/) },
   ...cardHoverScenarios,
+  ...deleteDialogScenarios,
   {
     name: "card hover: a card that cannot be opened stays flat",
     url: "/groups/grp-1",

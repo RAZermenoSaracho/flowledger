@@ -55,6 +55,7 @@ export function useAccountRecordActions({
 
   const dialog = deleting ? (
     <DeleteAccountDialog
+      key={deleting.id}
       accountName={deleting.name}
       transactionCount={deleting.transactionCount ?? 0}
       holdingCount={deleting.holdingsValuation?.holdingCount ?? 0}
@@ -67,10 +68,13 @@ export function useAccountRecordActions({
           onDeleted
         )
       }
-      onArchive={() =>
-        void runFromDialog(deleting.id, () =>
-          archiveAccount.mutateAsync(deleting.id)
-        )
+      onArchive={
+        deleting.isArchived
+          ? undefined
+          : () =>
+              void runFromDialog(deleting.id, () =>
+                archiveAccount.mutateAsync(deleting.id)
+              )
       }
       onCancel={() => {
         requests.clearError(deleting.id);

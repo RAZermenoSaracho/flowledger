@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import type { Category } from "../../../types/categories.types";
@@ -25,10 +26,6 @@ function makeCategory(overrides: Partial<Category> = {}): Category {
 function mockCategories(categories: Category[]) {
   server.use(http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })));
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 describe("CategoriesPage", () => {
   it("renders the category list", async () => {
@@ -161,32 +158,44 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(archived).toBe(true));
   });
 
-  it("deletes a category after confirmation", async () => {
+  async function openDelete(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    return within(screen.getByRole("dialog", { name: "Delete category?" }));
+  }
+
+  it("deletes only after the typed name, without a browser popup or a double request", async () => {
     mockCategories([makeCategory()]);
-    let deleted = false;
+    let requests = 0;
     server.use(
       http.delete(`${API_URL}/categories/cat-1`, () => {
-        deleted = true;
+        requests += 1;
         return new HttpResponse(null, { status: 204 });
       })
     );
+    const confirm = vi.spyOn(window, "confirm");
     const user = userEvent.setup();
     renderWithProviders(<CategoriesPage />);
 
-    await waitFor(() => expect(screen.getByText("Groceries")).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    let dialog = await openDelete(user);
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    dialog = await openDelete(user);
+    expect(dialog.getByRole("button", { name: "Delete category" })).toBeDisabled();
+    expect(requests).toBe(0);
+    await user.type(dialog.getByLabelText(/Type Groceries to confirm/), "Groceries");
+    await user.dblClick(dialog.getByRole("button", { name: "Delete category" }));
 
-    await waitFor(() => expect(deleted).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(requests).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("shows the 409 reason and archives the category when accepted", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("keeps the dialog open on a refusal, removes deletion and archives instead", async () => {
     mockCategories([makeCategory()]);
     let archived = false;
     server.use(
       http.delete(`${API_URL}/categories/cat-1`, () =>
-        HttpResponse.json({ message: "Other users have records using this category. Archive it instead." }, { status: 409 })
+        HttpResponse.json({ message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE }, { status: 409 })
       ),
       http.post(`${API_URL}/categories/cat-1/archive`, () => {
         archived = true;
@@ -196,32 +205,51 @@ describe("CategoriesPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<CategoriesPage />);
 
-    await waitFor(() => expect(screen.getByText("Groceries")).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = await openDelete(user);
+    await user.type(dialog.getByLabelText(/Type Groceries to confirm/), "Groceries");
+    await user.click(dialog.getByRole("button", { name: "Delete category" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(OTHER_USERS_CATEGORY_RECORDS_MESSAGE);
+    expect(dialog.queryByRole("button", { name: "Delete category" })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Archive instead" }));
 
-    await waitFor(() => expect(archived).toBe(true));
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records using this category. Archive it instead."));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(archived).toBe(true);
   });
 
-  it("does not delete when the confirmation dialog is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    mockCategories([makeCategory()]);
-    let deleted = false;
+  it("offers no Archive instead for an archived category and shows other errors in the dialog", async () => {
+    mockCategories([makeCategory({ isArchived: true })]);
     server.use(
-      http.delete(`${API_URL}/categories/cat-1`, () => {
-        deleted = true;
-        return new HttpResponse(null, { status: 204 });
-      })
+      http.delete(`${API_URL}/categories/cat-1`, () =>
+        HttpResponse.json({ message: "Nope" }, { status: 500 })
+      )
     );
     const user = userEvent.setup();
     renderWithProviders(<CategoriesPage />);
 
-    await waitFor(() => expect(screen.getByText("Groceries")).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Actions for Groceries" }));
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = await openDelete(user);
+    expect(dialog.queryByRole("button", { name: "Archive instead" })).not.toBeInTheDocument();
+    await user.type(dialog.getByLabelText(/Type Groceries to confirm/), "Groceries");
+    await user.click(dialog.getByRole("button", { name: "Delete category" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Nope");
+    expect(dialog.getByRole("button", { name: "Delete category" })).toBeEnabled();
+  });
 
-    expect(deleted).toBe(false);
+  it.each([
+    ["archive", false, "Archive"],
+    ["restore", true, "Restore"]
+  ])("shows a refused %s on the card", async (path, isArchived, label) => {
+    mockCategories([makeCategory({ isArchived })]);
+    server.use(
+      http.post(`${API_URL}/categories/cat-1/${path}`, () =>
+        HttpResponse.json({ message: `Cannot ${path}` }, { status: 409 })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Groceries" }));
+    await user.click(screen.getByRole("menuitem", { name: label }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Cannot ${path}`);
   });
 
   it("groups categories by type when 'Group by Type' is active", async () => {

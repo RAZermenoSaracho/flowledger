@@ -2,8 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import * as groupsClient from "../../../services/groups.client";
 import { searchUsers } from "../../../services/users.client";
-import { deleteOrOfferArchive } from "../../../utils/blockedDelete";
-import type { Group, GroupMember } from "../../../types/groups.types";
+import type { GroupMember } from "../../../types/groups.types";
 
 /**
  * State and handlers for creating a group and for the immediate group actions (add member, set member role,
@@ -112,17 +111,6 @@ export function useGroupManagement({
     setIsCreateOpen(false);
   }
 
-  async function confirmDeleteGroup(group: Group) {
-    const confirmed = window.confirm(
-      `Delete "${group.name}" permanently? This cannot be undone. Related transactions, categories, members, and shared financial data may also be deleted or disconnected from this group.`
-    );
-    if (!confirmed) return;
-    await deleteOrOfferArchive(
-      () => deleteGroup.mutateAsync(group.id),
-      () => archiveGroup.mutateAsync(group.id)
-    );
-  }
-
   return {
     isCreateOpen,
     setIsCreateOpen,
@@ -144,7 +132,6 @@ export function useGroupManagement({
     restoreGroup,
     deleteGroup,
     submitCreate,
-    closeCreateForm,
-    confirmDeleteGroup
+    closeCreateForm
   };
 }

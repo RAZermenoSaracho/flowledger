@@ -6,6 +6,7 @@ import { ModalDialog } from "./ModalDialog";
  * Confirmation modal for a destructive action; Escape or Cancel dismisses it. With `requireText`, Confirm stays
  * disabled until the user types that exact text into the input, for actions that deserve a deliberate check.
  * `body` may be rich content; `secondaryAction` adds a safer alternative button (e.g. "Archive instead") beside Cancel.
+ * Omit `onConfirm` when the action is not allowed: no Confirm button or typed input is shown.
  */
 export function ConfirmDialog({
   title,
@@ -23,7 +24,7 @@ export function ConfirmDialog({
   pending?: boolean;
   requireText?: string;
   secondaryAction?: { label: string; onClick: () => void };
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel: () => void;
 }) {
   const titleId = useId();
@@ -34,9 +35,9 @@ export function ConfirmDialog({
   return (
     <ModalDialog titleId={titleId} title={title} onCancel={onCancel}>
       <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</div>
-      {requireText !== undefined ? (
+      {onConfirm && requireText !== undefined ? (
         <div className="mt-3">
-          <label htmlFor={inputId} className="block text-sm">
+          <label htmlFor={inputId} className="block text-sm [overflow-wrap:anywhere]">
             Type <span className="font-semibold">{requireText}</span> to confirm
           </label>
           <input
@@ -50,9 +51,11 @@ export function ConfirmDialog({
         </div>
       ) : null}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
+        {onConfirm ? (
+          <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        ) : null}
         {secondaryAction ? (
           <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={secondaryAction.onClick}>
             {secondaryAction.label}

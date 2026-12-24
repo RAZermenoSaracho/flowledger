@@ -1,6 +1,7 @@
 import type { Category, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { CategoryForm } from "./CategoryForm";
+import { ActionError } from "../../../components/ActionMenu";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
 
 /**
@@ -14,7 +15,8 @@ export function CategoryCard({
   isEditing,
   savePending,
   onSave,
-  onCancelEdit
+  onCancelEdit,
+  error
 }: {
   category: Category;
   actions?: CategoryCardActions;
@@ -22,6 +24,8 @@ export function CategoryCard({
   savePending?: boolean;
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
+  /** The server's refusal of the last card action. */
+  error?: string;
 }) {
   if (isEditing && onSave) {
     return (
@@ -91,6 +95,8 @@ export function CategoryCard({
       actions={menu}
       actionsDisplay="menu"
       actionsLabel={`Actions for ${category.name}`}
-    />
+    >
+      <ActionError message={error} />
+    </RecordCard>
   );
 }
