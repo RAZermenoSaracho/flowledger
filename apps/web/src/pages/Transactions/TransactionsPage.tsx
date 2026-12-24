@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Tabs } from "../../components/Tabs";
 import { ListView } from "../../components/ListView";
 import { groupByFields } from "../../utils/groupByFields";
-import { SearchBar, type SearchBarQuery } from "../../components/SearchBar";
+import { SearchBar } from "../../components/SearchBar";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { ImportedTransactionsTab } from "./components/ImportedTransactionsTab";
 import { TransactionRow } from "./components/TransactionRow";
@@ -19,6 +19,8 @@ import {
 } from "./utils/transactionSearchFields";
 import { usePagination } from "../../hooks/usePagination";
 import { routes } from "../../constants/routes";
+import { useListView, useRememberListView } from "../../hooks/useListView";
+import { recordLinkState } from "../../utils/recordPager";
 import { listAccounts } from "../../services/accounts.client";
 import * as categoriesClient from "../../services/categories.client";
 import * as transactionsClient from "../../services/transactions.client";
@@ -85,7 +87,9 @@ export function TransactionsPage() {
     () => categoriesQuery.data ?? [],
     [categoriesQuery.data]
   );
-  const [transactionQuery, setTransactionQuery] = useState<SearchBarQuery>({});
+  const location = useLocation();
+  const view = useListView("transactions");
+  const transactionQuery = view.query;
 
   const transactions = usePagination({
     queryKey: ["transactions", transactionQuery.where, transactionQuery.sort],
@@ -95,6 +99,7 @@ export function TransactionsPage() {
     }),
     defaultLimit: TRANSACTIONS_DEFAULT_LIMIT,
     storageKey: "transactions",
+    initialOffset: view.initialOffset,
     fetchPage: async (pagination) => {
       const { data, meta } = await transactionsClient.listTransactions({
         where: transactionQuery.where,
@@ -116,6 +121,22 @@ export function TransactionsPage() {
       ),
     [transactions.items, transactionQuery.groupBy]
   );
+  useRememberListView("transactions", { query: transactionQuery, offset: transactions.pager.offset });
+  const displayedIds = (groupedTransactions?.flatMap((group) => group.items) ?? transactions.items).map(
+    (transaction) => transaction.id
+  );
+  const linkState = (id: string) =>
+    recordLinkState(location, displayedIds, id, {
+      offset: transactions.pager.offset,
+      total: transactions.pager.total,
+      query: {
+        view: "transactions",
+        where: transactionQuery.where,
+        sort: transactionQuery.sort,
+        groupBy: transactionQuery.groupBy,
+        limit: transactions.pager.limit
+      }
+    });
   const pendingImportedCount = imported.pendingCount;
 
   const deleteTransaction = useMutation({
@@ -172,7 +193,8 @@ export function TransactionsPage() {
                     defaultSearchField={TRANSACTION_DEFAULT_SEARCH_FIELD}
                     initialSort={{ field: "date", direction: "desc" }}
                     placeholder="Search transactions"
-                    onQueryChange={setTransactionQuery}
+                    onQueryChange={view.setQuery}
+                    {...view.searchProps}
                   />
                 }
                 items={groupedTransactions ? undefined : transactions.items}
@@ -185,6 +207,7 @@ export function TransactionsPage() {
                 renderItem={(transaction) => (
                   <TransactionRow
                     transaction={transaction}
+                    linkState={linkState(transaction.id)}
                     isDeleting={deleteTransaction.isPending}
                     onDelete={(row) => {
                       deleteTransaction.reset();

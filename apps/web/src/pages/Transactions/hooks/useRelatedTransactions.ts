@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { hasConditionOn, type WhereNode } from "../../../utils/searchDomain";
-import type { SearchBarQuery } from "../../../components/SearchBar";
+import { useListView, useRememberListView } from "../../../hooks/useListView";
 import * as transactionsClient from "../../../services/transactions.client";
 import type { RelatedTransactionsScope } from "../../../types/transactions.types";
 import { usePagination } from "../../../hooks/usePagination";
@@ -17,7 +17,7 @@ const DEFAULT_SORT = [{ field: "date", direction: "desc" as const }];
  * the next window loads.
  */
 export function useRelatedTransactions(scope: RelatedTransactionsScope) {
-  const [search, setSearch] = useState<SearchBarQuery>({});
+  const { query: search, setQuery: setSearch, searchProps, initialOffset } = useListView("related");
   const { field, value, transfersInWith } = scope;
   const includeTransfersIn =
     field === "accountId" &&
@@ -40,6 +40,7 @@ export function useRelatedTransactions(scope: RelatedTransactionsScope) {
     queryKey: ["transactions", "related", where, sort],
     resetKey: JSON.stringify({ where, sort }),
     defaultLimit: RELATED_TRANSACTIONS_DEFAULT_LIMIT,
+    initialOffset,
     fetchPage: async (pagination) => {
       const { data, meta } = await transactionsClient.listTransactions({
         where,
@@ -50,8 +51,13 @@ export function useRelatedTransactions(scope: RelatedTransactionsScope) {
     }
   });
 
+  useRememberListView("related", { query: search, offset: list.pager.offset });
+
   return {
     pager: list.pager,
+    /** How the record pager reads more of this list. */
+    pagerQuery: { view: "related", where, sort, groupBy: search.groupBy, limit: list.pager.limit },
+    searchProps,
     search,
     setSearch,
     rows: list.items,

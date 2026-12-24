@@ -29,10 +29,13 @@ function transactionAccountLabel(transaction: Transaction) {
 /** One transaction row for the Transactions `ListView`: classification highlight, amount colour and a delete actions menu. The whole card opens the transaction. */
 export function TransactionRow({
   transaction,
+  linkState,
   isDeleting,
   onDelete
 }: {
   transaction: Transaction;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   isDeleting: boolean;
   onDelete: (transaction: Transaction) => void;
 }) {
@@ -54,6 +57,7 @@ export function TransactionRow({
           : undefined
       }
       to={routes.transaction(transaction.id)}
+      linkState={linkState}
       title={
         <span className="font-semibold text-pine dark:text-emerald-300">
           {transaction.name}

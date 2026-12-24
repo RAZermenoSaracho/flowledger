@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
 import { routes } from "../../constants/routes";
 import * as notificationModelsClient from "../../services/notificationModels.client";
 import type { FormViewTab } from "../../types/common.types";
+import { recordBackState } from "../../utils/recordPager";
 import { ModelCodeTab } from "./components/ModelCodeTab";
 import { ModelFormTab } from "./components/ModelFormTab";
 import { ModelPlaygroundTab } from "./components/ModelPlaygroundTab";
@@ -15,6 +18,7 @@ import { NotificationQueueList } from "./components/NotificationQueueList";
 import { publicationLabel } from "./utils/notificationDisplay";
 import { useRulesSync } from "./hooks/useRulesSync";
 import { useNotificationModelForm } from "./hooks/useNotificationModelForm";
+import { notificationModelRecordPager } from "./utils/notificationModelRecordPager";
 
 const SAVE_FIRST = <p className="text-sm text-slate-500 dark:text-slate-400">Save the model first.</p>;
 
@@ -28,6 +32,9 @@ export function NotificationModelDetailPage() {
   const { id } = useParams();
   const isNew = !id;
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
+  const location = useLocation();
+  const recordPager = id ? notificationModelRecordPager(id) : undefined;
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -44,7 +51,7 @@ export function NotificationModelDetailPage() {
     mutationFn: () => notificationModelsClient.deleteNotificationModel(id!),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notification-models"] });
-      navigate(routes.notificationModels);
+      if (isMounted()) navigate(routes.notificationModels, { replace: true, state: recordBackState(location.state) });
     },
     onError: (error) => setActionError(error.message)
   });
@@ -72,6 +79,7 @@ export function NotificationModelDetailPage() {
         <Link to={routes.notificationModels} className="text-pine underline">
           Back to notification models
         </Link>
+        <RecordPager config={recordPager} />
       </Card>
     );
   }
@@ -128,6 +136,7 @@ export function NotificationModelDetailPage() {
         tabs={tabs}
         backLink={{ to: routes.notificationModels, label: "Back to notification models" }}
         isNew={isNew}
+        recordPager={recordPager}
         actions={
           model ? (
             <>

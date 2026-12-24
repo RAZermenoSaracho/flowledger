@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useLocation } from "react-router-dom";
 import { AddRecordButton } from "../../../components/AddRecordButton";
 import { ListView } from "../../../components/ListView";
 import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
@@ -6,6 +8,7 @@ import {
   createEmptyGroup
 } from "../../../utils/searchDomain";
 import type { Group } from "../../../types/groups.types";
+import { recordLinkState } from "../../../utils/recordPager";
 import type { useGroupRecordActions } from "../hooks/useGroupRecordActions";
 import { GroupCard } from "./GroupCard";
 import {
@@ -27,6 +30,7 @@ const initialGroupDomain = {
 /** Search/sort card with the responsive grid of group cards; each card opens that group's detail view and carries its actions menu. */
 export function GroupsListCard({
   onQueryChange,
+  searchProps,
   onAddGroup,
   visibleGroups,
   currentUserId,
@@ -35,6 +39,8 @@ export function GroupsListCard({
   error
 }: {
   onQueryChange: (query: SearchBarQuery) => void;
+  /** Restored search, overriding the defaults. */
+  searchProps?: Partial<ComponentProps<typeof SearchBar>>;
   onAddGroup: () => void;
   visibleGroups: Group[];
   currentUserId: string | undefined;
@@ -45,6 +51,9 @@ export function GroupsListCard({
   isLoading: boolean;
   error: string | null;
 }) {
+  const location = useLocation();
+  const displayedIds = visibleGroups.map((group) => group.id);
+
   return (
     <ListView
       title="Groups"
@@ -58,6 +67,7 @@ export function GroupsListCard({
           initialDomain={initialGroupDomain}
           placeholder="Search groups"
           onQueryChange={onQueryChange}
+          {...searchProps}
         />
       }
       layout="grid"
@@ -67,6 +77,7 @@ export function GroupsListCard({
         <GroupCard
           group={group}
           currentUserId={currentUserId}
+          linkState={recordLinkState(location, displayedIds, group.id)}
           actions={recordActions.actionsFor(group)}
           error={recordActions.errorFor(group.id)}
         />

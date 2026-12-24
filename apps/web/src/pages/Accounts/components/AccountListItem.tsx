@@ -11,11 +11,14 @@ import { getAccountTypeLabel } from "../utils/accountDisplay";
 /** One row in the accounts list: a summary that links to the account's own view, with its actions menu and the last refused action. */
 export function AccountListItem({
   account,
+  linkState,
   preferredCurrency,
   actions,
   error
 }: {
   account: Account;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   preferredCurrency: string | null | undefined;
   actions?: RecordCardAction[];
   error?: string;
@@ -23,6 +26,7 @@ export function AccountListItem({
   return (
     <RecordCard
       to={routes.account(account.id)}
+      linkState={linkState}
       actions={actions}
       actionsLabel={`Actions for ${account.name}`}
       actionsDisplay="menu"
