@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ActionMenuItem } from "../../components/ActionMenu";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
@@ -19,6 +17,8 @@ import { GroupSummarySection } from "./components/GroupSummarySection";
 import { useGroupCategoryManagement } from "./hooks/useGroupCategoryManagement";
 import { useGroupForm } from "./hooks/useGroupForm";
 import { useGroupManagement } from "./hooks/useGroupManagement";
+import { useGroupRecordActions } from "./hooks/useGroupRecordActions";
+import { isGroupAdmin } from "./utils/groupRoles";
 
 /** Group Form View at `/groups/:id`: tabs General (name/description, summary), Members, Categories and Transactions; members and categories lists save immediately. Non-member, unknown or malformed ids all show the same not-found state. */
 export function GroupDetailPage() {
@@ -27,8 +27,6 @@ export function GroupDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const recordPager = { id, path: routes.group };
-
-  const [isLeaving, setIsLeaving] = useState(false);
 
   const groupQuery = useQuery({
     queryKey: ["groups", id],
@@ -41,6 +39,10 @@ export function GroupDetailPage() {
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: () => navigate(routes.groups, { state: recordBackState(location.state) })
+  });
+  const recordActions = useGroupRecordActions({
+    management,
+    currentUserId: auth.user?.id
   });
   const categoryManagement = useGroupCategoryManagement({
     selectedGroupId: id,
@@ -62,9 +64,7 @@ export function GroupDetailPage() {
     );
   }
 
-  const canManage = group.members.some(
-    (member) => member.userId === auth.user?.id && member.role === "admin"
-  );
+  const canManage = isGroupAdmin(group, auth.user?.id);
   const canManageActive = canManage && !group.isArchived;
 
   const tabs: FormViewTab[] = [
@@ -128,63 +128,10 @@ export function GroupDetailPage() {
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
         recordPager={recordPager}
-        actions={
-          <>
-            {canManage ? (
-              <>
-                {group.isArchived ? (
-                  <ActionMenuItem
-                    disabled={management.restoreGroup.isPending}
-                    onClick={() => management.restoreGroup.mutate(group.id)}
-                  >
-                    Restore
-                  </ActionMenuItem>
-                ) : (
-                  <ActionMenuItem
-                    disabled={management.archiveGroup.isPending}
-                    onClick={() => management.archiveGroup.mutate(group.id)}
-                  >
-                    Archive
-                  </ActionMenuItem>
-                )}
-                <ActionMenuItem
-                  variant="danger"
-                  disabled={management.deleteGroup.isPending}
-                  onClick={() => management.confirmDeleteGroup(group)}
-                >
-                  Delete
-                </ActionMenuItem>
-              </>
-            ) : null}
-            <ActionMenuItem variant="danger" onClick={() => setIsLeaving(true)}>
-              Leave group
-            </ActionMenuItem>
-          </>
-        }
-      >
-      </FormView>
-      {isLeaving ? (
-        <ConfirmDialog
-          title={`Leave ${group.name}?`}
-          body={
-            <>
-              <p>You lose access to this group and its categories.</p>
-              {management.leaveGroup.error ? (
-                <p role="alert" className="mt-2 break-words text-red-600 dark:text-red-400">
-                  {management.leaveGroup.error.message}
-                </p>
-              ) : null}
-            </>
-          }
-          confirmLabel="Leave group"
-          pending={management.leaveGroup.isPending}
-          onCancel={() => {
-            management.leaveGroup.reset();
-            setIsLeaving(false);
-          }}
-          onConfirm={() => management.leaveGroup.mutate(auth.user!.id)}
-        />
-      ) : null}
+        actions={actionMenuItems(recordActions.actionsFor(group))}
+      />
+      <ActionError message={recordActions.errorFor(group.id)} />
+      {recordActions.dialog}
     </Card>
   );
 }

@@ -104,7 +104,7 @@ export function RelatedTransactionsList({
                     total: list.pager.total,
                     query: list.pagerQuery
                   })}
-                  className="font-medium text-pine underline-offset-2 hover:underline dark:text-emerald-300"
+                  className="font-medium text-pine underline-offset-2 [overflow-wrap:anywhere] hover:underline dark:text-emerald-300"
                 >
                   {row.name}
                 </Link>
@@ -134,7 +134,7 @@ export function RelatedTransactionsList({
               key: "amount",
               header: "Amount",
               align: "right",
-              cell: (row) => formatMoney(row.amount, row.executionCurrency)
+              cell: (row) => <span className="whitespace-nowrap">{formatMoney(row.amount, row.executionCurrency)}</span>
             }
           ]}
           headerActions={

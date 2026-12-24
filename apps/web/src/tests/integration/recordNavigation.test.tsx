@@ -554,6 +554,46 @@ describe("the other record types", () => {
   });
 });
 
+describe("record actions on a record reached through the pager", () => {
+  /** Opens Checking from the list, steps to Savings and opens its actions menu. */
+  async function menuOfNext(actor: ReturnType<typeof userEvent.setup>, list: string, link: RegExp, second: string) {
+    await open(actor, link);
+    await screen.findByText("1 of 2");
+    await actor.click(next());
+    await heading(second);
+    await actor.click(screen.getByRole("button", { name: "Record actions" }));
+  }
+
+  it("keeps a refused action's message with its own record", async () => {
+    server.use(http.post(`${API_URL}/accounts/acc-b/archive`, () => HttpResponse.json({ message: "Archive refused" }, { status: 409 })));
+    const actor = renderAt("/accounts");
+    await menuOfNext(actor, "/accounts", /^Checking/, "Savings");
+    await actor.click(screen.getByRole("menuitem", { name: "Archive" }));
+    expect(await screen.findByText("Archive refused")).toBeInTheDocument();
+
+    await actor.click(previous());
+
+    expect(await heading("Checking")).toBeInTheDocument();
+    expect(screen.queryByText("Archive refused")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["account", "/accounts", /^Checking/, "Savings", "acc-b", "accounts"],
+    ["group", "/groups", /Home/, "Trip", "g-2", "groups"]
+  ])("returns to the list after deleting that %s", async (kind, list, link, second, id, path) => {
+    server.use(http.delete(`${API_URL}/${path}/${id}`, () => new HttpResponse(null, { status: 204 })));
+    const actor = renderAt(list);
+    await menuOfNext(actor, list, link, second);
+    await actor.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await actor.type(within(screen.getByRole("dialog", { name: `Delete ${kind}?` })).getByRole("textbox"), second);
+    await actor.click(screen.getByRole("button", { name: `Delete ${kind}` }));
+
+    expect(await screen.findByRole("link", { name: link })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Record navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: `Delete ${kind}?` })).not.toBeInTheDocument();
+  });
+});
+
 const rows = (count: number) =>
   Array.from({ length: count }, (_, i) => transaction(`r${i + 1}`, `Row ${String(i + 1).padStart(2, "0")}`));
 const row = (n: number) => `Row ${String(n).padStart(2, "0")}`;

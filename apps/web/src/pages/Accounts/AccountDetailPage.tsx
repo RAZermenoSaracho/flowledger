@@ -8,7 +8,7 @@ import {
   useParams,
   useSearchParams
 } from "react-router-dom";
-import { ActionMenuItem } from "../../components/ActionMenu";
+import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { CurrencySelect } from "../../components/CurrencySelect";
 import {
@@ -29,14 +29,13 @@ import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
 import { NetContributions } from "./components/NetContributions";
-import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
 import { HoldingsTab } from "./components/HoldingsTab";
 import { HoldingsValueSummary } from "./components/HoldingsValueSummary";
 import { AccountTypeSections } from "./components/AccountTypeSections";
-import { useAccountActions } from "./hooks/useAccountActions";
 import { useAccountForm } from "./hooks/useAccountForm";
 import { useAccountHoldings } from "./hooks/useAccountHoldings";
 import { useAccountProviderSync } from "./hooks/useAccountProviderSync";
+import { useAccountRecordActions } from "./hooks/useAccountRecordActions";
 import type { AccountDraft } from "./types/accounts.types";
 import { getAccountTypeLabel } from "./utils/accountDisplay";
 import { isHoldingType } from "./utils/holdingsDraft";
@@ -93,7 +92,9 @@ export function AccountDetailPage() {
       : undefined,
     holdingsBinding
   );
-  const actions = useAccountActions(id);
+  const recordActions = useAccountRecordActions({
+    onDeleted: () => navigate(routes.accounts, { state: recordBackState(location.state) })
+  });
   const sync = useAccountProviderSync();
 
   const periodStartAt = searchParams.get("periodStartAt");
@@ -103,7 +104,6 @@ export function AccountDetailPage() {
   // The Transactions tab's SearchBar reads its domain once on mount: an external URL change (period link,
   // back/forward) remounts it, while removing the period chip only clears the URL and keeps the other filters.
   const [periodListKey, setPeriodListKey] = useState(0);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const periodClearedBySearch = useRef(false);
   const lastPeriodKey = useRef(periodKey);
   useEffect(() => {
@@ -165,6 +165,7 @@ export function AccountDetailPage() {
           Back to accounts
         </Link>
         <RecordPager config={recordPager} />
+        {recordActions.dialog}
       </Card>
     );
   }
@@ -175,16 +176,6 @@ export function AccountDetailPage() {
       dirty: draft.changedKeys.includes(key),
       onRevert: () => draft.revertField(key)
     };
-  }
-
-  async function confirmDelete() {
-    await actions.deleteAccount.mutateAsync(true);
-    navigate(routes.accounts, { state: recordBackState(location.state) });
-  }
-
-  async function archiveInstead() {
-    await actions.archiveAccount.mutateAsync();
-    setConfirmingDelete(false);
   }
 
   const { values } = draft;
@@ -375,46 +366,14 @@ export function AccountDetailPage() {
           isNew={isNew}
           recordPager={recordPager}
           actions={
-            account ? (
-              <>
-                {account.isArchived ? (
-                  <ActionMenuItem
-                    disabled={actions.restoreAccount.isPending}
-                    onClick={() => actions.restoreAccount.mutate()}
-                  >
-                    Restore
-                  </ActionMenuItem>
-                ) : (
-                  <ActionMenuItem
-                    disabled={actions.archiveAccount.isPending}
-                    onClick={() => actions.archiveAccount.mutate()}
-                  >
-                    Archive
-                  </ActionMenuItem>
-                )}
-                <ActionMenuItem
-                  variant="danger"
-                  disabled={actions.deleteAccount.isPending}
-                  onClick={() => setConfirmingDelete(true)}
-                >
-                  Delete
-                </ActionMenuItem>
-              </>
-            ) : undefined
+            account
+              ? actionMenuItems(recordActions.actionsFor(account))
+              : undefined
           }
         />
+        <ActionError message={recordActions.errorFor(id)} />
       </Card>
-      {account && confirmingDelete ? (
-        <DeleteAccountDialog
-          accountName={account.name}
-          transactionCount={account.transactionCount ?? 0}
-          holdingCount={account.holdingsValuation?.holdingCount ?? 0}
-          pending={actions.deleteAccount.isPending || actions.archiveAccount.isPending}
-          onConfirm={confirmDelete}
-          onArchive={archiveInstead}
-          onCancel={() => setConfirmingDelete(false)}
-        />
-      ) : null}
+      {recordActions.dialog}
     </div>
   );
 }

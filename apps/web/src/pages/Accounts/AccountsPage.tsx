@@ -17,6 +17,7 @@ import { AccountListItem } from "./components/AccountListItem";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { BankSyncUnavailableNotice } from "./components/UnavailableActionTooltip";
 import { useAccountProviderSync } from "./hooks/useAccountProviderSync";
+import { useAccountRecordActions } from "./hooks/useAccountRecordActions";
 import type { Account } from "../../types/accounts.types";
 import { getAccountTypeLabel } from "./utils/accountDisplay";
 import {
@@ -46,7 +47,7 @@ function accountGroupKey(account: Account, groupById: string) {
   return { key: "", label: "" };
 }
 
-/** Accounts list page: search/filter/group controls and "Add account" (the Manual account / Sync accounts chooser card); rows link to the account view. */
+/** Accounts list page: search/filter/group controls and "Add account" (the Manual account / Sync accounts chooser card); rows link to the account view and carry its actions menu. */
 export function AccountsPage() {
   const auth = useAuth();
 
@@ -68,6 +69,7 @@ export function AccountsPage() {
   });
 
   const sync = useAccountProviderSync();
+  const recordActions = useAccountRecordActions();
 
   const visibleAccounts = useMemo(
     () => accountsQuery.data ?? [],
@@ -120,12 +122,15 @@ export function AccountsPage() {
             account={account}
             linkState={recordLinkState(location, displayedIds, account.id)}
             preferredCurrency={auth.user?.preferredCurrency}
+            actions={recordActions.actionsFor(account)}
+            error={recordActions.errorFor(account.id)}
           />
         )}
         isLoading={accountsQuery.isLoading}
         error={accountsQuery.error?.message}
         emptyText="No accounts found."
       />
+      {recordActions.dialog}
     </div>
   );
 }

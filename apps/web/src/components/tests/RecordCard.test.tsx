@@ -289,3 +289,23 @@ describe("RecordCard open target", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
+
+describe("RecordCard hover", () => {
+  const HOVER = ["cursor-pointer", "hover:bg-slate-50", "dark:hover:bg-slate-800"];
+
+  it.each([
+    ["to", { to: "/x" }],
+    ["onOpen", { onOpen: () => {} }]
+  ])("highlights the whole card, without a title underline, when openable through %s", (_name, props) => {
+    const { container } = renderWithProviders(<RecordCard title="Rent" {...props} />);
+    expect(container.firstElementChild).toHaveClass(...HOVER);
+    expect(container.querySelector('[class*="underline"]')).toBeNull();
+  });
+
+  it("does not look clickable without `to` or `onOpen`, even with actions", () => {
+    const { container } = renderWithProviders(
+      <RecordCard title="Rent" actions={[{ key: "a", label: "Archive", onClick: () => {} }]} />
+    );
+    for (const name of HOVER) expect(container.firstElementChild).not.toHaveClass(name);
+  });
+});
