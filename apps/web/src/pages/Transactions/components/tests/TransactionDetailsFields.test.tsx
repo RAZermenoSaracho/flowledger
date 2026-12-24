@@ -104,7 +104,55 @@ function mockCurrencies() {
   );
 }
 
+/** Asserts the named controls appear in this reading (and therefore Tab) order. */
+function expectFieldOrder(labels: string[]) {
+  const controls = labels.map((label) => screen.getByLabelText(label));
+  controls.slice(1).forEach((control, index) => {
+    expect(
+      controls[index]!.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING,
+      `${labels[index + 1]} follows ${labels[index]}`
+    ).toBeTruthy();
+  });
+}
+
 describe("TransactionDetailsFields", () => {
+  describe("field order", () => {
+    it("starts an expense with Type and keeps Currency beside Amount", () => {
+      mockCurrencies();
+      renderWithProviders(<Harness initial={initial()} />);
+      expectFieldOrder(["Type", "Name", "Amount", "Currency", "Account", "Category", "Group", "Date and time", "Notes"]);
+    });
+
+    it("puts each converted amount after its account on a cross-currency transfer", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ type: "transfer", executionCurrency: "MXN", accountId: "a1", transferToAccountId: "a2" })} />
+      );
+      expectFieldOrder([
+        "Type",
+        "Name",
+        "Amount",
+        "Currency",
+        "From account",
+        "Amount in account currency",
+        "To account",
+        "Amount received",
+        "Fee (optional)",
+        "Fee currency",
+        "Date and time",
+        "Notes"
+      ]);
+    });
+
+    it("places the card entry and refunded category after the account", () => {
+      mockCurrencies();
+      renderWithProviders(
+        <Harness initial={initial({ type: "income", accountId: "card", creditCardKind: "refund" })} />
+      );
+      expectFieldOrder(["Account", "Card entry", "Refunded category", "Group", "Date and time"]);
+    });
+  });
+
   it("labels Account for an expense and From/To account for a transfer", () => {
     mockCurrencies();
     const { unmount } = renderWithProviders(<Harness initial={initial()} />);

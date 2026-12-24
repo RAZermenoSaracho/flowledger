@@ -462,5 +462,18 @@ export const scenarios: Scenario[] = [
         await expect(page.getByRole("button", { name: "Mark all read" })).toBeVisible();
       }
     }
+  },
+  {
+    name: "notification model form: copy buttons sit under their value below sm",
+    url: "/notification-models/nm-1",
+    open: async (page) => {
+      for (const name of ["Copy endpoint URL", "Copy request example"]) {
+        const button = page.getByRole("button", { name });
+        const buttonBox = (await button.boundingBox())!;
+        const valueBox = (await button.locator("xpath=../..").locator("code").boundingBox())!;
+        const stacked = buttonBox.y >= valueBox.y + valueBox.height;
+        expect(stacked).toBe((page.viewportSize()?.width ?? 0) < 640);
+      }
+    }
   }
 ];

@@ -16,7 +16,7 @@ import { ModelSettingsList } from "./ModelSettingsList";
 import { ModelSlotsTable } from "./ModelSlotsTable";
 import { ModelUpdateDialog } from "./ModelUpdateDialog";
 
-/** Form tab: name, description, active state, read-only publication status, ingest endpoint with request example (saved models), slots with bindings, the processing rules builder, settings, and library origin/version. */
+/** Form tab: a General block (name, active state, read-only publication status, description), ingest endpoint with request example (saved models), slots with bindings, the processing rules builder, settings, and library origin/version. */
 export function ModelFormTab({ draft, model, rules }: { draft: FormDraft<NotificationModelDraft>; model: NotificationModel | null; rules: ReturnType<typeof useRulesSync> }) {
   const options = useBindingOptions();
   const [updating, setUpdating] = useState(false);
@@ -37,29 +37,32 @@ export function ModelFormTab({ draft, model, rules }: { draft: FormDraft<Notific
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <EditableField label="Name" {...field("name")}>
-          <input className={editableControlClassName} value={values.name} onChange={(event) => draft.setField("name", event.target.value)} />
-        </EditableField>
-        <div>
-          <p className="text-sm font-medium">Library</p>
-          <p className="mt-1 text-sm">{publicationLabel(model?.publication)}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Use Publish or Unpublish in the record menu.</p>
-        </div>
-        <div className="sm:col-span-2">
-          <EditableField label="Description" {...field("description")}>
-            <textarea
-              className={editableControlClassName}
-              rows={2}
-              value={values.description}
-              onChange={(event) => draft.setField("description", event.target.value)}
-            />
+      <section aria-labelledby="model-general-title">
+        <h3 id="model-general-title" className="text-sm font-semibold">General</h3>
+        <div className="mt-2 grid gap-4 sm:grid-cols-2">
+          <EditableField label="Name" {...field("name")}>
+            <input className={editableControlClassName} value={values.name} onChange={(event) => draft.setField("name", event.target.value)} />
           </EditableField>
+          <EditableField label="Active" {...field("isActive")}>
+            <input type="checkbox" className="h-5 w-5" checked={values.isActive} onChange={(event) => draft.setField("isActive", event.target.checked)} />
+          </EditableField>
+          <div>
+            <p className="text-sm font-medium">Library</p>
+            <p className="mt-1 text-sm">{publicationLabel(model?.publication)}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Use Publish or Unpublish in the record menu.</p>
+          </div>
+          <div className="sm:col-span-2">
+            <EditableField label="Description" {...field("description")}>
+              <textarea
+                className={`${editableControlClassName} min-h-24 [field-sizing:content]`}
+                rows={4}
+                value={values.description}
+                onChange={(event) => draft.setField("description", event.target.value)}
+              />
+            </EditableField>
+          </div>
         </div>
-        <EditableField label="Active" {...field("isActive")}>
-          <input type="checkbox" className="h-5 w-5" checked={values.isActive} onChange={(event) => draft.setField("isActive", event.target.checked)} />
-        </EditableField>
-      </div>
+      </section>
 
       {endpoint && example ? (
         <section aria-label="Ingest endpoint">
