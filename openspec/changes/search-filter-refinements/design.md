@@ -6,9 +6,9 @@
 
 - Replace the overlay with `ModalDialog` (`widthClass` for the 42rem width, scrollable body). Native Escape and focus containment beat a second key listener. Keep backdrop-click-to-close (click whose target is the dialog element). On close, focus the filter menu button: the button that opened the editor is unmounted by then.
 - A control inside the editor that handles Escape itself (open select list) must `preventDefault` so the dialog stays open; verify each one.
-- Mobile: `flex-wrap`, automatic height and `max-w-full` pills below `sm` only. Rejected: a "N filters" summary with expand (more state, hides filters).
+- One non-wrapping, natively scrolling chip row at every width; chips are `shrink-0`, capped to 80% of the row below `sm`. The row scrolls to its end when a chip is added or removed while the input has focus. Rejected: wrapping (the bar grows with each filter; superseded by the owner) and a "N filters" summary (more state, hides filters).
 
 ## Risks / Trade-offs
 
-- Many filters make the search box taller on phones. Accepted: every filter stays visible and removable.
+- With many filters some chips are off screen. Accepted: they are reachable by swiping.
 - Reproduce the chip problem at 375 px before changing CSS; #204 changed wrapping after the original report.

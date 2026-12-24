@@ -352,6 +352,19 @@ describe("SearchBar", () => {
     expect(menu).toHaveFocus();
   });
 
+  it("scrolls the chip row back to the input when a chip is added from it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    const track = screen.getByTestId("scroll-x-search-chips");
+    Object.defineProperty(track, "scrollWidth", { value: 900 });
+
+    await user.type(screen.getByRole("searchbox"), "rent{Enter}");
+
+    expect(track.scrollLeft).toBe(900);
+  });
+
   it("marks 'Edit filters' as active once a condition exists", async () => {
     const user = userEvent.setup();
     renderWithProviders(

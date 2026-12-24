@@ -96,6 +96,14 @@ export function SearchBar({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // A chip added or removed while typing would otherwise leave the input scrolled out of the row.
+  const chipCount = domain.children.length + groupBys.length;
+  useEffect(() => {
+    const track = trackRef.current;
+    if (track && document.activeElement === inputRef.current) track.scrollLeft = track.scrollWidth;
+  }, [chipCount]);
 
   // The control that opened the editor is gone once it closes, and focus() is inert until the modal unmounts.
   const wasFilterBuilderOpen = useRef(false);
@@ -207,15 +215,14 @@ export function SearchBar({
   return (
     <div className="w-full">
       <div className="relative min-w-0" ref={containerRef}>
-        <div className="flex items-center overflow-hidden rounded-md sm:h-10 border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
+        <div className="flex items-center h-10 overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
           <Search
             className="ml-3 h-4 w-4 shrink-0 text-slate-400"
             aria-hidden="true"
           />
 
-          {/* Pills + free-text input wrap below `sm` so every pill stays visible; from `sm` up
-              they scroll laterally in their own track and the row stays h-10. */}
-          <div data-testid="scroll-x-search-chips" className="flex min-h-[2.375rem] min-w-0 flex-1 flex-wrap items-center gap-2 px-2 py-1 sm:h-full sm:flex-nowrap sm:overflow-x-auto sm:overflow-y-hidden sm:py-0 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
+          {/* Pills and the free-text input scroll sideways in their own track, so the bar never grows. */}
+          <div ref={trackRef} data-testid="scroll-x-search-chips" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
             {domain.children.map((child) => (
               <FilterPill
                 key={child.id}
@@ -416,11 +423,11 @@ function FilterPill({
   onRemove: () => void;
 }) {
   return (
-    <span className="flex max-w-full items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200 sm:max-w-none sm:shrink-0">
+    <span className="flex max-w-[80%] shrink-0 items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200 sm:max-w-none">
       <span className="min-w-0 max-w-64 truncate">{text}</span>
       <button
         type="button"
-        className="shrink-0 rounded-full text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
+        className="-m-1.5 shrink-0 rounded-full p-1.5 sm:m-0 sm:p-0 text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
         aria-label={`Remove ${text} filter`}
         onClick={onRemove}
         onKeyDown={(event) => {

@@ -5,7 +5,7 @@ Two gaps in the existing search (Odoo #139, reframed by the owner to refinements
 ## What Changes
 
 - The filter editor uses the existing `ModalDialog` (native `<dialog>`): Escape closes it without applying, focus moves into it, and focus returns to the search controls afterwards.
-- Below the `sm` breakpoint, chips wrap and each chip truncates within the row. From `sm` up nothing changes.
+- At every width the search bar keeps its single-row height: chips and the input scroll sideways inside it, the search icon and menu button stay fixed, and long chips truncate. Below `sm`, a chip is capped to part of the row and has a larger remove target. This supersedes the earlier wrapping behaviour.
 - Not included: field auto-discovery, relation filtering, saved filters, new operators or any API change.
 
 ## Capabilities
