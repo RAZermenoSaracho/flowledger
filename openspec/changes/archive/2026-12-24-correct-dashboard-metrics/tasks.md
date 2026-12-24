@@ -14,7 +14,7 @@
 ## 3. Tests and docs
 
 - [x] 3.1 Dashboard tests that fail before the change: month bounds and `timeZone` sent, no zeros while loading or on error, net worth shown and partial labelled, net-expense series
-- [ ] 3.2 Responsive suite passes for `/` at 320, 375 and desktop; give the financial overview fixture a partial result with a long name
+- [x] 3.2 Responsive suite passes for `/` at 320, 375 and desktop; give the financial overview fixture a partial result with a long name
 - [x] 3.3 Update `docs/domains/reports.md` (Dashboard figures, meaning of `currentBalance`) and the report row in `docs/api/rest-v1.md`
 
 ## 4. Verify
