@@ -1,14 +1,16 @@
+import { ActionError } from "../../../components/ActionMenu";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 
 /**
  * Typed-name confirmation shown before every account delete request. States the consequences with the
- * account's reference counts and offers archiving as the safer alternative.
+ * account's reference counts and offers archiving as the safer alternative. `error` shows a refused request.
  */
 export function DeleteAccountDialog({
   accountName,
   transactionCount,
   holdingCount,
   pending,
+  error,
   onConfirm,
   onArchive,
   onCancel
@@ -17,6 +19,7 @@ export function DeleteAccountDialog({
   transactionCount: number;
   holdingCount: number;
   pending?: boolean;
+  error?: string;
   onConfirm: () => void;
   onArchive: () => void;
   onCancel: () => void;
@@ -37,6 +40,7 @@ export function DeleteAccountDialog({
             </li>
           </ul>
           <p>Archiving instead hides the account and keeps everything.</p>
+          <ActionError message={error} />
         </div>
       }
       confirmLabel="Delete account"

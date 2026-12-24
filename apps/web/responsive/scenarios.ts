@@ -9,6 +9,14 @@ const openMenuItem = (label: RegExp) => async (page: Page) => {
   await page.getByRole("menuitem", { name: label }).first().click();
 };
 
+/** Opens the last card's actions menu and checks that it lies wholly inside the viewport and did not open the record. */
+const openLastCardMenu = (path: RegExp) => async (page: Page) => {
+  await page.getByRole("button", { name: /^Actions for / }).last().click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveURL(path);
+};
+
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
@@ -236,6 +244,8 @@ export const scenarios: Scenario[] = [
       await expect(sharing).toHaveAttribute("aria-selected", "true");
     }
   },
+  { name: "accounts: last card actions menu stays in the viewport", url: "/accounts", open: openLastCardMenu(/\/accounts$/) },
+  { name: "groups: last card actions menu stays in the viewport", url: "/groups", open: openLastCardMenu(/\/groups$/) },
   {
     name: "group members: open row actions menu",
     url: "/groups/grp-1",

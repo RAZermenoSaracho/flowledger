@@ -1,13 +1,16 @@
 import { MoreVertical } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useDismiss } from "../hooks/useDismiss";
+import type { RecordCardAction } from "./RecordCard";
 
 /**
  * Three-dot dropdown for row-level actions. Visibility is entirely caller-
  * controlled via `className` (see `RecordCard`, which shows this only when
  * its own width-based measurement decides inline buttons wouldn't fit) —
- * this component has no built-in viewport breakpoint of its own.
+ * this component has no built-in viewport breakpoint of its own. The menu
+ * opens upwards when it would run past the bottom of the viewport and there is
+ * room above.
  */
 export function ActionMenu({
   label,
@@ -21,8 +24,22 @@ export function ActionMenu({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [opensUp, setOpensUp] = useState(false);
 
   useDismiss(containerRef, () => setIsOpen(false), isOpen);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setOpensUp(false);
+      return;
+    }
+    const menu = menuRef.current!.getBoundingClientRect();
+    const trigger = containerRef.current!.getBoundingClientRect();
+    setOpensUp(
+      menu.bottom > window.innerHeight && trigger.top >= menu.height + 8
+    );
+  }, [isOpen]);
 
   return (
     <div ref={containerRef} className={className}>
@@ -39,8 +56,9 @@ export function ActionMenu({
 
       {isOpen ? (
         <div
+          ref={menuRef}
           role="menu"
-          className="absolute right-0 top-full z-20 mt-2 grid w-[min(12rem,calc(100vw-1.5rem))] gap-1 rounded-md border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          className={`absolute right-0 ${opensUp ? "bottom-full mb-2" : "top-full mt-2"} z-20 grid w-[min(12rem,calc(100vw-1.5rem))] gap-1 rounded-md border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900`}
           onClick={() => setIsOpen(false)}
         >
           {children}
@@ -71,4 +89,30 @@ export function ActionMenuItem({
       {...props}
     />
   );
+}
+
+/** The same action list a `RecordCard` takes, rendered as menu rows (for a form view's actions menu). */
+export function actionMenuItems(actions: RecordCardAction[]) {
+  return actions.map((action) => (
+    <ActionMenuItem
+      key={action.key}
+      variant={action.variant === "danger" ? "danger" : "default"}
+      disabled={action.disabled}
+      onClick={action.onClick}
+    >
+      {action.label}
+    </ActionMenuItem>
+  ));
+}
+
+/** Server error from a record action, shown where the action was taken; renders nothing without a message. */
+export function ActionError({ message }: { message: string | undefined }) {
+  return message ? (
+    <p
+      role="alert"
+      className="mt-2 break-words text-sm text-red-600 dark:text-red-400"
+    >
+      {message}
+    </p>
+  ) : null;
 }

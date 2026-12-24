@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../tests/utils/renderWithProviders";
 import { ActionMenu, ActionMenuItem } from "../ActionMenu";
 
@@ -138,5 +138,34 @@ describe("ActionMenuItem", () => {
     await user.click(screen.getByRole("button", { name: "Row actions" }));
 
     expect(screen.getByRole("menuitem", { name: "Edit" })).toBeDisabled();
+  });
+});
+
+describe("ActionMenu placement", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function openAt(triggerTop: number) {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const isMenu = this.getAttribute("role") === "menu";
+        return {
+          top: isMenu ? triggerTop + 44 : triggerTop,
+          bottom: isMenu ? triggerTop + 144 : triggerTop + 36,
+          height: isMenu ? 100 : 36
+        } as DOMRect;
+      }
+    );
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole("button", { name: "Row actions" }));
+    return screen.getByRole("menu");
+  }
+
+  it("opens downwards when it fits below the trigger", async () => {
+    expect(await openAt(100)).toHaveClass("top-full");
+  });
+
+  it("opens upwards when it would pass the bottom of the viewport", async () => {
+    expect(await openAt(window.innerHeight - 40)).toHaveClass("bottom-full");
   });
 });

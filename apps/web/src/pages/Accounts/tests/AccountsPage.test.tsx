@@ -282,3 +282,112 @@ describe("AccountsPage", () => {
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 });
+
+describe("AccountsPage card actions", () => {
+  function renderList(accounts: Account[]) {
+    mockBaseline(accounts);
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<AccountsPage />} />
+        <Route path="/accounts/:id" element={<p>Account view</p>} />
+      </Routes>,
+      { withAuth: true }
+    );
+    return userEvent.setup();
+  }
+
+  async function openMenu(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string
+  ) {
+    await user.click(
+      await screen.findByRole("button", { name: `Actions for ${name}` })
+    );
+  }
+
+  const menuLabels = () =>
+    screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+  it("offers Archive or Restore by state, then Delete, without opening the account", async () => {
+    const user = renderList([
+      makeAccount(),
+      makeAccount({ id: "acc-2", name: "Old", isArchived: true })
+    ]);
+
+    await openMenu(user, "Checking");
+    expect(menuLabels()).toEqual(["Archive", "Delete"]);
+    await user.keyboard("{Escape}");
+    await openMenu(user, "Old");
+    expect(menuLabels()).toEqual(["Restore", "Delete"]);
+    expect(screen.queryByText("Account view")).not.toBeInTheDocument();
+  });
+
+  it("archives from the card, stays on the list and refreshes it", async () => {
+    let archived = false;
+    const user = renderList([makeAccount()]);
+    server.use(
+      http.get(`${API_URL}/accounts`, () =>
+        HttpResponse.json({ accounts: archived ? [] : [makeAccount()] })
+      ),
+      http.post(`${API_URL}/accounts/acc-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ account: {} });
+      })
+    );
+
+    await openMenu(user, "Checking");
+    await user.click(screen.getByRole("menuitem", { name: "Archive" }));
+
+    expect(await screen.findByText("No accounts found.")).toBeInTheDocument();
+    expect(screen.queryByText("Account view")).not.toBeInTheDocument();
+  });
+
+  it("shows a refused archive on that card", async () => {
+    const user = renderList([makeAccount()]);
+    server.use(
+      http.post(`${API_URL}/accounts/acc-1/archive`, () =>
+        HttpResponse.json({ message: "Nope" }, { status: 409 })
+      )
+    );
+
+    await openMenu(user, "Checking");
+    await user.click(screen.getByRole("menuitem", { name: "Archive" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nope");
+  });
+
+  it("deletes only after the typed confirmation, showing a refusal in the dialog", async () => {
+    let requests = 0;
+    const user = renderList([makeAccount({ transactionCount: 3 })]);
+    server.use(
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        requests += 1;
+        return requests === 1
+          ? HttpResponse.json({ message: "Try again" }, { status: 409 })
+          : new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    await openMenu(user, "Checking");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("3 transactions are kept");
+    const confirm = screen.getByRole("button", { name: "Delete account" });
+    expect(confirm).toBeDisabled();
+    expect(requests).toBe(0);
+
+    await user.type(
+      screen.getByRole("textbox", { name: /to confirm/ }),
+      "Checking"
+    );
+    await user.click(confirm);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again");
+
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(requests).toBe(2);
+    expect(screen.queryByText("Account view")).not.toBeInTheDocument();
+  });
+});
