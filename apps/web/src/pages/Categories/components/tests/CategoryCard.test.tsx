@@ -34,6 +34,17 @@ describe("CategoryCard", () => {
     expect(screen.queryByRole("button", { name: "Actions for Groceries" })).not.toBeInTheDocument();
   });
 
+  it("keeps actions in the menu even when the card is wide enough for buttons", () => {
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 1200 } as DOMRect);
+    render(<CategoryCard category={makeCategory()} actions={makeActions()} />);
+    expect(screen.getByRole("button", { name: "Actions for Groceries" })).not.toHaveClass("hidden");
+    for (const name of ["Archive", "Delete"]) {
+      // The inline row stays mounted; `hidden` is what keeps it off screen.
+      expect(screen.getByRole("button", { name }).parentElement).toHaveClass("hidden");
+    }
+    rect.mockRestore();
+  });
+
   it("routes menu items to the matching handlers", async () => {
     const actions = makeActions();
     const user = userEvent.setup();
