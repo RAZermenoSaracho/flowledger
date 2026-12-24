@@ -17,7 +17,10 @@ const INLINE_ACTIONS_MAX_WIDTH_RATIO = 0.4;
 
 /** Stretches the title's link or button over the whole card (the nearest positioned ancestor) and draws the keyboard focus ring there. */
 const STRETCHED_TARGET_CLASS =
-  "block w-full text-left hover:underline focus:outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-pine";
+  "block w-full text-left focus:outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-pine";
+
+/** Highlights the whole card under the pointer; applied only to a card that can be opened. */
+const CLICKABLE_CARD_CLASS = "cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800";
 
 /**
  * Generic list-row card: leading content, title/subtitle, optional trailing content, and an
@@ -32,8 +35,8 @@ const STRETCHED_TARGET_CLASS =
  * inline buttons would dominate the row.
  *
  * With `to` or `onOpen` the title becomes the card's single link or button and the whole card is
- * its click target, so `title` must then hold only phrasing content. The actions stay above the
- * target; any other control placed in the card needs its own `relative z-10`.
+ * its click target, so `title` must then hold only phrasing content. Only such a card highlights on
+ * hover. The actions stay above the target; any other control placed in the card needs its own `relative z-10`.
  */
 export function RecordCard({
   id,
@@ -107,7 +110,7 @@ export function RecordCard({
       ref={cardRef}
       className={`relative break-words rounded-md border p-3 text-sm ${
         highlightClassName ?? "border-slate-200 dark:border-slate-800"
-      } ${className}`}
+      } ${to || onOpen ? CLICKABLE_CARD_CLASS : ""} ${className}`}
     >
       <div
         className={`flex flex-wrap items-center gap-3 ${
