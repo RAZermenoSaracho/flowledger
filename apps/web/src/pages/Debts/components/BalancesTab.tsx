@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { ListView } from "../../../components/ListView";
 import { RecordCard } from "../../../components/RecordCard";
 import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
@@ -52,39 +51,35 @@ export function BalancesTab({
       renderItem={(balance) => {
         const recordCount = balance.theyOweMe.length + balance.iOweThem.length;
         return (
-          <Link
+          <RecordCard
+            className="min-w-0"
             to={`${routes.debts}/balances/${encodeURIComponent(balance.key)}`}
-            className="block min-w-0"
-          >
-            <RecordCard
-              className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800"
-              title={
-                <p className="truncate font-semibold">{displayPerson(balance)}</p>
-              }
-              subtitle={
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  They owe {formatMoney(balance.theyOweMeTotal, summaryCurrency)}{" "}
-                  · You owe {formatMoney(balance.iOweThemTotal, summaryCurrency)}
+            title={
+              <span className="block truncate font-semibold">{displayPerson(balance)}</span>
+            }
+            subtitle={
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                They owe {formatMoney(balance.theyOweMeTotal, summaryCurrency)}{" "}
+                · You owe {formatMoney(balance.iOweThemTotal, summaryCurrency)}
+              </p>
+            }
+            trailing={
+              <div className="text-right">
+                <p
+                  className={`font-semibold ${
+                    balance.netBalance >= 0
+                      ? "text-pine dark:text-emerald-400"
+                      : "text-coral dark:text-red-400"
+                  }`}
+                >
+                  {formatMoney(balance.netBalance, summaryCurrency)}
                 </p>
-              }
-              trailing={
-                <div className="text-right">
-                  <p
-                    className={`font-semibold ${
-                      balance.netBalance >= 0
-                        ? "text-pine dark:text-emerald-400"
-                        : "text-coral dark:text-red-400"
-                    }`}
-                  >
-                    {formatMoney(balance.netBalance, summaryCurrency)}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {recordCount} record{recordCount === 1 ? "" : "s"}
-                  </p>
-                </div>
-              }
-            />
-          </Link>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {recordCount} record{recordCount === 1 ? "" : "s"}
+                </p>
+              </div>
+            }
+          />
         );
       }}
     />

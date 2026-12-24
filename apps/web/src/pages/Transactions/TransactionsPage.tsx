@@ -186,8 +186,10 @@ export function TransactionsPage() {
                   <TransactionRow
                     transaction={transaction}
                     isDeleting={deleteTransaction.isPending}
-                    onEdit={(row) => navigate(routes.transaction(row.id))}
-                    onDelete={setTransactionToDelete}
+                    onDelete={(row) => {
+                      deleteTransaction.reset();
+                      setTransactionToDelete(row);
+                    }}
                   />
                 )}
               />
@@ -226,10 +228,16 @@ export function TransactionsPage() {
       {transactionToDelete ? (
         <DeleteTransactionDialog
           pending={deleteTransaction.isPending}
-          onCancel={() => setTransactionToDelete(null)}
+          error={deleteTransaction.error?.message}
+          onCancel={() => {
+            // Dismissing mid-request would leave a rejection with nowhere to be reported.
+            if (deleteTransaction.isPending) return;
+            deleteTransaction.reset();
+            setTransactionToDelete(null);
+          }}
           onConfirm={() =>
             deleteTransaction.mutate(transactionToDelete.id, {
-              onSettled: () => setTransactionToDelete(null)
+              onSuccess: () => setTransactionToDelete(null)
             })
           }
         />

@@ -7,6 +7,7 @@ import {
   type SearchFieldConfig
 } from "../../utils/searchDomain";
 import { Button } from "../Button";
+import { ModalDialog } from "../ModalDialog";
 import { DomainGroupEditor } from "./DomainGroupEditor";
 
 /**
@@ -18,7 +19,7 @@ import { DomainGroupEditor } from "./DomainGroupEditor";
  * Edits happen against a local draft, seeded from `initialDomain` each
  * time the popup opens; `onApply` only fires when the user clicks
  * "Done", with incomplete conditions (empty value, one
- * empty `between` bound) dropped first so they never become chips. Closing any other way (the X button, clicking the backdrop)
+ * empty `between` bound) dropped first so they never become chips. Closing any other way (the X button, Escape, clicking the backdrop)
  * discards the draft, so the caller's committed domain — and whatever
  * query it drives — never changes mid-edit.
  */
@@ -54,29 +55,22 @@ export function FilterBuilder({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
+    <ModalDialog
+      titleId="filter-builder-title"
+      title="Filters"
+      onCancel={onClose}
+      onBackdropClick={onClose}
+      widthClass="max-h-[85vh] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Filters"
-        className="grid max-h-[85vh] w-full max-w-2xl gap-4 overflow-y-auto rounded-lg bg-white p-4 shadow-xl dark:bg-slate-900"
-        onClick={(event) => event.stopPropagation()}
+      <button
+        type="button"
+        className="absolute right-4 top-6 rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+        aria-label="Close filters"
+        onClick={onClose}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Filters</h2>
-          <button
-            type="button"
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            aria-label="Close filters"
-            onClick={onClose}
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-
+        <X className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <div className="mt-4 grid gap-4">
         <DomainGroupEditor
           root={draftDomain}
           node={draftDomain}
@@ -102,6 +96,6 @@ export function FilterBuilder({
           </Button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

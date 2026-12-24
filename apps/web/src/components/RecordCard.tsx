@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 
@@ -14,6 +15,13 @@ export type RecordCardAction = {
 /** Actions render inline only while their natural width is strictly less than this fraction of the card's own width — reaching exactly this ratio counts as "too wide to stay inline". */
 const INLINE_ACTIONS_MAX_WIDTH_RATIO = 0.4;
 
+/** Stretches the title's link or button over the whole card (the nearest positioned ancestor) and draws the keyboard focus ring there. */
+const STRETCHED_TARGET_CLASS =
+  "block w-full text-left focus:outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-pine";
+
+/** Highlights the whole card under the pointer; applied only to a card that can be opened. */
+const CLICKABLE_CARD_CLASS = "cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800";
+
 /**
  * Generic list-row card: leading content, title/subtitle, optional trailing content, and an
  * optional actions list. Model-agnostic — callers supply everything record-specific via props;
@@ -25,6 +33,10 @@ const INLINE_ACTIONS_MAX_WIDTH_RATIO = 0.4;
  * the actions' natural width changes. A card with few/short actions can stay inline at any screen
  * size; a card with many/long actions collapses to the three-dot menu even on a wide screen if
  * inline buttons would dominate the row.
+ *
+ * With `to` or `onOpen` the title becomes the card's single link or button and the whole card is
+ * its click target, so `title` must then hold only phrasing content. Only such a card highlights on
+ * hover. The actions stay above the target; any other control placed in the card needs its own `relative z-10`.
  */
 export function RecordCard({
   id,
@@ -37,7 +49,10 @@ export function RecordCard({
   actionsDisplay = "auto",
   highlightClassName,
   children,
-  className = ""
+  className = "",
+  to,
+  linkState,
+  onOpen
 }: {
   id?: string;
   leading?: ReactNode;
@@ -51,6 +66,12 @@ export function RecordCard({
   highlightClassName?: string;
   children?: ReactNode;
   className?: string;
+  /** Route the whole card links to. */
+  to?: string;
+  /** Router state passed along with `to`. */
+  linkState?: unknown;
+  /** Called when the card is activated; ignored when `to` is set. */
+  onOpen?: () => void;
 }) {
   const hasActions = Boolean(actions && actions.length > 0);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -89,7 +110,7 @@ export function RecordCard({
       ref={cardRef}
       className={`relative break-words rounded-md border p-3 text-sm ${
         highlightClassName ?? "border-slate-200 dark:border-slate-800"
-      } ${className}`}
+      } ${to || onOpen ? CLICKABLE_CARD_CLASS : ""} ${className}`}
     >
       <div
         className={`flex flex-wrap items-center gap-3 ${
@@ -98,13 +119,23 @@ export function RecordCard({
       >
         {leading}
         <div className="min-w-0 flex-1">
-          {title}
+          {to ? (
+            <Link to={to} state={linkState} className={STRETCHED_TARGET_CLASS}>
+              {title}
+            </Link>
+          ) : onOpen ? (
+            <button type="button" onClick={onOpen} className={STRETCHED_TARGET_CLASS}>
+              {title}
+            </button>
+          ) : (
+            title
+          )}
           {subtitle}
         </div>
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
         {hasActions ? (
           <div
-            className={`shrink-0 flex-wrap gap-2 ${showInlineActions ? "flex" : "hidden"}`}
+            className={`relative z-10 shrink-0 flex-wrap gap-2 ${showInlineActions ? "flex" : "hidden"}`}
           >
             {actions!.map((action) => (
               <Button
