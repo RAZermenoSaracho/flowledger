@@ -5,7 +5,7 @@ import { RecordCard, type RecordCardAction } from "../../../components/RecordCar
 
 /**
  * Category list card: color dot, name, Archived badge and type. Pass `actions` to start the edit
- * by clicking the card and to offer Archive-or-Restore / Delete; omit it for a read-only card. While `isEditing` the card
+ * by clicking the card and to offer Archive-or-Restore / Delete from its three-dot menu; omit it for a read-only card. While `isEditing` the card
  * is replaced in place by a `CategoryForm` (Save changes / Cancel) wired to `onSave` / `onCancelEdit`.
  */
 export function CategoryCard({
@@ -89,6 +89,7 @@ export function CategoryCard({
         </p>
       }
       actions={menu}
+      actionsDisplay="menu"
       actionsLabel={`Actions for ${category.name}`}
     />
   );

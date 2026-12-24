@@ -195,6 +195,15 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "categories: card actions live only in the three-dot menu",
+    url: "/categories",
+    open: async (page) => {
+      await expect(page.getByRole("button", { name: /^(Archive|Restore|Delete)$/ })).toHaveCount(0);
+      await page.getByRole("button", { name: /^Actions for / }).last().click();
+      await page.getByRole("menuitem", { name: "Delete" }).waitFor();
+    }
+  },
+  {
     name: "transactions: last row actions menu open",
     url: "/transactions",
     open: async (page) => {
