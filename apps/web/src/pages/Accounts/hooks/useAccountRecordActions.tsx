@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { RecordCardAction } from "../../../components/RecordCard";
+import { useRecordRequests } from "../../../hooks/useRecordRequests";
 import type { Account } from "../../../types/accounts.types";
 import { DeleteAccountDialog } from "../components/DeleteAccountDialog";
 import { useAccountActions } from "./useAccountActions";
@@ -7,25 +8,15 @@ import { useAccountActions } from "./useAccountActions";
 /**
  * The record actions of accounts, shared by the list cards and the account view: `actionsFor` gives an account's
  * menu (Archive or Restore, then Delete), `dialog` is the delete confirmation and must be rendered once outside any
- * card, and `errorFor` is the server's refusal of that account's last action. While the dialog is open the error
- * shows inside it instead. `onDeleted` runs after a delete succeeds.
+ * card, and `errorFor` is the server's refusal of that account's last action. While that account's dialog is open
+ * the error shows inside it instead. Accounts are independent of each other. `onDeleted` runs after a delete succeeds.
  */
 export function useAccountRecordActions({
   onDeleted
 }: { onDeleted?: () => void } = {}) {
   const { archiveAccount, restoreAccount, deleteAccount } = useAccountActions();
   const [deleting, setDeleting] = useState<Account | null>(null);
-  const mutations = [archiveAccount, restoreAccount, deleteAccount];
-
-  function reset() {
-    for (const mutation of mutations) mutation.reset();
-  }
-
-  function failureOf(accountId: string) {
-    return mutations.find(
-      (mutation) => mutation.variables === accountId && mutation.error
-    )?.error?.message;
-  }
+  const requests = useRecordRequests();
 
   function actionsFor(account: Account): RecordCardAction[] {
     const toggle = account.isArchived ? restoreAccount : archiveAccount;
@@ -33,42 +24,33 @@ export function useAccountRecordActions({
       {
         key: account.isArchived ? "restore" : "archive",
         label: account.isArchived ? "Restore" : "Archive",
-        disabled: toggle.isPending && toggle.variables === account.id,
+        disabled: requests.isBusy(account.id),
         onClick: () => {
-          reset();
-          toggle.mutate(account.id);
+          void requests.run(account.id, () => toggle.mutateAsync(account.id));
         }
       },
       {
         key: "delete",
         label: "Delete",
         variant: "danger",
-        disabled:
-          deleteAccount.isPending && deleteAccount.variables === account.id,
+        disabled: requests.isBusy(account.id),
         onClick: () => {
-          reset();
+          requests.clearError(account.id);
           setDeleting(account);
         }
       }
     ];
   }
 
-  // A refused request is already held by its mutation, so the rejection itself is dropped.
-  function confirmDelete(accountId: string) {
-    deleteAccount.mutateAsync(accountId).then(
-      () => {
-        setDeleting(null);
-        onDeleted?.();
-      },
-      () => undefined
-    );
-  }
-
-  function archiveInstead(accountId: string) {
-    archiveAccount.mutateAsync(accountId).then(
-      () => setDeleting(null),
-      () => undefined
-    );
+  /** Runs a request from the dialog, then closes it unless it has moved on to another account. */
+  async function runFromDialog(
+    accountId: string,
+    request: () => Promise<unknown>,
+    onSuccess?: () => void
+  ) {
+    if (!(await requests.run(accountId, request))) return;
+    setDeleting((current) => (current?.id === accountId ? null : current));
+    onSuccess?.();
   }
 
   const dialog = deleting ? (
@@ -76,12 +58,22 @@ export function useAccountRecordActions({
       accountName={deleting.name}
       transactionCount={deleting.transactionCount ?? 0}
       holdingCount={deleting.holdingsValuation?.holdingCount ?? 0}
-      pending={deleteAccount.isPending || archiveAccount.isPending}
-      error={failureOf(deleting.id)}
-      onConfirm={() => confirmDelete(deleting.id)}
-      onArchive={() => archiveInstead(deleting.id)}
+      pending={requests.isBusy(deleting.id)}
+      error={requests.errorOf(deleting.id)}
+      onConfirm={() =>
+        void runFromDialog(
+          deleting.id,
+          () => deleteAccount.mutateAsync(deleting.id),
+          onDeleted
+        )
+      }
+      onArchive={() =>
+        void runFromDialog(deleting.id, () =>
+          archiveAccount.mutateAsync(deleting.id)
+        )
+      }
       onCancel={() => {
-        reset();
+        requests.clearError(deleting.id);
         setDeleting(null);
       }}
     />
@@ -90,7 +82,7 @@ export function useAccountRecordActions({
   return {
     actionsFor,
     errorFor: (accountId: string) =>
-      deleting?.id === accountId ? undefined : failureOf(accountId),
+      deleting?.id === accountId ? undefined : requests.errorOf(accountId),
     dialog
   };
 }

@@ -29,7 +29,7 @@ export function GroupCard({
       actionsDisplay="menu"
       title={
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="min-w-0 break-words font-semibold">
+          <span className="min-w-0 break-words text-base font-semibold">
             {group.name}
           </span>
           {group.isArchived ? (
@@ -54,7 +54,7 @@ export function GroupCard({
         </>
       }
     >
-      <ActionError message={error} />
+      <ActionError message={error && `${group.name}: ${error}`} />
     </RecordCard>
   );
 }

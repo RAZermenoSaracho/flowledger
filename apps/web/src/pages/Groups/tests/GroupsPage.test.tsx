@@ -253,3 +253,44 @@ describe("GroupsPage card actions", () => {
     confirm.mockRestore();
   });
 });
+
+describe("GroupsPage leaving several groups", () => {
+  it("leaves another group's dialog open when a cancelled leave finishes", async () => {
+    let release!: () => void;
+    const opened = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let finished = false;
+    mockBaseline({
+      groups: [makeGroup(), makeGroup({ id: "group-2", name: "Trip" })],
+      authed: true
+    });
+    server.use(
+      http.delete(`${API_URL}/groups/group-1/members/user-1`, async () => {
+        await opened;
+        finished = true;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const user = userEvent.setup();
+    renderOverview();
+    await screen.findAllByText(/· Admin/);
+    const openLeave = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+      await user.click(screen.getByRole("menuitem", { name: "Leave group" }));
+    };
+    const dialog = () => within(screen.getByRole("dialog"));
+
+    await openLeave("Roommates");
+    await user.click(dialog().getByRole("button", { name: "Leave group" }));
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    await openLeave("Trip");
+
+    release();
+    await waitFor(() => expect(finished).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Leave Trip?");
+    expect(dialog().getByRole("button", { name: "Leave group" })).toBeEnabled();
+  });
+});

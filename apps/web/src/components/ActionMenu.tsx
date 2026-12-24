@@ -4,13 +4,23 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useDismiss } from "../hooks/useDismiss";
 import type { RecordCardAction } from "./RecordCard";
 
+/** Box of the app chrome that covers that edge of the viewport, when it is shown. */
+function insetRect(edge: "top" | "bottom") {
+  const rect = document
+    .querySelector(`[data-viewport-inset="${edge}"]`)
+    ?.getBoundingClientRect();
+  return rect && rect.height > 0 ? rect : undefined;
+}
+
 /**
  * Three-dot dropdown for row-level actions. Visibility is entirely caller-
  * controlled via `className` (see `RecordCard`, which shows this only when
  * its own width-based measurement decides inline buttons wouldn't fit) —
  * this component has no built-in viewport breakpoint of its own. The menu
- * opens upwards when it would run past the bottom of the viewport and there is
- * room above.
+ * opens upwards when it would run past the bottom of the usable viewport and
+ * there is room above. The sticky header and the fixed bottom bar, marked with
+ * `data-viewport-inset`, do not count as usable. Choosing an item gives focus
+ * back to the trigger, so a dialog opened by the item returns it there.
  */
 export function ActionMenu({
   label,
@@ -25,6 +35,7 @@ export function ActionMenu({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [opensUp, setOpensUp] = useState(false);
 
   useDismiss(containerRef, () => setIsOpen(false), isOpen);
@@ -36,14 +47,15 @@ export function ActionMenu({
     }
     const menu = menuRef.current!.getBoundingClientRect();
     const trigger = containerRef.current!.getBoundingClientRect();
-    setOpensUp(
-      menu.bottom > window.innerHeight && trigger.top >= menu.height + 8
-    );
+    const top = insetRect("top")?.bottom ?? 0;
+    const bottom = insetRect("bottom")?.top ?? window.innerHeight;
+    setOpensUp(menu.bottom > bottom && trigger.top - top >= menu.height + 8);
   }, [isOpen]);
 
   return (
     <div ref={containerRef} className={className}>
       <button
+        ref={triggerRef}
         type="button"
         className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-pine focus:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus:ring-offset-slate-950"
         aria-label={label}
@@ -59,6 +71,10 @@ export function ActionMenu({
           ref={menuRef}
           role="menu"
           className={`absolute right-0 ${opensUp ? "bottom-full mb-2" : "top-full mt-2"} z-20 grid w-[min(12rem,calc(100vw-1.5rem))] gap-1 rounded-md border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900`}
+          // Capture, so an item that moves focus itself still wins.
+          onClickCapture={() =>
+            triggerRef.current?.focus({ preventScroll: true })
+          }
           onClick={() => setIsOpen(false)}
         >
           {children}

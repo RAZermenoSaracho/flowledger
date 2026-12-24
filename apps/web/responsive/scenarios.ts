@@ -9,11 +9,25 @@ const openMenuItem = (label: RegExp) => async (page: Page) => {
   await page.getByRole("menuitem", { name: label }).first().click();
 };
 
-/** Opens the last card's actions menu and checks that it lies wholly inside the viewport and did not open the record. */
+/**
+ * Puts the last card's menu trigger just above the bottom bar (or the bottom edge), opens it, and checks that the menu
+ * flipped above the trigger with its first and last items clickable, so neither the header nor the bar covers them.
+ */
 const openLastCardMenu = (path: RegExp) => async (page: Page) => {
-  await page.getByRole("button", { name: /^Actions for / }).last().click();
+  const trigger = page.getByRole("button", { name: /^Actions for / }).last();
+  await trigger.waitFor();
+  const bar = page.locator("[data-viewport-inset=bottom]");
+  const barHeight = (await bar.isVisible()) ? (await bar.boundingBox())!.height : 0;
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = (await trigger.boundingBox())!;
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: Math.ceil(box.y + box.height + barHeight + 4) });
+  await trigger.click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeInViewport({ ratio: 1 });
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual((await trigger.boundingBox())!.y);
+  await menu.getByRole("menuitem").first().click({ trial: true });
+  await menu.getByRole("menuitem").last().click({ trial: true });
   await expect(page).toHaveURL(path);
 };
 

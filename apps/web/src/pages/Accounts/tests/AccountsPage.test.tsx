@@ -391,3 +391,107 @@ describe("AccountsPage card actions", () => {
     expect(screen.queryByText("Account view")).not.toBeInTheDocument();
   });
 });
+
+describe("AccountsPage card actions on several accounts", () => {
+  const accounts = [
+    makeAccount(),
+    makeAccount({ id: "acc-2", name: "Savings" })
+  ];
+
+  /** Holds a request open until `release` is called. */
+  function gate() {
+    let release!: () => void;
+    const opened = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { opened, release };
+  }
+
+  async function choose(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+    action: string
+  ) {
+    await user.click(
+      await screen.findByRole("button", { name: `Actions for ${name}` })
+    );
+    await user.click(screen.getByRole("menuitem", { name: action }));
+  }
+
+  function setup() {
+    mockBaseline(accounts);
+    renderWithProviders(<AccountsPage />, { withAuth: true });
+    return userEvent.setup();
+  }
+
+  it("keeps each account's pending state and error apart, naming the account", async () => {
+    const first = gate();
+    const user = setup();
+    server.use(
+      http.post(`${API_URL}/accounts/acc-1/archive`, async () => {
+        await first.opened;
+        return HttpResponse.json({ message: "Nope" }, { status: 409 });
+      }),
+      http.post(`${API_URL}/accounts/acc-2/archive`, () =>
+        HttpResponse.json({ account: {} })
+      )
+    );
+
+    await choose(user, "Checking", "Archive");
+    await choose(user, "Savings", "Archive");
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Checking" })
+    );
+    expect(screen.getByRole("menuitem", { name: "Archive" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+
+    first.release();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Checking: Nope"
+    );
+
+    await choose(user, "Savings", "Archive");
+    expect(screen.getByRole("alert")).toHaveTextContent("Checking: Nope");
+  });
+
+  it("leaves another account's delete dialog open when a cancelled delete finishes", async () => {
+    const first = gate();
+    let finished = false;
+    const user = setup();
+    server.use(
+      http.delete(`${API_URL}/accounts/acc-1`, async () => {
+        await first.opened;
+        finished = true;
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    await choose(user, "Checking", "Delete");
+    await user.type(
+      screen.getByRole("textbox", { name: /to confirm/ }),
+      "Checking"
+    );
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await choose(user, "Savings", "Delete");
+
+    first.release();
+    await waitFor(() => expect(finished).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Type Savings to confirm"
+    );
+  });
+
+  it("returns focus to the card's menu button when its dialog is cancelled", async () => {
+    const user = setup();
+
+    await choose(user, "Savings", "Delete");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(
+      screen.getByRole("button", { name: "Actions for Savings" })
+    ).toHaveFocus();
+  });
+});

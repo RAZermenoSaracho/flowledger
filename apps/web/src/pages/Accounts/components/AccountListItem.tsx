@@ -28,7 +28,7 @@ export function AccountListItem({
       actionsDisplay="menu"
       title={
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="min-w-0 break-words font-semibold">
+          <span className="min-w-0 break-words text-base font-semibold">
             {account.name}
           </span>
           <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -98,7 +98,7 @@ export function AccountListItem({
         </div>
       }
     >
-      <ActionError message={error} />
+      <ActionError message={error && `${account.name}: ${error}`} />
     </RecordCard>
   );
 }
