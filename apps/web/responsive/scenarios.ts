@@ -178,6 +178,21 @@ export const scenarios: Scenario[] = [
       await page.getByRole("button", { name: "Save" }).waitFor();
     }
   },
+  ...[
+    { record: "account", list: "/accounts", href: "/accounts/acc-checking" },
+    { record: "group", list: "/groups", href: "/groups/grp-1" }
+  ].map(({ record, list, href }) => ({
+    name: `${record} opened from the list: dirty record header with pager and menu`,
+    url: list,
+    open: async (page: Page) => {
+      await page.locator(`a[href='${href}']`).click();
+      await page.getByRole("button", { name: "Next record" }).waitFor();
+      await page.getByLabel("Name", { exact: true }).fill("Edited");
+      for (const name of ["Previous record", "Next record", "Save", "Cancel", "Record actions"]) {
+        await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+      }
+    }
+  })),
   {
     name: "debts settled history: request reversal dialog",
     url: "/debts?tab=settled",

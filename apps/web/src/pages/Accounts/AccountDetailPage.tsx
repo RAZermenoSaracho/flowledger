@@ -8,6 +8,7 @@ import {
   useParams,
   useSearchParams
 } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { CurrencySelect } from "../../components/CurrencySelect";
@@ -59,6 +60,7 @@ export function AccountDetailPage() {
   const isNew = !id;
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
 
@@ -93,7 +95,9 @@ export function AccountDetailPage() {
     holdingsBinding
   );
   const recordActions = useAccountRecordActions({
-    onDeleted: () => navigate(routes.accounts, { state: recordBackState(location.state) })
+    onDeleted: () => {
+      if (isMounted()) navigate(routes.accounts, { replace: true, state: recordBackState(location.state) });
+    }
   });
   const sync = useAccountProviderSync();
 

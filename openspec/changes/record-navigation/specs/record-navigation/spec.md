@@ -71,6 +71,20 @@ Returning from a record to its list SHALL restore the search, filters, sorting, 
 - **WHEN** a user goes back to a history entry that another user created
 - **THEN** that user's search, page and record controls are not restored
 
+### Requirement: Late results never move the user
+
+An archive, delete or leave that succeeds after the user left the record (previous or next, browser Back, a menu link) SHALL refresh the data and SHALL NOT navigate. Leaving the list after a delete or a leave SHALL replace the removed record's history entry.
+
+#### Scenario: Delete finishes after Next
+
+- **WHEN** a delete is still pending, the user chooses Next, edits the next record and the delete succeeds
+- **THEN** the next record, its unsaved edit and its position stay
+
+#### Scenario: Back after delete
+
+- **WHEN** the user deletes a record, lands on its list and uses browser Back
+- **THEN** the deleted record is not reopened
+
 ### Requirement: Navigation respects permissions
 
 Neighbouring records SHALL be read only through the existing user-scoped endpoints. A record that is no longer accessible SHALL show the standard not-found state.
@@ -82,7 +96,7 @@ Neighbouring records SHALL be read only through the existing user-scoped endpoin
 
 ### Requirement: Controls fit narrow screens
 
-The record header SHALL show the controls without horizontal overflow at 320 px and SHALL label them for assistive technology.
+The record header SHALL show the controls without horizontal overflow at 320 px and SHALL label them for assistive technology. The buttons SHALL be described by the record's name and position, so a step announces where it landed.
 
 #### Scenario: Phone
 

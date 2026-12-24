@@ -22,6 +22,7 @@
 - Previous/next use `replace` navigation and keep `?tab=`; browser Back returns to the list in one step. Buttons are disabled at the two ends and while saving or loading a window; a failed window fetch shows an alert.
 - `AppLayout` already keys the routed page by pathname (#272), so no draft or dialog state crosses records. Each step therefore remounts the page: the history state names the pager button used, and `RecordPager` focuses it again.
 - `utils/recordPager.ts` holds the snapshot rules: at most 1,000 ids (about 40 KB of UUIDs); a longer unpaginated list keeps those around the opened record.
+- Late results: an archive, delete or leave navigates only while its record's view is still mounted (`useIsMounted`); query invalidation runs regardless. Delete and leave navigate with `replace`. A record removed after the user already stepped on stays in that snapshot of ids, and stepping to it shows the not-found card.
 - Dirty draft: the pager goes through the same "Discard unsaved changes?" dialog as the back arrow. #183 is not needed; browser Back and sidebar stay unguarded until it. #183 must not prompt a second time after Discard.
 - Tab switches and other same-record `setSearchParams` calls pass the current `state`.
 - No history state (deep link, notification, refreshed new tab, link from a related record): no pager, back link as today.

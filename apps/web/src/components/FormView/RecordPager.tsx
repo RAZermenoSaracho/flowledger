@@ -8,18 +8,21 @@ const BUTTON =
 
 /**
  * Previous record, "position of total" and next record, rendered only for a record opened from a
- * list. The position describes both buttons. After a step, or a fetch that led nowhere, it focuses
+ * list. The record's name and position describe both buttons. After a step, or a fetch that led nowhere, it focuses
  * the button that was used (the other one if that is disabled).
  */
 export function RecordPager({
   config,
   guard,
-  disabled
+  disabled,
+  titleId
 }: {
   config: RecordPagerConfig | undefined;
   /** Receives the navigation of a step, to confirm or run it. */
   guard?: (go: () => void) => void;
   disabled?: boolean;
+  /** Id of the record's heading; the buttons announce it so a step says where it landed. */
+  titleId?: string;
 }) {
   const pager = useRecordPager(config, guard);
   const previousRef = useRef<HTMLButtonElement>(null);
@@ -57,7 +60,7 @@ export function RecordPager({
 
   if (!pager) return null;
 
-  const describedBy = pager.unverified ? `${positionId} ${warningId}` : positionId;
+  const describedBy = [titleId, positionId, pager.unverified && warningId].filter(Boolean).join(" ");
 
   return (
     <nav aria-label="Record navigation" className="flex flex-wrap items-center justify-end gap-1">

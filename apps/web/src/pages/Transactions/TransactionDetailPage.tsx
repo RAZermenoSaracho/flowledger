@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
@@ -54,6 +55,7 @@ export function TransactionDetailPage() {
   const isNew = !id;
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const location = useLocation();
   const backLink = transactionBackTarget(location.state?.from);
   const queryClient = useQueryClient();
@@ -93,8 +95,10 @@ export function TransactionDetailPage() {
       ]) {
         await queryClient.invalidateQueries({ queryKey: [key] });
       }
+      if (!isMounted()) return;
       // A record opened from a list returns to it, restored.
       navigate(readRecordState(location.state) ? backLink.to : routes.transactions, {
+        replace: true,
         state: recordBackState(location.state)
       });
     }

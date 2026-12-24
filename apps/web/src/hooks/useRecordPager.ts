@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { PagerSnapshot, RecordPagerConfig, RecordStep } from "../types/recordPager.types";
 import { fetchNeighbours, readRecordState, withoutListViews } from "../utils/recordPager";
+import { useIsMounted } from "./useIsMounted";
 
 /**
  * Previous/next over the list the current record was opened from, or `null` when there is none.
@@ -15,13 +16,7 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const isMounted = useIsMounted();
   const latest = useRef({ location, guard });
   latest.current = { location, guard };
 
@@ -57,7 +52,7 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
     setIsLoading(true);
     try {
       const found = await fetchNeighbours(pager, direction, config!.fetchWindow!);
-      if (!mounted.current) return;
+      if (!isMounted()) return;
       const { ids, unverified } = found;
       if (ids.length === 0) {
         // Nothing lies beyond this edge any more: record that, so the button disables.
@@ -71,10 +66,10 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
       }
       open(ids[direction === "next" ? 0 : ids.length - 1]!, { ...pager, ...found }, direction);
     } catch {
-      if (mounted.current) setError(`Could not load the ${direction} record.`);
+      if (isMounted()) setError(`Could not load the ${direction} record.`);
     } finally {
       busy.current = false;
-      if (mounted.current) setIsLoading(false);
+      if (isMounted()) setIsLoading(false);
     }
   }
 

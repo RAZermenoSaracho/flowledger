@@ -77,6 +77,7 @@ export function FormView({
   const showSave = Boolean(draft) && (draft?.isDirty || Boolean(isNew));
   const iconButton = `${ACTION_BUTTON_SIZE} inline-flex items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-slate-950`;
 
+  const titleId = useId();
   const latest = useRef({ canSave: saveReason === null, doSave });
   latest.current = { canSave: saveReason === null, doSave };
   useEffect(() => {
@@ -108,6 +109,7 @@ export function FormView({
     <div className="grid grid-cols-1 gap-4">
       <FormViewHeader
         title={title}
+        titleId={titleId}
         subtitle={subtitle}
         backLink={backLink && { ...backLink, state: listState }}
         onBackClick={(event) => {
@@ -117,7 +119,7 @@ export function FormView({
         }}
         actions={
           <>
-            <RecordPager config={recordPager} guard={leave} disabled={draft?.isSaving} />
+            <RecordPager config={recordPager} guard={leave} disabled={draft?.isSaving} titleId={titleId} />
             {showSave ? (
               <button
                 type="button"

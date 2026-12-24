@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -25,6 +26,7 @@ export function GroupDetailPage() {
   const { id = "" } = useParams();
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const location = useLocation();
   const recordPager = { id, path: routes.group };
 
@@ -38,7 +40,9 @@ export function GroupDetailPage() {
   const draft = useGroupForm(group);
   const management = useGroupManagement({
     selectedGroupId: id,
-    onLeave: () => navigate(routes.groups, { state: recordBackState(location.state) })
+    onLeave: (removed) => {
+      if (isMounted()) navigate(routes.groups, { replace: removed, state: recordBackState(location.state) });
+    }
   });
   const recordActions = useGroupRecordActions({
     management,
