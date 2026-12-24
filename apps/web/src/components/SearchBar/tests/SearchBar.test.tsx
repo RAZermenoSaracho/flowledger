@@ -334,6 +334,58 @@ describe("SearchBar", () => {
     ).toBeInTheDocument();
   });
 
+  it("discards the draft on Escape, keeps applied chips and returns focus to the search controls", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    await user.type(screen.getByRole("searchbox"), "rent{Enter}");
+    const menu = screen.getByRole("button", { name: "Filter, group, and sort" });
+    await user.click(menu);
+    await user.click(screen.getByRole("button", { name: "Edit filters (active)" }));
+    await user.click(screen.getByRole("button", { name: "+ Condition" }));
+
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Remove .* filter$/ })).toHaveLength(1);
+    expect(menu).toHaveFocus();
+  });
+
+  it("scrolls the chip row back to the input when a chip is added from it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    const track = screen.getByTestId("scroll-x-search-chips");
+    Object.defineProperty(track, "scrollWidth", { value: 900 });
+
+    await user.type(screen.getByRole("searchbox"), "rent{Enter}");
+
+    expect(track.scrollLeft).toBe(900);
+  });
+
+  it("does not move the chip row when a chip is removed with the pointer, but shows focus after a keyboard removal", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SearchBar fields={fields} defaultSearchField="name" onQueryChange={vi.fn()} />
+    );
+    const track = screen.getByTestId("scroll-x-search-chips");
+    Object.defineProperty(track, "scrollWidth", { value: 900 });
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "a{Enter}b{Enter}c{Enter}");
+    track.scrollLeft = 100;
+    const focus = vi.spyOn(input, "focus");
+
+    await user.click(screen.getByRole("button", { name: "Remove Name contains b filter" }));
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    expect(track.scrollLeft).toBe(100);
+
+    screen.getByRole("button", { name: "Remove Name contains a filter" }).focus();
+    await user.keyboard("{Enter}");
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: false });
+  });
+
   it("marks 'Edit filters' as active once a condition exists", async () => {
     const user = userEvent.setup();
     renderWithProviders(

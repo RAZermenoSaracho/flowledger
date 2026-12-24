@@ -6,6 +6,7 @@ import {
   createEmptyGroup
 } from "../../../utils/searchDomain";
 import type { Group } from "../../../types/groups.types";
+import type { useGroupRecordActions } from "../hooks/useGroupRecordActions";
 import { GroupCard } from "./GroupCard";
 import {
   buildGroupSearchFields,
@@ -23,12 +24,13 @@ const initialGroupDomain = {
   children: [createConditionWithValue("isArchived", "=", "false")]
 };
 
-/** Search/sort card with the responsive grid of group cards; each card opens that group's detail view. */
+/** Search/sort card with the responsive grid of group cards; each card opens that group's detail view and carries its actions menu. */
 export function GroupsListCard({
   onQueryChange,
   onAddGroup,
   visibleGroups,
   currentUserId,
+  recordActions,
   isLoading,
   error
 }: {
@@ -36,6 +38,10 @@ export function GroupsListCard({
   onAddGroup: () => void;
   visibleGroups: Group[];
   currentUserId: string | undefined;
+  recordActions: Pick<
+    ReturnType<typeof useGroupRecordActions>,
+    "actionsFor" | "errorFor"
+  >;
   isLoading: boolean;
   error: string | null;
 }) {
@@ -58,7 +64,12 @@ export function GroupsListCard({
       items={visibleGroups}
       rowKey={(group) => group.id}
       renderItem={(group) => (
-        <GroupCard group={group} currentUserId={currentUserId} />
+        <GroupCard
+          group={group}
+          currentUserId={currentUserId}
+          actions={recordActions.actionsFor(group)}
+          error={recordActions.errorFor(group.id)}
+        />
       )}
       isLoading={isLoading}
       error={error}
