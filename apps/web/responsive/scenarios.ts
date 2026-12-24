@@ -37,6 +37,8 @@ const hoverCard = async (page: Page, target: Locator, highlighted: boolean) => {
   await card.scrollIntoViewIfNeeded();
   const box = (await card.boundingBox())!;
   await card.hover({ position: { x: 4, y: box.height - 4 } });
+  // The background is only final at once with transitions off (see `audit`); a mid-transition read would pass the flat check.
+  await expect(card).toHaveCSS("transition-duration", "0s");
   await expect(card).toHaveCSS("background-color", highlighted ? "rgb(248, 250, 252)" : "rgba(0, 0, 0, 0)");
 };
 
@@ -214,6 +216,15 @@ export const scenarios: Scenario[] = [
     url: "/debts?tab=balances",
     open: async (page) => {
       await page.locator("[aria-haspopup=menu]:visible").first().click();
+    }
+  },
+  {
+    name: "categories: card actions live only in the three-dot menu",
+    url: "/categories",
+    open: async (page) => {
+      await expect(page.getByRole("button", { name: /^(Archive|Restore|Delete)$/ })).toHaveCount(0);
+      await page.getByRole("button", { name: /^Actions for / }).last().click();
+      await page.getByRole("menuitem", { name: "Delete" }).waitFor();
     }
   },
   {
