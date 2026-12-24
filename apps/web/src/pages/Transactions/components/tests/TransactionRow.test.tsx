@@ -31,7 +31,6 @@ describe("TransactionRow", () => {
       <TransactionRow
         transaction={makeTransaction()}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -40,6 +39,7 @@ describe("TransactionRow", () => {
       "href",
       "/transactions/tx-1"
     );
+    expect(screen.getByRole("link", { name: "Groceries" })).toHaveClass("after:inset-0");
     expect(screen.getByText("$42.50")).toHaveClass("text-coral");
   });
 
@@ -58,7 +58,6 @@ describe("TransactionRow", () => {
       <TransactionRow
         transaction={transaction}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -73,7 +72,6 @@ describe("TransactionRow", () => {
       <TransactionRow
         transaction={makeTransaction({ categoryId: null, category: null })}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -92,7 +90,6 @@ describe("TransactionRow", () => {
           transferToAccount: null
         })}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -110,7 +107,6 @@ describe("TransactionRow", () => {
       <TransactionRow
         transaction={transaction}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -118,15 +114,13 @@ describe("TransactionRow", () => {
     expect(screen.getByText(/Roommates \/ Groceries/)).toBeInTheDocument();
   });
 
-  it("calls onEdit/onDelete from the row's actions menu", async () => {
+  it("offers only Delete in the row's actions menu", async () => {
     const user = userEvent.setup();
-    const onEdit = vi.fn();
     const onDelete = vi.fn();
     renderWithProviders(
       <TransactionRow
         transaction={makeTransaction()}
         isDeleting={false}
-        onEdit={onEdit}
         onDelete={onDelete}
       />
     );
@@ -134,12 +128,7 @@ describe("TransactionRow", () => {
     await user.click(
       screen.getByRole("button", { name: "Actions for Groceries" })
     );
-    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
-    expect(onEdit).toHaveBeenCalledWith(makeTransaction());
-
-    await user.click(
-      screen.getByRole("button", { name: "Actions for Groceries" })
-    );
+    expect(screen.queryByRole("menuitem", { name: "Edit" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(makeTransaction());
   });
@@ -149,7 +138,6 @@ describe("TransactionRow", () => {
       <TransactionRow
         transaction={makeTransaction({ type: "income", amount: "1000" })}
         isDeleting={false}
-        onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
@@ -169,7 +157,6 @@ describe("TransactionRow", () => {
         <TransactionRow
           transaction={transaction}
           isDeleting={false}
-          onEdit={vi.fn()}
           onDelete={vi.fn()}
         />
       );

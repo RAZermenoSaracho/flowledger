@@ -1,12 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { Button } from "../../../components/Button";
 import { TextInput } from "../../../components/FormField";
 import { ModalDialog } from "../../../components/ModalDialog";
+import * as apiKeysClient from "../../../services/apiKeys.client";
+import * as oauthClient from "../../../services/oauth.client";
 import { usePasswordChange } from "../hooks/usePasswordChange";
 
 /**
  * Modal change-password form (current, new, confirm). Mount it only while open so the fields
- * start empty each time; Escape and Cancel call `onCancel`, success calls `onChanged`.
+ * start empty each time; Escape and Cancel call `onCancel`, success calls `onChanged` with whether API keys and connected apps were revoked.
  * Validation and server errors (e.g. wrong current password) render inline.
  */
 export function ChangePasswordDialog({
@@ -14,12 +17,27 @@ export function ChangePasswordDialog({
   onChanged
 }: {
   onCancel: () => void;
-  onChanged: () => void;
+  onChanged: (revokedAccess: boolean) => void;
 }) {
   const p = usePasswordChange();
+  const keys = useQuery({
+    queryKey: ["api-keys"],
+    queryFn: () => apiKeysClient.listApiKeys().then((r) => r.apiKeys)
+  }).data;
+  const grants = useQuery({
+    queryKey: ["oauth-grants"],
+    queryFn: () => oauthClient.listOAuthGrants().then((r) => r.grants)
+  }).data;
+  const activeKeys = keys?.filter(
+    (key) => !key.revokedAt && (!key.expiresAt || new Date(key.expiresAt) > new Date())
+  ).length;
+  const counts =
+    activeKeys === undefined || !grants
+      ? ""
+      : ` (${activeKeys} ${activeKeys === 1 ? "key" : "keys"}, ${grants.length} ${grants.length === 1 ? "app" : "apps"})`;
 
   async function submit(event: FormEvent) {
-    if (await p.submit(event)) onChanged();
+    if (await p.submit(event)) onChanged(p.revokeAccess);
   }
 
   return (
@@ -60,6 +78,18 @@ export function ChangePasswordDialog({
           minLength={8}
           maxLength={128}
         />
+        <label className="flex min-h-11 items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 shrink-0"
+            checked={p.revokeAccess}
+            onChange={(event) => p.setRevokeAccess(event.target.checked)}
+          />
+          <span className="min-w-0">
+            Also revoke all API keys and connected apps{counts}. Integrations using them, including notification
+            ingest keys, will stop working.
+          </span>
+        </label>
         {p.error ? (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {p.error}

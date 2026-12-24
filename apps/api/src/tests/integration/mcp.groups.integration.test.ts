@@ -311,6 +311,11 @@ describe("MCP group tools", () => {
     expect(await counts()).toEqual(before);
     expect(await prisma.category.count()).toBe(cats);
 
+    await prisma.userBlock.create({ data: { blockerId: target.id, blockedId: a.userId } });
+    expect((await call(a.write, "add_group_member", { groupId: g, userId: target.id })).isError).toBe(true);
+    expect(await counts()).toEqual(before);
+    await prisma.userBlock.deleteMany({ where: { blockerId: target.id } });
+
     const added = await call(a.write, "add_group_member", { groupId: g, userId: target.id, role: "admin" });
     expect(added.isError).toBeFalsy();
     expect(await prisma.groupMember.findFirstOrThrow({ where: { groupId: g, userId: target.id } })).toMatchObject({ role: "member" });
