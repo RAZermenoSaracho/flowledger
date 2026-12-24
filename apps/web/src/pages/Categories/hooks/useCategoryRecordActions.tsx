@@ -50,6 +50,7 @@ export function useCategoryRecordActions({
       category={deleting}
       pending={requests.isBusy(deleting.id)}
       error={requests.errorOf(deleting.id)}
+      gone={requests.statusOf(deleting.id) === 404}
       onConfirm={() => void runFromDialog(deleting.id, remove)}
       onArchive={deleting.isArchived ? undefined : () => void runFromDialog(deleting.id, archive)}
       onCancel={() => {

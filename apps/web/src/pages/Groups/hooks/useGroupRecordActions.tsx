@@ -87,6 +87,7 @@ export function useGroupRecordActions({
       group={deleting}
       pending={requests.isBusy(deleting.id)}
       error={requests.errorOf(deleting.id)}
+      gone={requests.statusOf(deleting.id) === 404}
       onConfirm={() =>
         void runFromDelete(deleting.id, () => deleteGroup.mutateAsync(deleting.id))
       }

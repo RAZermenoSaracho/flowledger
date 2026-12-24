@@ -31,4 +31,16 @@ describe("useRecordRequests", () => {
     act(() => result.current.clearError("a"));
     expect(result.current.errorOf("a")).toBeUndefined();
   });
+
+  it("keeps the status of a failed request with its message", async () => {
+    const { result } = renderHook(() => useRecordRequests());
+
+    await act(async () => {
+      await result.current.run("a", () => Promise.reject(Object.assign(new Error("Group not found"), { status: 404 })));
+    });
+
+    expect(result.current.statusOf("a")).toBe(404);
+    act(() => result.current.clearError("a"));
+    expect(result.current.statusOf("a")).toBeUndefined();
+  });
 });

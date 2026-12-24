@@ -61,6 +61,7 @@ export function useAccountRecordActions({
       holdingCount={deleting.holdingsValuation?.holdingCount ?? 0}
       pending={requests.isBusy(deleting.id)}
       error={requests.errorOf(deleting.id)}
+      gone={requests.statusOf(deleting.id) === 404}
       onConfirm={() =>
         void runFromDialog(
           deleting.id,

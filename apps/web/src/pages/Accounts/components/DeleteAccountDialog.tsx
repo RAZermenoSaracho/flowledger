@@ -15,6 +15,7 @@ export function DeleteAccountDialog({
   holdingCount: number;
   pending?: boolean;
   error?: string;
+  gone?: boolean;
   onConfirm: () => void;
   onArchive?: () => void;
   onCancel: () => void;
@@ -25,7 +26,8 @@ export function DeleteAccountDialog({
       name={accountName}
       consequences={[
         `${transactionCount} ${transactionCount === 1 ? "transaction is" : "transactions are"} kept but lose their account link (a transfer loses that leg).`,
-        `${holdingCount} ${holdingCount === 1 ? "holding is" : "holdings are"} deleted.`
+        `${holdingCount} ${holdingCount === 1 ? "holding is" : "holdings are"} deleted.`,
+        "Notification models that use it need a new choice."
       ]}
       {...dialog}
     />

@@ -18,6 +18,7 @@ export function useAccountActions() {
   const deleteAccount = useMutation({
     mutationFn: (accountId: string) =>
       accountsClient.deleteAccount(accountId, true),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["accounts"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["accounts"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });

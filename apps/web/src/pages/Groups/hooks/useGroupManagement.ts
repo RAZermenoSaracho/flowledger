@@ -93,6 +93,7 @@ export function useGroupManagement({
 
   const deleteGroup = useMutation({
     mutationFn: (groupId: string) => groupsClient.deleteGroup(groupId),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["groups"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });

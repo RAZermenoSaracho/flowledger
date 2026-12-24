@@ -38,7 +38,7 @@ export function ConfirmDialog({
       {onConfirm && requireText !== undefined ? (
         <div className="mt-3">
           <label htmlFor={inputId} className="block text-sm [overflow-wrap:anywhere]">
-            Type <span className="font-semibold">{requireText}</span> to confirm
+            Type <span className="whitespace-pre-wrap font-semibold">{requireText}</span> to confirm
           </label>
           <input
             id={inputId}

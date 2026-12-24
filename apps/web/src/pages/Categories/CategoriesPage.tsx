@@ -112,6 +112,7 @@ export function CategoriesPage() {
   const deleteCategory = useMutation({
     mutationFn: (categoryId: string) =>
       categoriesClient.deleteCategory(categoryId),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["categories"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });

@@ -19,6 +19,20 @@ function renderDialog() {
 }
 
 describe("DeleteGroupDialog", () => {
+  it.each([
+    ["income", 0],
+    ["expense", 1]
+  ])("with only %s categories shows %i settlement request warnings", async (type, shown) => {
+    server.use(
+      http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories: [{ type }] })),
+      http.get(`${API_URL}/transactions`, () => HttpResponse.json({ data: [], meta: { total: 0 } }))
+    );
+    renderDialog();
+
+    await screen.findByText("1 group category is deleted.");
+    expect(screen.queryAllByText(/the recipient has to reject it before you can send a new one/)).toHaveLength(shown);
+  });
+
   it("counts members, all categories and the viewer's own transactions", async () => {
     server.use(
       http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories: [{}, {}, {}] })),

@@ -216,6 +216,29 @@ describe("CategoriesPage", () => {
     expect(archived).toBe(true);
   });
 
+  it("refreshes the list when the category is already gone, keeping the dialog without Delete", async () => {
+    let categories = [makeCategory()];
+    server.use(
+      http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })),
+      http.delete(`${API_URL}/categories/cat-1`, () => {
+        categories = [];
+        return HttpResponse.json({ message: "Category not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    const dialog = await openDelete(user);
+    await user.type(dialog.getByLabelText(/Type Groceries to confirm/), "Groceries");
+    await user.click(dialog.getByRole("button", { name: "Delete category" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Actions for Groceries" })).not.toBeInTheDocument()
+    );
+    expect(dialog.getByRole("alert")).toHaveTextContent("Category not found");
+    expect(dialog.queryByRole("button", { name: "Delete category" })).not.toBeInTheDocument();
+  });
+
   it("offers no Archive instead for an archived category and shows other errors in the dialog", async () => {
     mockCategories([makeCategory({ isArchived: true })]);
     server.use(

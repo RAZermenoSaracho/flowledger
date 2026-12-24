@@ -14,7 +14,7 @@ Deleting an account, a group, a personal category or a group category SHALL, fro
 
 ### Requirement: Refusals and errors stay visible
 
-When the server refuses a delete because other users have records, the dialog SHALL stay open with the reason, remove Delete until it is closed, and keep Archive instead and Cancel. Any other delete or archive failure SHALL keep the dialog open with its message and allow another try. A refused archive or restore from a category card SHALL show the server's message on that card.
+When the server refuses a delete because other users have records, the dialog SHALL stay open with the reason, remove Delete until it is closed, and keep Archive instead and Cancel, still naming the record; for an archived record it SHALL say the record stays archived instead of asking to archive it. When the record no longer exists the dialog SHALL offer only Cancel. A failed delete SHALL refresh the list behind the dialog. Any other delete or archive failure SHALL keep the dialog open with its message and allow another try. A refused archive or restore from a category card SHALL show the server's message on that card.
 
 #### Scenario: Other users have records
 - **WHEN** deletion is refused with the "other users have records" conflict

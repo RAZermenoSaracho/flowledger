@@ -392,6 +392,33 @@ describe("AccountsPage card actions", () => {
   });
 });
 
+describe("AccountsPage deleting an account that is already gone", () => {
+  it("refreshes the list and keeps the dialog without Delete", async () => {
+    let accounts = [makeAccount()];
+    mockBaseline(accounts);
+    server.use(
+      http.get(`${API_URL}/accounts`, () => HttpResponse.json({ accounts })),
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        accounts = [];
+        return HttpResponse.json({ message: "Account not found" }, { status: 404 });
+      })
+    );
+    renderWithProviders(<AccountsPage />, { withAuth: true });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Checking" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "Checking");
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Actions for Checking" })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Account not found");
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
+  });
+});
+
 describe("AccountsPage card actions on several accounts", () => {
   const accounts = [
     makeAccount(),

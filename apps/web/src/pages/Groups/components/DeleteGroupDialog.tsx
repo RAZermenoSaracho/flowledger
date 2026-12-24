@@ -12,6 +12,7 @@ export function DeleteGroupDialog({
   group: Group;
   pending?: boolean;
   error?: string;
+  gone?: boolean;
   onConfirm: () => void;
   onArchive?: () => void;
   onCancel: () => void;
@@ -21,8 +22,10 @@ export function DeleteGroupDialog({
   const categories = useQuery({
     queryKey: ["delete-impact", "categories", group.id],
     gcTime: 0,
-    queryFn: async () => (await listCategories({ groupId: group.id })).categories.length
+    queryFn: async () => (await listCategories({ groupId: group.id })).categories
   }).data;
+  // A sender's settlement request can only use an expense category.
+  const expenses = categories?.some((category) => category.type === "expense") ?? true;
   const members = group.members.length;
 
   return (
@@ -35,7 +38,7 @@ export function DeleteGroupDialog({
           : `${members} members (including you) lose access to the group.`,
         categories === undefined
           ? "The group's categories are deleted."
-          : `${categories} group ${categories === 1 ? "category is" : "categories are"} deleted.`,
+          : `${categories.length} group ${categories.length === 1 ? "category is" : "categories are"} deleted.`,
         transactions === undefined
           ? "Your transactions in this group are kept but lose their group and group category."
           : transactions === 1
@@ -43,7 +46,9 @@ export function DeleteGroupDialog({
             : `${transactions} of your transactions are kept but lose their group and group category.`,
         "Imported transactions lose any of the group's categories chosen for them.",
         "Shared expenses, debts and settlements are kept, no longer linked to the group.",
-        "A pending settlement request you sent with one of them can no longer be approved and has to be sent again.",
+        ...(expenses
+          ? ["A pending settlement request you sent with one of them can no longer be approved; the recipient has to reject it before you can send a new one."]
+          : []),
         "Notification models that use the group or its categories need a new choice."
       ]}
       {...dialog}

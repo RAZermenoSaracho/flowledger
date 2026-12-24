@@ -1,12 +1,12 @@
 import { useState } from "react";
 
 /**
- * Pending state and last error per record id, for actions that can be in flight on several records at once.
+ * Pending state and last error (message and HTTP status) per record id, for actions that can be in flight on several records at once.
  * `run` clears the record's error, resolves `true` when `request` succeeds and `false` after storing its message.
  */
 export function useRecordRequests() {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [errors, setErrors] = useState<Record<string, { message: string; status?: number } | undefined>>({});
 
   function clearError(id: string) {
     setErrors((current) => ({ ...current, [id]: undefined }));
@@ -21,7 +21,10 @@ export function useRecordRequests() {
     } catch (error) {
       setErrors((current) => ({
         ...current,
-        [id]: error instanceof Error ? error.message : "Request failed"
+        [id]: {
+          message: error instanceof Error ? error.message : "Request failed",
+          status: (error as { status?: number } | null)?.status
+        }
       }));
       return false;
     } finally {
@@ -35,7 +38,8 @@ export function useRecordRequests() {
 
   return {
     isBusy: (id: string) => busy.has(id),
-    errorOf: (id: string) => errors[id],
+    errorOf: (id: string) => errors[id]?.message,
+    statusOf: (id: string) => errors[id]?.status,
     clearError,
     run
   };

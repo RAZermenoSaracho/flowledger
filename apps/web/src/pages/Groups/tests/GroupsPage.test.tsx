@@ -276,6 +276,29 @@ describe("GroupsPage card actions", () => {
     expect(screen.queryByTestId("location")).not.toBeInTheDocument();
   });
 
+  it("refreshes the list when the group is already gone, keeping the dialog without Delete", async () => {
+    let groups = [makeGroup()];
+    mockBaseline({ authed: true });
+    server.use(
+      http.get(`${API_URL}/groups`, () => HttpResponse.json({ groups })),
+      http.delete(`${API_URL}/groups/group-1`, () => {
+        groups = [];
+        return HttpResponse.json({ message: "Group not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderOverview();
+    await screen.findByText(/· Admin/);
+
+    const dialog = await openDelete(user, "Roommates");
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Delete group" }));
+
+    expect(await screen.findByText("No groups found.")).toBeInTheDocument();
+    expect(dialog.getByRole("alert")).toHaveTextContent("Group not found");
+    expect(dialog.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+  });
+
   it("shows the refusal in the dialog, removes deletion and keeps a failed archive open", async () => {
     mockBaseline({ groups: [makeGroup()], authed: true });
     server.use(

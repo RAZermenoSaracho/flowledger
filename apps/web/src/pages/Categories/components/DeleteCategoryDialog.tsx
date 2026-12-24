@@ -10,6 +10,7 @@ export function DeleteCategoryDialog({
   category: Category;
   pending?: boolean;
   error?: string;
+  gone?: boolean;
   onConfirm: () => void;
   onArchive?: () => void;
   onCancel: () => void;
@@ -34,7 +35,10 @@ export function DeleteCategoryDialog({
             ? `1 of your transactions is kept but loses ${category.groupId ? "this category (it stays in the group)" : kept}.`
             : `${transactions} of your transactions are kept but lose ${kept}.`,
         "Imported transactions lose this category if it was chosen for them.",
-        "A pending settlement request you sent with it can no longer be approved and has to be sent again.",
+        // A sender's settlement request can only use an expense category.
+        ...(category.type === "expense"
+          ? ["A pending settlement request you sent with it can no longer be approved; the recipient has to reject it before you can send a new one."]
+          : []),
         "Notification models that use it need a new choice."
       ]}
       {...dialog}
