@@ -14,4 +14,4 @@
 
 - [x] 3.1 Component tests: link/button rendered once, no interactive element inside another, menu actions do not navigate, Enter opens, read-only category card inert
 - [x] 3.2 Playwright at 320, 375 and desktop: click card body opens the record; click menu does not; open menu is not covered by the next card
-- [ ] 3.3 typecheck, lint, web tests, `openspec validate --all --strict`, independent review
+- [x] 3.3 typecheck, lint, web tests, `openspec validate --all --strict`, independent review
