@@ -21,7 +21,7 @@ Source of truth: `database/prisma/schema.prisma`
 | `SettlementReversalOutcome` | `removed`, `kept`, `already_deleted`, `not_applicable` |
 | `SettlementReversalKeepReason` | `not_consented`, `link_mismatch`, `corrected`, `category_changed`, `shared_expense_attached`, `modified_after_consent`, `relation_missing` |
 | `GroupRole` | `admin`, `member` |
-| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue` |
+| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue`, `notification_run_completed`, `notification_run_failed`, `notification_run_skipped` |
 | `PaymentDueRule` | `day_of_next_month`, `days_after_closing` |
 | `CreditCardKind` | `payment`, `refund`, `cashback`, `interest` |
 
@@ -584,6 +584,9 @@ Owner's editable Python notification script. Deleting the owner cascades models;
 | `bindings` | Json | Default `{}`; slot key → record ID; never published |
 | `settings` | Json | Default `{}`; string values published as defaults |
 | `sourceVersionId` | String? | FK → NotificationModelVersion; set null when source version is deleted |
+| `notifyOnSuccess` | Boolean | Default `false`; never published |
+| `notifyOnFailure` | Boolean | Default `true`; never published |
+| `notifyOnSkip` | Boolean | Default `false`; never published |
 | `createdAt` / `updatedAt` | DateTime | Auto-managed |
 
 Relations: `user`, `sourceVersion` (`InstalledFrom`), `versions` (`PublishedVersions`), `runs`. Indexes: `userId`, `visibility`.

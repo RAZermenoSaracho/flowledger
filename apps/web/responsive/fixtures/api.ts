@@ -21,7 +21,7 @@ const model = {
   publication: { published: false, latestVersion: null, publishedAt: null }, lastRunStatus: "completed",
   endpointPath: "/v1/notification-models/nm-1/notifications", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
   code: "def process(text, ctx):\n    return skip('x')\n", slots: [{ key: "card", kind: "account", label: "Card", required: true }],
-  bindings: {}, settings: {}, sourceVersionId: null, queued: 1, processing: 0
+  bindings: {}, settings: {}, sourceVersionId: null, notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false, queued: 1, processing: 0
 };
 const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: null, transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
 const libraryEntry = {

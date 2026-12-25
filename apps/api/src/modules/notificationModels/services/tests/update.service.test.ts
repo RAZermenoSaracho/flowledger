@@ -30,6 +30,14 @@ describe("updateModel", () => {
     expect(assertActivatable).not.toHaveBeenCalled();
   });
 
+  it("writes the outcome notification settings, including turning one off", async () => {
+    await updateModel("u1", "m1", { notifyOnSuccess: true, notifyOnFailure: false, notifyOnSkip: true });
+    expect(prismaMock.notificationModel.update).toHaveBeenCalledWith({
+      where: { id: "m1", userId: "u1" },
+      data: { notifyOnSuccess: true, notifyOnFailure: false, notifyOnSkip: true }
+    });
+  });
+
   it("unpublishes by setting visibility private, keeping versions untouched", async () => {
     await updateModel("u1", "m1", { visibility: "private" });
     expect(prismaMock.notificationModel.update).toHaveBeenCalledWith({ where: { id: "m1", userId: "u1" }, data: { visibility: "private" } });

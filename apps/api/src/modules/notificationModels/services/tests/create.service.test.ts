@@ -9,7 +9,7 @@ const { assertBindingsValid } = await import("../read.service.js");
 const { assertActivatable, assertCodeValid, createModel } = await import("../create.service.js");
 
 const slots = [{ key: "card", kind: "account" as const, label: "Card", required: true }];
-const input = { name: "Plata", code: "def process(text, ctx): pass", slots, bindings: {}, settings: {}, isActive: false, visibility: "private" as const };
+const input = { name: "Plata", code: "def process(text, ctx): pass", slots, bindings: {}, settings: {}, isActive: false, visibility: "private" as const, notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false };
 
 const release = vi.fn();
 beforeEach(() => {
