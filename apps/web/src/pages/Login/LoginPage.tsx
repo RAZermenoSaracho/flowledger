@@ -24,6 +24,7 @@ export function LoginPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (isPending) return;
     setError(null);
     setIsPending(true);
     try {
@@ -43,10 +44,12 @@ export function LoginPage() {
         <BrandLogo className="mb-6 h-12 w-auto" />
         <h1 className="text-2xl font-bold">Sign in</h1>
         <form className="mt-6 grid gap-4" onSubmit={submit}>
-          <TextInput label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <TextInput label="Email" type="email" name="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <TextInput
             label="Password"
             type="password"
+            name="password"
+            autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -61,7 +64,7 @@ export function LoginPage() {
             Keep me logged in on this device
           </label>
           {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-          <Button type="submit" disabled={isPending}>Sign in</Button>
+          <Button type="submit" aria-disabled={isPending}>Sign in</Button>
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
           <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />

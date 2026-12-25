@@ -82,6 +82,19 @@ describe("RegisterPage", () => {
     await waitFor(() => expect(screen.getByText("Email already in use")).toBeInTheDocument());
   });
 
+  it("names its credential fields for password managers", async () => {
+    mockRefresh401();
+    renderWithProviders(<RegisterPage />, { withAuth: true });
+    await screen.findByLabelText("Email");
+
+    expect(screen.getByLabelText("Name")).toHaveAttribute("name", "name");
+    expect(screen.getByLabelText("Name")).toHaveAttribute("autocomplete", "name");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("name", "email");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("name", "password");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
+  });
+
   it("submits once on Enter in the password field, and again only after the request fails", async () => {
     mockRefresh401();
     let requests = 0;
@@ -103,7 +116,10 @@ describe("RegisterPage", () => {
 
     await user.type(screen.getByLabelText("Password"), "{Enter}");
     await user.click(screen.getByRole("button", { name: "Create account" }));
-    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Create account" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
     expect(requests).toBe(1);
 
     release();

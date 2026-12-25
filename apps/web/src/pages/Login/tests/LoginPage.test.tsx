@@ -237,6 +237,17 @@ describe("LoginPage", () => {
     expect(await screen.findByLabelText("Email")).toBeInTheDocument();
   });
 
+  it("names its credential fields for password managers", async () => {
+    mockRefresh401();
+    renderWithProviders(<LoginPage />, { withAuth: true });
+    await screen.findByLabelText("Email");
+
+    expect(screen.getByLabelText("Email")).toHaveAttribute("name", "email");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "username");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("name", "password");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
+  });
+
   it("submits once on Enter in the password field, and again only after the request fails", async () => {
     mockRefresh401();
     let requests = 0;
@@ -257,7 +268,10 @@ describe("LoginPage", () => {
 
     await user.type(screen.getByLabelText("Password"), "{Enter}");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Sign in" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
     expect(requests).toBe(1);
 
     release();
