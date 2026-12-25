@@ -158,6 +158,17 @@ const cardHoverScenarios: Scenario[] = [
   open: (page) => hoverCard(page, page.locator("[class*='after:inset-0']"), true)
 }));
 
+/** Fails unless Previous, Next and the options menu trigger are the same box on the same line. */
+const expectPagerMatchesMenu = async (page: Page, sameRow = true) => {
+  const [menu, ...steps] = await Promise.all(
+    ["Record actions", "Previous record", "Next record"].map(async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!)
+  );
+  for (const step of steps) {
+    expect([step.width, step.height]).toEqual([menu!.width, menu!.height]);
+    if (sameRow) expect(step.y).toBe(menu!.y);
+  }
+};
+
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
@@ -174,8 +185,11 @@ export const scenarios: Scenario[] = [
     open: async (page) => {
       await page.locator("a[href='/transactions/tx-long']").click();
       await page.getByRole("button", { name: "Next record" }).waitFor();
+      await expectPagerMatchesMenu(page);
       await page.getByLabel("Name", { exact: true }).fill("Edited");
       await page.getByRole("button", { name: "Save" }).waitFor();
+      // With Save and Cancel the menu may wrap below the pager on a phone.
+      await expectPagerMatchesMenu(page, false);
     }
   },
   ...[
@@ -187,7 +201,9 @@ export const scenarios: Scenario[] = [
     open: async (page: Page) => {
       await page.locator(`a[href='${href}']`).click();
       await page.getByRole("button", { name: "Next record" }).waitFor();
+      await expectPagerMatchesMenu(page);
       await page.getByLabel("Name", { exact: true }).fill("Edited");
+      await expectPagerMatchesMenu(page, false);
       for (const name of ["Previous record", "Next record", "Save", "Cancel", "Record actions"]) {
         await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
       }

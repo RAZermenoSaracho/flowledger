@@ -2,12 +2,12 @@
 
 ### Requirement: Previous and next follow the originating list
 
-A record opened from a list SHALL show previous and next controls and its position and total, and SHALL move through that list's records in its displayed order with its filters, search and sorting. The controls SHALL be disabled at the first and last record.
+A record opened from a list SHALL show previous and next controls and its position and total, and SHALL move through that list's records in its displayed order with its filters, search and sorting.
 
 #### Scenario: Filtered and sorted list
 
 - **WHEN** the user opens the second of three filtered transactions and chooses Next
-- **THEN** the third filtered transaction opens, showing "3 of 3" and Next disabled
+- **THEN** the third filtered transaction opens, showing "3 of 3"
 
 #### Scenario: Page boundary
 
@@ -38,6 +38,34 @@ A record opened from a list SHALL show previous and next controls and its positi
 
 - **WHEN** records were added earlier in the list and Previous fetches an earlier window that cannot be shown to border the loaded records
 - **THEN** records can be passed over, and the user is told
+
+### Requirement: Previous and next wrap around the list
+
+Previous on the first record SHALL open the last record, and Next on the last record SHALL open the first, keeping the list's context, filters, search, sorting and unsaved-change confirmation. Both SHALL be disabled when the list holds one record, and while the record is saving. For a paginated list the other end SHALL be fetched with the same query, read once more if the list changed size; a failed or empty fetch SHALL leave the user and any draft in place and show the load error. An unpaginated list too long to be held whole in history does not wrap past the part it holds.
+
+#### Scenario: Wrap across pages
+
+- **WHEN** the user is on record 1 of N of a paginated list and chooses Previous
+- **THEN** the last record of the real last page opens, showing "N of N", and Next returns to record 1
+
+#### Scenario: List changed size
+
+- **WHEN** records were added or removed since the list was opened and the user steps past an end
+- **THEN** the current first or last record opens with the current total
+
+#### Scenario: Only one record left
+
+- **WHEN** a step finds that the open record is the only one left
+- **THEN** it stays open, shows "1 of 1" with both controls disabled, and keeps any draft
+
+### Requirement: Previous and next match the options menu
+
+The previous and next buttons SHALL have the same size, alignment, border, radius, colours, hover, focus and disabled styles and icon size as the record header's options menu button, in both themes and at every width.
+
+#### Scenario: Header
+
+- **WHEN** a record with the controls is viewed on a phone or desktop
+- **THEN** Previous, Next and the options button have equal width and height and share a top edge
 
 ### Requirement: No navigation without an originating list
 

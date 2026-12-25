@@ -1,10 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { ACTION_ICON_SIZE, ACTION_TRIGGER_CLASS } from "../../constants/actionButton";
 import { useRecordPager } from "../../hooks/useRecordPager";
 import type { RecordPagerConfig, RecordStep } from "../../types/recordPager.types";
-
-const BUTTON =
-  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-slate-950";
 
 /**
  * Previous record, "position of total" and next record, rendered only for a record opened from a
@@ -69,12 +67,12 @@ export function RecordPager({
         type="button"
         aria-label="Previous record"
         title="Previous record"
-        className={BUTTON}
+        className={ACTION_TRIGGER_CLASS}
         disabled={disabled || pager.isLoading || !pager.hasPrevious}
         aria-describedby={describedBy}
         onClick={() => step("previous")}
       >
-        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        <ChevronLeft className={ACTION_ICON_SIZE} aria-hidden="true" />
       </button>
       <span id={positionId} className="whitespace-nowrap px-1 text-sm tabular-nums text-slate-500 dark:text-slate-400">
         {pager.position} of {pager.total}
@@ -84,12 +82,12 @@ export function RecordPager({
         type="button"
         aria-label="Next record"
         title="Next record"
-        className={BUTTON}
+        className={ACTION_TRIGGER_CLASS}
         disabled={disabled || pager.isLoading || !pager.hasNext}
         aria-describedby={describedBy}
         onClick={() => step("next")}
       >
-        <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        <ChevronRight className={ACTION_ICON_SIZE} aria-hidden="true" />
       </button>
       {pager.unverified ? (
         <span id={warningId} role="status" className="w-full text-right text-sm text-amber-700 dark:text-amber-300">

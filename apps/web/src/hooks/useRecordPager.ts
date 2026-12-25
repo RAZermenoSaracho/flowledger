@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { PagerSnapshot, RecordPagerConfig, RecordStep } from "../types/recordPager.types";
-import { fetchNeighbours, readRecordState, withoutListViews } from "../utils/recordPager";
+import { fetchEndWindow, fetchNeighbours, readRecordState, withoutListViews } from "../utils/recordPager";
 import { useIsMounted } from "./useIsMounted";
 
 /**
  * Previous/next over the list the current record was opened from, or `null` when there is none.
  * Inside the held ids a step just navigates; past an edge it first fetches the neighbouring window.
+ * A step past either end of the list continues from the other end; only a list of one, or one that
+ * is neither wholly held nor fetchable, has a step that leads nowhere.
  * `guard` receives the navigation itself, at the moment it would happen, so a caller can confirm it
  * first. Steps replace the history entry and keep `?tab=`, so browser Back returns to the list.
  */
@@ -28,8 +30,15 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
   const position = pager.offset + index + 1;
   const total = Math.max(pager.total, pager.offset + pager.ids.length);
   const canFetch = Boolean(config.fetchWindow && pager.query);
+  const whole = pager.offset === 0 && pager.ids.length >= total;
 
   function open(id: string, next: PagerSnapshot, focus: RecordStep) {
+    // The open record is the only one left to land on: nothing to move to, so no draft is at stake.
+    if (id === config!.id) {
+      const current = latest.current.location;
+      navigate(current, { replace: true, state: { ...(current.state as object), pager: next } });
+      return;
+    }
     latest.current.guard(() => {
       const current = latest.current.location;
       const tab = new URLSearchParams(current.search).get("tab");
@@ -46,25 +55,20 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
     setError(null);
     const held = pager.ids[index + (direction === "next" ? 1 : -1)];
     if (held !== undefined) return open(held, pager, direction);
+    // Where a step lands in a set of ids it has just entered.
+    const entry = direction === "next" ? 0 : -1;
+    if (whole) return open(pager.ids.at(entry)!, pager, direction);
     if (!canFetch) return;
 
     busy.current = true;
     setIsLoading(true);
     try {
-      const found = await fetchNeighbours(pager, direction, config!.fetchWindow!);
+      const beyond = direction === "next" ? pager.offset + pager.ids.length < total : pager.offset > 0;
+      let found = beyond ? await fetchNeighbours(pager, direction, config!.fetchWindow!) : undefined;
+      // Nothing lies beyond this edge (any more): carry on from the other end.
+      if (!found?.ids.length) found = await fetchEndWindow(pager, direction, total, config!.fetchWindow!);
       if (!isMounted()) return;
-      const { ids, unverified } = found;
-      if (ids.length === 0) {
-        // Nothing lies beyond this edge any more: record that, so the button disables.
-        const offset = direction === "previous" ? 0 : pager.offset;
-        const shrunk = direction === "next" ? pager.offset + pager.ids.length : total - pager.offset;
-        navigate(location, {
-          replace: true,
-          state: { ...(location.state as object), pager: { ...pager, offset, total: shrunk, unverified } }
-        });
-        return;
-      }
-      open(ids[direction === "next" ? 0 : ids.length - 1]!, { ...pager, ...found }, direction);
+      open(found.ids.at(entry)!, { ...pager, ...found }, direction);
     } catch {
       if (isMounted()) setError(`Could not load the ${direction} record.`);
     } finally {
@@ -76,8 +80,8 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
   return {
     position,
     total,
-    hasPrevious: position > 1 && (index > 0 || canFetch),
-    hasNext: position < total && (index < pager.ids.length - 1 || canFetch),
+    hasPrevious: total > 1 && (index > 0 || canFetch || whole),
+    hasNext: total > 1 && (index < pager.ids.length - 1 || canFetch || whole),
     isLoading,
     error,
     unverified: Boolean(pager.unverified),

@@ -12,13 +12,12 @@ import type { FormDraftControls, FormViewTab } from "../../types/common.types";
 import type { RecordPagerConfig } from "../../types/recordPager.types";
 import { recordBackState } from "../../utils/recordPager";
 import { ActionMenu } from "../ActionMenu";
+import { ACTION_BUTTON_SIZE } from "../../constants/actionButton";
 import { Button } from "../Button";
 import { ModalDialog } from "../ModalDialog";
 import { Tabs } from "../Tabs";
 import { FormViewHeader } from "./FormViewHeader";
 import { RecordPager } from "./RecordPager";
-
-const ACTION_BUTTON_SIZE = "h-9 w-9 shrink-0";
 
 /**
  * Composition shell for an editable record: a header whose first row holds an optional icon-only `backLink` (top-left) and the action group (top-right), with the

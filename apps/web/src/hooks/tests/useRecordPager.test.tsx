@@ -59,4 +59,59 @@ describe("useRecordPager", () => {
     act(() => guard.mock.calls[0]![0]());
     expect(result.current.location.pathname).toBe("/r/d");
   });
+
+  it.each([
+    ["a", "previous", "c"],
+    ["c", "next", "a"]
+  ] as const)("wraps a whole list from %s going %s without fetching", async (id, direction, to) => {
+    const fetchWindow = vi.fn();
+    const { result } = render(id, { ids: ["a", "b", "c"], offset: 0, total: 3 }, fetchWindow);
+    await act(() => result.current.pager!.step(direction));
+    expect(result.current.location.pathname).toBe(`/r/${to}`);
+    expect(fetchWindow).not.toHaveBeenCalled();
+  });
+
+  it("wraps between the two records of a list of two", () => {
+    const { result } = render("a", { ids: ["a", "b"], offset: 0, total: 2 });
+    expect(result.current.pager).toMatchObject({ hasPrevious: true, hasNext: true });
+  });
+
+  it("offers no step in a list of one", () => {
+    const { result } = render("a", { ids: ["a"], offset: 0, total: 1 }, vi.fn());
+    expect(result.current.pager).toMatchObject({ hasPrevious: false, hasNext: false });
+  });
+
+  it("does not wrap a truncated list it cannot fetch", () => {
+    const { result } = render("d", { ids: ["c", "d"], offset: 4, total: 6 });
+    expect(result.current.pager).toMatchObject({ position: 6, hasNext: false });
+  });
+
+  it("opens the last page's last record from the first, dropping the passed-over warning", async () => {
+    const fetchWindow = vi.fn().mockResolvedValue({ ids: ["e", "f"], total: 6 });
+    const { result } = render("a", { ...snapshot, ids: ["a", "b"], offset: 0, unverified: true }, fetchWindow);
+    await act(() => result.current.pager!.step("previous"));
+    expect(fetchWindow.mock.calls).toEqual([[snapshot.query, 4, 2]]);
+    expect(result.current.location.pathname).toBe("/r/f");
+    expect(result.current.location.state).toMatchObject({ pager: { ids: ["e", "f"], offset: 4, total: 6 } });
+    expect((result.current.location.state as { pager: { unverified?: boolean } }).pager.unverified).toBeFalsy();
+  });
+
+  it("opens the first page's first record from the last", async () => {
+    const fetchWindow = vi.fn().mockResolvedValue({ ids: ["a", "b"], total: 6 });
+    const { result } = render("f", { ...snapshot, ids: ["e", "f"], offset: 4 }, fetchWindow);
+    await act(() => result.current.pager!.step("next"));
+    expect(fetchWindow.mock.calls).toEqual([[snapshot.query, 0, 2]]);
+    expect(result.current.location.pathname).toBe("/r/a");
+    expect(result.current.location.state).toMatchObject({ pager: { offset: 0, total: 6 } });
+  });
+
+  it("stays when the list keeps changing under the search for its end", async () => {
+    let total = 6;
+    const fetchWindow = vi.fn(async () => ({ ids: ["x", "y"], total: (total += 4) }));
+    const { result } = render("a", { ...snapshot, ids: ["a", "b"], offset: 0 }, fetchWindow);
+    await act(() => result.current.pager!.step("previous"));
+    expect(fetchWindow).toHaveBeenCalledTimes(2);
+    expect(result.current.location.pathname).toBe("/r/a");
+    expect(result.current.pager!.error).toBe("Could not load the previous record.");
+  });
 });

@@ -49,8 +49,8 @@ export function FormViewHeader({
         ) : (
           titleBlock
         )}
-        {/* Beside a back link the actions may wrap, so a record pager never widens a narrow screen. */}
-        <div className={`flex items-center gap-2 ${backLink ? "min-w-0 flex-wrap justify-end" : "shrink-0"}`}>{actions}</div>
+        {/* Beside a back link the actions may wrap, so a record pager never widens a narrow screen. Top-aligned, so a pager message never moves its buttons. */}
+        <div className={`flex gap-2 ${backLink ? "min-w-0 flex-wrap items-start justify-end" : "shrink-0 items-center"}`}>{actions}</div>
       </div>
       {backLink ? titleBlock : null}
     </header>
