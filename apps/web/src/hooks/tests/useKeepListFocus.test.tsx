@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -13,6 +13,10 @@ function Harness({ ids = ["a", "b", "c"], confirm = false }: { ids?: string[]; c
   const remove = (id: string) => setRows((current) => current.filter((row) => row !== id));
   return (
     <>
+      <button type="button">Elsewhere</button>
+      <button type="button" onClick={() => remove("a")}>
+        Refresh
+      </button>
       <ListView
         title="Things"
         items={rows}
@@ -82,6 +86,17 @@ describe("useKeepListFocus", () => {
     screen.getByRole("button", { name: "Close" }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(link("b")).toHaveFocus());
+  });
+
+  it("forgets the row once focus moves elsewhere on the page", async () => {
+    renderList();
+    link("a").focus();
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    elsewhere.blur();
+    // A later refresh drops the row; fireEvent.click leaves focus where it is.
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(document.body).toHaveFocus();
   });
 
   it("leaves focus alone for a mouse user", async () => {

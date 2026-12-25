@@ -18,6 +18,16 @@ export function useKeepListFocus<T extends HTMLElement>(rowIds: string[], isLoad
   const fallbackRef = useRef<HTMLHeadingElement>(null);
   const focused = useRef<{ id: string; index: number } | null>(null);
 
+  // React's `onFocus` on the list never sees focus landing elsewhere. A dialog may belong to the row, so it does not count.
+  useEffect(() => {
+    function forget({ target }: globalThis.FocusEvent) {
+      const element = target as Element;
+      if (!listRef.current?.contains(element) && !element.closest("dialog")) focused.current = null;
+    }
+    document.addEventListener("focusin", forget);
+    return () => document.removeEventListener("focusin", forget);
+  }, []);
+
   // Runs after every render: the row may go while a dialog still holds focus, and the dialog closes later.
   useEffect(() => {
     const last = focused.current;
