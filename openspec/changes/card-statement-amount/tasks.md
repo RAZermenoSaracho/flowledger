@@ -25,10 +25,10 @@
 
 - [x] 4.1 Amount entry, badge, difference and reset in the "Debt at closing" cell (new component with test, pattern of `BillingPeriodDateCell`)
 - [x] 4.2 Credit card tab: confirmed mark and "Current period" figure; Pay prefills the effective remaining (test)
-- [ ] 4.3 Add a configured card to the responsive fixtures (the credit-card route returns 404 there today) and check 320 px, 375 px and desktop
+- [x] 4.3 Add a configured card to the responsive fixtures (the credit-card route returns 404 there today) and check 320 px, 375 px and desktop
 
 ## 5. Documentation and verification
 
 - [x] 5.1 Update `docs/domains/accounts/credit-cards.md`, `docs/architecture/data-model.md`, `docs/api/rest-v1.md`, `docs/api/mcp.md`, `docs/domains/notifications/README.md`
 - [x] 5.2 Typecheck, lint, touched and integration tests, `docs:check`, `openspec validate --all --strict`
-- [ ] 5.3 Code review and security audit
+- [x] 5.3 Code review and security audit
