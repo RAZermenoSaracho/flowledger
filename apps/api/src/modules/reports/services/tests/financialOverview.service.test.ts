@@ -304,6 +304,20 @@ describe("net worth with holdings", () => {
     expect(result.disclosures.includes("stale_prices")).toBe(stale);
   });
 
+  it("discloses nothing when a manual price overrides a stale quote", async () => {
+    rateMock.mockResolvedValue(1);
+    prismaMock.securityQuote.findMany.mockResolvedValue([
+      { symbol: "VOO", exchange: "ARCX", price: dec(10), currency: "USD", quotedAt: NOW, checkedAt: null, marketOpen: false, failureReason: "unavailable", failedAt: NOW }
+    ] as never);
+    seed({
+      accounts: [account("inv", { type: "investment" })],
+      holdings: [holdingRow("inv", "VOO", { kind: "etf", exchange: "ARCX", quoteCurrency: "USD", manualUnitPrice: dec(12), manualPriceCurrency: "USD", manualPricedAt: NOW })]
+    });
+    const result = await overview();
+    expect(result.netWorth).toMatchObject({ total: 12 });
+    expect(result.disclosures).not.toContain("stale_prices");
+  });
+
   it("adds no age-based disclosure for a year-old manual price", async () => {
     rateMock.mockResolvedValue(1);
     seed({

@@ -8,5 +8,5 @@ The overview SHALL disclose `stale_prices` when a holding counted in net worth i
 - **THEN** the overview contains `stale_prices` and the Dashboard and Profile say that net worth includes an outdated price
 
 #### Scenario: Prices are current
-- **WHEN** no counted holding is valued from a stale quote
+- **WHEN** no counted holding is valued from a stale quote, including when a manual price overrides a stale quote
 - **THEN** no outdated-price message appears
