@@ -278,6 +278,9 @@ model Account {
   paymentDueValue                 Int?
   billingTimeZone                 String?
   annualInterestRate              Decimal?                   @db.Decimal(38, 18)
+  /// Savings goal in the account currency; null when the account has none. Never set on a credit card.
+  goalAmount                      Decimal?                   @db.Decimal(38, 18)
+  goalDate                        DateTime?                  @db.Date
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   user                            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -300,6 +303,7 @@ model CreditCardPeriodOverride {
   monthIndex  Int
   closingDate DateTime? @db.Date
   dueDate     DateTime? @db.Date
+  statementAmount Decimal? @db.Decimal(38, 18)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)

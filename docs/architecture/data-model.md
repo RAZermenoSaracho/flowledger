@@ -148,6 +148,8 @@ A financial account owned by a user. Can be manual (user-created) or linked to a
 | `paymentDueValue` | Int? | Credit cards only; day of next month (`day_of_next_month`, 1..closing day) or days after closing (`days_after_closing`, 1..28) |
 | `billingTimeZone` | String? | Credit cards only; IANA zone in which closing and due dates are evaluated |
 | `annualInterestRate` | Decimal(38,18)? | Credit cards only; annual rate in percent (0-1000) used for interest estimates |
+| `goalAmount` | Decimal(38,18)? | Savings goal target in the account currency; never on a credit card |
+| `goalDate` | Date? | Optional target date of the goal |
 
 The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `billingTimeZone`) are set all together or not at all.
 
@@ -159,7 +161,7 @@ Only `investment` and `crypto` accounts may have holdings. Their value always eq
 
 ### CreditCardPeriodOverride
 
-Optional per-period manual closing and/or due date of a credit card. Billing periods themselves are never stored; a period is identified by `monthIndex` (`year * 12 + month - 1` of its default closing month, shown to clients as the `YYYY-MM` `key`). Unique `(accountId, monthIndex)`; `userId` indexed; cascades from User and Account. `closingDate` and `dueDate` are `Date` columns, null meaning "use the card's default"; a row exists only while at least one is set. Overrides are pure billing inputs: no ledger row or balance depends on them.
+Optional per-period manual closing date, due date and/or bank-reported amount required to avoid interest (`statementAmount`, `Decimal(38,18)`) of a credit card. Billing periods themselves are never stored; a period is identified by `monthIndex` (`year * 12 + month - 1` of its default closing month, shown to clients as the `YYYY-MM` `key`). Unique `(accountId, monthIndex)`; `userId` indexed; cascades from User and Account. `closingDate` and `dueDate` are `Date` columns, null meaning "use the card's default"; a null `statementAmount` means "use the calculated closing debt"; a row exists only while at least one of the three is set. Overrides are pure billing inputs: no ledger row or balance depends on them.
 
 ### Holding
 

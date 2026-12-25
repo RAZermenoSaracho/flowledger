@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { AccountType } from "@flowledger/shared";
 import type { DataSieveQuery } from "datasieve";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
@@ -55,6 +56,12 @@ export interface AccountListRecord {
   updatedAt: Date;
   providerAccounts: AccountProviderAccountRef[];
 }
+
+/** The savings goal columns of an account row. Kept out of {@link AccountListRecord}, whose fields are filterable. */
+export type AccountGoalColumns = {
+  goalAmount: Prisma.Decimal | null;
+  goalDate: Date | null;
+};
 
 /**
  * Untrusted shape of the decoded `query` request param for `GET /accounts`.

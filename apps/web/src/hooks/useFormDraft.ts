@@ -22,7 +22,8 @@ function overlayKeys<T extends object>(base: T | null, source: T | null, keys: (
 /**
  * The form state machine behind every editable record view: a local draft over `initial`, per-key
  * dirty tracking (structural equality, so retyping the saved value is clean), a validation gate,
- * one batch `save` and a `beforeunload` guard while dirty. Nothing persists until `save()`.
+ * one batch `save` and a `beforeunload` guard while dirty. Nothing persists until `save()`, which also gets the keys the
+ * user entered (`touched`, a reverted key excluded), including ones typed back to the saved value.
  *
  * When `initial` changes the draft rebases onto it and keeps only the keys the user edited, so a
  * refetch never clobbers edits nor saves back stale values for untouched keys. After a successful save the saved draft becomes the clean baseline until
@@ -50,6 +51,8 @@ export function useFormDraft<T extends object>({
   initialRef.current = initial;
 
   if (!structuralEqual(prevInitial, initial)) {
+    // A clean draft holds no entry, so keys entered on a previous record do not follow the form to the next one.
+    if (changedKeysOf(draft, baseline).length === 0) setTouched(new Set());
     setPrevInitial(initial);
     setBaseline(initial);
     setDraft(overlayKeys(initial, draft, changedKeysOf(draft, baseline)));
@@ -95,6 +98,8 @@ export function useFormDraft<T extends object>({
   function revertField(key: keyof T) {
     if (baseline) setDraft((current) => current && { ...current, [key]: baseline[key] });
     touch(String(key));
+    // A reverted field is no longer one the user entered.
+    setTouched((current) => new Set([...current].filter((entry) => entry !== key)));
   }
 
   function cancel() {
@@ -117,7 +122,7 @@ export function useFormDraft<T extends object>({
     setSaveError(null);
     const initialAtStart = initialRef.current;
     try {
-      await persist(draft, changedKeys);
+      await persist(draft, changedKeys, touched);
       const refreshed = initialRef.current;
       if (refreshed && !structuralEqual(refreshed, initialAtStart)) {
         setBaseline(refreshed);

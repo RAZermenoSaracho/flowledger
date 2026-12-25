@@ -117,4 +117,20 @@ describe("AccountListItem holdings value", () => {
     expect(screen.getByText(/FlowLedger balance/)).toBeInTheDocument();
     expect(screen.queryByText(/Total value/)).not.toBeInTheDocument();
   });
+
+  it("shows savings goal progress only when the account has a goal", () => {
+    const { unmount } = renderItem(makeAccount({ goal: null }));
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    unmount();
+
+    renderItem(
+      makeAccount({
+        goal: {
+          target: "1000", targetDate: null, current: "500", remaining: "500", percent: 50,
+          requiredPerMonth: null, reached: false, overdue: false, partial: false, stale: false
+        }
+      })
+    );
+    expect(screen.getByRole("progressbar").parentElement).toHaveTextContent("Goal: $500.00 of $1,000.00 (50%)");
+  });
 });

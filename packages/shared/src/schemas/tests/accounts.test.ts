@@ -237,6 +237,20 @@ describe("updateBillingPeriodSchema", () => {
   });
 });
 
+describe("updateBillingPeriodSchema statementAmount", () => {
+  it.each(["0", "10000", "10000.50", null])("accepts %s", (statementAmount) => {
+    expect(updateBillingPeriodSchema.safeParse({ statementAmount }).success).toBe(true);
+  });
+
+  it.each(["-1", "-0", "abc", "1e3", "1,000", "", 10000])("rejects %s", (statementAmount) => {
+    expect(updateBillingPeriodSchema.safeParse({ statementAmount }).success).toBe(false);
+  });
+
+  it("still needs at least one field", () => {
+    expect(updateBillingPeriodSchema.safeParse({}).success).toBe(false);
+  });
+});
+
 describe("billingPeriodKeyParamsSchema", () => {
   it("accepts YYYY-MM keys and rejects others", () => {
     expect(billingPeriodKeyParamsSchema.safeParse({ id: "a", key: "2026-11" }).success).toBe(true);
@@ -395,5 +409,23 @@ describe("accountDeleteQuerySchema", () => {
 
   it("rejects other values", () => {
     expect(accountDeleteQuerySchema.safeParse({ confirm: "yes" }).success).toBe(false);
+  });
+});
+
+describe("updateAccountSchema savings goal", () => {
+  it("accepts a positive amount with a calendar date, and null for both", () => {
+    expect(updateAccountSchema.parse({ goalAmount: "1000.50", goalDate: "2027-02-28" })).toEqual({ goalAmount: "1000.50", goalDate: "2027-02-28" });
+    expect(updateAccountSchema.parse({ goalAmount: null, goalDate: null })).toEqual({ goalAmount: null, goalDate: null });
+  });
+
+  it.each([{ goalAmount: "0" }, { goalAmount: "-1" }, { goalAmount: 10 }, { goalDate: "2027-02-30" }, { goalDate: "2027-02-28T00:00:00Z" }])(
+    "rejects %j",
+    (body) => {
+      expect(updateAccountSchema.safeParse(body).success).toBe(false);
+    }
+  );
+
+  it("does not add a goal at account creation", () => {
+    expect(accountSchema.parse({ name: "a", type: "savings", goalAmount: "5" })).not.toHaveProperty("goalAmount");
   });
 });

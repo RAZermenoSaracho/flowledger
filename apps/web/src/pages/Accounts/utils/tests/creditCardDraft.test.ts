@@ -15,6 +15,8 @@ const draft: AccountDraft = {
   paymentDueValue: "10",
   billingTimeZone: "America/Mexico_City",
   annualInterestRate: "",
+  goalAmount: "",
+  goalDate: "",
   holdings: []
 };
 
