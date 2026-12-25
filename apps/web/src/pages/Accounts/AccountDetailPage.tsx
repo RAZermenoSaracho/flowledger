@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams
 } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { CurrencySelect } from "../../components/CurrencySelect";
@@ -15,6 +17,8 @@ import {
   editableControlClassName
 } from "../../components/EditableField";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
+import { recordBackState } from "../../utils/recordPager";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -56,7 +60,9 @@ export function AccountDetailPage() {
   const isNew = !id;
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const accountsQuery = useQuery({
     queryKey: ["accounts", "all"],
@@ -89,7 +95,9 @@ export function AccountDetailPage() {
     holdingsBinding
   );
   const recordActions = useAccountRecordActions({
-    onDeleted: () => navigate(routes.accounts)
+    onDeleted: () => {
+      if (isMounted()) navigate(routes.accounts, { replace: true, state: recordBackState(location.state) });
+    }
   });
   const sync = useAccountProviderSync();
 
@@ -145,10 +153,11 @@ export function AccountDetailPage() {
           next.delete(key);
         return next;
       },
-      { replace: true }
+      { replace: true, state: location.state }
     );
   }
 
+  const recordPager = isNew ? undefined : { id, path: routes.account };
   if (accountsQuery.isLoading || (isNew && auth.isInitializing)) {
     return <Card>Loading...</Card>;
   }
@@ -159,6 +168,7 @@ export function AccountDetailPage() {
         <Link to={routes.accounts} className="text-pine underline">
           Back to accounts
         </Link>
+        <RecordPager config={recordPager} />
         {recordActions.dialog}
       </Card>
     );
@@ -358,6 +368,7 @@ export function AccountDetailPage() {
           tabs={tabs}
           backLink={{ to: routes.accounts, label: "Back to accounts" }}
           isNew={isNew}
+          recordPager={recordPager}
           actions={
             account
               ? actionMenuItems(recordActions.actionsFor(account))

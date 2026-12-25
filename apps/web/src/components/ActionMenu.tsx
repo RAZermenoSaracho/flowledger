@@ -1,6 +1,7 @@
 import { MoreVertical } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { ACTION_ICON_SIZE, ACTION_TRIGGER_CLASS } from "../constants/actionButton";
 import { useDismiss } from "../hooks/useDismiss";
 import type { RecordCardAction } from "./RecordCard";
 
@@ -57,13 +58,13 @@ export function ActionMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-pine focus:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus:ring-offset-slate-950"
+        className={ACTION_TRIGGER_CLASS}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((current) => !current)}
       >
-        <MoreVertical className="h-4 w-4" aria-hidden="true" />
+        <MoreVertical className={ACTION_ICON_SIZE} aria-hidden="true" />
       </button>
 
       {isOpen ? (

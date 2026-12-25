@@ -10,11 +10,14 @@ import { isGroupAdmin } from "../utils/groupRoles";
 /** Overview card for one group: name, description, member/category counts, the viewer's role and an Archived badge; links to the group's detail view and carries its actions menu and the last refused action. */
 export function GroupCard({
   group,
+  linkState,
   currentUserId,
   actions,
   error
 }: {
   group: Group;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   currentUserId: string | undefined;
   actions?: RecordCardAction[];
   error?: string;
@@ -23,6 +26,7 @@ export function GroupCard({
     <RecordCard
       id={`group-${group.id}`}
       to={routes.group(group.id)}
+      linkState={linkState}
       className="min-w-0 p-4"
       actions={actions}
       actionsLabel={`Actions for ${group.name}`}

@@ -53,6 +53,7 @@ export function SearchBar({
   defaultSearchField,
   initialSort,
   initialDomain,
+  initialGroupBy,
   placeholder = "Search",
   onQueryChange
 }: {
@@ -76,13 +77,17 @@ export function SearchBar({
    * once, on mount, same as `initialSort`.
    */
   initialDomain?: DomainGroupNode;
+  /** Group-bys active on mount; only read once, like `initialDomain`. */
+  initialGroupBy?: string[];
   placeholder?: string;
   onQueryChange: (query: SearchBarQuery) => void;
 }) {
   const [domain, setDomain] = useState<DomainGroupNode>(
     () => initialDomain ?? createEmptyGroup("and")
   );
-  const [groupBys, setGroupBys] = useState<string[]>([]);
+  const [groupBys, setGroupBys] = useState<string[]>(
+    () => initialGroupBy ?? []
+  );
   const [sortBy, setSortBy] = useState(
     initialSort?.field ?? sortableFields[0]?.name ?? ""
   );

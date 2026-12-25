@@ -9,11 +9,14 @@ import { formatEnumLabel } from "../../../utils/enumLabels";
 /** One row in the shared expenses list, showing split direction and participant status; the whole card links to the Shared Expense view. */
 export function SharedExpenseListItem({
   sharedExpense,
+  linkState,
   isHighlighted,
   highlightedParticipantId,
   currentUserId
 }: {
   sharedExpense: SharedExpense;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   isHighlighted: boolean;
   highlightedParticipantId: string | null;
   currentUserId: string | undefined;
@@ -22,6 +25,7 @@ export function SharedExpenseListItem({
     <RecordCard
       className="min-w-0"
       to={routes.sharedExpense(sharedExpense.id)}
+      linkState={linkState}
       id={`shared-expense-${sharedExpense.id}`}
       highlightClassName={
         isHighlighted

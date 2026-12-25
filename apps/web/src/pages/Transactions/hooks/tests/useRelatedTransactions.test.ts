@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { createElement, type ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import {
   createConditionWithValue,
@@ -52,7 +53,7 @@ function render(scope: RelatedTransactionsScope) {
     defaultOptions: { queries: { retry: false } }
   });
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client }, children);
+    createElement(MemoryRouter, null, createElement(QueryClientProvider, { client }, children));
   return renderHook(({ scope }) => useRelatedTransactions(scope), {
     wrapper,
     initialProps: { scope }

@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
+import { RecordPager } from "../../components/FormView/RecordPager";
+import { recordBackState } from "../../utils/recordPager";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -23,6 +26,9 @@ export function GroupDetailPage() {
   const { id = "" } = useParams();
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
+  const location = useLocation();
+  const recordPager = { id, path: routes.group };
 
   const groupQuery = useQuery({
     queryKey: ["groups", id],
@@ -34,7 +40,9 @@ export function GroupDetailPage() {
   const draft = useGroupForm(group);
   const management = useGroupManagement({
     selectedGroupId: id,
-    onLeave: () => navigate(routes.groups)
+    onLeave: (removed) => {
+      if (isMounted()) navigate(routes.groups, { replace: removed, state: recordBackState(location.state) });
+    }
   });
   const recordActions = useGroupRecordActions({
     management,
@@ -55,6 +63,7 @@ export function GroupDetailPage() {
         <Link to={routes.groups} className="text-pine underline">
           Back to groups
         </Link>
+        <RecordPager config={recordPager} />
       </Card>
     );
   }
@@ -122,6 +131,7 @@ export function GroupDetailPage() {
         draft={draft}
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
+        recordPager={recordPager}
         actions={actionMenuItems(recordActions.actionsFor(group))}
       />
       <ActionError message={recordActions.errorFor(group.id)} />
