@@ -244,4 +244,11 @@ describe("AwaitingAcceptanceTab", () => {
     }
     await waitFor(() => expect(screen.getByRole("menuitem", { name: "Accept" })).toBeEnabled());
   });
+
+  it("stretches each row's link over its card", () => {
+    renderWithProviders(
+      <AwaitingAcceptanceTab awaiting={[makeDebt()]} rejected={[]} viewerUserId="me" isLoading={false} />
+    );
+    expect(screen.getByRole("link", { name: "Dinner" })).toHaveClass("after:inset-0");
+  });
 });

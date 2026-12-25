@@ -1,3 +1,4 @@
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import type { Page } from "@playwright/test";
 import {
   ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
@@ -50,6 +51,8 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   }],
   ["GET", /^\/currencies\/rate$/, () => J({ from: "USD", to: "MXN", rate: 17.5 })],
   ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
+  ["DELETE", /^\/categories\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE } })],
+  ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
@@ -78,7 +81,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
-    currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
+    currency: "MXN",
+    netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },
+    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "investment_without_holdings"]
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
   ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>

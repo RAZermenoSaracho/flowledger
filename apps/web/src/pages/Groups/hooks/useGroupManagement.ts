@@ -2,13 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import * as groupsClient from "../../../services/groups.client";
 import { searchUsers } from "../../../services/users.client";
-import { deleteOrOfferArchive } from "../../../utils/blockedDelete";
-import type { Group, GroupMember } from "../../../types/groups.types";
+import type { GroupMember } from "../../../types/groups.types";
 
 /**
  * State and handlers for creating a group and for the immediate group actions (add member, set member role,
  * remove member, leave group, archive, restore, delete). None of them touch the Form View draft. `onCreated` receives the new
- * group's id; `onLeave` runs after the group is archived, deleted or left.
+ * group's id; `onLeave` runs after the group is archived, deleted or left; `removed` is false only for an archive.
  */
 export function useGroupManagement({
   selectedGroupId,
@@ -17,7 +16,7 @@ export function useGroupManagement({
 }: {
   selectedGroupId: string | null;
   onCreated?: (groupId: string) => void;
-  onLeave?: () => void;
+  onLeave?: (removed: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -69,12 +68,12 @@ export function useGroupManagement({
   });
 
   const leaveGroup = useMutation({
-    mutationFn: (userId: string) =>
-      groupsClient.removeGroupMember(selectedGroupId!, userId),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ["groups", selectedGroupId] });
-      onLeave?.();
-      await queryClient.invalidateQueries({ queryKey: ["groups"], exact: true });
+    mutationFn: ({ groupId, userId }: { groupId: string; userId: string }) =>
+      groupsClient.removeGroupMember(groupId, userId),
+    onSuccess: async (_data, { groupId }) => {
+      queryClient.removeQueries({ queryKey: ["groups", groupId] });
+      onLeave?.(true);
+      await queryClient.invalidateQueries({ queryKey: ["groups"] });
     }
   });
 
@@ -83,7 +82,7 @@ export function useGroupManagement({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      onLeave?.();
+      onLeave?.(false);
     }
   });
 
@@ -94,10 +93,11 @@ export function useGroupManagement({
 
   const deleteGroup = useMutation({
     mutationFn: (groupId: string) => groupsClient.deleteGroup(groupId),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["groups"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      onLeave?.();
+      onLeave?.(true);
     }
   });
 
@@ -110,17 +110,6 @@ export function useGroupManagement({
     setName("");
     setDescription("");
     setIsCreateOpen(false);
-  }
-
-  async function confirmDeleteGroup(group: Group) {
-    const confirmed = window.confirm(
-      `Delete "${group.name}" permanently? This cannot be undone. Related transactions, categories, members, and shared financial data may also be deleted or disconnected from this group.`
-    );
-    if (!confirmed) return;
-    await deleteOrOfferArchive(
-      () => deleteGroup.mutateAsync(group.id),
-      () => archiveGroup.mutateAsync(group.id)
-    );
   }
 
   return {
@@ -144,7 +133,6 @@ export function useGroupManagement({
     restoreGroup,
     deleteGroup,
     submitCreate,
-    closeCreateForm,
-    confirmDeleteGroup
+    closeCreateForm
   };
 }

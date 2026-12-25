@@ -138,65 +138,6 @@ describe("useGroupManagement", () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it("confirmDeleteGroup deletes only after confirmation and leaves", async () => {
-    let deleted = false;
-    server.use(
-      http.delete(`${API_URL}/groups/group-1`, () => {
-        deleted = true;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const { result, onLeave } = renderManagement(makeGroup());
-
-    await act(async () => {
-      await result.current.confirmDeleteGroup(makeGroup());
-    });
-
-    expect(deleted).toBe(true);
-    expect(onLeave).toHaveBeenCalledTimes(1);
-  });
-
-  it("confirmDeleteGroup does not delete when the confirmation is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    let deleted = false;
-    server.use(
-      http.delete(`${API_URL}/groups/group-1`, () => {
-        deleted = true;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const { result } = renderManagement(makeGroup());
-
-    await act(async () => {
-      await result.current.confirmDeleteGroup(makeGroup());
-    });
-
-    expect(deleted).toBe(false);
-  });
-
-  it("confirmDeleteGroup shows the 409 reason and archives the group when accepted", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    let archived = false;
-    server.use(
-      http.delete(`${API_URL}/groups/group-1`, () =>
-        HttpResponse.json({ message: "Other users have records in this group. Archive it instead." }, { status: 409 })
-      ),
-      http.post(`${API_URL}/groups/group-1/archive`, () => {
-        archived = true;
-        return HttpResponse.json({ group: makeGroup({ isArchived: true }) });
-      })
-    );
-    const { result, onLeave } = renderManagement(makeGroup());
-
-    await act(async () => {
-      await result.current.confirmDeleteGroup(makeGroup());
-    });
-
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records in this group. Archive it instead."));
-    expect(archived).toBe(true);
-    expect(onLeave).toHaveBeenCalledTimes(1);
-  });
-
   it("leaves the group by removing the viewer and then calls onLeave", async () => {
     server.use(
       http.delete(`${API_URL}/groups/group-1/members/user-1`, () => new HttpResponse(null, { status: 204 }))
@@ -204,7 +145,7 @@ describe("useGroupManagement", () => {
     const { result, onLeave } = renderManagement(makeGroup());
 
     await act(async () => {
-      await result.current.leaveGroup.mutateAsync("user-1");
+      await result.current.leaveGroup.mutateAsync({ groupId: "group-1", userId: "user-1" });
     });
 
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -219,7 +160,7 @@ describe("useGroupManagement", () => {
     const { result, onLeave } = renderManagement(makeGroup());
 
     await act(async () => {
-      await result.current.leaveGroup.mutateAsync("user-1").catch(() => undefined);
+      await result.current.leaveGroup.mutateAsync({ groupId: "group-1", userId: "user-1" }).catch(() => undefined);
     });
 
     await waitFor(() => expect(result.current.leaveGroup.error?.message).toBe("A group needs at least one admin."));
