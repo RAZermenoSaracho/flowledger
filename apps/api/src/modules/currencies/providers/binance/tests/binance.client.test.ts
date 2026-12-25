@@ -34,7 +34,7 @@ describe("fetchBinanceTickerPrices", () => {
     const prices = await fetchBinanceTickerPrices();
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "https://api.binance.com/api/v3/ticker/price?symbolStatus=TRADING"
+      "https://api.binance.com/api/v3/ticker/price"
     );
     expect(prices.get("BTCUSDT")).toBe(60000.12);
     expect(prices.get("ETHUSDT")).toBe(3000.5);

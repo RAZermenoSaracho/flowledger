@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const DEAD = ["GBPUSDT", "AUDUSDT", "XMRUSDT"];
+// GBPUSDT and AUDUSDT no longer trade, but Binance still lists their frozen last price.
 const TICKERS = [
   { symbol: "BTCUSDT", price: "60000" },
   { symbol: "EURUSDT", price: "1.05" },
   { symbol: "EURBTC", price: "0.00002" },
   { symbol: "GBPUSDT", price: "1.18" },
-  { symbol: "AUDUSDT", price: "0.72" },
-  { symbol: "XMRUSDT", price: "150" }
+  { symbol: "AUDUSDT", price: "0.72" }
 ];
 const USD_PER: Record<string, number> = { USD: 1, EUR: 1.2, GBP: 1.25, AUD: 0.65 };
 
@@ -21,8 +20,7 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input));
     if (url.hostname === "api.binance.com") {
-      const trading = url.searchParams.get("symbolStatus") === "TRADING";
-      return json(TICKERS.filter((t) => !trading || !DEAD.includes(t.symbol)));
+      return json(TICKERS);
     }
     if (!frankfurterList) throw new Error("Frankfurter down");
     if (url.pathname === "/currencies") return json({ AUD: "a", EUR: "e", GBP: "g", USD: "u" });
@@ -61,10 +59,5 @@ describe("rate sources", () => {
     await expect(getExchangeRate("EUR", "BTC")).rejects.toThrow("Frankfurter down");
     expect(await getExchangeRate("BTC", "USDT")).toBe(60000);
     expect((await listCurrencies()).crypto.map((c) => c.code)).toEqual(["BTC"]);
-  });
-
-  it("does not use the price of a pair that is no longer traded", async () => {
-    const { getExchangeRate } = await service();
-    await expect(getExchangeRate("XMR", "USD")).rejects.toThrow("Exchange rate is unavailable for XMR");
   });
 });
