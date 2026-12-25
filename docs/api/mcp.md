@@ -8,6 +8,8 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 28 tools (`l
 
 **Tool input schemas.** `tools/list` returns each tool input as a JSON Schema object. Unknown arguments are ignored before the handler runs, so the schemas do not advertise `additionalProperties: false`; alternatives of a union appear as `oneOf`. Validation errors of a tool call use the same Zod 4 wording and datetime and integer limits as the REST API (see [the API overview](README.md)). Update tools change only the fields you send.
 
+**Safe retries.** `create_transaction` accepts an optional `idempotencyKey`; reuse it when retrying so no duplicate is created (rules: [Create a transaction](rest-v1.md#create-a-transaction)).
+
 **Dates and time zones.** `create_transaction` and `update_transaction` accept a datetime or a bare `YYYY-MM-DD` (12:00 local on that date) plus an optional IANA `timeZone`; `search_transactions`, `get_transaction_summary` and `get_report` read bare `dateFrom`/`dateTo` as whole local days in `timeZone`. When `timeZone` is omitted the profile zone applies (`update_preferences` sets it; `get_profile` shows it), else UTC. A datetime `dateTo` is exclusive.
 
 ## Grok (xAI API) with a personal API key
@@ -39,4 +41,5 @@ The MCP server exposes the REST model functionality, calling the same services (
 
 - `test_notification_model` is a dry run: it persists no run and creates no transaction. Real ingestion is only via the model's ingest endpoint, which is not an MCP tool.
 - `create`/`update` accept either `code` or visual `rules` (mutually exclusive). `rules` are converted with `generateNotificationCode`, the same call the web Form editor uses, so the saved code is byte-identical.
+- `create`/`update` also accept `notifyOnSuccess`, `notifyOnFailure` and `notifyOnSkip` (see [outcome notifications](../domains/notifications/notification-models.md#outcome-notifications)).
 - An installed copy starts with empty bindings; set them with `update_notification_model` using ids from `list_accounts` / `list_categories` / `list_groups`. `visibility: "private"` unpublishes.

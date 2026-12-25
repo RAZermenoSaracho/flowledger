@@ -77,7 +77,10 @@ export const NOTIFICATION_TYPES = [
   "credit_card_payment_due_soon",
   "credit_card_period_partially_paid",
   "credit_card_period_paid",
-  "credit_card_payment_overdue"
+  "credit_card_payment_overdue",
+  "notification_run_completed",
+  "notification_run_failed",
+  "notification_run_skipped"
 ] as const;
 export const IDENTITY_VISIBILITIES = [
   "username_only",
