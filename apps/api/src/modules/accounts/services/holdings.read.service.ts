@@ -2,8 +2,8 @@ import {
   HOLDING_ACCOUNT_TYPES,
   currencyFractionDigits,
   type AccountHoldings,
-  type Holding,
   type HoldingValuation,
+  type Holding,
   type HoldingsValuation,
   type SecurityMarketQuote,
   type SecurityQuoteFailureReason
