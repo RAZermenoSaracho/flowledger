@@ -45,10 +45,28 @@ describe("getFiatCurrencies", () => {
     ]);
   });
 
-  it("returns an empty array without throwing when the client fails", async () => {
+  it("returns an empty array without throwing when the client fails and nothing was ever fetched", async () => {
+    vi.resetModules();
+    const fresh = await import("../read.service.js");
     fetchFrankfurterCurrenciesMock.mockRejectedValue(new Error("network down"));
 
-    await expect(getFiatCurrencies()).resolves.toEqual([]);
+    await expect(fresh.getFiatCurrencies()).resolves.toEqual([]);
+  });
+
+  it("serves the expired list when a refresh fails, and retries only after a pause", async () => {
+    fetchFrankfurterCurrenciesMock.mockResolvedValue({ MXN: "Mexican Peso" });
+    vi.setSystemTime((simulatedNow += CURRENCIES_TTL_MS * 10));
+    const first = await getFiatCurrencies();
+    fetchFrankfurterCurrenciesMock.mockRejectedValue(new Error("network down"));
+    vi.setSystemTime((simulatedNow += CURRENCIES_TTL_MS + 1));
+
+    expect(await getFiatCurrencies()).toEqual(first);
+    expect(await getFiatCurrencies()).toEqual(first);
+    expect(fetchFrankfurterCurrenciesMock).toHaveBeenCalledTimes(2);
+
+    vi.setSystemTime((simulatedNow += 60 * 1000));
+    await getFiatCurrencies();
+    expect(fetchFrankfurterCurrenciesMock).toHaveBeenCalledTimes(3);
   });
 
   it("reuses cached data within the 24h TTL without re-fetching", async () => {
@@ -82,12 +100,14 @@ describe("getFiatCodeMatcher", () => {
     expect(["USD", "MXN", "EUR"].map(isFiat)).toEqual([true, true, false]);
   });
 
-  it("counts every ISO 4217 code as fiat while the list is unavailable", async () => {
+  it("counts only Frankfurter's own codes as fiat when the list was never loaded", async () => {
+    vi.resetModules();
+    const fresh = await import("../read.service.js");
     fetchFrankfurterCurrenciesMock.mockRejectedValue(new Error("down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const isFiat = await getFiatCodeMatcher();
+    const isFiat = await fresh.getFiatCodeMatcher();
 
-    expect(["USD", "EUR", "ARS", "BTC"].map(isFiat)).toEqual([true, true, true, false]);
+    expect(["USD", "EUR", "GBP", "AUD", "ARS", "BTC"].map(isFiat)).toEqual([true, true, true, true, false, false]);
   });
 });
 
