@@ -1,87 +1,108 @@
-import { Link } from "react-router-dom";
+import { ActionError } from "../../../components/ActionMenu";
+import {
+  RecordCard,
+  type RecordCardAction
+} from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
 import type { Account } from "../../../types/accounts.types";
 import { formatMoney } from "../../../utils/currency";
 import { getAccountTypeLabel } from "../utils/accountDisplay";
 
-/** One row in the accounts list: a summary that links to the account's own view. */
+/** One row in the accounts list: a summary that links to the account's own view, with its actions menu and the last refused action. */
 export function AccountListItem({
   account,
-  preferredCurrency
+  linkState,
+  preferredCurrency,
+  actions,
+  error
 }: {
   account: Account;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   preferredCurrency: string | null | undefined;
+  actions?: RecordCardAction[];
+  error?: string;
 }) {
   return (
-    <Link
+    <RecordCard
       to={routes.account(account.id)}
-      className="grid min-w-0 gap-3 break-words rounded-md border border-slate-200 p-3 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <p className="min-w-0 font-semibold">{account.name}</p>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          {account.source === "synced" ? "Synced" : "Manual"}
-        </span>
-        {account.isArchived ? (
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            Archived
+      linkState={linkState}
+      actions={actions}
+      actionsLabel={`Actions for ${account.name}`}
+      actionsDisplay="menu"
+      title={
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="min-w-0 break-words text-base font-semibold">
+            {account.name}
           </span>
-        ) : null}
-      </div>
-      <div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {getAccountTypeLabel(account.type)} · {account.currency}
-        </p>
-        {account.holdingsValuation ? (
-          <p className="text-sm font-semibold">
-            Total value{" "}
-            {formatMoney(
-              account.holdingsValuation.value,
-              account.holdingsValuation.currency
-            )}
-            {account.holdingsValuation.status === "partial" ? (
-              <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">
-                Partial
-              </span>
-            ) : null}
-            {account.holdingsValuation.status === "empty" ? (
-              <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
-                No holdings yet
-              </span>
-            ) : null}
-          </p>
-        ) : (
-          <>
-            <p
-              className={`text-sm font-semibold ${
-                !account.currentBalance?.startsWith("-")
-                  ? "text-pine dark:text-emerald-300"
-                  : "text-coral dark:text-orange-300"
-              }`}
-            >
-              FlowLedger balance{" "}
-              <span className="whitespace-nowrap tabular-nums">
-                {formatMoney(account.currentBalance ?? 0, account.currency)}
-              </span>
-            </p>
-            {preferredCurrency &&
-            preferredCurrency !== account.currency &&
-            account.currentBalanceInPreferredCurrency !== undefined ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {formatMoney(
-                  account.currentBalanceInPreferredCurrency,
-                  preferredCurrency
-                )}
-              </p>
-            ) : null}
-          </>
-        )}
-        {account.identifier ? (
+          <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {account.source === "synced" ? "Synced" : "Manual"}
+          </span>
+          {account.isArchived ? (
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              Archived
+            </span>
+          ) : null}
+        </span>
+      }
+      subtitle={
+        <div className="mt-3">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {account.identifier}
+            {getAccountTypeLabel(account.type)} · {account.currency}
           </p>
-        ) : null}
-      </div>
-    </Link>
+          {account.holdingsValuation ? (
+            <p className="text-sm font-semibold">
+              Total value{" "}
+              {formatMoney(
+                account.holdingsValuation.value,
+                account.holdingsValuation.currency
+              )}
+              {account.holdingsValuation.status === "partial" ? (
+                <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">
+                  Partial
+                </span>
+              ) : null}
+              {account.holdingsValuation.status === "empty" ? (
+                <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                  No holdings yet
+                </span>
+              ) : null}
+            </p>
+          ) : (
+            <>
+              <p
+                className={`text-sm font-semibold ${
+                  !account.currentBalance?.startsWith("-")
+                    ? "text-pine dark:text-emerald-300"
+                    : "text-coral dark:text-orange-300"
+                }`}
+              >
+                FlowLedger balance{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatMoney(account.currentBalance ?? 0, account.currency)}
+                </span>
+              </p>
+              {preferredCurrency &&
+              preferredCurrency !== account.currency &&
+              account.currentBalanceInPreferredCurrency !== undefined ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {formatMoney(
+                    account.currentBalanceInPreferredCurrency,
+                    preferredCurrency
+                  )}
+                </p>
+              ) : null}
+            </>
+          )}
+          {account.identifier ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {account.identifier}
+            </p>
+          ) : null}
+        </div>
+      }
+    >
+      <ActionError message={error && `${account.name}: ${error}`} />
+    </RecordCard>
   );
 }

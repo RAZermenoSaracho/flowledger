@@ -448,6 +448,38 @@ describe("MCP OAuth server", () => {
     expect((await mcp(current.access_token)).status).toBe(200);
   });
 
+  it("revokes API keys and connected apps on a password change only when asked, for that user only", async () => {
+    const owner = await createAuthedUser(app);
+    const bystander = await createAuthedUser(app);
+    const credentials = async (user: AuthedUser) => {
+      const created = await request(app).post("/users/me/api-keys").set("Authorization", `Bearer ${user.token}`).send({ name: "Script" });
+      expect(created.status).toBe(201);
+      return { key: created.body.key as string, ...(await connect(user)) };
+    };
+    const change = (user: AuthedUser, currentPassword: string, newPassword: string, revokeAccess?: boolean) =>
+      request(app)
+        .patch("/auth/password")
+        .set("Authorization", `Bearer ${user.token}`)
+        .send({ currentPassword, newPassword, confirmPassword: newPassword, revokeAccess });
+    const me = (key: string) => request(app).get("/v1/me").set("Authorization", `Bearer ${key}`);
+    const mine = await credentials(owner);
+    const theirs = await credentials(bystander);
+
+    expect((await change(owner, "wrong-password", "Password456!", true)).status).toBe(400);
+    expect((await me(mine.key)).status).toBe(200);
+    expect((await change(owner, "Password123!", "Password456!")).status).toBe(204);
+    expect((await me(mine.key)).status).toBe(200);
+    expect((await mcp(mine.access_token)).status).toBe(200);
+
+    expect((await change(owner, "Password456!", "Password789!", true)).status).toBe(204);
+    expect((await me(mine.key)).status).toBe(401);
+    expect((await mcp(mine.access_token)).status).toBe(401);
+    expect((await refresh(mine.refresh_token)).status).toBe(400);
+    expect((await me(theirs.key)).status).toBe(200);
+    expect((await mcp(theirs.access_token)).status).toBe(200);
+    expect((await refresh(theirs.refresh_token)).status).toBe(200);
+  }, 30_000);
+
   it("lists only completed grants and revokes via the UI endpoint with user isolation", async () => {
     const user = await createAuthedUser(app);
     const other = await createAuthedUser(app);
