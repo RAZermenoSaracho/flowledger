@@ -167,7 +167,6 @@ const WRITE_TOOLS = [
   "preview_settlement_approval",
   "publish_notification_model",
   "reject_settlement",
-  "withdraw_settlement",
   "reject_settlement_reversal",
   "reject_shared_expense",
   "remove_group_member",
@@ -195,7 +194,8 @@ const WRITE_TOOLS = [
   "update_preferences",
   "update_shared_expense",
   "update_transaction",
-  "validate_notification_code"
+  "validate_notification_code",
+  "withdraw_settlement"
 ];
 
 describe("MCP personal CRUD tools", () => {
