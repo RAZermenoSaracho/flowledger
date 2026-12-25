@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNotificationModel, makeNotificationRun, notificationModelHandlers } from "../../../tests/mocks/handlers";
 import { server } from "../../../tests/mocks/server";
@@ -75,6 +75,38 @@ describe("NotificationModelDetailPage", () => {
     renderPage("/notification-models/nm-1?tab=code");
     expect(await screen.findByRole("button", { name: "Check" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  });
+
+  it("does not pull the user back when they left while the new model was saving", async () => {
+    server.use(...notificationModelHandlers());
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API}/notification-models`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ model: makeNotificationModel({ id: "new-1" }) }, { status: 201 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Link to="/notification-models">Leave the form</Link>
+        <Routes>
+          <Route path="/notification-models" element={<p>Models list</p>} />
+          <Route path="/notification-models/new" element={<NotificationModelDetailPage />} />
+          <Route path="/notification-models/:id" element={<p>Opened</p>} />
+        </Routes>
+      </>,
+      { route: "/notification-models/new" }
+    );
+    await user.type(await screen.findByLabelText("Name"), "Plata");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText("Models list")).toBeInTheDocument();
   });
 
   it("starts a new model from the default rules' code", async () => {
