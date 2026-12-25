@@ -131,6 +131,6 @@ describe("AccountListItem holdings value", () => {
         }
       })
     );
-    expect(screen.getByRole("link")).toHaveTextContent("Goal: $500.00 of $1,000.00 (50%)");
+    expect(screen.getByRole("progressbar").parentElement).toHaveTextContent("Goal: $500.00 of $1,000.00 (50%)");
   });
 });
