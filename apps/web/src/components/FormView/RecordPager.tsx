@@ -13,12 +13,15 @@ export function RecordPager({
   config,
   guard,
   disabled,
+  compact,
   titleId
 }: {
   config: RecordPagerConfig | undefined;
   /** Receives the navigation of a step, to confirm or run it. */
   guard?: (go: () => void) => void;
   disabled?: boolean;
+  /** Below `sm`, hides the position from sight so the header's other buttons fit beside these. */
+  compact?: boolean;
   /** Id of the record's heading; the buttons announce it so a step says where it landed. */
   titleId?: string;
 }) {
@@ -74,7 +77,7 @@ export function RecordPager({
       >
         <ChevronLeft className={ACTION_ICON_SIZE} aria-hidden="true" />
       </button>
-      <span id={positionId} className="whitespace-nowrap px-1 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+      <span id={positionId} className={`whitespace-nowrap px-1 text-sm tabular-nums text-slate-500 dark:text-slate-400 ${compact ? "max-sm:sr-only" : ""}`}>
         {pager.position} of {pager.total}
       </span>
       <button
@@ -89,6 +92,10 @@ export function RecordPager({
       >
         <ChevronRight className={ACTION_ICON_SIZE} aria-hidden="true" />
       </button>
+      {/* Always mounted, so filling it is announced; ordinary steps leave it empty. */}
+      <span aria-live="polite" className="sr-only" data-testid="pager-announcement">
+        {pager.total === 1 ? "Only one record in this list." : ""}
+      </span>
       {pager.unverified ? (
         <span id={warningId} role="status" className="w-full text-right text-sm text-amber-700 dark:text-amber-300">
           The list changed, so some records may have been passed over. Return to the list to check.

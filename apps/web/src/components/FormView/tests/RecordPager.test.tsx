@@ -44,6 +44,26 @@ describe("RecordPager", () => {
     expect(screen.getByRole("button", { name: "Previous record" })).toHaveFocus();
   });
 
+  it("hides the position only visually on a phone while compact", () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/r/b", state: { pager } }]}>
+        <RecordPager config={config} compact />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("2 of 3")).toHaveClass("max-sm:sr-only");
+    expect(screen.getByRole("button", { name: "Next record" })).toHaveAccessibleDescription("2 of 3");
+  });
+
+  it.each([
+    [3, ""],
+    [1, "Only one record in this list."]
+  ])("announces politely only when a list of %i leaves nowhere to step", (total, message) => {
+    renderWith({ pager: { ids: ["b"], offset: 0, total } });
+    expect(screen.getByTestId("pager-announcement")).toHaveTextContent(message, { normalizeWhitespace: true });
+    expect(screen.getByTestId("pager-announcement")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByTestId("pager-announcement").textContent).toBe(message);
+  });
+
   it("disables both while the record is saving", () => {
     renderWith({ pager }, true);
     expect(screen.getByRole("button", { name: "Next record" })).toBeDisabled();

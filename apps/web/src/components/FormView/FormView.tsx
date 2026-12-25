@@ -118,7 +118,7 @@ export function FormView({
         }}
         actions={
           <>
-            <RecordPager config={recordPager} guard={leave} disabled={draft?.isSaving} titleId={titleId} />
+            <RecordPager config={recordPager} guard={leave} disabled={draft?.isSaving} compact={showSave} titleId={titleId} />
             {showSave ? (
               <button
                 type="button"

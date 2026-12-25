@@ -320,6 +320,7 @@ describe("previous and next on a transaction", () => {
 
     await actor.click(next());
     expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("Only one record in this list.")).toHaveAttribute("aria-live", "polite");
     expect(next()).toBeDisabled();
     expect(previous()).toBeDisabled();
     expect(screen.getByRole("heading", { level: 1, name: "Bravo" })).toBeInTheDocument();

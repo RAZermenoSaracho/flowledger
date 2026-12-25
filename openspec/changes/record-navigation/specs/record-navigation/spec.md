@@ -41,7 +41,7 @@ A record opened from a list SHALL show previous and next controls and its positi
 
 ### Requirement: Previous and next wrap around the list
 
-Previous on the first record SHALL open the last record, and Next on the last record SHALL open the first, keeping the list's context, filters, search, sorting and unsaved-change confirmation. Both SHALL be disabled when the list holds one record, and while the record is saving. For a paginated list the other end SHALL be fetched with the same query, read once more if the list changed size; a failed or empty fetch SHALL leave the user and any draft in place and show the load error. An unpaginated list too long to be held whole in history does not wrap past the part it holds.
+Previous on the first record SHALL open the last record, and Next on the last record SHALL open the first, keeping the list's context, filters, search, sorting and unsaved-change confirmation. Both SHALL be disabled when the list holds one record, and while the record is saving. For a paginated list the other end SHALL be fetched with the same query, also when the list fits in one window, read once more if the list changed size; a wrap that follows an empty neighbour fetch keeps the passed-over warning of that fetch; a failed or empty fetch SHALL leave the user and any draft in place and show the load error. An unpaginated list too long to be held whole in history does not wrap past the part it holds.
 
 #### Scenario: Wrap across pages
 
@@ -56,7 +56,7 @@ Previous on the first record SHALL open the last record, and Next on the last re
 #### Scenario: Only one record left
 
 - **WHEN** a step finds that the open record is the only one left
-- **THEN** it stays open, shows "1 of 1" with both controls disabled, and keeps any draft
+- **THEN** it stays open, shows "1 of 1" with both controls disabled, announces politely that it is the only record, and keeps any draft
 
 ### Requirement: Previous and next match the options menu
 
@@ -65,7 +65,7 @@ The previous and next buttons SHALL have the same size, alignment, border, radiu
 #### Scenario: Header
 
 - **WHEN** a record with the controls is viewed on a phone or desktop
-- **THEN** Previous, Next and the options button have equal width and height and share a top edge
+- **THEN** Previous, Next and the options button have equal width and height and share a top edge, with or without unsaved edits
 
 ### Requirement: No navigation without an originating list
 
@@ -129,4 +129,4 @@ The record header SHALL show the controls without horizontal overflow at 320 px 
 #### Scenario: Phone
 
 - **WHEN** a dirty record with the controls is viewed at 320 px
-- **THEN** Previous, Next, Save, Cancel and the actions menu are all reachable without horizontal scrolling
+- **THEN** Previous, Next, Save, Cancel and the actions menu share one row without horizontal scrolling, and the position is hidden from sight but still read by assistive technology

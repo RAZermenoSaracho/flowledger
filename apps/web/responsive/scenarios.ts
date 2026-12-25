@@ -159,13 +159,13 @@ const cardHoverScenarios: Scenario[] = [
 }));
 
 /** Fails unless Previous, Next and the options menu trigger are the same box on the same line. */
-const expectPagerMatchesMenu = async (page: Page, sameRow = true) => {
+const expectPagerMatchesMenu = async (page: Page) => {
   const [menu, ...steps] = await Promise.all(
     ["Record actions", "Previous record", "Next record"].map(async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!)
   );
   for (const step of steps) {
     expect([step.width, step.height]).toEqual([menu!.width, menu!.height]);
-    if (sameRow) expect(step.y).toBe(menu!.y);
+    expect(step.y).toBe(menu!.y);
   }
 };
 
@@ -188,8 +188,27 @@ export const scenarios: Scenario[] = [
       await expectPagerMatchesMenu(page);
       await page.getByLabel("Name", { exact: true }).fill("Edited");
       await page.getByRole("button", { name: "Save" }).waitFor();
-      // With Save and Cancel the menu may wrap below the pager on a phone.
-      await expectPagerMatchesMenu(page, false);
+      await expectPagerMatchesMenu(page);
+    }
+  },
+  {
+    name: "transaction opened from a list of thousands: clean and dirty record header with pager",
+    url: "/transactions",
+    open: async (page) => {
+      await page.locator("a[href='/transactions/tx-long']").click();
+      await page.getByRole("button", { name: "Next record" }).waitFor();
+      // The fixtures are short, so give the history entry a four-digit total.
+      await page.evaluate(() => {
+        const state = history.state as { usr: { pager: { total: number } } };
+        state.usr.pager.total = 5000;
+        history.replaceState(state, "");
+      });
+      await page.reload();
+      await page.getByText("of 5000").waitFor();
+      await expectPagerMatchesMenu(page);
+      await page.getByLabel("Name", { exact: true }).fill("Edited");
+      await page.getByRole("button", { name: "Save" }).waitFor();
+      await expectPagerMatchesMenu(page);
     }
   },
   ...[
@@ -203,7 +222,7 @@ export const scenarios: Scenario[] = [
       await page.getByRole("button", { name: "Next record" }).waitFor();
       await expectPagerMatchesMenu(page);
       await page.getByLabel("Name", { exact: true }).fill("Edited");
-      await expectPagerMatchesMenu(page, false);
+      await expectPagerMatchesMenu(page);
       for (const name of ["Previous record", "Next record", "Save", "Cancel", "Record actions"]) {
         await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
       }

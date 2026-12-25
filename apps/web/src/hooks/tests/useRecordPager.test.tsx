@@ -63,7 +63,7 @@ describe("useRecordPager", () => {
   it.each([
     ["a", "previous", "c"],
     ["c", "next", "a"]
-  ] as const)("wraps a whole list from %s going %s without fetching", async (id, direction, to) => {
+  ] as const)("wraps a whole list it cannot fetch from %s going %s", async (id, direction, to) => {
     const fetchWindow = vi.fn();
     const { result } = render(id, { ids: ["a", "b", "c"], offset: 0, total: 3 }, fetchWindow);
     await act(() => result.current.pager!.step(direction));
@@ -113,5 +113,29 @@ describe("useRecordPager", () => {
     expect(fetchWindow).toHaveBeenCalledTimes(2);
     expect(result.current.location.pathname).toBe("/r/a");
     expect(result.current.pager!.error).toBe("Could not load the previous record.");
+  });
+
+  it.each([
+    ["added", ["a", "b", "c", "d"], "previous", "d"],
+    ["removed", ["b", "c"], "next", "b"]
+  ] as const)("fetches a one-window list when it wraps, after a record was %s", async (_change, ids, direction, to) => {
+    const fetchWindow = vi.fn().mockResolvedValue({ ids: [...ids], total: ids.length });
+    const at = direction === "next" ? "c" : "a";
+    const { result } = render(at, { ids: ["a", "b", "c"], offset: 0, total: 3, query: { view: "v", limit: 50 } }, fetchWindow);
+    await act(() => result.current.pager!.step(direction));
+    expect(fetchWindow).toHaveBeenCalledTimes(1);
+    expect(result.current.location.pathname).toBe(`/r/${to}`);
+    expect(result.current.location.state).toMatchObject({ pager: { total: ids.length } });
+  });
+
+  it("keeps the passed-over warning when an emptied neighbour fetch leads to a wrap", async () => {
+    // Every held record and all earlier ones left, so nothing proves what the step passed.
+    const fetchWindow = vi.fn(async (_query, offset: number) => ({ ids: offset === 0 ? [] : ["y", "z"], total: 4 }));
+    fetchWindow.mockResolvedValueOnce({ ids: [], total: 4 });
+    fetchWindow.mockResolvedValueOnce({ ids: [], total: 4 });
+    const { result } = render("c", snapshot, fetchWindow);
+    await act(() => result.current.pager!.step("previous"));
+    expect(result.current.location.pathname).toBe("/r/z");
+    expect(result.current.location.state).toMatchObject({ pager: { unverified: true } });
   });
 });

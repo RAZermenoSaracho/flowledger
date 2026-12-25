@@ -28,7 +28,7 @@
 - No history state (deep link, notification, refreshed new tab, link from a related record): no pager, back link as today.
 - Deleted or forbidden neighbour: the normal not-found card, which keeps the pager so the user can move on. Deleting the current record returns to the restored list, as today.
 - List restore: the list writes its view (`SearchBar` domain, sort, group-by, offset) into its own history entry with `replace`, and the back link passes it back. Its initial query state must be built from it, otherwise `usePagination`'s `resetKey` returns to offset 0. The restored offset is that of the window holding the current record (browser Back restores the window the list showed when left). Scroll position is not restored.
-- Layout: the header action group may wrap, so at 320/375 px the pager drops to its own line beside Save, Cancel and the menu; 36 px buttons, the size of the options menu trigger, labelled "Previous record" and "Next record".
+- Layout: the header action group may wrap, so a long clean header never widens a phone. While Save shows, below `sm` the position is visually hidden, keeping the five 36 px buttons (the size of the options menu trigger) on one row at 320 px.
 
 ## Risks / Trade-offs
 

@@ -57,7 +57,7 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
     if (held !== undefined) return open(held, pager, direction);
     // Where a step lands in a set of ids it has just entered.
     const entry = direction === "next" ? 0 : -1;
-    if (whole) return open(pager.ids.at(entry)!, pager, direction);
+    if (whole && !canFetch) return open(pager.ids.at(entry)!, pager, direction);
     if (!canFetch) return;
 
     busy.current = true;
@@ -66,7 +66,11 @@ export function useRecordPager(config: RecordPagerConfig | undefined, guard: (go
       const beyond = direction === "next" ? pager.offset + pager.ids.length < total : pager.offset > 0;
       let found = beyond ? await fetchNeighbours(pager, direction, config!.fetchWindow!) : undefined;
       // Nothing lies beyond this edge (any more): carry on from the other end.
-      if (!found?.ids.length) found = await fetchEndWindow(pager, direction, total, config!.fetchWindow!);
+      // A search that found nothing may still not know what it passed, so its warning outlives the wrap.
+      if (!found?.ids.length) {
+        const unverified = Boolean(found?.unverified);
+        found = { ...(await fetchEndWindow(pager, direction, total, config!.fetchWindow!)), unverified };
+      }
       if (!isMounted()) return;
       open(found.ids.at(entry)!, { ...pager, ...found }, direction);
     } catch {
