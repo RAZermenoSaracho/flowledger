@@ -102,9 +102,13 @@ export function periodIndexContaining(config: CycleConfig, instant: Date): numbe
   return index;
 }
 
-/** Month indexes from the period containing `from` through the one containing `to` (inclusive), oldest first. */
+/**
+ * Month indexes of the billing periods from the one containing `from`, or an earlier one holding a confirmed statement amount
+ * (so it stays listed and resettable after its transactions are gone), up to the one containing `to`.
+ */
 export function enumeratePeriodIndexes(config: CycleConfig, from: Date, to: Date): number[] {
-  const first = periodIndexContaining(config, from);
+  const confirmed = [...(config.overrides ?? [])].filter(([, override]) => override.statementAmount).map(([index]) => index);
+  const first = Math.min(periodIndexContaining(config, from), ...confirmed);
   const last = Math.max(first, periodIndexContaining(config, to));
   return Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
 }
