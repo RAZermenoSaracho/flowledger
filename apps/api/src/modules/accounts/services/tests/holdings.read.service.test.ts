@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { serialize } from "../../../../utils/serialize.js";
 
@@ -56,6 +56,8 @@ beforeEach(() => {
   priceMock.mockResolvedValue(60000);
   fetchedAtMock.mockReturnValue(FETCHED_AT);
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("getAccountHoldings", () => {
   it("throws a 404 for an account the user does not own, scoping the lookup by userId", async () => {
@@ -140,7 +142,6 @@ describe("getAccountHoldings", () => {
     fetchedAtMock.mockReturnValue(FETCHED_AT);
     rateMock.mockResolvedValue(1);
     const { holdings } = await getAccountHoldings("user-1", "acc-1");
-    vi.useRealTimers();
     expect(holdings[0]!.marketQuote).toEqual({
       provider: "binance",
       price: "60000",

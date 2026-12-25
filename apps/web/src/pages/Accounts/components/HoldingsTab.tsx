@@ -382,7 +382,7 @@ export function HoldingsTab({
             {row.marketQuote?.stale ? (
               <span
                 title={staleReasonText(row.marketQuote)}
-                className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900 dark:text-amber-100"
+                className={`${isLinked ? "ml-2 " : ""}rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900 dark:text-amber-100`}
               >
                 Stale
               </span>

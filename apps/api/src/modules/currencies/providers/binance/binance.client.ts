@@ -47,7 +47,7 @@ export async function fetchBinanceTickerPrices(): Promise<Map<string, number>> {
     }
   }
 
-  tickerCache = { pricesBySymbol, fetchedAt: now };
+  tickerCache = { pricesBySymbol, fetchedAt: Date.now() };
   retryAfter = 0;
   return pricesBySymbol;
 }

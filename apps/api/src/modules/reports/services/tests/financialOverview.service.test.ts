@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../../../currencies/services/read.service.js", () => ({
@@ -89,6 +89,8 @@ async function overview(tz = "UTC") {
   if (result.netWorth.status !== "ok") throw new Error("net worth failed");
   return { ...result, netWorth: result.netWorth };
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe("net worth", () => {
   it("sums accounts, owed to me and I owe", async () => {
@@ -328,7 +330,6 @@ describe("net worth with holdings", () => {
     vi.mocked(getCryptoUsdtPrice).mockResolvedValue(60000);
     seed({ accounts: [account("cry", { type: "crypto" })], holdings: [holdingRow("cry", "BTC")] });
     const result = await overview();
-    vi.useRealTimers();
     expect(result.netWorth).toMatchObject({ total: 60000 });
     expect(result.disclosures.includes("stale_prices")).toBe(stale);
   });
