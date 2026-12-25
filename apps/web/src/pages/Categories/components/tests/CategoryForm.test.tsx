@@ -107,6 +107,19 @@ describe("CategoryForm monthly budget", () => {
     render(<CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" currentBudgetCurrency="USD" onSubmit={vi.fn()} />);
     expect(screen.getByText(/currently in USD/)).toBeInTheDocument();
   });
+
+  it("saves a retyped amount when the stored limit is in another currency, and not an untouched one", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<CategoryForm submitLabel="Save" initialValues={values} budgetCurrency="MXN" currentBudgetCurrency="USD" onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty("monthlyBudget");
+
+    await user.clear(field()!);
+    await user.type(field()!, "500");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ monthlyBudget: "500" }));
+  });
 });
 
 describe("CategoryForm monthly budget errors and late loading", () => {

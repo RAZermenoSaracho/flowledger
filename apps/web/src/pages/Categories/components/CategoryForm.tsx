@@ -62,7 +62,10 @@ export function CategoryForm({
     event.preventDefault();
     setError(null);
     try {
-      const budgetChanged = budgetCurrency && type === "expense" && budget.trim() !== storedBudget;
+      // A limit stored in another currency changes even when the same number is typed again.
+      const otherCurrency = Boolean(currentBudgetCurrency) && currentBudgetCurrency !== budgetCurrency;
+      const budgetChanged =
+        budgetCurrency && type === "expense" && (budget.trim() !== storedBudget || (otherCurrency && typedBudget !== null));
       await onSubmit({ name, type, color, ...(budgetChanged ? { monthlyBudget: budget.trim() || null } : {}) });
     } catch (err) {
       setError(getFieldError(err)?.message ?? (err instanceof Error ? err.message : "Could not save category."));
@@ -107,7 +110,7 @@ export function CategoryForm({
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Leave empty for no budget.
             {currentBudgetCurrency && currentBudgetCurrency !== budgetCurrency
-              ? ` The limit is currently in ${currentBudgetCurrency}; a new amount is saved in ${budgetCurrency}.`
+              ? ` The limit is currently in ${currentBudgetCurrency}; an amount you type is saved in ${budgetCurrency}.`
               : ""}
           </p>
         </div>
