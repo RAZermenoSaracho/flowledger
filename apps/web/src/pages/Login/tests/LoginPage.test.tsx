@@ -280,4 +280,42 @@ describe("LoginPage", () => {
     await waitFor(() => expect(requests).toBe(2));
     release();
   });
+
+  it.each(["Email", "Password"])("Enter in the %s field submits once, keeps focus and shows the server error", async (label) => {
+    mockRefresh401();
+    let requests = 0;
+    server.use(
+      http.post(`${API_URL}/auth/login`, () => {
+        requests += 1;
+        return HttpResponse.json({ message: "Invalid credentials" }, { status: 400 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />, { withAuth: true });
+
+    await user.type(await screen.findByLabelText("Email"), "jane@example.com");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.type(screen.getByLabelText(label), "{Enter}");
+
+    expect(await screen.findByText("Invalid credentials")).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(requests).toBe(1);
+  });
+
+  it.each(["Email", "Password"])("Enter in the %s field sends nothing while the form is invalid", async (label) => {
+    mockRefresh401();
+    let requests = 0;
+    server.use(
+      http.post(`${API_URL}/auth/login`, () => {
+        requests += 1;
+        return new HttpResponse(null, { status: 400 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />, { withAuth: true });
+
+    await user.type(await screen.findByLabelText(label), "not-an-email{Enter}");
+
+    expect(requests).toBe(0);
+  });
 });

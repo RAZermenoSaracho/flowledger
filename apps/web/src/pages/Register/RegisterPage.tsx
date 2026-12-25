@@ -7,6 +7,7 @@ import { TextInput } from "../../components/FormField";
 import { GoogleOAuthButton } from "../../components/GoogleOAuthButton";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { submitOnEnter } from "../../utils/submitOnEnter";
 
 /** New-user registration form. */
 export function RegisterPage() {
@@ -39,10 +40,11 @@ export function RegisterPage() {
         <BrandLogo className="mb-6 h-12 w-auto" />
         <h1 className="text-2xl font-bold">Create account</h1>
         <form className="mt-6 grid gap-4" onSubmit={submit}>
-          <TextInput label="Name" name="name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required />
-          <TextInput label="Email" type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <TextInput label="Name" onKeyDown={submitOnEnter} name="name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required />
+          <TextInput label="Email" onKeyDown={submitOnEnter} type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <TextInput
             label="Password"
+            onKeyDown={submitOnEnter}
             type="password"
             name="password"
             autoComplete="new-password"

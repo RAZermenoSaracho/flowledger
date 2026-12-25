@@ -8,6 +8,7 @@ import { GoogleOAuthButton } from "../../components/GoogleOAuthButton";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import { safeRedirect } from "../../utils/safeRedirect";
+import { submitOnEnter } from "../../utils/submitOnEnter";
 
 /** Email/password and Google OAuth login form; a signed-in user goes straight to the same-origin `?redirect=` path, else the dashboard. */
 export function LoginPage() {
@@ -44,9 +45,10 @@ export function LoginPage() {
         <BrandLogo className="mb-6 h-12 w-auto" />
         <h1 className="text-2xl font-bold">Sign in</h1>
         <form className="mt-6 grid gap-4" onSubmit={submit}>
-          <TextInput label="Email" type="email" name="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <TextInput label="Email" onKeyDown={submitOnEnter} type="email" name="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <TextInput
             label="Password"
+            onKeyDown={submitOnEnter}
             type="password"
             name="password"
             autoComplete="current-password"

@@ -128,4 +128,25 @@ describe("RegisterPage", () => {
     await waitFor(() => expect(requests).toBe(2));
     release();
   });
+
+  it.each(["Name", "Email", "Password"])("Enter in the %s field submits exactly once", async (label) => {
+    mockRefresh401();
+    let requests = 0;
+    server.use(
+      http.post(`${API_URL}/auth/register`, () => {
+        requests += 1;
+        return HttpResponse.json({ message: "Email taken" }, { status: 400 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RegisterPage />, { withAuth: true });
+
+    await user.type(screen.getByLabelText("Name"), "Jane Doe");
+    await user.type(screen.getByLabelText("Email"), "jane@example.com");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.type(screen.getByLabelText(label), "{Enter}");
+
+    expect(await screen.findByText("Email taken")).toBeInTheDocument();
+    expect(requests).toBe(1);
+  });
 });
