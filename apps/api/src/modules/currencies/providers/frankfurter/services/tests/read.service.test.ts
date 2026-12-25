@@ -11,7 +11,7 @@ const { fetchFrankfurterCurrencies, fetchFrankfurterRate } = await import(
 const fetchFrankfurterCurrenciesMock = vi.mocked(fetchFrankfurterCurrencies);
 const fetchFrankfurterRateMock = vi.mocked(fetchFrankfurterRate);
 
-const { getFiatCurrencies, getFiatExchangeRate, isFiatCurrencyCode } =
+const { getFiatCodeMatcher, getFiatCurrencies, getFiatExchangeRate } =
   await import("../read.service.js");
 
 const CURRENCIES_TTL_MS = 24 * 60 * 60 * 1000;
@@ -71,17 +71,23 @@ describe("getFiatCurrencies", () => {
   });
 });
 
-describe("isFiatCurrencyCode", () => {
-  it("always treats USD as fiat without fetching", async () => {
-    expect(await isFiatCurrencyCode("USD")).toBe(true);
-    expect(fetchFrankfurterCurrenciesMock).not.toHaveBeenCalled();
+describe("getFiatCodeMatcher", () => {
+  // Past any list cached by the tests above, which move the clock on their own.
+  beforeEach(() => vi.setSystemTime((simulatedNow += CURRENCIES_TTL_MS * 10)));
+
+  it("counts USD and the fetched codes as fiat", async () => {
+    fetchFrankfurterCurrenciesMock.mockResolvedValue({ MXN: "Mexican Peso" });
+    const isFiat = await getFiatCodeMatcher();
+
+    expect(["USD", "MXN", "EUR"].map(isFiat)).toEqual([true, true, false]);
   });
 
-  it("returns true/false based on the fetched currency list", async () => {
-    fetchFrankfurterCurrenciesMock.mockResolvedValue({ MXN: "Mexican Peso" });
+  it("counts every ISO 4217 code as fiat while the list is unavailable", async () => {
+    fetchFrankfurterCurrenciesMock.mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const isFiat = await getFiatCodeMatcher();
 
-    expect(await isFiatCurrencyCode("MXN")).toBe(true);
-    expect(await isFiatCurrencyCode("XYZ")).toBe(false);
+    expect(["USD", "EUR", "ARS", "BTC"].map(isFiat)).toEqual([true, true, true, false]);
   });
 });
 
