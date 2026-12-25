@@ -571,6 +571,20 @@ describe("settlement hide and reversal", () => {
     const callTool = async (client: Client, name: string, args: Record<string, unknown>) =>
       (await client.callTool({ name, arguments: args }).catch((error) => ({ isError: true, content: [{ text: String(error) }] }))) as { isError?: boolean; structuredContent?: any; content: { text: string }[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+    it("lets only a write key withdraw through /v1, and MCP then finds the request resolved", async () => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+      const [debtor, debtorRead] = [await keys(s.b), await keys(s.b, false)];
+
+      expect((await v1(debtorRead.key, "post", `/settlements/${requestId}/withdraw`)).status).toBe(403);
+      expect((await settlementRow(requestId)).status).toBe("pending");
+      expect((await v1(debtor.key, "post", `/settlements/${requestId}/withdraw`)).status).toBe(200);
+
+      const again = await callTool(debtor.client, "withdraw_settlement", { id: requestId });
+      expect(again.isError).toBe(true);
+      expect(again.content[0]!.text).toContain("already resolved");
+    });
+
     it("runs the whole reversal flow through /v1 with scopes, audit names and 404 for the wrong party", async () => {
       const { s, requestId } = await paidScenario();
       const [debtor, creditor, creditorRead, stranger] = [await keys(s.b), await keys(s.a), await keys(s.a, false), await keys(s.c)];
