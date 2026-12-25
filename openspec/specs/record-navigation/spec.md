@@ -1,4 +1,9 @@
-## ADDED Requirements
+# record-navigation Specification
+
+## Purpose
+Previous and next navigation between the records of the list a record was opened from, without losing the list context or unsaved edits.
+
+## Requirements
 
 ### Requirement: Previous and next follow the originating list
 
@@ -41,7 +46,7 @@ A record opened from a list SHALL show previous and next controls and its positi
 
 ### Requirement: Previous and next wrap around the list
 
-Previous on the first record SHALL open the last record, and Next on the last record SHALL open the first, keeping the list's context, filters, search, sorting and unsaved-change confirmation. Both SHALL be disabled when the list holds one record, and while the record is saving. For a paginated list the other end SHALL be fetched with the same query, also when the list fits in one window, read once more if the list changed size; a wrap that follows an empty neighbour fetch keeps the passed-over warning of that fetch; a failed or empty fetch SHALL leave the user and any draft in place and show the load error. An unpaginated list too long to be held whole in history does not wrap past the part it holds.
+Previous on the first record SHALL open the last record, and Next on the last record SHALL open the first, keeping the list's context, filters, search, sorting and unsaved-change confirmation. Both SHALL be disabled only when the list holds one record, and while the record is saving or a neighbouring window is loading. For a paginated list the other end SHALL be fetched with the same query, also when the list fits in one window, read once more if the list changed size; a wrap that follows an empty neighbour fetch keeps the passed-over warning of that fetch; a failed or empty fetch SHALL leave the user and any draft in place and show the load error. An unpaginated list of more than 1,000 records is not held whole in history, so its controls move within, and do not wrap past, the 1,000 records around the opened one.
 
 #### Scenario: Wrap across pages
 
