@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { routes } from "../../../constants/routes";
+import { recordLinkState } from "../../../utils/recordPager";
 import { useRelatedTransactions } from "../hooks/useRelatedTransactions";
 import { useMemo } from "react";
 import { useTransactionSearchFields } from "../hooks/useTransactionSearchFields";
@@ -44,6 +45,7 @@ export function RelatedTransactionsList({
   initialDomain?: DomainGroupNode;
   onQueryChange?: (query: SearchBarQuery) => void;
 }) {
+  const location = useLocation();
   const list = useRelatedTransactions(scope);
   const transactionFields = useTransactionSearchFields();
   const fields = useMemo(
@@ -59,6 +61,7 @@ export function RelatedTransactionsList({
     transactionGroupKey
   );
   const sections = groups ?? [{ key: "", label: "", items: list.rows }];
+  const displayedIds = sections.flatMap((section) => section.items).map((row) => row.id);
 
   return (
     <div className="grid gap-3">
@@ -69,6 +72,7 @@ export function RelatedTransactionsList({
         defaultSearchField={TRANSACTION_DEFAULT_SEARCH_FIELD}
         initialSort={{ field: "date", direction: "desc" }}
         initialDomain={initialDomain}
+        {...list.searchProps}
         placeholder="Search transactions"
         onQueryChange={(query) => {
           list.setSearch(query);
@@ -95,7 +99,12 @@ export function RelatedTransactionsList({
               cell: (row) => (
                 <Link
                   to={routes.transaction(row.id)}
-                  className="font-medium text-pine underline-offset-2 hover:underline dark:text-emerald-300"
+                  state={recordLinkState(location, displayedIds, row.id, {
+                    offset: list.pager.offset,
+                    total: list.pager.total,
+                    query: list.pagerQuery
+                  })}
+                  className="font-medium text-pine underline-offset-2 [overflow-wrap:anywhere] hover:underline dark:text-emerald-300"
                 >
                   {row.name}
                 </Link>
@@ -125,7 +134,7 @@ export function RelatedTransactionsList({
               key: "amount",
               header: "Amount",
               align: "right",
-              cell: (row) => formatMoney(row.amount, row.executionCurrency)
+              cell: (row) => <span className="whitespace-nowrap">{formatMoney(row.amount, row.executionCurrency)}</span>
             }
           ]}
           headerActions={

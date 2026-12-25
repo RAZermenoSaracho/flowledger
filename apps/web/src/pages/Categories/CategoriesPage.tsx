@@ -14,7 +14,7 @@ import {
 } from "../../utils/searchDomain";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
-import { deleteOrOfferArchive } from "../../utils/blockedDelete";
+import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
 import {
   buildCategorySearchFields,
   CATEGORY_DEFAULT_SEARCH_FIELD,
@@ -65,6 +65,9 @@ export function CategoriesPage() {
     [visibleCategories, categoryQuery.groupBy]
   );
 
+  // Opening another card would discard the unsaved form; a card a search has hidden no longer has one.
+  const isEditingCard = visibleCategories.some((category) => category.id === editingCategoryId);
+
   const createCategory = useMutation({
     mutationFn: (values: CategoryFormValues) =>
       categoriesClient.createCategory(values),
@@ -109,6 +112,7 @@ export function CategoriesPage() {
   const deleteCategory = useMutation({
     mutationFn: (categoryId: string) =>
       categoriesClient.deleteCategory(categoryId),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["categories"] }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -116,16 +120,11 @@ export function CategoriesPage() {
     }
   });
 
-  async function confirmDelete(category: Category) {
-    const confirmed = window.confirm(
-      `Delete "${category.name}" permanently? This cannot be undone. Related financial data may also be deleted or disconnected from this category.`
-    );
-    if (!confirmed) return;
-    await deleteOrOfferArchive(
-      () => deleteCategory.mutateAsync(category.id),
-      () => archiveCategory.mutateAsync(category.id)
-    );
-  }
+  const recordActions = useCategoryRecordActions({
+    archive: archiveCategory,
+    restore: restoreCategory,
+    remove: deleteCategory
+  });
 
   return (
     <div className="grid gap-6">
@@ -186,21 +185,18 @@ export function CategoriesPage() {
               updateCategory.mutateAsync({ id: category.id, ...values })
             }
             onCancelEdit={() => setEditingCategoryId(null)}
-            actions={{
-              onEdit: () => setEditingCategoryId(category.id),
-              onArchive: () => archiveCategory.mutate(category.id),
-              onRestore: () => restoreCategory.mutate(category.id),
-              onDelete: () => confirmDelete(category),
-              archivePending: archiveCategory.isPending,
-              restorePending: restoreCategory.isPending,
-              deletePending: deleteCategory.isPending
-            }}
+            actions={recordActions.actionsFor(
+              category,
+              isEditingCard ? undefined : () => setEditingCategoryId(category.id)
+            )}
+            error={recordActions.errorFor(category.id)}
           />
         )}
         isLoading={categoriesQuery.isLoading}
         error={categoriesQuery.error?.message}
         emptyText="No categories found."
       />
+      {recordActions.dialog}
     </div>
   );
 }

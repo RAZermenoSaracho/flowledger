@@ -441,6 +441,29 @@ describe("AccountDetailPage", () => {
     expect(confirms).toEqual(["true"]);
   });
 
+  it("keeps the delete dialog and its message when the account is already gone", async () => {
+    mockAccounts([makeAccount()]);
+    let gone = false;
+    server.use(
+      http.get(`${API_URL}/accounts`, () => HttpResponse.json({ accounts: gone ? [] : [makeAccount()] })),
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        gone = true;
+        return HttpResponse.json({ message: "Account not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.type(screen.getByLabelText(/Type Checking to confirm/), "Checking");
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(await screen.findByRole("heading", { name: "Account not found" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Delete account?" })).toHaveTextContent("Account not found");
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
+  });
+
   it("archives instead from the delete dialog without deleting", async () => {
     mockAccounts([makeAccount()]);
     let archived = false;

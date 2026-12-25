@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import type { Category } from "../../../../types/categories.types";
 import { useGroupCategoryManagement } from "../useGroupCategoryManagement";
@@ -37,10 +37,6 @@ function renderCategoryManagement(refreshSelectedGroup = vi.fn().mockResolvedVal
   );
   return { refreshSelectedGroup, ...result };
 }
-
-beforeEach(() => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-});
 
 describe("useGroupCategoryManagement", () => {
   it("starts with no editingCategoryId", () => {
@@ -103,64 +99,6 @@ describe("useGroupCategoryManagement", () => {
     expect(updatedBody).toMatchObject({ name: "Rent" });
     expect(refreshSelectedGroup).toHaveBeenCalled();
     expect(result.current.editingCategoryId).toBeNull();
-  });
-
-  it("confirmDeleteCategory deletes only after confirmation", async () => {
-    let deleted = false;
-    server.use(
-      http.delete(`${API_URL}/categories/cat-1`, () => {
-        deleted = true;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const { result, refreshSelectedGroup } = renderCategoryManagement();
-
-    await act(async () => {
-      await result.current.confirmDeleteCategory(makeCategory());
-    });
-
-    expect(deleted).toBe(true);
-    expect(refreshSelectedGroup).toHaveBeenCalled();
-  });
-
-  it("confirmDeleteCategory does not delete when the confirmation is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    let deleted = false;
-    server.use(
-      http.delete(`${API_URL}/categories/cat-1`, () => {
-        deleted = true;
-        return new HttpResponse(null, { status: 204 });
-      })
-    );
-    const { result } = renderCategoryManagement();
-
-    await act(async () => {
-      await result.current.confirmDeleteCategory(makeCategory());
-    });
-
-    expect(deleted).toBe(false);
-  });
-
-  it("confirmDeleteCategory shows the 409 reason and archives the category when accepted", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    let archived = false;
-    server.use(
-      http.delete(`${API_URL}/categories/cat-1`, () =>
-        HttpResponse.json({ message: "Other users have records using this category. Archive it instead." }, { status: 409 })
-      ),
-      http.post(`${API_URL}/categories/cat-1/archive`, () => {
-        archived = true;
-        return HttpResponse.json({ category: makeCategory({ isArchived: true }) });
-      })
-    );
-    const { result } = renderCategoryManagement();
-
-    await act(async () => {
-      await result.current.confirmDeleteCategory(makeCategory());
-    });
-
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Other users have records using this category. Archive it instead."));
-    expect(archived).toBe(true);
   });
 
   it("archiveCategory and restoreCategory both refresh the selected group", async () => {

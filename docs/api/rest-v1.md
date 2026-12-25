@@ -31,7 +31,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
-| GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`) |
+| GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`). The summary's `currentBalance` is gross income minus gross expenses over the filtered period, not an account balance |
 | GET | `/currencies` | read | |
 | GET | `/currencies/rate?from=USD&to=MXN` | read | |
 | GET | `/currencies/securities?q=AAPL` | read | searches stocks and ETFs (`q` 1-20 characters, 30 requests per user per minute); returns `{ "available", "results": [{ "symbol", "name", "exchange", "micCode", "country", "currency", "type" }] }` with `type` `stock` or `etf`; `available: false` with no results when search is not configured, failed or out of credits |
@@ -80,7 +80,7 @@ Other users in search, members, shared expenses, debts and settlements appear on
 
 `PATCH /me` does not edit nickname, username or identityVisibility; use the web Profile. Username availability remains web-only. All consent and blocking writes require write scope and emit one audit entry.
 
-Creating records is not idempotent: retrying a failed `POST` may create a duplicate. Group delete is not available (`404`). Every batch is capped at 50 entries. Acting as a counterparty (approving your own request, a debtor approving or rejecting) is always `404`: credentials act only as their own user.
+Creating records is not idempotent, so retrying a failed `POST` may create a duplicate; transactions are the exception when sent with an [idempotency key](#create-a-transaction). Group delete is not available (`404`). Every batch is capped at 50 entries. Acting as a counterparty (approving your own request, a debtor approving or rejecting) is always `404`: credentials act only as their own user.
 
 Request bodies and responses are identical to the internal `/transactions`, `/accounts` and `/categories` routes. Another user's ids behave like missing ones (`404`).
 
@@ -95,6 +95,14 @@ curl -X POST "$PUBLIC_API_URL/v1/transactions" \
 `date` is a UTC or offset datetime, or a bare `YYYY-MM-DD` that is stored as 12:00 local on that date in the effective time zone: the optional `timeZone` body field (IANA name), else the profile zone (`PATCH /me`), else UTC. Send a datetime when the time matters; the response returns the stored instant. Bare `dateFrom`/`dateTo` filters on reports and the `date` conditions of `GET /transactions` are whole local days in the same zone (reports accept a `timeZone` query parameter); a datetime `dateTo` is exclusive.
 
 The body is validated by the same schema as the web app, so optional fields such as shared-expense data are accepted too.
+
+**Safe retries.** Send an optional `Idempotency-Key` header (1 to 128 characters, else `400`), unique per intended transaction; `POST /transactions` accepts it too, and MCP `create_transaction` takes it as `idempotencyKey`.
+
+- Repeating a key with the same body creates nothing and answers `201` with the original transaction as it is now.
+- Repeating a key with a different body answers `409`.
+- Keys are per user, shared by all of that user's credentials and the three surfaces.
+- A key is kept as long as its transaction: deleting the transaction frees it. A rejected create does not use it up.
+- Without the header nothing changes.
 
 ## Archived records in relationship fields
 

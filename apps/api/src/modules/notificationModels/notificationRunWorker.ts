@@ -4,6 +4,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { claimNextRun } from "./services/claim.service.js";
 import { applyRetention, failLostRuns } from "./services/maintenance.service.js";
+import { notifyRunOutcome } from "./services/notify.service.js";
 import { processRun } from "./services/processRun.service.js";
 import { runCreditCardReminders } from "../notifications/services/creditCardReminders.service.js";
 
@@ -96,6 +97,8 @@ export class NotificationRunWorker {
           })
           .catch(() => undefined);
       })
+      // Reads the stored status, so a requeued run is ignored.
+      .then(() => notifyRunOutcome([run.id]))
       .finally(() => this.inFlight.delete(run.id));
     this.inFlight.set(run.id, { controller, done });
   }

@@ -28,6 +28,8 @@ There are no contributions, projections, several goals per account or notificati
 
 ## Archiving and deletion
 
+The web app offers Archive or Restore and Delete from the three-dot menu of each account card in the list and from the account view's menu; both share the same actions, confirmation and error display. From the list you stay on the list; from the view, deleting returns to the list.
+
 - Deleting an account is permanent: its transactions are kept but lose their account link (a transfer loses that leg), holdings and credit-card period overrides are deleted, imported-transaction links are cleared. When transactions or holdings reference it, the delete requires explicit confirmation on every surface (`?confirm=true` on REST and `/v1`, `confirm: true` on MCP `delete_account`; otherwise 409 with `transactionCount` and `holdingCount`); the web app always shows a dialog before any delete request (even for an unreferenced account), with the counts from `GET /accounts` (`transactionCount`, `holdingsValuation.holdingCount`), an "Archive instead" action and a typed account-name check. The count and delete run in one Serializable transaction.
 - Archiving is a soft delete (`isArchived`, `archivedAt`): the account and its transactions are kept, archived accounts are excluded from net worth, and the account can be restored. Archive and restore are idempotent.
 - Deleting an account is irreversible and has no guards: its transactions are kept but lose their account link (a transfer loses that leg's account), and imported-transaction and provider-account links are cleared. Prefer archiving.

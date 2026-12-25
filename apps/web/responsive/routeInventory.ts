@@ -26,7 +26,7 @@ export const routeInventory: InventoryEntry[] = [
   { pattern: "/notification-models", auth: true, urls: [{ url: "/notification-models", variants: [...both] }, { url: "/notification-models?tab=public" }] },
   { pattern: "/notification-library", auth: true, urls: [{ url: "/notification-library" }] },
   { pattern: "/notification-models/new", auth: true, urls: [{ url: "/notification-models/new" }] },
-  { pattern: "/notification-models/:id", auth: true, urls: [{ url: "/notification-models/nm-1" }, { url: "/notification-models/nm-1?tab=queue" }, { url: "/notification-models/nm-1?tab=logs" }] },
+  { pattern: "/notification-models/:id", auth: true, urls: [{ url: "/notification-models/nm-1" }, { url: "/notification-models/nm-1?tab=queue" }, { url: "/notification-models/nm-1?tab=logs" }, { url: "/notification-models/nm-1?tab=logs&run=run-1" }] },
   { pattern: "/notifications", auth: true, urls: [{ url: "/notifications", variants: [...both] }, { url: "/notifications?notificationId=n-1" }, { url: "/notifications?notificationId=n-12" }, { url: "/notifications?notificationId=gone" }] },
   { pattern: "/categories", auth: true, urls: [{ url: "/categories", variants: [...both] }] },
   { pattern: "/groups", auth: true, urls: [{ url: "/groups", variants: [...both] }] },

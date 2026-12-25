@@ -5,6 +5,7 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { useListView, useRememberListView } from "../../hooks/useListView";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { SharedExpensesPage } from "../SharedExpenses/SharedExpensesPage";
 import { matchesWhere } from "../../utils/searchDomain";
@@ -92,7 +93,9 @@ export function DebtsPage() {
     });
   }
 
-  const [balanceQuery, setBalanceQuery] = useState<SearchBarQuery>({});
+  const balanceView = useListView("balances");
+  const balanceQuery = balanceView.query;
+  useRememberListView("balances", { query: balanceQuery });
   const [pendingFromMeQuery, setPendingFromMeQuery] = useState<SearchBarQuery>(
     {}
   );
@@ -239,7 +242,8 @@ export function DebtsPage() {
       <BalancesTab
         balances={balances}
         visibleBalances={visibleBalances}
-        onBalanceQueryChange={setBalanceQuery}
+        onBalanceQueryChange={balanceView.setQuery}
+        searchProps={balanceView.searchProps}
         summaryCurrency={summaryCurrency}
         {...listState}
       />

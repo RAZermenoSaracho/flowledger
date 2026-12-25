@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import { createHash, randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
-import { HttpError, notFound } from "../../../utils/httpError.js";
+import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { isBareDate, resolveDateInput, type TransactionInput } from "@flowledger/shared";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { resolveProviderTransactionInstant } from "../../accounts/utils/providerRegistry.js";
@@ -22,8 +22,43 @@ import {
 } from "./importedTransactionValidation.service.js";
 import type { ImportedTransactionSelection, ResolvedImport } from "../types/transactions.types.js";
 
-/** Validates relations (account/category/group/transfer/expense-offset) and creates a transaction (a bare `date` becomes 12:00 local in the effective time zone: `body.timeZone`, else the profile zone, else UTC), optionally with an attached shared expense. When `tx` is given the write runs on that client instead of opening its own transaction, so the caller can commit it atomically with other writes. */
-export async function createTransaction(userId: string, body: TransactionInput, tx?: Prisma.TransactionClient) {
+const createdTransactionInclude = {
+  account: true,
+  transferToAccount: true,
+  category: true,
+  expenseOffsetCategory: true,
+  group: true,
+  sharedExpense: { include: { participants: true } }
+} satisfies Prisma.TransactionInclude;
+
+/** The transaction an earlier create with this key produced, or `null` for an unused key. Throws 409 when that create had a different payload. */
+async function findIdempotentTransaction(userId: string, key: string, requestHash: string) {
+  const used = await prisma.transactionIdempotencyKey.findUnique({
+    where: { userId_key: { userId, key } },
+    include: { transaction: { include: createdTransactionInclude } }
+  });
+  if (!used) return null;
+  if (used.requestHash !== requestHash) throw conflict("Idempotency key was already used with a different payload");
+  return used.transaction;
+}
+
+/**
+ * Validates relations (account/category/group/transfer/expense-offset) and creates a transaction (a bare `date` becomes 12:00 local in the effective time zone: `body.timeZone`, else the profile zone, else UTC), optionally with an attached shared expense. When `tx` is given the write runs on that client instead of opening its own transaction, so the caller can commit it atomically with other writes.
+ *
+ * With `idempotencyKey`, a user creates at most one transaction per key: repeating it with the same `body` returns the original without validating or writing anything, and with a different one throws 409. A rejected create leaves the key unused. Not supported together with `tx`, whose transaction a lost key race would abort.
+ */
+export async function createTransaction(
+  userId: string,
+  body: TransactionInput,
+  tx?: Prisma.TransactionClient,
+  idempotencyKey?: string
+) {
+  const requestHash = idempotencyKey === undefined ? "" : createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  if (idempotencyKey !== undefined) {
+    const original = await findIdempotentTransaction(userId, idempotencyKey, requestHash);
+    if (original) return original;
+  }
+
   const { timeZone: requestTimeZone, ...transaction } = body;
   const { input, sharedExpense, currencyFields, appliedAmounts } = await prepareTransactionInput(userId, transaction);
   const date = resolveDateInput(
@@ -55,20 +90,29 @@ export async function createTransaction(userId: string, body: TransactionInput, 
       });
     }
 
+    if (idempotencyKey !== undefined) {
+      await tx.transactionIdempotencyKey.create({
+        data: { userId, key: idempotencyKey, requestHash, transactionId: createdTransaction.id }
+      });
+    }
+
     return tx.transaction.findUniqueOrThrow({
       where: { id: createdTransaction.id },
-      include: {
-        account: true,
-        transferToAccount: true,
-        category: true,
-        expenseOffsetCategory: true,
-        group: true,
-        sharedExpense: { include: { participants: true } }
-      }
+      include: createdTransactionInclude
     });
   };
 
-  return tx ? write(tx) : prisma.$transaction(write);
+  if (tx) return write(tx);
+  try {
+    return await prisma.$transaction(write);
+  } catch (error) {
+    // A concurrent create with the same key committed first and this one rolled back: answer with the winner.
+    if (idempotencyKey !== undefined && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const original = await findIdempotentTransaction(userId, idempotencyKey, requestHash);
+      if (original) return original;
+    }
+    throw error;
+  }
 }
 
 function isCardCredit(type: "income" | "expense", accountType: string | null | undefined) {
