@@ -20,13 +20,17 @@ export function LoginPage() {
   const [keepLoggedIn, setKeepLoggedIn] = useState(true);
   const [error, setError] = useState<string | null>(oauthError);
 
+  const [isPending, setIsPending] = useState(false);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setIsPending(true);
     try {
       await auth.login(email, password, keepLoggedIn);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Login failed");
+      setIsPending(false);
     }
   }
 
@@ -57,7 +61,7 @@ export function LoginPage() {
             Keep me logged in on this device
           </label>
           {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-          <Button type="submit">Sign in</Button>
+          <Button type="submit" disabled={isPending}>Sign in</Button>
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
           <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />

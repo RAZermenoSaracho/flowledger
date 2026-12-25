@@ -17,14 +17,18 @@ export function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [isPending, setIsPending] = useState(false);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setIsPending(true);
     try {
       await auth.register(name, email, password);
       navigate(routes.dashboard);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Registration failed");
+      setIsPending(false);
     }
   }
 
@@ -45,7 +49,7 @@ export function RegisterPage() {
             required
           />
           {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-          <Button type="submit">Create account</Button>
+          <Button type="submit" disabled={isPending}>Create account</Button>
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
           <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />

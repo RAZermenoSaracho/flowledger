@@ -81,4 +81,35 @@ describe("RegisterPage", () => {
 
     await waitFor(() => expect(screen.getByText("Email already in use")).toBeInTheDocument());
   });
+
+  it("submits once on Enter in the password field, and again only after the request fails", async () => {
+    mockRefresh401();
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API_URL}/auth/register`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ message: "Nope" }, { status: 400 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RegisterPage />, { withAuth: true });
+
+    await user.type(screen.getByLabelText("Name"), "Jane Doe");
+    await user.type(screen.getByLabelText("Email"), "jane@example.com");
+    await user.type(screen.getByLabelText("Password"), "password123{Enter}");
+    await waitFor(() => expect(requests).toBe(1));
+
+    await user.type(screen.getByLabelText("Password"), "{Enter}");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    expect(requests).toBe(1);
+
+    release();
+    expect(await screen.findByText("Nope")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Password"), "{Enter}");
+    await waitFor(() => expect(requests).toBe(2));
+    release();
+  });
 });
