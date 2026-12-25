@@ -15,3 +15,9 @@
 - [x] 3.1 Tests per spec scenario (msw): boundary both directions, deep link, filter-leaving edit, revoked neighbour, dirty dialog, new-record creation still works
 - [x] 3.2 Playwright at 320, 375 and desktop: record header with pager, clean and dirty (CI responsive suite)
 - [ ] 3.3 typecheck, lint, web tests, docs under `docs/`, `openspec validate --all --strict`, independent review
+
+## 4. Owner adjustments after acceptance
+
+- [x] 4.1 Wrap around both ends, tests first
+- [x] 4.2 Previous and Next share the options menu trigger's style; responsive box assertions (CI)
+- [x] 4.3 Web tests, typecheck, lint, docs check, `openspec validate --all --strict`

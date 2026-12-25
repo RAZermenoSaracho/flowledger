@@ -163,6 +163,32 @@ export async function fetchNeighbours(
   };
 }
 
+/**
+ * The first window of the list (for a "next" step past its end) or its last one (for "previous"
+ * before its start). The last window is found from `total`, and read once more when the list turns
+ * out to have changed size. Throws rather than return a window that does not reach that end.
+ */
+export async function fetchEndWindow(
+  pager: PagerSnapshot,
+  step: RecordStep,
+  total: number,
+  fetchWindow: NonNullable<RecordPagerConfig["fetchWindow"]>
+) {
+  const { limit } = pager.query!;
+  const lastPage = (count: number) => Math.max(0, Math.floor((count - 1) / limit) * limit);
+  let offset = step === "next" ? 0 : lastPage(total);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const window = await fetchWindow(pager.query!, offset, limit);
+    const reachesEnd = step === "next" || offset + window.ids.length >= window.total;
+    if (window.ids.length > 0 && reachesEnd) {
+      return { ids: window.ids, offset, total: window.total, unverified: false };
+    }
+    if (window.total === 0) break;
+    offset = step === "next" ? 0 : lastPage(window.total);
+  }
+  throw new Error("The list has no reachable end.");
+}
+
 /** Adds the router state of the page with `extra`, dropping saved list views so a link's own filters apply. */
 export function withoutListViews(state: unknown) {
   return state ? { ...(state as StateRecord), views: undefined } : state;

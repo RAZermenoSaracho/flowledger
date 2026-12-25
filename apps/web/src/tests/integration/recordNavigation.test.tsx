@@ -233,7 +233,7 @@ beforeEach(() => {
 });
 
 describe("previous and next on a transaction", () => {
-  it("follows the filtered list, keeps focus on the used button and stops at the ends", async () => {
+  it("follows the filtered list, keeps focus on the used button and wraps at the ends", async () => {
     transactions = [
       transaction("alpha", "Cafe one"),
       transaction("x", "Rent"),
@@ -250,15 +250,15 @@ describe("previous and next on a transaction", () => {
     await actor.click(next());
     expect(await heading("Cafe three")).toBeInTheDocument();
     expect(screen.getByText("3 of 3")).toBeInTheDocument();
-    expect(next()).toBeDisabled();
-    // The used button is disabled at the end, so focus moves to the other one.
-    expect(previous()).toHaveFocus();
+    expect(next()).toHaveFocus();
 
-    await actor.click(previous());
-    await actor.click(await screen.findByRole("button", { name: "Previous record" }));
+    await actor.click(next());
     expect(await heading("Cafe one")).toBeInTheDocument();
     expect(screen.getByText("1 of 3")).toBeInTheDocument();
-    expect(previous()).toBeDisabled();
+    await actor.click(previous());
+    expect(await heading("Cafe three")).toBeInTheDocument();
+    expect(screen.getByText("3 of 3")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Rent/ })).not.toBeInTheDocument();
   });
 
   it("returns focus to the button that was used", async () => {
@@ -299,7 +299,7 @@ describe("previous and next on a transaction", () => {
     expect(screen.getByText("2 of 4")).toBeInTheDocument();
   });
 
-  it("stops when the list has shrunk since it was opened", async () => {
+  it("wraps to the first record when the list has shrunk since it was opened", async () => {
     smallPages();
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
@@ -307,9 +307,112 @@ describe("previous and next on a transaction", () => {
     transactions = transactions.slice(0, 2);
 
     await actor.click(next());
-    expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+    expect(await heading("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+  });
+
+  it("disables both once only the open record is left", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Bravo/);
+    await screen.findByText("2 of 5");
+    transactions = [transactions[1]!];
+
+    await actor.click(next());
+    expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("Only one record in this list.")).toHaveAttribute("aria-live", "polite");
     expect(next()).toBeDisabled();
+    expect(previous()).toBeDisabled();
     expect(screen.getByRole("heading", { level: 1, name: "Bravo" })).toBeInTheDocument();
+  });
+
+  it("wraps across the pages of a filtered and sorted list and continues from there", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    const listSort = listQueries.at(-1)!.sort;
+    const before = listQueries.length;
+
+    await actor.click(previous());
+    expect(await heading("Echo")).toBeInTheDocument();
+    expect(screen.getByText("5 of 5")).toBeInTheDocument();
+    expect(listQueries.slice(before)).toEqual([expect.objectContaining({ sort: listSort, pagination: { kind: "range", offset: 4, limit: 2 } })]);
+
+    await actor.click(previous());
+    expect(await heading("Delta")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Echo")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("1 of 5")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Bravo")).toBeInTheDocument();
+  });
+
+  it("finds the real last record when records were added or deleted since the list was opened", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    transactions = [...transactions, transaction("foxtrot", "Foxtrot"), transaction("golf", "Golf")];
+
+    await actor.click(previous());
+    expect(await heading("Golf")).toBeInTheDocument();
+    expect(screen.getByText("7 of 7")).toBeInTheDocument();
+
+    await actor.click(next());
+    await screen.findByText("1 of 7");
+    transactions = transactions.slice(0, 3);
+    await actor.click(previous());
+    expect(await heading("Charlie")).toBeInTheDocument();
+    expect(screen.getByText("3 of 3")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the fetch fails", () => HttpResponse.json({ error: "boom" }, { status: 500 })],
+    ["the fetch comes back empty", () => HttpResponse.json({ data: [], meta: { total: 0 } })]
+  ])("stays, keeping the draft, when %s at the wrap", async (_case, response) => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    await actor.type(await screen.findByLabelText("Name"), " edited");
+    server.use(http.get(`${API_URL}/transactions`, response));
+
+    await actor.click(previous());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the previous record.");
+    expect(screen.getByLabelText("Name")).toHaveValue("Alpha edited");
+    expect(screen.getByText("1 of 5")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+  });
+
+  it("asks before wrapping over unsaved edits", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await actor.type(await screen.findByLabelText("Name"), " edited");
+
+    await actor.click(previous());
+    await actor.click(await screen.findByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Alpha edited");
+
+    await actor.click(previous());
+    await actor.click(await screen.findByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByDisplayValue("Echo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("returns to the list in one browser Back after wrapping", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await actor.click(await screen.findByRole("button", { name: "Previous record" }));
+    await heading("Echo");
+
+    await actor.click(screen.getByRole("button", { name: "History back" }));
+    expect(await screen.findByRole("link", { name: /Alpha/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Transactions" })).toBeInTheDocument();
   });
 
   it("follows the displayed order of a grouped list", async () => {
@@ -863,15 +966,15 @@ describe("focus and announcement", () => {
     await waitFor(() => expect(next()).toHaveFocus());
   });
 
-  it("focuses the other button when the list shrank and the used one is disabled", async () => {
+  it("keeps focus on the used button when it wraps a shrunk list", async () => {
     smallPages();
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
     await screen.findByText("2 of 5");
     transactions = transactions.slice(0, 2);
     await actor.click(next());
-    await screen.findByText("2 of 2");
-    await waitFor(() => expect(previous()).toHaveFocus());
+    await screen.findByText("1 of 2");
+    await waitFor(() => expect(next()).toHaveFocus());
   });
 });
 

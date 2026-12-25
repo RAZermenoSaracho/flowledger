@@ -5,7 +5,7 @@ Reviewing several records means returning to the list each time, and the list ha
 ## What Changes
 
 - The shared `FormView` header shows previous / "position of total" / next when a record was opened from a list.
-- Navigation follows that list's order, filters, search, sorting and grouping, crossing page boundaries through the existing list endpoints.
+- Navigation follows that list's order, filters, search, sorting and grouping, crossing page boundaries through the existing list endpoints and wrapping from the last record to the first and back. The buttons look like the options menu trigger.
 - Returning to the list (back arrow or browser Back) restores its search, sorting, grouping and page.
 - Unsaved edits ask for confirmation with the existing dialog.
 - Version 1 covers Transactions (main list and the account/group Transactions tabs), Accounts, Groups, Shared expenses, person Balances and My notification models. Categories have no detail view.
