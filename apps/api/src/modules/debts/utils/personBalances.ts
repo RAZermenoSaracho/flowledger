@@ -1,3 +1,4 @@
+import type { RateNotes, RateStatus } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { publicUserLabel } from "../../users/utils/publicUser.js";
 
@@ -15,7 +16,9 @@ type BalanceDebt = {
   debtorUserId?: string | null;
   creditorUserId?: string | null;
   outstandingAmount: Prisma.Decimal;
-  outstandingAmountInPreferredCurrency: number;
+  outstandingAmountInPreferredCurrency: number | null;
+  currency: string;
+  rateStatus?: RateStatus;
   user: PublicUserLike | null;
   sharedExpense: {
     ownerUserId: string;
@@ -32,12 +35,25 @@ type PersonBalance = {
   theyOweMeTotal: number;
   iOweThemTotal: number;
   netBalance: number;
-};
+} & RateNotes;
 
+// A debt with no rate stays out of the total: its native amount is in another currency.
 function addValuation(total: number, debt: BalanceDebt) {
   return new Prisma.Decimal(total)
-    .plus(debt.outstandingAmountInPreferredCurrency ?? debt.outstandingAmount)
+    .plus(debt.outstandingAmountInPreferredCurrency ?? 0)
     .toNumber();
+}
+
+function rateNotes(debts: BalanceDebt[]): RateNotes {
+  const excluded = [...new Set(debts.filter((d) => d.rateStatus === "unavailable").map((d) => d.currency))].sort();
+  return {
+    partial: excluded.length > 0,
+    excluded,
+    disclosures: [
+      ...(excluded.length ? (["rates_missing"] as const) : []),
+      ...(debts.some((d) => d.rateStatus === "outdated") ? (["stale_prices"] as const) : [])
+    ]
+  };
 }
 
 function participantName(debt: BalanceDebt) {
@@ -92,7 +108,10 @@ export function buildPersonBalances(
       iOweThem: [],
       theyOweMeTotal: 0,
       iOweThemTotal: 0,
-      netBalance: 0
+      netBalance: 0,
+      partial: false,
+      excluded: [],
+      disclosures: []
     };
     byPerson.set(party.key, next);
     return next;
@@ -112,6 +131,7 @@ export function buildPersonBalances(
   return Array.from(byPerson.values())
     .map((balance) => ({
       ...balance,
+      ...rateNotes([...balance.theyOweMe, ...balance.iOweThem]),
       netBalance: new Prisma.Decimal(balance.theyOweMeTotal).minus(balance.iOweThemTotal).toNumber()
     }))
     .sort((a, b) => Math.abs(b.netBalance) - Math.abs(a.netBalance));

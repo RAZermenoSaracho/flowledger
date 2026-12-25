@@ -6,8 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { valueAccountHoldings } from "../../accounts/services/holdings.read.service.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter, type DisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { balanceDebt } from "../../debts/utils/debtCalculations.js";
 import { isDebtRelevantToUser } from "../../debts/utils/debtDirection.js";
 import { debtInclude } from "../../debts/utils/debtInclude.js";
@@ -22,9 +21,10 @@ type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
 type MetricResult<T> = { value: T; disclosures: FinancialOverviewDisclosure[] };
 
-async function convert(amount: Prisma.Decimal, from: string, to: string) {
-  if (from === to || amount.isZero()) return amount;
-  return valueInCurrency(amount, await getExchangeRate(from, to), to);
+async function convert(converter: DisplayConverter, amount: Prisma.Decimal, from: string) {
+  const { value } = await converter.convert(amount, from);
+  if (!value) throw new Error(`no rate for ${from}`);
+  return value;
 }
 
 function monthOf(date: Date, timeZone: string) {
@@ -105,10 +105,11 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
     disclosures.add("synced_balances");
   }
 
+  const converter = createDisplayConverter(currency);
   const accountResults = await Promise.allSettled(
     active.map(({ account, balance }) => {
       const holdings = holdingsByAccount.get(account.id);
-      return convert(holdings ? new Prisma.Decimal(holdings.valuation.value) : balance, account.currency, currency);
+      return convert(converter, holdings ? new Prisma.Decimal(holdings.valuation.value) : balance, account.currency);
     })
   );
   let accountsTotal = new Prisma.Decimal(0);
@@ -139,7 +140,7 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   const awaitingAcceptance = debts.filter((d) => d.acceptance === "proposed").length;
   const counted = debts.filter((d) => isCountedShare(d) && d.outstandingAmount.gt(0));
   const debtResults = await Promise.allSettled(
-    counted.map((debt) => convert(debt.outstandingAmount, debt.currency, currency))
+    counted.map((debt) => convert(converter, debt.outstandingAmount, debt.currency))
   );
   let owedToMe = new Prisma.Decimal(0);
   let iOwe = new Prisma.Decimal(0);
@@ -151,6 +152,7 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
     else iOwe = iOwe.plus(result.value);
   });
   if (excluded.length) disclosures.add("rates_missing");
+  if (converter.notes().disclosures.includes("stale_prices")) disclosures.add("stale_prices");
 
   return {
     value: {
@@ -200,9 +202,11 @@ async function computeSavingsRate(
   )
     ? ["past_month_current_rates"]
     : [];
+  const converter = createDisplayConverter(currency);
   const converted = await Promise.allSettled(
-    rows.map((row) => convert(row.amount, row.executionCurrency, currency))
+    rows.map((row) => convert(converter, row.amount, row.executionCurrency))
   );
+  if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
   if (converted.some((result) => result.status === "rejected")) {
     return { value: { status: "unavailable_rate", month }, disclosures };
   }

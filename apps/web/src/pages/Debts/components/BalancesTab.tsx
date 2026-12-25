@@ -87,6 +87,8 @@ export function BalancesTab({
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {recordCount} record{recordCount === 1 ? "" : "s"}
+                  {balance.partial ? " · Partial" : null}
+                  {balance.disclosures?.includes("stale_prices") ? " · Outdated price" : null}
                 </p>
               </div>
             }

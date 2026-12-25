@@ -3,6 +3,8 @@ import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 
 const MAX_ATTEMPTS = 3;
+/** How long a run put back because a price was unavailable waits before it can be claimed again. */
+export const PRICE_RETRY_DELAY_MS = 5 * 60_000;
 
 /**
  * Atomically claims the next queued notification run for `workerId`, or returns `null`.
@@ -26,9 +28,14 @@ export async function claimNextRun(workerId: string) {
           const total = byUser.reduce((sum, r) => sum + r._count._all, 0);
           if (total >= env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL) return null;
 
+          // Only a deferred run is queued with a `reason`; `startedAt` is its last attempt.
+          const ready = {
+            status: "queued" as const,
+            OR: [{ reason: null }, { startedAt: null }, { startedAt: { lt: new Date(Date.now() - PRICE_RETRY_DELAY_MS) } }]
+          };
           const heads = await tx.notificationRun.groupBy({
             by: ["userId", "modelId"],
-            where: { status: "queued" },
+            where: ready,
             _min: { receivedAt: true }
           });
           const candidates = heads
@@ -43,7 +50,7 @@ export async function claimNextRun(workerId: string) {
           if (!chosen) return null;
 
           const run = await tx.notificationRun.findFirst({
-            where: { modelId: chosen.modelId, status: "queued" },
+            where: { modelId: chosen.modelId, ...ready },
             orderBy: [{ receivedAt: "asc" }, { id: "asc" }]
           });
           if (!run) return null;

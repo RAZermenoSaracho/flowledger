@@ -86,10 +86,10 @@ export function AccountListItem({
               preferredCurrency !== account.currency &&
               account.currentBalanceInPreferredCurrency !== undefined ? (
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {formatMoney(
-                    account.currentBalanceInPreferredCurrency,
-                    preferredCurrency
-                  )}
+                  {account.currentBalanceInPreferredCurrency === null
+                    ? `Value in ${preferredCurrency} unavailable`
+                    : formatMoney(account.currentBalanceInPreferredCurrency, preferredCurrency)}
+                  {account.rateStatus === "outdated" ? " (outdated price)" : null}
                 </p>
               ) : null}
             </>

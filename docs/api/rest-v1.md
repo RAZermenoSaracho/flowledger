@@ -32,7 +32,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
 | GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`). The summary's `currentBalance` is gross income minus gross expenses over the filtered period, not an account balance |
 | GET | `/currencies` | read | |
-| GET | `/currencies/rate?from=USD&to=MXN` | read | |
+| GET | `/currencies/rate?from=USD&to=MXN` | read | `502` while a needed crypto price is outdated or not published |
 | GET | `/currencies/securities?q=AAPL` | read | searches stocks and ETFs (`q` 1-20 characters, 30 requests per user per minute); returns `{ "available", "results": [{ "symbol", "name", "exchange", "micCode", "country", "currency", "type" }] }` with `type` `stock` or `etf`; `available: false` with no results when search is not configured, failed or out of credits |
 | GET | `/notifications` | read | 50 newest |
 | GET | `/notifications/unread-count` | read | `{ count }`, all unread |
@@ -116,6 +116,15 @@ Fiat uses cash at par. Crypto uses Binance automatically unless manually priced.
 Every account in `GET /accounts`, `GET /v1/accounts` and MCP `list_accounts` (archived accounts included) includes `transactionCount`, the transactions referencing it as either transfer leg (the web delete dialog shows it; `DELETE` still enforces the confirmation). `GET /accounts` returns non-null `holdingsValuation` for investment/crypto, including value zero and status `empty` without holdings; other types return null. Known values are summed exactly and rounded once. Missing prices make the known subtotal `partial`. These account types never use ledger balance in totals or net worth. The holdings aggregate has no `netDeposited` field.
 
 Incompatible stored holdings in crypto accounts remain readable and valued; updates return 400, removal is allowed. Changing investment to crypto requires removing all non-crypto holdings; crypto to investment is allowed. Removing holdings is required before changing to a non-holding account type. `/v1` and MCP reuse these rules. An account type change and a holdings edit are serialized against each other (Serializable transactions), so a concurrent pair cannot violate these rules. A lost race answers `409` asking the caller to retry: `PUT /accounts/:id` (when the body changes `type`) returns it immediately, while `PATCH /accounts/:id/holdings` retries up to three times first. Retrying is safe, and the retry gets the normal `400` if the new account type no longer allows the edit. `update_account` and `update_holdings` over MCP return the same error text.
+
+## Outdated and missing exchange rates
+
+These rules hold for the internal routes, `/v1` and MCP. Creating or changing a record that needs a crypto price answers `502` with a message naming the coin while that price is outdated or not published.
+
+Reads do not fail for a missing rate:
+
+- `currentBalanceInPreferredCurrency` (accounts) and `outstandingAmountInPreferredCurrency` (debts) can be `null`, with `rateStatus: "unavailable"`; `rateStatus: "outdated"` marks a value from an old price. Without either, `rateStatus` is absent.
+- Debt person balances, the group `summary` and the three report responses have `partial`, `excluded` (currency codes left out of the totals) and `disclosures` (`rates_missing`, `stale_prices`). In `monthly-cashflow`, `partial` is also true when rows were cut off, with `excluded` empty.
 
 ## Account contributions
 

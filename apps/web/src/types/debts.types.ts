@@ -1,3 +1,4 @@
+import type { RateNotes, RateStatus } from "@flowledger/shared";
 import type { SettlementStatus } from "@flowledger/shared";
 import type { SharedExpense, SharedExpenseParticipant } from "./sharedExpenses.types";
 import type { PublicUser } from "./users.types";
@@ -42,7 +43,8 @@ export type Debt = SharedExpenseParticipant & {
   creditorUserId?: string | null;
   /** Exact decimal string in the debt's `currency`. */
   outstandingAmount: string;
-  outstandingAmountInPreferredCurrency?: number;
+  outstandingAmountInPreferredCurrency?: number | null;
+  rateStatus?: RateStatus;
   /** Exact decimal string in the debt's `currency`. */
   pendingSettlementAmount: string;
   sharedExpense: SharedExpense & {
@@ -62,6 +64,9 @@ export type PersonBalance = {
   theyOweMeTotal: number;
   iOweThemTotal: number;
   netBalance: number;
+  partial?: boolean;
+  excluded?: string[];
+  disclosures?: RateNotes["disclosures"];
 };
 
 /** Server-computed debts/balances/settlement-request payload returned by `listDebts`. */

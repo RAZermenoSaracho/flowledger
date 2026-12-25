@@ -37,7 +37,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "list_debts",
     {
       description:
-        "List the user's debts (owed to the user, owed by the user, settled) and settlement requests. Each list is capped at 100 rows; `totals` gives the full counts.",
+        "List the user's debts (owed to the user, owed by the user, settled) and settlement requests. Each list is capped at 100 rows; `totals` gives the full counts. `outstandingAmountInPreferredCurrency` is null when there is no rate, and person balances then say `partial` with the `excluded` currencies.",
       annotations: READ_ONLY
     },
     () => runRead(async () => capDebtLists(await listDebts(userId)))
@@ -47,7 +47,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
@@ -57,7 +57,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };
         const cashflow = await getMonthlyCashflowReport(userId, filters);
-        return cashflow.partial
+        return cashflow.partial && !cashflow.excluded.length
           ? {
               ...cashflow,
               note: "Partial figure: more transactions matched than one report reads, so only the oldest are included."
@@ -69,7 +69,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "get_exchange_rate",
     {
-      description: "Get the current exchange rate between two currency codes (for example USD to MXN). A suggestion only: cross-currency transactions must state their own applied amounts.",
+      description: "Get the current exchange rate between two currency codes (for example USD to MXN). Fails while a crypto price is outdated or not published. A suggestion only: cross-currency transactions must state their own applied amounts.",
       inputSchema: exchangeRateToolSchema.shape,
       annotations: READ_ONLY
     },

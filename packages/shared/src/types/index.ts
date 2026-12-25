@@ -341,3 +341,13 @@ export interface AccountHoldings {
   holdings: Holding[];
   valuation: HoldingsValuation;
 }
+
+/** Why a converted amount is not current: the price is outdated, or there is none and the amount is left out. */
+export type RateStatus = "outdated" | "unavailable";
+
+/** What a converted total is missing or relies on: `excluded` lists the currencies with no rate, which make it `partial`. */
+export type RateNotes = {
+  partial: boolean;
+  excluded: string[];
+  disclosures: ("rates_missing" | "stale_prices")[];
+};

@@ -126,10 +126,12 @@ stateDiagram-v2
     processing --> skipped: skip / no result / model_inactive
     processing --> failed: script / mapping / validation / internal_error / worker_lost
     processing --> queued: graceful abort before create
+    processing --> queued: crypto price unavailable
 ```
 
 Every terminal update is guarded by run ID, `processing` status and claiming worker ID. Transaction creation and the `completed` update commit together; a guard miss rolls back creation. Unexpected processing failures on a live worker become `failed` / `internal_error`, rather than holding capacity forever. Error reasons are capped at 500 characters; notification text is not logged.
 
+- **Price outage:** when the transaction needs a crypto price that is unavailable, nothing is created and the run goes back to `queued` with the reason. It is claimed again no sooner than 5 minutes after its last attempt, while later runs of the model continue, and fails with that reason once 24 hours have passed since receipt. The rate is the one current at the successful attempt. A coin with no traded pair fails at once.
 - **Never started:** queued rows survive crashes and restarts and are claimed when capacity returns.
 - **In flight at crash:** never automatically re-executed. Workers heartbeat every 15 s; maintenance runs at startup and every minute. Processing runs without a worker seen within 2 minutes become `failed` / `worker_lost`, with no transaction. A late worker cannot commit through the terminal guard. Lost runs can occupy capacity until recovery. Worker rows unseen for 1 hour are removed.
 - **Graceful shutdown:** SIGTERM/SIGINT stop claims, abort executing sandbox children and requeue those runs with cleared ownership/start time. Runs already creating a transaction finish. Shutdown waits at most 10 s, removes the worker row and disconnects Prisma; unfinished processing runs use crash recovery. The worker's 15 s process kill timeout (see [Deployment](../../operations/deployment.md#notification-worker)) allows this drain.

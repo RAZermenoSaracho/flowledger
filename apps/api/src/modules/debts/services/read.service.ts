@@ -1,7 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { isDebtRelevantToUser } from "../utils/debtDirection.js";
@@ -21,23 +20,16 @@ import { loadApprovableSettlementRequest, planSettlementApproval } from "./settl
 async function withPreferredCurrencyOutstandingAmounts<
   TDebt extends { currency: string; outstandingAmount: Prisma.Decimal }
 >(debts: TDebt[], preferredCurrency: string | null) {
+  const converter = preferredCurrency ? createDisplayConverter(preferredCurrency) : null;
   return Promise.all(
     debts.map(async (debt) => {
-      if (!preferredCurrency || debt.currency === preferredCurrency) {
-        return {
-          ...debt,
-          outstandingAmountInPreferredCurrency: debt.outstandingAmount.toNumber()
-        };
-      }
-
-      const rate = await getExchangeRate(debt.currency, preferredCurrency);
+      const { value, status } = converter
+        ? await converter.convert(debt.outstandingAmount, debt.currency)
+        : { value: debt.outstandingAmount, status: undefined };
       return {
         ...debt,
-        outstandingAmountInPreferredCurrency: valueInCurrency(
-          debt.outstandingAmount,
-          rate,
-          preferredCurrency
-        ).toNumber()
+        outstandingAmountInPreferredCurrency: value?.toNumber() ?? null,
+        ...(status ? { rateStatus: status } : {})
       };
     })
   );

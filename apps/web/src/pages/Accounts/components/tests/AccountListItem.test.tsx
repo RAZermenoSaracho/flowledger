@@ -68,6 +68,15 @@ describe("AccountListItem", () => {
     expect(screen.getByText("€450.00")).toBeInTheDocument();
   });
 
+  it("says when the converted value is unavailable or uses an outdated price", () => {
+    const base = { name: "Coins", currency: "XMR", currentBalance: "2", source: "manual", id: "a1", type: "cash" };
+    renderItem({ ...base, currentBalanceInPreferredCurrency: null, rateStatus: "unavailable" } as never, "USD");
+    renderItem({ ...base, currentBalanceInPreferredCurrency: 30, rateStatus: "outdated" } as never, "USD");
+
+    expect(screen.getByText("Value in USD unavailable")).toBeInTheDocument();
+    expect(screen.getByText(/30\.00 \(outdated price\)/)).toBeInTheDocument();
+  });
+
   it("omits the preferred-currency balance when it matches the account currency", () => {
     renderItem(makeAccount({ currentBalanceInPreferredCurrency: 450 }), "USD");
     expect(screen.queryByText("$450.00")).not.toBeInTheDocument();
