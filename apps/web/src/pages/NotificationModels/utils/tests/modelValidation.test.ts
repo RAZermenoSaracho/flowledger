@@ -9,7 +9,10 @@ const base: NotificationModelDraft = {
   isActive: false,
   slots: [{ key: "card", kind: "account", label: "Card", required: true }],
   bindings: {},
-  settings: {}
+  settings: {},
+  notifyOnSuccess: false,
+  notifyOnFailure: true,
+  notifyOnSkip: false
 };
 
 describe("validateNotificationModelDraft", () => {

@@ -1,8 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { makeBilling } from "../../../tests/fixtures/creditCardBilling";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import type { Account } from "../../../types/accounts.types";
@@ -85,6 +86,29 @@ describe("AccountDetailPage", () => {
     expect(
       screen.queryByRole("button", { name: "Edit" })
     ).not.toBeInTheDocument();
+  });
+
+  it("never shows one card's billing figures while stepping to another card", async () => {
+    mockAccounts([makeAccount({ type: "credit_card" }), makeAccount({ id: "acc-2", type: "credit_card" })]);
+    server.use(
+      http.get(`${API_URL}/accounts/acc-1/credit-card`, () => HttpResponse.json(makeBilling())),
+      http.get(`${API_URL}/accounts/acc-2/credit-card`, () => new Promise<never>(() => {}))
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Link to="/accounts/acc-2?tab=credit-card">Other card</Link>
+        <Routes>
+          <Route path="/accounts/:id" element={<AccountDetailPage />} />
+        </Routes>
+      </>,
+      { route: "/accounts/acc-1?tab=credit-card", withAuth: true }
+    );
+    await screen.findByText("Outstanding debt");
+
+    await user.click(screen.getByRole("link", { name: "Other card" }));
+
+    await waitFor(() => expect(screen.queryByText("Outstanding debt")).not.toBeInTheDocument());
   });
 
   it("offers General and Transactions tabs", async () => {
@@ -439,6 +463,29 @@ describe("AccountDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Delete account" }));
     expect(await screen.findByText("Accounts list")).toBeInTheDocument();
     expect(confirms).toEqual(["true"]);
+  });
+
+  it("keeps the delete dialog and its message when the account is already gone", async () => {
+    mockAccounts([makeAccount()]);
+    let gone = false;
+    server.use(
+      http.get(`${API_URL}/accounts`, () => HttpResponse.json({ accounts: gone ? [] : [makeAccount()] })),
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        gone = true;
+        return HttpResponse.json({ message: "Account not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.type(screen.getByLabelText(/Type Checking to confirm/), "Checking");
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(await screen.findByRole("heading", { name: "Account not found" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Delete account?" })).toHaveTextContent("Account not found");
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
   });
 
   it("archives instead from the delete dialog without deleting", async () => {

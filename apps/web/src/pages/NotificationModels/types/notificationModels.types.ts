@@ -9,6 +9,9 @@ export type NotificationModelDraft = {
   slots: NotificationSlot[];
   bindings: Record<string, string>;
   settings: Record<string, string>;
+  notifyOnSuccess: boolean;
+  notifyOnFailure: boolean;
+  notifyOnSkip: boolean;
 };
 
 /** Tabs of the detail view, in display order. */

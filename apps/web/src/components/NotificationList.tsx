@@ -1,5 +1,5 @@
 import type { Notification } from "../types/notifications.types";
-import { creditCardNotificationLabel } from "../layout/utils/notificationLabel";
+import { notificationBadgeLabel } from "../layout/utils/notificationLabel";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";
 
@@ -88,7 +88,7 @@ export function NotificationList({
     <>
       <ul className="grid gap-2">
         {notifications.map((notification) => {
-          const label = creditCardNotificationLabel(notification.type);
+          const label = notificationBadgeLabel(notification.type);
           const isHighlighted = notification.id === highlightedId;
           return (
             <li

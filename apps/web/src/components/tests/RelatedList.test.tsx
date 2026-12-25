@@ -27,13 +27,12 @@ describe("RelatedList", () => {
     expect(within(cell).getByText("Name")).toHaveClass("sm:hidden");
   });
 
-  it("hides the header row while stacked, leaving each cell's own label to screen readers", () => {
+  it("keeps the header row for screen readers while stacked, hiding the duplicate cell labels from them", () => {
     render(<RelatedList {...base} />);
     const table = screen.getByRole("table");
     const header = table.querySelector("thead")!;
-    expect(header).toHaveClass("hidden", "sm:table-header-group");
-    expect(header).not.toHaveClass("sr-only");
-    expect(within(screen.getByText("Ann").closest("td")!).getByText("Name")).not.toHaveAttribute("aria-hidden");
+    expect(header).toHaveClass("sr-only", "sm:table-header-group", "sm:not-sr-only");
+    expect(within(screen.getByText("Ann").closest("td")!).getByText("Name")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("stacks rows until the wider breakpoint when asked", () => {
@@ -41,7 +40,7 @@ describe("RelatedList", () => {
     const table = screen.getByRole("table");
     expect(table).toHaveClass("block", "xl:table");
     expect(table).not.toHaveClass("sm:table");
-    expect(table.querySelector("thead")).toHaveClass("hidden", "xl:table-header-group");
+    expect(table.querySelector("thead")).toHaveClass("sr-only", "xl:table-header-group", "xl:not-sr-only");
     expect(screen.getByText("Ann").closest("td")).toHaveClass("xl:table-cell");
   });
 

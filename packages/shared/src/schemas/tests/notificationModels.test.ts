@@ -30,6 +30,11 @@ describe("notificationSlotsSchema", () => {
 });
 
 describe("createNotificationModelSchema", () => {
+  it("defaults to notifying failures only, and lets an update change one setting without resetting the others", () => {
+    expect(createNotificationModelSchema.parse({ name: "Plata" })).toMatchObject({ notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false });
+    expect(updateNotificationModelSchema.parse({ notifyOnSkip: true })).toEqual({ notifyOnSkip: true });
+  });
+
   it("applies defaults", () => {
     expect(createNotificationModelSchema.parse({ name: "Plata" })).toMatchObject({
       code: "",

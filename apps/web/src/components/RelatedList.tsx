@@ -5,7 +5,9 @@ import { Button } from "./Button";
 const LAYOUT = {
   sm: {
     table: "sm:table",
-    head: "sm:table-header-group",
+    head: "sm:table-header-group sm:not-sr-only",
+    headRow: "sm:table-row",
+    headCell: "sm:table-cell",
     body: "sm:table-row-group",
     row: "sm:table-row sm:py-0",
     cell: "sm:table-cell sm:py-2",
@@ -14,7 +16,9 @@ const LAYOUT = {
   },
   xl: {
     table: "xl:table",
-    head: "xl:table-header-group",
+    head: "xl:table-header-group xl:not-sr-only",
+    headRow: "xl:table-row",
+    headCell: "xl:table-cell",
     body: "xl:table-row-group",
     row: "xl:table-row xl:py-0",
     cell: "xl:table-cell xl:py-2",
@@ -25,8 +29,8 @@ const LAYOUT = {
 
 /**
  * A titled list of rows with caller-rendered cells: a `<table>` from `tableFrom` (default `sm`) up, stacked
- * label/value rows below (same DOM, switched by CSS, so an `EditableField` in a cell exists once). The header row is
- * not rendered while stacked, where each cell carries its own label.
+ * label/value rows below (same DOM, switched by CSS, so an `EditableField` in a cell exists once). While stacked the header
+ * row is for screen readers only and each cell shows its column label.
  * Holds no domain logic; whether rows live in a draft or are saved immediately is the caller's
  * choice. Loading, error and empty states replace the rows, and `footer` only follows real rows.
  */
@@ -76,19 +80,19 @@ export function RelatedList<Row>({
         <p className="text-sm text-slate-500 dark:text-slate-400">{emptyText}</p>
       ) : (
         <table className={`block w-full text-sm ${layout.table}`}>
-          <thead className={`hidden ${layout.head}`}>
-            <tr>
+          <thead className={`sr-only ${layout.head}`}>
+            <tr className={`block ${layout.headRow}`}>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={`px-2 py-2 font-medium text-slate-500 dark:text-slate-400 ${column.align === "right" ? "text-right" : "text-left"}`}
+                  className={`block px-2 py-2 font-medium ${layout.headCell} text-slate-500 dark:text-slate-400 ${column.align === "right" ? "text-right" : "text-left"}`}
                 >
                   {column.header}
                 </th>
               ))}
               {onRemove ? (
-                <th scope="col" className="px-2 py-2">
+                <th scope="col" className={`block px-2 py-2 ${layout.headCell}`}>
                   <span className="sr-only">Actions</span>
                 </th>
               ) : null}
@@ -105,7 +109,7 @@ export function RelatedList<Row>({
                     key={column.key}
                     className={`block px-2 py-1 ${layout.cell} ${column.align === "right" ? layout.right : ""}`}
                   >
-                    <span className={`block text-xs font-medium text-slate-500 dark:text-slate-400 ${layout.label}`}>
+                    <span aria-hidden="true" className={`block text-xs font-medium text-slate-500 dark:text-slate-400 ${layout.label}`}>
                       {column.header}
                     </span>
                     {column.cell(row)}

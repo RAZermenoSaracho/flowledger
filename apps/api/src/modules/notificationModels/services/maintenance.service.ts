@@ -1,5 +1,6 @@
 import type { NotificationRunStatus } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
+import { notifyRunOutcome } from "./notify.service.js";
 
 const LOST_AFTER_MS = 2 * 60_000;
 const WORKER_ROW_TTL_MS = 60 * 60_000;
@@ -9,22 +10,24 @@ const RUN_RETENTION_MS = 30 * 86_400_000;
 const terminal = { in: ["completed", "skipped", "failed"] as NotificationRunStatus[] };
 
 /**
- * Fails `processing` runs whose claiming worker has not been seen for 2 minutes (reason `worker_lost`)
- * and deletes worker rows unseen for 1 hour. Returns the number of runs failed.
+ * Fails `processing` runs whose claiming worker has not been seen for 2 minutes (reason `worker_lost`),
+ * notifies their outcome and deletes worker rows unseen for 1 hour. Returns the number of runs failed.
  */
 export async function failLostRuns(now = new Date()) {
   const live = await prisma.notificationWorker.findMany({
     where: { lastSeenAt: { gte: new Date(now.getTime() - LOST_AFTER_MS) } },
     select: { id: true }
   });
-  const { count } = await prisma.notificationRun.updateMany({
+  const lost = await prisma.notificationRun.updateManyAndReturn({
     where: { status: "processing", workerId: { notIn: live.map((w) => w.id) } },
-    data: { status: "failed", reason: "worker_lost", finishedAt: now }
+    data: { status: "failed", reason: "worker_lost", finishedAt: now },
+    select: { id: true }
   });
+  await notifyRunOutcome(lost.map((run) => run.id));
   await prisma.notificationWorker.deleteMany({
     where: { lastSeenAt: { lt: new Date(now.getTime() - WORKER_ROW_TTL_MS) } }
   });
-  return count;
+  return lost.length;
 }
 
 /**
