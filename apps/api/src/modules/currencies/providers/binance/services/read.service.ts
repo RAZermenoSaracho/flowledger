@@ -52,10 +52,3 @@ export async function getCryptoUsdtPrice(code: string): Promise<number | null> {
 
   return null;
 }
-
-/** Checks whether `code` is a known crypto currency (USDT always counts). */
-export async function isCryptoCurrencyCode(code: string): Promise<boolean> {
-  if (code === "USDT") return true;
-  const currencies = await getCryptoCurrencies();
-  return currencies.some((currency) => currency.code === code);
-}

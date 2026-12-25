@@ -2,37 +2,40 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../providers/binance/services/read.service.js", () => ({
   getCryptoCurrencies: vi.fn(),
-  getCryptoUsdtPrice: vi.fn(),
-  isCryptoCurrencyCode: vi.fn()
+  getCryptoUsdtPrice: vi.fn()
 }));
 
 vi.mock("../../providers/frankfurter/services/read.service.js", () => ({
+  getFiatCodeMatcher: vi.fn(),
   getFiatCurrencies: vi.fn(),
-  getFiatExchangeRate: vi.fn(),
-  isFiatCurrencyCode: vi.fn()
+  getFiatExchangeRate: vi.fn()
 }));
 
-const { getCryptoCurrencies, getCryptoUsdtPrice, isCryptoCurrencyCode } =
+const { getCryptoCurrencies, getCryptoUsdtPrice } =
   await import("../../providers/binance/services/read.service.js");
-const { getFiatCurrencies, getFiatExchangeRate, isFiatCurrencyCode } =
+const { getFiatCodeMatcher, getFiatCurrencies, getFiatExchangeRate } =
   await import("../../providers/frankfurter/services/read.service.js");
 
 const getCryptoCurrenciesMock = vi.mocked(getCryptoCurrencies);
 const getCryptoUsdtPriceMock = vi.mocked(getCryptoUsdtPrice);
-const isCryptoCurrencyCodeMock = vi.mocked(isCryptoCurrencyCode);
 const getFiatCurrenciesMock = vi.mocked(getFiatCurrencies);
 const getFiatExchangeRateMock = vi.mocked(getFiatExchangeRate);
-const isFiatCurrencyCodeMock = vi.mocked(isFiatCurrencyCode);
+const getFiatCodeMatcherMock = vi.mocked(getFiatCodeMatcher);
+
+/** Makes every code fiat except the ones named. */
+function cryptoCodes(...codes: string[]) {
+  getFiatCodeMatcherMock.mockResolvedValue((code) => !codes.includes(code));
+}
 
 const { getExchangeRate, listCurrencies } = await import("../read.service.js");
 
 beforeEach(() => {
-  isCryptoCurrencyCodeMock.mockResolvedValue(false);
-  isFiatCurrencyCodeMock.mockResolvedValue(false);
+  cryptoCodes();
 });
 
 describe("listCurrencies", () => {
   it("combines fiat and crypto lists, each sorted by code, plus a combined sorted list", async () => {
+    cryptoCodes("BTC", "ETH");
     getFiatCurrenciesMock.mockResolvedValue([
       { code: "USD", name: "US Dollar", type: "fiat" },
       { code: "MXN", name: "Mexican Peso", type: "fiat" }
@@ -58,11 +61,10 @@ describe("listCurrencies", () => {
 describe("getExchangeRate", () => {
   it("returns 1 for the same currency (case-insensitive/trimmed) without any lookups", async () => {
     expect(await getExchangeRate(" usd ", "USD")).toBe(1);
-    expect(isFiatCurrencyCodeMock).not.toHaveBeenCalled();
+    expect(getFiatCodeMatcherMock).not.toHaveBeenCalled();
   });
 
   it("uses the fiat rate directly for a fiat/fiat pair", async () => {
-    isFiatCurrencyCodeMock.mockResolvedValue(true);
     getFiatExchangeRateMock.mockResolvedValue(17.5);
 
     const rate = await getExchangeRate("USD", "MXN");
@@ -72,18 +74,8 @@ describe("getExchangeRate", () => {
     expect(getCryptoUsdtPriceMock).not.toHaveBeenCalled();
   });
 
-  it("always treats USD as fiat even if isFiatCurrencyCode is stubbed false", async () => {
-    getFiatExchangeRateMock.mockResolvedValue(1);
-    isFiatCurrencyCodeMock.mockResolvedValue(true);
-
-    await getExchangeRate("USD", "EUR");
-
-    expect(getFiatExchangeRateMock).toHaveBeenCalledWith("USD", "EUR");
-  });
-
   it("bridges a crypto/fiat pair through USDT prices", async () => {
-    isCryptoCurrencyCodeMock.mockImplementation(async (code) => code === "BTC");
-    isFiatCurrencyCodeMock.mockResolvedValue(true);
+    cryptoCodes("BTC");
     getCryptoUsdtPriceMock.mockResolvedValue(60000);
 
     const rate = await getExchangeRate("BTC", "USD");
@@ -93,7 +85,7 @@ describe("getExchangeRate", () => {
   });
 
   it("bridges a crypto/crypto pair through USDT prices on both sides", async () => {
-    isCryptoCurrencyCodeMock.mockResolvedValue(true);
+    cryptoCodes("BTC", "ETH");
     getCryptoUsdtPriceMock.mockImplementation(async (code) =>
       code === "BTC" ? 60000 : 3000
     );
@@ -104,7 +96,7 @@ describe("getExchangeRate", () => {
   });
 
   it("throws a 502 when a crypto asset has no resolvable USDT price", async () => {
-    isCryptoCurrencyCodeMock.mockResolvedValue(true);
+    cryptoCodes("UNKNOWN");
     getCryptoUsdtPriceMock.mockResolvedValue(null);
 
     await expect(getExchangeRate("UNKNOWN", "USD")).rejects.toThrow(
@@ -113,8 +105,7 @@ describe("getExchangeRate", () => {
   });
 
   it("keeps converting crypto at the last known price while Binance is down (the price lookup serves it)", async () => {
-    isCryptoCurrencyCodeMock.mockImplementation(async (code) => code === "BTC");
-    isFiatCurrencyCodeMock.mockResolvedValue(true);
+    cryptoCodes("BTC");
     getCryptoUsdtPriceMock.mockResolvedValue(59000);
     getFiatExchangeRateMock.mockResolvedValue(17);
 
@@ -123,7 +114,6 @@ describe("getExchangeRate", () => {
   });
 
   it("still fails a fiat pair when Frankfurter is down (fiat behavior unchanged)", async () => {
-    isFiatCurrencyCodeMock.mockResolvedValue(true);
     getFiatExchangeRateMock.mockRejectedValue(new Error("Frankfurter down"));
 
     await expect(getExchangeRate("USD", "MXN")).rejects.toThrow("Frankfurter down");

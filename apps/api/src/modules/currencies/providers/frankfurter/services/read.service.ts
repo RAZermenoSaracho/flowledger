@@ -39,11 +39,16 @@ export async function getFiatCurrencies(): Promise<FiatCurrency[]> {
   }
 }
 
-/** Checks whether `code` is a known fiat currency (USD always counts). */
-export async function isFiatCurrencyCode(code: string): Promise<boolean> {
-  if (code === "USD") return true;
+/**
+ * Predicate for "is this code fiat": USD and every code Frankfurter lists. While that list is unavailable, every
+ * ISO 4217 code counts as fiat, so an outage never hands a fiat code to the crypto price source.
+ */
+export async function getFiatCodeMatcher(): Promise<(code: string) => boolean> {
   const currencies = await getFiatCurrencies();
-  return currencies.some((currency) => currency.code === code);
+  const codes = new Set(
+    currencies.length > 0 ? currencies.map((currency) => currency.code) : Intl.supportedValuesOf("currency")
+  );
+  return (code) => code === "USD" || codes.has(code);
 }
 
 /** Resolves the live rate between two fiat currencies, caching each pair for 5 minutes. */
