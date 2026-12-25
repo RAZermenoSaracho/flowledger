@@ -7,7 +7,7 @@ vi.mock("../../binance.client.js", () => ({
 const { fetchBinanceTickerPrices } = await import("../../binance.client.js");
 const fetchBinanceTickerPricesMock = vi.mocked(fetchBinanceTickerPrices);
 
-const { getCryptoCurrencies, getCryptoUsdtPrice, isCryptoCurrencyCode } =
+const { getCryptoCurrencies, getCryptoUsdtPrice } =
   await import("../read.service.js");
 
 const TTL_MS = 60 * 60 * 1000;
@@ -91,22 +91,5 @@ describe("getCryptoUsdtPrice", () => {
   it("returns null when no matching symbol exists", async () => {
     fetchBinanceTickerPricesMock.mockResolvedValue(new Map());
     expect(await getCryptoUsdtPrice("UNKNOWN")).toBeNull();
-  });
-});
-
-describe("isCryptoCurrencyCode", () => {
-  it("always treats USDT as crypto without fetching", async () => {
-    expect(await isCryptoCurrencyCode("USDT")).toBe(true);
-    expect(fetchBinanceTickerPricesMock).not.toHaveBeenCalled();
-  });
-
-  it("returns true for a code present in the crypto currency list", async () => {
-    fetchBinanceTickerPricesMock.mockResolvedValue(new Map([["BTCUSDT", 60000]]));
-    expect(await isCryptoCurrencyCode("BTC")).toBe(true);
-  });
-
-  it("returns false for a code not present in the crypto currency list", async () => {
-    fetchBinanceTickerPricesMock.mockResolvedValue(new Map([["BTCUSDT", 60000]]));
-    expect(await isCryptoCurrencyCode("MXN")).toBe(false);
   });
 });

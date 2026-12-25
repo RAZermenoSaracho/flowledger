@@ -16,4 +16,18 @@ describe("NetWorthCard", () => {
     expect(screen.getByText("Net worth could not be loaded.")).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
   });
+
+  it.each([
+    [["stale_prices"], true],
+    [[], false]
+  ] as const)("says net worth includes an outdated price only with %j", (disclosures, shown) => {
+    const data = {
+      currency: "USD",
+      netWorth: { status: "ok", total: 10, accounts: 10, owedToMe: 0, iOwe: 0, partial: false, excluded: [], awaitingAcceptance: 0 },
+      savingsRate: { status: "no_data", month: "2026-10" },
+      disclosures: [...disclosures]
+    } as FinancialOverview;
+    render(<NetWorthCard query={query({ data })} />);
+    expect(screen.queryByText(/not current/) !== null).toBe(shown);
+  });
 });

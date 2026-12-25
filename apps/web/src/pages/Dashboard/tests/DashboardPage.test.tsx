@@ -157,7 +157,7 @@ describe("DashboardPage", () => {
     );
     renderWithProviders(<DashboardPage />, { withAuth: true });
 
-    expect(await screen.findByText(/Partial: excluded for a missing price or exchange rate: Wallet · XYZ/)).toBeInTheDocument();
+    expect(await screen.findByText(/Partial total. Price unavailable: Wallet · XYZ/)).toBeInTheDocument();
     expect(screen.getByText("2 awaiting acceptance (not counted)")).toBeInTheDocument();
     expect(screen.getByText("Some items have no price or exchange rate and are excluded.")).toBeInTheDocument();
     expect(screen.queryByText(/Last month's amounts/)).not.toBeInTheDocument();

@@ -6,6 +6,7 @@ import {
 import { routes } from "../../../constants/routes";
 import type { Account } from "../../../types/accounts.types";
 import { formatMoney } from "../../../utils/currency";
+import { formatValuationTime } from "../../../utils/dateTime";
 import { getAccountTypeLabel } from "../utils/accountDisplay";
 
 /** One row in the accounts list: a summary that links to the account's own view, with its actions menu and the last refused action. */
@@ -86,10 +87,12 @@ export function AccountListItem({
               preferredCurrency !== account.currency &&
               account.currentBalanceInPreferredCurrency !== undefined ? (
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {formatMoney(
-                    account.currentBalanceInPreferredCurrency,
-                    preferredCurrency
-                  )}
+                  {account.currentBalanceInPreferredCurrency === null
+                    ? `Price unavailable (${preferredCurrency})`
+                    : formatMoney(account.currentBalanceInPreferredCurrency, preferredCurrency)}
+                  {account.rateStatus === "outdated" && account.rateAsOf
+                    ? ` (not current, price from ${formatValuationTime(account.rateAsOf)})`
+                    : null}
                 </p>
               ) : null}
             </>

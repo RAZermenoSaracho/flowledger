@@ -2,9 +2,9 @@ import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
-}));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);

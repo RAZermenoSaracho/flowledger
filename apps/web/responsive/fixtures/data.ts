@@ -207,7 +207,7 @@ export const DEBTS: DebtsResponse = {
   balances: [
     { key: PERSON_KEY, person: ANA, fallbackName: "Ana", theyOweMe: [D_IN_ANA, D_PAID_ANA], iOweThem: [D_OUT, D_OUT_FREE], theyOweMeTotal: 150, iOweThemTotal: 1234642.89, netBalance: -1234417.89 },
     { key: "user:user-bob", person: BOB, fallbackName: "Bob", theyOweMe: [D_IN_BOB], iOweThem: [], theyOweMeTotal: 400, iOweThemTotal: 0, netBalance: 400 },
-    { key: "name:manual", person: null, fallbackName: `Manual ${UNBROKEN}`, theyOweMe: [], iOweThem: [], theyOweMeTotal: 50, iOweThemTotal: 0, netBalance: 50 }
+    { key: "name:manual", person: null, fallbackName: `Manual ${UNBROKEN}`, theyOweMe: [], iOweThem: [], theyOweMeTotal: 0, iOweThemTotal: 0, netBalance: 0, partial: true, excluded: ["DAI", "MATIC", "XMR"], disclosures: ["rates_missing", "stale_prices"] }
   ],
   pendingSettlementRequests: [SR_OUT, SR_IN, SR_IN_LONG],
   approvedSettlementRequests: [SR_APPROVED, SR_APPROVED_REV_OPEN],
