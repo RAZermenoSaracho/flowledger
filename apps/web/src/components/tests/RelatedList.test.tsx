@@ -27,6 +27,23 @@ describe("RelatedList", () => {
     expect(within(cell).getByText("Name")).toHaveClass("sm:hidden");
   });
 
+  it("keeps the header row for screen readers while stacked, hiding the duplicate cell labels from them", () => {
+    render(<RelatedList {...base} />);
+    const table = screen.getByRole("table");
+    const header = table.querySelector("thead")!;
+    expect(header).toHaveClass("sr-only", "sm:table-header-group", "sm:not-sr-only");
+    expect(within(screen.getByText("Ann").closest("td")!).getByText("Name")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("stacks rows until the wider breakpoint when asked", () => {
+    render(<RelatedList {...base} tableFrom="xl" />);
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("block", "xl:table");
+    expect(table).not.toHaveClass("sm:table");
+    expect(table.querySelector("thead")).toHaveClass("sr-only", "xl:table-header-group", "xl:not-sr-only");
+    expect(screen.getByText("Ann").closest("td")).toHaveClass("xl:table-cell");
+  });
+
   it("shows loading, error and empty blocks instead of rows, and hides the footer there", () => {
     const footer = <p>total</p>;
     const { rerender } = render(<RelatedList {...base} isLoading footer={footer} />);

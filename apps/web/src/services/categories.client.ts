@@ -1,6 +1,7 @@
 import type { SortDirection, WhereNode } from "../utils/searchDomain";
 import { apiRequest } from "./api.client";
-import type { Category } from "../types/categories.types";
+import type { Category, CategoryBudgetsResponse } from "../types/categories.types";
+import { activeTimeZone } from "../utils/dateTime";
 import type { CategoryType } from "@flowledger/shared";
 
 export type { SortDirection };
@@ -24,6 +25,13 @@ export function listCategories(params: ListCategoriesParams = {}) {
   });
 }
 
+/** Fetches the category budgets with this month's progress, in the active time zone. */
+export function listCategoryBudgets() {
+  return apiRequest<CategoryBudgetsResponse>("/categories/budgets", {
+    query: { timeZone: activeTimeZone() }
+  });
+}
+
 /** Creates a category. */
 export function createCategory(body: {
   name: string;
@@ -39,7 +47,7 @@ export function createCategory(body: {
 /** Updates a category's fields. */
 export function updateCategory(
   categoryId: string,
-  body: { name: string; type: CategoryType; color?: string | null }
+  body: { name: string; type: CategoryType; color?: string | null; monthlyBudget?: string | null }
 ) {
   return apiRequest<{ category: Category }>(`/categories/${categoryId}`, {
     method: "PUT",

@@ -29,6 +29,8 @@ Groups transactions by `(categoryId, type, executionCurrency)`, then collapses t
 - Expense reimbursements per expense category (from income transactions with `expenseOffsetCategoryId`)
 - Income offset amounts per income category (from income transactions with `expenseOffsetCategoryId`)
 
+Category budgets read the same per-category totals (`getCategoryTotals()`), so they cannot disagree with this report; see [monthly budgets](transactions/categories.md#monthly-budgets).
+
 Net expense = gross expense - reimbursements. Net income = gross income - income offsets. `filters.amountMode` selects which figure each row displays and which rows are included (`prepareCategoryChartRows()` in `categoryChartRows.ts` — e.g. in `"gross"` mode a category with only reimbursements and no gross expense is dropped). Rows are chart-ready: sorted by displayed total descending, with a display color/label attached.
 
 ## Monthly cashflow

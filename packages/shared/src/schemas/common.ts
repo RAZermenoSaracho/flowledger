@@ -20,10 +20,13 @@ export const timeZoneSchema = z.string().max(64).refine((value) => {
   }
 }, "Invalid time zone");
 
+/** Shape of a decimal amount string: at most 20 integer and 18 fraction digits. */
+export const DECIMAL_AMOUNT_PATTERN = /^-?\d{1,20}(\.\d{1,18})?$/;
+
 /** A native money amount as an exact decimal string: up to 20 integer and 18 fraction digits, no exponent. Numbers are rejected so no float ever carries a balance. */
 export const decimalAmountSchema = z
   .string()
-  .regex(/^-?\d{1,20}(\.\d{1,18})?$/, "Amount must be a decimal string with at most 20 integer and 18 fraction digits");
+  .regex(DECIMAL_AMOUNT_PATTERN, "Amount must be a decimal string with at most 20 integer and 18 fraction digits");
 
 export const currencyCodeSchema = z
   .string()

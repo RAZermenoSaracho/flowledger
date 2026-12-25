@@ -26,6 +26,47 @@ describe("updateCategory", () => {
   });
 });
 
+describe("updateCategory monthly budget", () => {
+  const owned = { id: "cat-1", groupId: null, type: "expense", isArchived: false };
+
+  it("stores the limit with the preferred currency on the caller's own row", async () => {
+    getEditableCategoryMock.mockResolvedValue(owned as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "mxn" } as never);
+
+    await updateCategory("user-1", "cat-1", { monthlyBudget: "500" });
+
+    expect(prismaMock.category.update).toHaveBeenCalledWith({
+      where: { id: "cat-1" },
+      data: {
+        users: {
+          update: {
+            where: { categoryId_userId: { categoryId: "cat-1", userId: "user-1" } },
+            data: { monthlyBudget: "500", monthlyBudgetCurrency: "MXN" }
+          }
+        }
+      }
+    });
+  });
+
+  it.each([
+    ["a group category", { ...owned, groupId: "g" }],
+    ["an income category", { ...owned, type: "income" }],
+    ["an archived category", { ...owned, isArchived: true }]
+  ])("rejects %s without writing", async (_label, category) => {
+    getEditableCategoryMock.mockResolvedValue(category as never);
+
+    await expect(updateCategory("user-1", "cat-1", { monthlyBudget: "500" })).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.category.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects more decimals than the currency has", async () => {
+    getEditableCategoryMock.mockResolvedValue(owned as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "JPY" } as never);
+
+    await expect(updateCategory("user-1", "cat-1", { monthlyBudget: "1.5" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
 describe("archiveCategory", () => {
   it("marks the category archived with a timestamp", async () => {
     getEditableCategoryMock.mockResolvedValue({ id: "cat-1" } as never);

@@ -2,6 +2,7 @@ import { CATEGORY_TYPES } from "@flowledger/shared";
 import type { CategoryType } from "@flowledger/shared";
 import { FormEvent, useEffect, useState } from "react";
 import type { CategoryFormValues } from "../../../types/categories.types";
+import { getFieldError } from "../../../services/api.client";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Button } from "../../../components/Button";
 import { SelectField, TextInput } from "../../../components/FormField";
@@ -16,7 +17,8 @@ const DEFAULT_VALUES: CategoryFormValues = {
  * Name / type / color fields with submit and optional cancel buttons. Owns its field state,
  * seeded from `initialValues`. `onSubmit` may reject: the message is shown inline and the
  * entered values are kept. `onDirtyChange` reports whether any field differs from `initialValues`.
- * Without `onCancel` no Cancel button is rendered.
+ * Without `onCancel` no Cancel button is rendered. With `budgetCurrency` an expense category also gets a monthly budget
+ * field, submitted as `monthlyBudget` only when changed (`null` when cleared).
  */
 export function CategoryForm({
   initialValues = DEFAULT_VALUES,
@@ -24,7 +26,9 @@ export function CategoryForm({
   pending,
   onSubmit,
   onCancel,
-  onDirtyChange
+  onDirtyChange,
+  budgetCurrency,
+  currentBudgetCurrency
 }: {
   initialValues?: CategoryFormValues;
   submitLabel: string;
@@ -32,16 +36,23 @@ export function CategoryForm({
   onSubmit: (values: CategoryFormValues) => Promise<unknown>;
   onCancel?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  budgetCurrency?: string;
+  currentBudgetCurrency?: string;
 }) {
   const [name, setName] = useState(initialValues.name);
   const [type, setType] = useState<CategoryType>(initialValues.type);
   const [color, setColor] = useState(initialValues.color);
+  // Follows the stored value until the user types, so budgets arriving after the form opened are shown, not cleared.
+  const [typedBudget, setBudget] = useState<string | null>(null);
+  const storedBudget = initialValues.monthlyBudget ?? "";
+  const budget = typedBudget ?? storedBudget;
   const [error, setError] = useState<string | null>(null);
 
   const dirty =
     name !== initialValues.name ||
     type !== initialValues.type ||
-    color !== initialValues.color;
+    color !== initialValues.color ||
+    budget !== storedBudget;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -51,9 +62,13 @@ export function CategoryForm({
     event.preventDefault();
     setError(null);
     try {
-      await onSubmit({ name, type, color });
+      // A limit stored in another currency changes even when the same number is typed again.
+      const otherCurrency = Boolean(currentBudgetCurrency) && currentBudgetCurrency !== budgetCurrency;
+      const budgetChanged =
+        budgetCurrency && type === "expense" && (budget.trim() !== storedBudget || (otherCurrency && typedBudget !== null));
+      await onSubmit({ name, type, color, ...(budgetChanged ? { monthlyBudget: budget.trim() || null } : {}) });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save category.");
+      setError(getFieldError(err)?.message ?? (err instanceof Error ? err.message : "Could not save category."));
     }
   }
 
@@ -84,6 +99,22 @@ export function CategoryForm({
           onChange={(event) => setColor(event.target.value)}
         />
       </div>
+      {budgetCurrency && type === "expense" ? (
+        <div className="grid gap-1">
+          <TextInput
+            label={`Monthly budget (${budgetCurrency})`}
+            inputMode="decimal"
+            value={budget}
+            onChange={(event) => setBudget(event.target.value)}
+          />
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Leave empty for no budget.
+            {currentBudgetCurrency && currentBudgetCurrency !== budgetCurrency
+              ? ` The limit is currently in ${currentBudgetCurrency}; an amount you type is saved in ${budgetCurrency}.`
+              : ""}
+          </p>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}

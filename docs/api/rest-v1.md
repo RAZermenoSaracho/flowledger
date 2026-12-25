@@ -10,9 +10,11 @@ Base URL: `${PUBLIC_API_URL}/v1`
 |---|---|---|---|
 | GET | `/accounts` | read | |
 | GET | `/accounts/:id/credit-card` | read | billing data of a credit card account; `404` for a non-card or foreign account |
+| PATCH | `/accounts/:id/credit-card/periods/:key` | write | `key` is the period's `YYYY-MM`; any of `closingDate`, `dueDate` (`YYYY-MM-DD` or `null` to reset) and `statementAmount` (the bank's payment required to avoid interest, not the minimum payment: decimal string of 0 or more in the card's precision, closed periods only, `null` resets); returns the recomputed period; no transaction is created; `404` for a non-card or foreign account |
 | GET | `/accounts/:id/holdings` | read | holdings of an `investment` or `crypto` account with valuations and the aggregate (`currency`, `value`, `status` complete/partial/empty, `missingCount`, `holdingCount`); quantities and prices are exact decimal strings; `404` if not yours |
 | PATCH | `/accounts/:id/holdings` | write | atomic change set `{ "upsert": [...], "remove": [ids] }`; an `upsert` item without `id` creates a holding (`kind` `crypto`/`fiat`, `code`, `quantity`; a `stock`/`etf` may add `exchange` (MIC), `quoteCurrency` and `name` from the search, making it provider-linked and automatically priced unless a manual unit price is set), with `id` it updates `quantity` or the manual price (`manualUnitPrice: null` clears it on crypto and linked stock/ETF); unmentioned holdings are untouched; `remove` deletes permanently; responds with the same body as `GET` |
 | GET | `/categories` | read | |
+| GET | `/categories/budgets` | read | optional `timeZone`; `{ month, currency, budgets: [{ categoryId, name, color, currency, limit, spent, remaining, percent, partial }], total }` for the current local month; `spent` equals `/reports/by-category`; `total` is `null` without a single shared currency; `limit`, `spent` and `remaining` are decimal strings (`percent` is a number); a figure with `partial: true` leaves out amounts that had no exchange rate and says so in `note`; MCP `list_budgets` |
 | GET | `/transactions` | read | paginated, see [Querying and pagination](README.md#querying-and-pagination) |
 | GET | `/transactions/summary` | read | same `query` as the list |
 | GET | `/transactions/:id` | read | `404` if not yours |
@@ -26,7 +28,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/accounts/:id/archive` | write | idempotent |
 | POST | `/accounts/:id/restore` | write | idempotent |
 | POST | `/categories` | write | `201` |
-| PUT | `/categories/:id` | write | partial body |
+| PUT | `/categories/:id` | write | partial body; `monthlyBudget` (decimal string, `null` clears) sets the monthly limit of an active personal expense category |
 | POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
