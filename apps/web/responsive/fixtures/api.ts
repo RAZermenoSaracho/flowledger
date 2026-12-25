@@ -1,3 +1,4 @@
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import type { Page } from "@playwright/test";
 import {
   ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
@@ -20,7 +21,7 @@ const model = {
   publication: { published: false, latestVersion: null, publishedAt: null }, lastRunStatus: "completed",
   endpointPath: "/v1/notification-models/nm-1/notifications", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
   code: "def process(text, ctx):\n    return skip('x')\n", slots: [{ key: "card", kind: "account", label: "Card", required: true }],
-  bindings: {}, settings: {}, sourceVersionId: null, queued: 1, processing: 0
+  bindings: {}, settings: {}, sourceVersionId: null, notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false, queued: 1, processing: 0
 };
 const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: null, transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
 const libraryEntry = {
@@ -50,6 +51,8 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   }],
   ["GET", /^\/currencies\/rate$/, () => J({ from: "USD", to: "MXN", rate: 17.5 })],
   ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
+  ["DELETE", /^\/categories\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE } })],
+  ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
   ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
     categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included."
@@ -81,7 +84,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
-    currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
+    currency: "MXN",
+    netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },
+    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "investment_without_holdings"]
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
   ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>

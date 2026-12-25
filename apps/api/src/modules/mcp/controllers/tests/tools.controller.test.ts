@@ -202,9 +202,16 @@ describe("registerTools", () => {
 describe("write tools", () => {
   it("create re-parses with the full schema, creates for the user and audits once", async () => {
     vi.mocked(createTransaction).mockResolvedValue({ id: "t1", ...validBody } as never);
-    const result = await register(["read", "write"]).get("create_transaction")!.handler(validBody);
+    const result = await register(["read", "write"])
+      .get("create_transaction")!
+      .handler({ ...validBody, idempotencyKey: "key-1" });
 
-    expect(createTransaction).toHaveBeenCalledWith("u1", expect.objectContaining({ name: "Coffee" }));
+    expect(createTransaction).toHaveBeenCalledWith(
+      "u1",
+      expect.not.objectContaining({ idempotencyKey: "key-1" }),
+      undefined,
+      "key-1"
+    );
     expect(result.isError).toBeUndefined();
     expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledWith({

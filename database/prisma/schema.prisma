@@ -100,6 +100,9 @@ enum NotificationType {
   credit_card_period_partially_paid
   credit_card_period_paid
   credit_card_payment_overdue
+  notification_run_completed
+  notification_run_failed
+  notification_run_skipped
 }
 
 enum PaymentDueRule {
@@ -171,6 +174,7 @@ model User {
   blocksReceived               UserBlock[]                   @relation("UserBlocked")
   transactionCorrections       TransactionCorrection[]
   notificationModels           NotificationModel[]
+  transactionIdempotencyKeys   TransactionIdempotencyKey[]
 }
 
 model UserBlock {
@@ -442,6 +446,7 @@ model Transaction {
   creditorSettlementRequest   SettlementRequest?           @relation("SettlementCreditorTransaction")
   providerImportedTransaction ProviderImportedTransaction?
   notificationRun             NotificationRun?
+  idempotencyKeys             TransactionIdempotencyKey[]
 
   @@index([userId, date])
   @@index([categoryId])
@@ -449,6 +454,20 @@ model Transaction {
   @@index([groupId])
   @@index([accountId])
   @@index([transferToAccountId])
+}
+
+/// Client-supplied retry key of a transaction create; the primary key makes a second create with the same key fail. Lives as long as its transaction.
+model TransactionIdempotencyKey {
+  userId        String
+  key           String
+  requestHash   String
+  transactionId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@index([transactionId])
 }
 
 enum TransactionCorrectionAction {
@@ -828,6 +847,9 @@ model NotificationModel {
   bindings        Json                        @default("{}") // { [slotKey]: recordId } — never published
   settings        Json                        @default("{}") // { [key]: string } — values published as defaults
   sourceVersionId String? // version this copy was installed/updated from
+  notifyOnSuccess Boolean                     @default(false)
+  notifyOnFailure Boolean                     @default(true)
+  notifyOnSkip    Boolean                     @default(false)
   createdAt       DateTime                    @default(now())
   updatedAt       DateTime                    @updatedAt
   user            User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
