@@ -287,6 +287,23 @@ describe("net worth with holdings", () => {
     expect(cashOnly.disclosures).not.toContain("crypto_usdt_as_usd");
   });
 
+  it.each([
+    ["the last refresh failed", { failedAt: NOW }, true],
+    ["the price is current", { failedAt: null }, false]
+  ])("discloses an outdated security price only when %s", async (_case, extra, stale) => {
+    rateMock.mockResolvedValue(1);
+    prismaMock.securityQuote.findMany.mockResolvedValue([
+      { symbol: "VOO", exchange: "ARCX", price: dec(10), currency: "USD", quotedAt: NOW, checkedAt: null, marketOpen: false, failureReason: null, ...extra }
+    ] as never);
+    seed({
+      accounts: [account("inv", { type: "investment" })],
+      holdings: [holdingRow("inv", "VOO", { kind: "etf", exchange: "ARCX", quoteCurrency: "USD" })]
+    });
+    const result = await overview();
+    expect(result.netWorth).toMatchObject({ total: 10, partial: false });
+    expect(result.disclosures.includes("stale_prices")).toBe(stale);
+  });
+
   it("adds no age-based disclosure for a year-old manual price", async () => {
     rateMock.mockResolvedValue(1);
     seed({
