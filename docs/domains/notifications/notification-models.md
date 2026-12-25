@@ -128,11 +128,11 @@ stateDiagram-v2
     processing --> queued: graceful abort before create
 ```
 
-Every terminal update is guarded by run ID, `processing` status and claiming worker ID. Transaction creation and the `completed` update commit together; a guard miss rolls back creation. Unexpected processing failures on a live worker become `failed` / `internal_error`, rather than holding capacity forever. Error reasons are capped at 500 characters; notification text is not logged.
+Every terminal update is guarded by run ID, `processing` status and claiming worker ID. Transaction creation and the `completed` update commit together; a guard miss rolls back creation. Unexpected processing failures on a live worker become `failed` / `internal_error`, rather than holding capacity forever. If saving that outcome fails, the worker saves `failed` / `internal_error` on a later poll, once the database answers; it never requeues or re-executes the run. Error reasons are capped at 500 characters; notification text is not logged.
 
 - **Never started:** queued rows survive crashes and restarts and are claimed when capacity returns.
 - **In flight at crash:** never automatically re-executed. Workers heartbeat every 15 s; maintenance runs at startup and every minute. Processing runs without a worker seen within 2 minutes become `failed` / `worker_lost`, with no transaction. A late worker cannot commit through the terminal guard. Lost runs can occupy capacity until recovery. Worker rows unseen for 1 hour are removed.
-- **Graceful shutdown:** SIGTERM/SIGINT stop claims, abort executing sandbox children and requeue those runs with cleared ownership/start time. Runs already creating a transaction finish. Shutdown waits at most 10 s, removes the worker row and disconnects Prisma; unfinished processing runs use crash recovery. The worker's 15 s process kill timeout (see [Deployment](../../operations/deployment.md#notification-worker)) allows this drain.
+- **Graceful shutdown:** SIGTERM/SIGINT stop claims, abort executing sandbox children and requeue those runs with cleared ownership/start time. Runs already creating a transaction finish. Shutdown waits at most 10 s, removes the worker row and disconnects Prisma; unfinished processing runs, including ones that could not be requeued, use crash recovery. The worker's 15 s process kill timeout (see [Deployment](../../operations/deployment.md#notification-worker)) allows this drain.
 
 To resend a terminal failure, use a new idempotency key or a new text/time bucket; repeating the old key returns the old run.
 

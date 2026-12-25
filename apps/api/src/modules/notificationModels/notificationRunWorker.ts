@@ -3,7 +3,7 @@ import { hostname } from "node:os";
 import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { claimNextRun } from "./services/claim.service.js";
-import { applyRetention, failLostRuns } from "./services/maintenance.service.js";
+import { applyRetention, failAbandonedRuns, failLostRuns } from "./services/maintenance.service.js";
 import { notifyRunOutcome } from "./services/notify.service.js";
 import { processRun } from "./services/processRun.service.js";
 import { runCreditCardReminders } from "../notifications/services/creditCardReminders.service.js";
@@ -64,6 +64,8 @@ export class NotificationRunWorker {
     if (this.stopping || this.ticking) return;
     this.ticking = true;
     try {
+      // Inside the `ticking` guard, so every run this worker has claimed is already in `inFlight`.
+      await failAbandonedRuns(this.workerId, [...this.inFlight.keys()]);
       while (!this.stopping && this.inFlight.size < env.NOTIFICATION_PROCESSOR_MAX_CONCURRENT_GLOBAL) {
         const run = await claimNextRun(this.workerId);
         if (!run) break;
@@ -82,10 +84,13 @@ export class NotificationRunWorker {
       .then(() => undefined)
       .catch(async (error) => {
         if (isAbort(error)) {
-          await prisma.notificationRun.updateMany({
-            where: { id: run.id, status: "processing", workerId: this.workerId },
-            data: { status: "queued", workerId: null, startedAt: null }
-          });
+          await prisma.notificationRun
+            .updateMany({
+              where: { id: run.id, status: "processing", workerId: this.workerId },
+              data: { status: "queued", workerId: null, startedAt: null }
+            })
+            // Left `processing`; `stop()` removes the worker row, so recovery fails it.
+            .catch(() => undefined);
           return;
         }
         console.error("notification worker: run failed", { workerId: this.workerId, runId: run.id, error: errorLabel(error) });
