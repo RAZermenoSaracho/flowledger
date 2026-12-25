@@ -23,7 +23,7 @@ const model = {
   code: "def process(text, ctx):\n    return skip('x')\n", slots: [{ key: "card", kind: "account", label: "Card", required: true }],
   bindings: {}, settings: {}, sourceVersionId: null, notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false, queued: 1, processing: 0
 };
-const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: null, transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
+const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: "The current price of BTC is unavailable. Try again later.", transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
 const libraryEntry = {
   modelId: "lib-1", versionId: "v-1", version: 1, name: `Library ${UNBROKEN}`, description: LONG_SENTENCE, slots: [], settings: {},
   publishedAt: "2026-11-01T00:00:00.000Z", author: { username: "someone" }, isOwn: false, installedModelId: null, code: "def process(text, ctx):\n    return skip('x')\n"

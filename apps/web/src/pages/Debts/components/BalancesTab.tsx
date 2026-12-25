@@ -85,9 +85,9 @@ export function BalancesTab({
                 >
                   {formatMoney(balance.netBalance, summaryCurrency)}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="ml-auto max-w-40 break-words text-xs text-slate-500 sm:max-w-none dark:text-slate-400">
                   {recordCount} record{recordCount === 1 ? "" : "s"}
-                  {balance.partial ? " · Partial" : null}
+                  {balance.partial ? ` · Partial: excludes ${balance.excluded?.join(", ")}` : null}
                   {balance.disclosures?.includes("stale_prices") ? " · Outdated price" : null}
                 </p>
               </div>

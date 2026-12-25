@@ -4,13 +4,12 @@ import {
 } from "../providers/binance/services/read.service.js";
 import { getBinanceTickerFetchedAt } from "../providers/binance/binance.client.js";
 import { isTickerStale } from "../providers/binance/utils/isTickerStale.js";
-import { PriceOutageError } from "../utils/priceOutageError.js";
+import { PriceOutageError, UnpublishedPriceError } from "../utils/priceOutageError.js";
 import {
   getFiatCodeMatcher,
   getFiatCurrencies,
   getFiatExchangeRate
 } from "../providers/frankfurter/services/read.service.js";
-import { HttpError } from "../../../utils/httpError.js";
 
 /** Combines fiat and crypto currency lists, each and together sorted by code. A fiat code is listed once, as fiat. */
 export async function listCurrencies() {
@@ -47,7 +46,7 @@ async function usdValueOf(code: string, codeIsFiat: boolean): Promise<{ usd: num
     throw new PriceOutageError(code);
   }
   if (price === null) {
-    throw new HttpError(502, `Exchange rate is unavailable for ${code}: no current price is published for it`);
+    throw new UnpublishedPriceError(code);
   }
   const fetchedAt = getBinanceTickerFetchedAt();
   return { usd: price, outdated: fetchedAt !== null && isTickerStale(fetchedAt) };

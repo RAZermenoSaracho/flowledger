@@ -6,3 +6,10 @@ export class PriceOutageError extends HttpError {
     super(502, `The current price of ${code} is unavailable. Try again later.`);
   }
 }
+
+/** No price is published for a coin (it is not traded), so retrying does not help. */
+export class UnpublishedPriceError extends HttpError {
+  constructor(code: string) {
+    super(502, `Exchange rate is unavailable for ${code}: no current price is published for it`);
+  }
+}
