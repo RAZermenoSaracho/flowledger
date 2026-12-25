@@ -6,7 +6,8 @@ const TICKERS = [
   { symbol: "EURUSDT", price: "1.05" },
   { symbol: "EURBTC", price: "0.00002" },
   { symbol: "GBPUSDT", price: "1.18" },
-  { symbol: "AUDUSDT", price: "0.72" }
+  { symbol: "AUDUSDT", price: "0.72" },
+  { symbol: "USDTARS", price: "1000" }
 ];
 const USD_PER: Record<string, number> = { USD: 1, EUR: 1.2, GBP: 1.25, AUD: 0.65 };
 
@@ -29,7 +30,10 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const service = () => import("../services/read.service.js");
 
@@ -52,11 +56,19 @@ describe("rate sources", () => {
     expect(crypto.map((c) => c.code)).toEqual(["BTC"]);
   });
 
-  it("never prices a fiat code from Binance while Frankfurter is down, and keeps crypto pairs", async () => {
-    frankfurterList = false;
+  it.each(["never loaded", "expired"])("during a Frankfurter outage with its list %s", async (state) => {
     const { getExchangeRate, listCurrencies } = await service();
-    await expect(getExchangeRate("EUR", "USD")).rejects.toThrow("Frankfurter down");
-    await expect(getExchangeRate("EUR", "BTC")).rejects.toThrow("Frankfurter down");
+    if (state === "expired") {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await listCurrencies();
+      vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    }
+    frankfurterList = false;
+
+    for (const code of ["GBP", "AUD", "EUR"]) {
+      await expect(getExchangeRate(code, "BTC")).rejects.toThrow("Frankfurter down");
+    }
+    expect(await getExchangeRate("ARS", "USDT")).toBeCloseTo(1 / 1000);
     expect(await getExchangeRate("BTC", "USDT")).toBe(60000);
     expect((await listCurrencies()).crypto.map((c) => c.code)).toEqual(["BTC"]);
   });

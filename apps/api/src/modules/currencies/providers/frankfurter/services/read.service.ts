@@ -2,6 +2,7 @@ import {
   fetchFrankfurterCurrencies,
   fetchFrankfurterRate
 } from "../frankfurter.client.js";
+import { FALLBACK_CURRENCY_CODES } from "../constants/fallbackCurrencyCodes.js";
 import { describeError } from "../../../../../utils/describeError.js";
 
 type FiatCurrency = { code: string; name: string; type: "fiat" };
@@ -13,16 +14,23 @@ type FiatCache = {
 
 const TTL_MS = 24 * 60 * 60 * 1000;
 const RATE_TTL_MS = 5 * 60 * 1000;
+const LIST_RETRY_MS = 60 * 1000;
 
 let cache: FiatCache | null = null;
+// After a failed list refresh, no retry until this time, so an outage does not stall every conversion.
+let retryAfter = 0;
 const rateCache = new Map<string, { rate: number; fetchedAt: number }>();
 
-/** Lists supported fiat currencies, cached for 24h; returns `[]` if Frankfurter is unreachable. */
+/**
+ * Lists supported fiat currencies, cached for 24h. When a refresh fails the last known list is served, even if expired,
+ * and no retry is made for a minute; returns `[]` only when no list was ever fetched.
+ */
 export async function getFiatCurrencies(): Promise<FiatCurrency[]> {
   const now = Date.now();
   if (cache && now - cache.fetchedAt < TTL_MS) {
     return cache.data;
   }
+  if (now < retryAfter) return cache?.data ?? [];
 
   try {
     const raw = await fetchFrankfurterCurrencies();
@@ -32,21 +40,23 @@ export async function getFiatCurrencies(): Promise<FiatCurrency[]> {
       type: "fiat"
     }));
     cache = { data, fetchedAt: now };
+    retryAfter = 0;
     return data;
   } catch (err) {
     console.error("Failed to fetch fiat currencies from Frankfurter:", describeError(err));
-    return [];
+    retryAfter = now + LIST_RETRY_MS;
+    return cache?.data ?? [];
   }
 }
 
 /**
- * Predicate for "is this code fiat": USD and every code Frankfurter lists. While that list is unavailable, every
- * ISO 4217 code counts as fiat, so an outage never hands a fiat code to the crypto price source.
+ * Predicate for "is this code fiat": USD and every code Frankfurter lists. When no list was ever fetched,
+ * {@link FALLBACK_CURRENCY_CODES} stands in, so an outage never hands those codes to the crypto price source.
  */
 export async function getFiatCodeMatcher(): Promise<(code: string) => boolean> {
   const currencies = await getFiatCurrencies();
   const codes = new Set(
-    currencies.length > 0 ? currencies.map((currency) => currency.code) : Intl.supportedValuesOf("currency")
+    currencies.length > 0 ? currencies.map((currency) => currency.code) : FALLBACK_CURRENCY_CODES
   );
   return (code) => code === "USD" || codes.has(code);
 }
