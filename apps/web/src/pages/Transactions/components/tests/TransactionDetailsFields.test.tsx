@@ -409,7 +409,7 @@ describe("TransactionDetailsFields", () => {
         preferredCurrency="USD"
       />
     );
-    expect(screen.getByText("$46.00")).toBeInTheDocument();
+    expect(screen.getByLabelText("Value in USD")).toBeInTheDocument();
     unmount();
 
     renderWithProviders(
@@ -421,7 +421,7 @@ describe("TransactionDetailsFields", () => {
       />
     );
     expect(
-      screen.queryByText("Amount in your currency")
+      screen.queryByLabelText(/^Value in /)
     ).not.toBeInTheDocument();
   });
 

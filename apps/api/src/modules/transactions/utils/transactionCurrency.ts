@@ -10,7 +10,7 @@ import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
  * price both `exchangeRate` and `amountInPreferredCurrency` are `null`: never zero, never an old rate.
  *
  * A value entered by hand (`amountInPreferredCurrency`) is taken as is and the rate derived from it; it is a 400 when it has too many
- * decimals or differs from `amount` in the same currency.
+ * decimals, has another sign than `amount`, differs from it in the same currency or gives a rate that does not fit the column.
  */
 export async function resolveTransactionCurrencyFields(input: {
   executionCurrency: string;
@@ -32,7 +32,15 @@ export async function resolveTransactionCurrencyFields(input: {
     if (preferredCurrency === executionCurrency && !value.equals(amount)) {
       throw fieldError(field, `${field} must equal amount when the currencies match`);
     }
-    return { executionCurrency, exchangeRate: amount.isZero() ? null : value.div(amount), amountInPreferredCurrency: value };
+    if (!value.isZero() && !amount.isZero() && value.isNegative() !== amount.isNegative()) {
+      throw fieldError(field, `${field} must have the same sign as amount`);
+    }
+    const rate = amount.isZero() ? null : value.div(amount);
+    // `exchangeRate` is Decimal(38,18); a nonzero value whose rate rounds to 0 would turn a later amount edit into 0.
+    if (rate && (rate.abs().gte("1e20") || (!value.isZero() && rate.toDecimalPlaces(18).isZero()))) {
+      throw fieldError(field, `${field} is out of range for this amount`);
+    }
+    return { executionCurrency, exchangeRate: rate, amountInPreferredCurrency: value };
   }
 
   const found = await getDisplayRate(executionCurrency, preferredCurrency);

@@ -405,6 +405,18 @@ describe("listTransactions — query param handling", () => {
     expect(JSON.stringify(call.where)).toContain("user-1");
   });
 
+  it.each(["asc", "desc"] as const)("puts records without a value last when sorting by value %s", async (direction) => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(0);
+
+    await listTransactions("user-1", JSON.stringify({ sort: [{ field: "amountInPreferredCurrency", direction }] }));
+
+    expect(prismaMock.transaction.findMany.mock.calls[0]?.[0]?.orderBy).toEqual([
+      { amountInPreferredCurrency: { sort: direction, nulls: "last" } },
+      { id: direction }
+    ]);
+  });
+
   it("includes only the provider transactionDate of each linked import", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([]);
     prismaMock.transaction.count.mockResolvedValue(0);

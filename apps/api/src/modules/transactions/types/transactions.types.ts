@@ -228,7 +228,7 @@ export type AppliedAmounts = {
   feeCurrency: string | null;
 };
 
-/** The ten financial fields snapshotted into a `TransactionCorrection`; decimals are exact strings, `date` an ISO instant. */
+/** The eleven financial fields snapshotted into a `TransactionCorrection`; decimals are exact strings, `date` an ISO instant. */
 export type TransactionFinancialSnapshot = {
   type: string | null;
   amount: string | null;
@@ -240,6 +240,7 @@ export type TransactionFinancialSnapshot = {
   feeAmount: string | null;
   feeCurrency: string | null;
   date: string | null;
+  amountInPreferredCurrency: string | null;
 };
 
 /** One validated row ready to write: its precomputed type, category, applied amounts and currency fields. */

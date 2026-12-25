@@ -449,7 +449,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
     );
     renderPage();
 
-    expect(await screen.findByText("$46.00")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Value in USD")).toHaveValue(46));
   });
 
   it("deletes the transaction after confirmation and navigates back to the list", async () => {
@@ -602,6 +602,32 @@ describe("TransactionDetailPage (existing transaction)", () => {
 
     await waitFor(() => expect(put.calls).toBe(1));
     expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
+  });
+
+  it.each([
+    ["sends a corrected value", /^Value in /, "60", { amountInPreferredCurrency: "60" }],
+    ["does not resend the value when another field changes", "Notes", "n", { notes: "n" }]
+  ])("keeps the stored value editable and %s", async (_, label, text, body) => {
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, accountId: null, account: null });
+    mockBaseline({ transaction });
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "tok", user: { id: "user-1", name: "Jane", email: "jane@example.com", preferredCurrency: "USD" } })
+      )
+    );
+    const put = mockPut(() => HttpResponse.json({ transaction }));
+    const user = userEvent.setup();
+    renderPage();
+    await loaded();
+
+    await waitFor(() => expect(screen.getByLabelText(/^Value in /)).toHaveValue(46));
+    expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), text);
+    await user.click(saveButton());
+
+    await waitFor(() => expect(put.calls).toBe(1));
+    expect(put.body).toEqual(body);
   });
 
   describe("date display", () => {

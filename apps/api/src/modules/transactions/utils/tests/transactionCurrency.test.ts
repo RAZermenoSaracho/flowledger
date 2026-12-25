@@ -103,4 +103,23 @@ describe("resolveTransactionCurrencyFields", () => {
       resolveTransactionCurrencyFields({ executionCurrency, amount: "1", preferredCurrency: "USD", amountInPreferredCurrency })
     ).rejects.toMatchObject({ statusCode: 400 });
   });
+
+  it.each([
+    ["a positive value for a negative amount", "-2", "300"],
+    ["a negative value for a positive amount", "2", "-300"],
+    ["a rate too large for the column", "0.000000000000000001", "1000"],
+    ["a rate that would round to zero", "99999999999999999999", "0.01"]
+  ])("answers 400 on the field for %s", async (_, amount, amountInPreferredCurrency) => {
+    await expect(
+      resolveTransactionCurrencyFields({ executionCurrency: "BTC", amount, preferredCurrency: "USD", amountInPreferredCurrency })
+    ).rejects.toMatchObject({ statusCode: 400, details: { issues: { fieldErrors: { amountInPreferredCurrency: expect.anything() } } } });
+  });
+
+  it("accepts a zero value and a negative value for a negative amount", async () => {
+    const entered = (amount: string, amountInPreferredCurrency: string) =>
+      resolveTransactionCurrencyFields({ executionCurrency: "BTC", amount, preferredCurrency: "USD", amountInPreferredCurrency });
+
+    expect((await entered("-2", "-300")).exchangeRate).toEqual(new Prisma.Decimal("150"));
+    expect((await entered("-2", "0")).amountInPreferredCurrency).toEqual(new Prisma.Decimal("0"));
+  });
 });

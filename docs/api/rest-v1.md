@@ -119,7 +119,7 @@ Incompatible stored holdings in crypto accounts remain readable and valued; upda
 
 ## Outdated and missing exchange rates
 
-These rules hold for the internal routes, `/v1` and MCP. Saving a transaction never fails for a missing price: `exchangeRate` and `amountInPreferredCurrency` are both `null` when there is no current one, and `POST`/`PUT /transactions` accept an optional decimal-string `amountInPreferredCurrency` to set the value by hand (the rate is derived from it; `400` with that field when it has too many decimals or differs from `amount` in the same currency). `GET /transactions/summary` and MCP `get_transaction_summary` add `partial`, `excluded` and `disclosures` for records left out because they have no value.
+These rules hold for the internal routes, `/v1` and MCP. Saving a transaction never fails for a missing price: `exchangeRate` and `amountInPreferredCurrency` are both `null` when there is no current one, and `POST`/`PUT /transactions` accept an optional decimal-string `amountInPreferredCurrency` to set the value by hand (the rate is derived from it; `400` with that field when it has too many decimals, has another sign than `amount`, differs from it in the same currency or gives a rate out of range). `GET /transactions/summary` and MCP `get_transaction_summary` add `partial`, `excluded` and `disclosures` for records left out because they have no value.
 
 Reads do not fail for a missing rate:
 

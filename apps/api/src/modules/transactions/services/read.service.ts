@@ -247,7 +247,8 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
   // frontend supplies its own default (e.g. date desc) when building the request.
   const result = await transactionsSieve.query<TransactionRecord>({
     where,
-    sort: input.sort,
+    // Records saved without a value sort last in both directions.
+    sort: input.sort?.map((entry) => (entry.field === "amountInPreferredCurrency" ? { ...entry, nulls: "last" as const } : entry)),
     pagination: boundedPagination(input.pagination),
     include: transactionInclude
   });
