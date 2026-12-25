@@ -37,7 +37,7 @@ A figure converted with an outdated price SHALL say so. An amount with no rate S
 The system SHALL show when the oldest price or exchange rate behind a converted figure was fetched. It SHALL store each used crypto price with its fetch time, and SHALL use the stored one only when no price list could be loaded. A stored price keeps its own fetch time: under two minutes old it counts as current, older it is marked as not current and SHALL NOT be saved into a transaction. Storing a price SHALL NEVER fail a read.
 
 #### Scenario: Restart during an outage
-- **WHEN** the server restarts while the price source is down and a previously priced coin is shown
+- **WHEN** the server restarts while the price source is down and a coin priced more than two minutes before is shown
 - **THEN** its stored price is shown with its original time, marked as not current
 
 #### Scenario: Never priced
