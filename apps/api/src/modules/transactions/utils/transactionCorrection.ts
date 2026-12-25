@@ -25,7 +25,8 @@ export function financialSnapshot(source: SnapshotSource): TransactionFinancialS
     destinationAmount: decimalText(source.destinationAmount),
     feeAmount: decimalText(source.feeAmount),
     feeCurrency: textOrNull(source.feeCurrency),
-    date: source.date instanceof Date ? source.date.toISOString() : textOrNull(source.date)
+    date: source.date instanceof Date ? source.date.toISOString() : textOrNull(source.date),
+    amountInPreferredCurrency: decimalText(source.amountInPreferredCurrency)
   };
 }
 

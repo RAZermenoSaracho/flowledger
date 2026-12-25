@@ -1,6 +1,10 @@
+const TIMEOUT_MS = 5000;
+
 /** Fetches the raw supported-currency-code-to-name map from Frankfurter. */
 export async function fetchFrankfurterCurrencies(): Promise<Record<string, string>> {
-  const response = await fetch("https://api.frankfurter.app/currencies");
+  const response = await fetch("https://api.frankfurter.app/currencies", {
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
   if (!response.ok) {
     throw new Error(`Frankfurter responded with ${response.status}`);
   }
@@ -13,7 +17,8 @@ export async function fetchFrankfurterRate(
   to: string
 ): Promise<number> {
   const response = await fetch(
-    `https://api.frankfurter.app/latest?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+    `https://api.frankfurter.app/latest?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    { signal: AbortSignal.timeout(TIMEOUT_MS) }
   );
   if (!response.ok) {
     throw new Error(

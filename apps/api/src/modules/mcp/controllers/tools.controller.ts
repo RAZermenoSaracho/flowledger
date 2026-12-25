@@ -38,7 +38,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
 
   server.registerTool(
     "list_accounts",
-    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings. Includes archived accounts (check `archivedAt`) and `transactionCount` (transactions referencing the account as either transfer leg); with `holdingsValuation.holdingCount` it is what `delete_account` needs `confirm: true` for. Prefer `set_account_archived` over deleting.", annotations: READ_ONLY },
+    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings. `currentBalanceInPreferredCurrency` is null when there is no rate (`rateStatus` `unavailable`); `rateStatus` `outdated` marks an old price. Includes archived accounts (check `archivedAt`) and `transactionCount` (transactions referencing the account as either transfer leg); with `holdingsValuation.holdingCount` it is what `delete_account` needs `confirm: true` for. Prefer `set_account_archived` over deleting.", annotations: READ_ONLY },
     () => runRead(async () => ({ accounts: await listAccounts(userId, undefined) }))
   );
 
@@ -67,7 +67,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "get_transaction_summary",
     {
-      description: "Total income, expenses and balance of the user's transactions matching the filter. A YYYY-MM-DD date means that whole local day in `timeZone` (default: the profile time zone, else UTC); dateFrom is inclusive and a datetime dateTo is exclusive.",
+      description: "Total income, expenses and balance of the user's transactions matching the filter. A YYYY-MM-DD date means that whole local day in `timeZone` (default: the profile time zone, else UTC); dateFrom is inclusive and a datetime dateTo is exclusive. `partial: true` means records without a value in the preferred currency (`excluded` lists their currencies) are left out of the totals.",
       inputSchema: transactionSummaryFilterSchema.shape,
       annotations: READ_ONLY
     },
@@ -87,7 +87,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "create_transaction",
     {
-      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency). Send a unique `idempotencyKey` per intended transaction and reuse it when retrying: a retry with the same arguments returns the original instead of creating another, and the same key with different arguments is an error.",
+      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. `amountInPreferredCurrency` (the value in the user's preferred currency) is filled from the current price and is null when there is none; pass it only to set it by hand. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency). Send a unique `idempotencyKey` per intended transaction and reuse it when retrying: a retry with the same arguments returns the original instead of creating another, and the same key with different arguments is an error.",
       inputSchema: { ...baseTransactionSchema.shape, idempotencyKey: transactionIdempotencyKeySchema.optional() }
     },
     async (args) =>
@@ -101,7 +101,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "update_transaction",
     {
-      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. Financial edits are recorded in the correction history.",
+      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. `amountInPreferredCurrency` sets by hand the value in the preferred currency, for a transaction saved without a price. Financial edits are recorded in the correction history.",
       inputSchema: updateTransactionToolSchema.shape,
       annotations: { idempotentHint: true }
     },

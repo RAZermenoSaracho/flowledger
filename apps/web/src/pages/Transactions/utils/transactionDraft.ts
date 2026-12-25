@@ -13,6 +13,11 @@ export function draftFromTransaction(transaction: Transaction): TransactionDraft
   return {
     name: transaction.name,
     amount: transaction.amount,
+    // Plain notation: the input and the amount schema take no exponent.
+    amountInPreferredCurrency:
+      transaction.amountInPreferredCurrency == null
+        ? ""
+        : transaction.amountInPreferredCurrency.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 18 }),
     accountAmount:
       transaction.account && transaction.account.currency !== transaction.executionCurrency
         ? (transaction.accountAmount ?? "")
@@ -62,6 +67,7 @@ export function newTransactionDraft(
   return {
     name: "",
     amount: "",
+    amountInPreferredCurrency: "",
     accountAmount: "",
     destinationAmount: "",
     feeAmount: "",

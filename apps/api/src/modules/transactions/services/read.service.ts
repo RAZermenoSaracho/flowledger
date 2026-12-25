@@ -247,7 +247,8 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
   // frontend supplies its own default (e.g. date desc) when building the request.
   const result = await transactionsSieve.query<TransactionRecord>({
     where,
-    sort: input.sort,
+    // Records saved without a value sort last in both directions.
+    sort: input.sort?.map((entry) => (entry.field === "amountInPreferredCurrency" ? { ...entry, nulls: "last" as const } : entry)),
     pagination: boundedPagination(input.pagination),
     include: transactionInclude
   });
@@ -261,7 +262,7 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
   };
 }
 
-/** Returns income/expense/balance totals for `userId`'s transactions matching the DSQL expression in `rawQuery`. */
+/** Returns income/expense/balance totals for `userId`'s transactions matching the DSQL expression in `rawQuery`. Records saved without a value are left out, which `partial`, `excluded` (their currencies) and `disclosures` say. */
 export async function getTransactionsSummary(
   userId: string,
   rawQuery: string | undefined
@@ -276,7 +277,7 @@ export async function getTransactionsSummary(
       aggregations: [{ fn: "sum", field: "amountInPreferredCurrency", alias: "total" }]
     });
   // Income on a credit-card account is a debt credit, not income; unlinked income still counts.
-  const [result, incomeResult] = await Promise.all([
+  const [result, incomeResult, unpricedResult] = await Promise.all([
     totalsQuery(where),
     totalsQuery({
       and: [
@@ -289,6 +290,17 @@ export async function getTransactionsSummary(
           ]
         }
       ]
+    }),
+    transactionsSieve.query<TransactionRecord>({
+      where: {
+        and: [
+          where,
+          { field: "amountInPreferredCurrency", op: "isNull" },
+          { field: "type", op: "!=", value: "transfer" }
+        ]
+      },
+      groupBy: { fields: ["executionCurrency"] },
+      aggregations: [{ fn: "sum", field: "amount", alias: "total" }]
     })
   ]);
 
@@ -305,10 +317,17 @@ export async function getTransactionsSummary(
     String(rows.find((row) => row.type === "expense")?.total ?? 0)
   );
 
+  const excluded = (unpricedResult.data as unknown as { executionCurrency: string }[])
+    .map((row) => row.executionCurrency)
+    .sort();
+
   return {
     income: income.toNumber(),
     expenses: expenses.toNumber(),
-    balance: income.minus(expenses).toNumber()
+    balance: income.minus(expenses).toNumber(),
+    partial: excluded.length > 0,
+    excluded,
+    disclosures: excluded.length ? (["rates_missing"] as const) : []
   };
 }
 

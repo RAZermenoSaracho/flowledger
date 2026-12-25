@@ -4,8 +4,7 @@ import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
 import { parseQueryParam } from "../../../utils/parseQueryParam.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { calculateAccountContributions, withAccountBalances } from "../../transactions/utils/transactionCalculations.js";
 import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { valueHoldingsForAccounts } from "./holdings.read.service.js";
@@ -37,23 +36,17 @@ const accountInclude = {
 async function withPreferredCurrencyBalances<
   TAccount extends { currency: string; currentBalance: Prisma.Decimal }
 >(accounts: TAccount[], preferredCurrency: string | null) {
+  const converter = preferredCurrency ? createDisplayConverter(preferredCurrency) : null;
   return Promise.all(
     accounts.map(async (account) => {
-      if (!preferredCurrency || account.currency === preferredCurrency) {
-        return {
-          ...account,
-          currentBalanceInPreferredCurrency: account.currentBalance.toNumber()
-        };
-      }
-
-      const rate = await getExchangeRate(account.currency, preferredCurrency);
+      const { value, status, asOf } = converter
+        ? await converter.convert(account.currentBalance, account.currency)
+        : { value: account.currentBalance, status: undefined, asOf: undefined };
       return {
         ...account,
-        currentBalanceInPreferredCurrency: valueInCurrency(
-          account.currentBalance,
-          rate,
-          preferredCurrency
-        ).toNumber()
+        currentBalanceInPreferredCurrency: value?.toNumber() ?? null,
+        ...(status ? { rateStatus: status } : {}),
+        ...(asOf ? { rateAsOf: asOf } : {})
       };
     })
   );

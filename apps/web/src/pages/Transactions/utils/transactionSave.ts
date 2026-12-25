@@ -130,6 +130,8 @@ export function buildUpdateBody(
       body.feeCurrency = null;
     }
   }
+  // Only a typed value is sent: resending the shown one would pin an automatic value.
+  if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;

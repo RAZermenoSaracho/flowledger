@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { RateNotice } from "../../../components/RateNotice";
 import { Tabs } from "../../../components/Tabs";
 import { Button } from "../../../components/Button";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
@@ -135,6 +136,8 @@ export function PersonDebtDetail({
           </div>
         </div>
       </div>
+
+      <RateNotice notes={[balance]} />
 
       {requestMessage ? (
         <p

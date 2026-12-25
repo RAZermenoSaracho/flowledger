@@ -23,7 +23,7 @@ export async function prepareTransactionInput(userId: string, body: TransactionI
   await resolveCreditCardKind(userId, body, { lenient: false });
   await assertGroupRelations(userId, body);
 
-  const { sharedExpense, executionCurrency, ...input } = body;
+  const { sharedExpense, executionCurrency, amountInPreferredCurrency, ...input } = body;
   const { currency, preferredCurrency, accountCurrency, destinationCurrency } = await resolveExecutionCurrency(userId, {
     executionCurrency,
     accountId: input.accountId,
@@ -38,7 +38,8 @@ export async function prepareTransactionInput(userId: string, body: TransactionI
   const currencyFields = await resolveTransactionCurrencyFields({
     executionCurrency: currency,
     amount: input.amount,
-    preferredCurrency
+    preferredCurrency,
+    amountInPreferredCurrency
   });
   return { input, sharedExpense, executionCurrency: currency, currencyFields, appliedAmounts };
 }

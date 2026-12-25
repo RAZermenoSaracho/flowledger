@@ -41,7 +41,8 @@ export const financialOverviewDisclosureSchema = z.enum([
   "investment_recorded_balance",
   "investment_without_holdings",
   "synced_balances",
-  "crypto_usdt_as_usd"
+  "crypto_usdt_as_usd",
+  "stale_prices"
 ]);
 
 export type FinancialOverviewDisclosure = z.infer<typeof financialOverviewDisclosureSchema>;
@@ -56,7 +57,8 @@ export const financialOverviewNetWorthSchema = z.discriminatedUnion("status", [
     iOwe: z.number(),
     partial: z.boolean(),
     excluded: z.array(z.string()),
-    awaitingAcceptance: z.number().int().nonnegative()
+    awaitingAcceptance: z.number().int().nonnegative(),
+    pricesAsOf: z.string().optional()
   }),
   z.object({ status: z.literal("error") })
 ]);

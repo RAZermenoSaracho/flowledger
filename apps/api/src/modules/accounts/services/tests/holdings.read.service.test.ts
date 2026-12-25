@@ -1,9 +1,11 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { serialize } from "../../../../utils/serialize.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({ getExchangeRate: vi.fn() }));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 vi.mock("../../../currencies/providers/binance/services/read.service.js", () => ({
   getCryptoUsdtPrice: vi.fn()
 }));
@@ -56,6 +58,8 @@ beforeEach(() => {
   priceMock.mockResolvedValue(60000);
   fetchedAtMock.mockReturnValue(FETCHED_AT);
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("getAccountHoldings", () => {
   it("throws a 404 for an account the user does not own, scoping the lookup by userId", async () => {
@@ -128,6 +132,29 @@ describe("getAccountHoldings", () => {
     fetchedAtMock.mockReturnValue(earlier);
     const valuation = (await getAccountHoldings("user-1", "acc-1")).holdings[0]!.valuation;
     expect(valuation).toMatchObject({ source: "market", valuedAt: earlier.toISOString(), value: "60000.00" });
+  });
+
+  it.each([
+    ["just over twice the refresh interval", 120_001, true],
+    ["within twice the refresh interval", 120_000, false]
+  ])("flags a crypto price whose list is %s", async (_case, age, stale) => {
+    vi.useFakeTimers({ now: FETCHED_AT.getTime() + age });
+    seed([row("BTC"), row("USDT")]);
+    priceMock.mockImplementation(async (code) => (code === "USDT" ? 1 : 60000));
+    fetchedAtMock.mockReturnValue(FETCHED_AT);
+    rateMock.mockResolvedValue(1);
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+    expect(holdings[0]!.marketQuote).toEqual({
+      provider: "binance",
+      price: "60000",
+      currency: "USDT",
+      quotedAt: FETCHED_AT.toISOString(),
+      checkedAt: FETCHED_AT.toISOString(),
+      stale,
+      failureReason: stale ? "unavailable" : null
+    });
+    expect(holdings[0]!.valuation).toMatchObject({ source: "market", value: "60000.00" });
+    expect(holdings[1]!.marketQuote).toBeNull();
   });
 
   it("reports an unsupported code as missing, partial, and never 0", async () => {
@@ -251,7 +278,7 @@ describe("provider-linked security holdings", () => {
       marketQuote: { price: null, quotedAt: null, stale: false },
       valuation: { value: null, missingReason: "price_unavailable" }
     });
-    expect(result.holdings[2]!.marketQuote).toBeNull();
+    expect(result.holdings[2]!.marketQuote).toMatchObject({ provider: "binance" });
     expect(result.valuation).toMatchObject({ status: "partial", missingCount: 1 });
   });
 

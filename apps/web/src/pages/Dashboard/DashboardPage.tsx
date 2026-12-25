@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../components/Card";
 import { PartialDataNotice } from "../../components/PartialDataNotice";
+import { RateNotice } from "../../components/RateNotice";
 import { useAuth } from "../../hooks/useAuth";
 import { useFinancialOverview } from "../../hooks/useFinancialOverview";
 import { getMonthlyCashflowReport, getSummaryReport } from "../../services/reports.client";
@@ -66,12 +67,13 @@ export function DashboardPage() {
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Amounts in other currencies are converted at current rates.
         </p>
+        <RateNotice notes={[summaryQuery.data, cashflowQuery.data]} />
       </div>
 
       <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <h2 className="text-lg font-semibold">Monthly cashflow</h2>
-          <PartialDataNotice show={cashflowQuery.data?.partial === true} />
+          <PartialDataNotice show={cashflowQuery.data?.partial === true && !cashflowQuery.data.excluded?.length} />
           {cashflowQuery.isError ? (
             <BlockError>Cashflow could not be loaded.</BlockError>
           ) : !cashflowQuery.data ? (

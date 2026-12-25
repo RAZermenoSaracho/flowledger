@@ -14,6 +14,7 @@ function debt(overrides: Partial<Parameters<typeof buildPersonBalances>[1][numbe
     creditorUserId: owner.id,
     outstandingAmount: new Prisma.Decimal("100"),
     outstandingAmountInPreferredCurrency: 100,
+    currency: "USD",
     user: friend,
     sharedExpense: { ownerUserId: owner.id, owner },
     ...overrides
@@ -21,6 +22,25 @@ function debt(overrides: Partial<Parameters<typeof buildPersonBalances>[1][numbe
 }
 
 describe("buildPersonBalances", () => {
+  it("leaves a debt with no rate out of the total, never adding its native amount, and says so", () => {
+    const [balance] = buildPersonBalances(
+      owner.id,
+      [
+        debt({ outstandingAmountInPreferredCurrency: 100, rateStatus: "outdated" }),
+        debt({ id: "debt-2", currency: "XMR", outstandingAmountInPreferredCurrency: null, rateStatus: "unavailable" })
+      ],
+      []
+    );
+
+    expect(balance).toMatchObject({
+      theyOweMeTotal: 100,
+      netBalance: 100,
+      partial: true,
+      excluded: ["XMR"],
+      disclosures: ["rates_missing", "stale_prices"]
+    });
+  });
+
   it("groups a single counterparty's owed-to-me and i-owe debts, netting the totals", () => {
     const [balance] = buildPersonBalances(
       owner.id,

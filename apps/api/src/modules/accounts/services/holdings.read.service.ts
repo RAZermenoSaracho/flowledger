@@ -2,6 +2,7 @@ import {
   HOLDING_ACCOUNT_TYPES,
   currencyFractionDigits,
   type AccountHoldings,
+  type HoldingValuation,
   type Holding,
   type HoldingsValuation,
   type SecurityMarketQuote,
@@ -11,22 +12,26 @@ import type { SecurityQuote } from "@prisma/client";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
-import { getBinanceTickerFetchedAt } from "../../currencies/providers/binance/binance.client.js";
-import { getCryptoUsdtPrice } from "../../currencies/providers/binance/services/read.service.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
+import { getCryptoUsdtQuote } from "../../currencies/providers/binance/services/quote.service.js";
+import { isTickerStale } from "../../currencies/providers/binance/utils/isTickerStale.js";
+import { getDisplayRate, getExchangeRate } from "../../currencies/services/read.service.js";
 import { isQuoteStale } from "../../currencies/providers/twelveData/utils/isQuoteStale.js";
 import type { AccountForHoldings, HoldingQuote } from "../types/holdings.types.js";
 import { valueHoldings } from "../utils/holdingValuation.js";
 
 async function marketQuote(code: string): Promise<HoldingQuote> {
-  let price: number | null;
   try {
-    price = await getCryptoUsdtPrice(code);
+    const quote = await getCryptoUsdtQuote(code);
+    return quote ? { price: quote.price, currency: "USDT", fetchedAt: quote.fetchedAt } : { unsupported: true };
   } catch {
     return { unavailable: true };
   }
-  if (price === null) return { unsupported: true };
-  return { price, currency: "USDT", fetchedAt: code === "USDT" ? null : getBinanceTickerFetchedAt() };
+}
+
+async function outdatedAllowedRate(from: string, to: string) {
+  const found = await getDisplayRate(from, to);
+  if (!found) throw new Error(`no rate for ${from}`);
+  return found.rate;
 }
 
 const listingKey = (symbol: string, exchange: string) => `${symbol}:${exchange}`;
@@ -41,6 +46,21 @@ function toMarketQuote(row: SecurityQuote | undefined): SecurityMarketQuote {
     checkedAt: row?.checkedAt?.toISOString() ?? null,
     stale: row ? isQuoteStale(row, env.SECURITIES_QUOTE_REFRESH_MINUTES) : false,
     failureReason: (row?.failureReason as SecurityQuoteFailureReason | null | undefined) ?? null
+  };
+}
+
+/** The Binance price behind a crypto holding's valuation as its `marketQuote`; `null` without one (manual, missing or the USDT identity). */
+function toCryptoQuote({ source, unitPrice, valuedAt }: HoldingValuation): SecurityMarketQuote | null {
+  if (source !== "market" || !valuedAt) return null;
+  const stale = isTickerStale(new Date(valuedAt));
+  return {
+    provider: "binance",
+    price: unitPrice,
+    currency: "USDT",
+    quotedAt: valuedAt,
+    checkedAt: valuedAt,
+    stale,
+    failureReason: stale ? "unavailable" : null
   };
 }
 
@@ -80,7 +100,8 @@ export async function valueAccountHoldings(
     const key = `${from}>${to}`;
     let found = rates.get(key);
     if (!found) {
-      found = getExchangeRate(from, to);
+      // USDT is what crypto quotes come in: its conversion goes outdated together with the quote, which already says so.
+      found = from === "USDT" ? outdatedAllowedRate(from, to) : getExchangeRate(from, to);
       rates.set(key, found);
     }
     return found;
@@ -104,7 +125,12 @@ export async function valueAccountHoldings(
         manualPricedAt: row.manualPricedAt?.toISOString() ?? null,
         exchange: row.exchange,
         quoteCurrency: row.quoteCurrency,
-        marketQuote: row.exchange && row.code ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange))) : null,
+        marketQuote:
+          row.exchange && row.code
+            ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange)))
+            : row.kind === "crypto"
+              ? toCryptoQuote(valued.valuations[index]!)
+              : null,
         valuation: valued.valuations[index]!
       }));
       result.set(account.id, {
