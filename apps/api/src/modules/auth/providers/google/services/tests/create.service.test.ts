@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../../../utils/httpError.js";
 import { prismaMock } from "../../../../../../tests/helpers/prismaMock.js";
 
@@ -13,7 +13,11 @@ vi.mock("../../utils/googleState.js", () => ({
 vi.mock("../../utils/googleStateCookie.js", () => ({
   googleStateCookieName: vi.fn(() => "__Host-flowledger_google_oauth_state"),
   googleLinkPendingCookieName: "flowledger_google_link_pending",
-  parseCookies: vi.fn()
+}));
+
+vi.mock("../../../../utils/refreshTokenCookie.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../utils/refreshTokenCookie.js")>()),
+  readCookie: vi.fn()
 }));
 
 vi.mock("../google.client.js", () => ({
@@ -31,7 +35,10 @@ const {
   verifyGoogleLinkPending,
   verifyGoogleState
 } = await import("../../utils/googleState.js");
-const { parseCookies } = await import("../../utils/googleStateCookie.js");
+const { readCookie } = await import("../../../../utils/refreshTokenCookie.js");
+const { readCookie: actualReadCookie } = await vi.importActual<typeof import("../../../../utils/refreshTokenCookie.js")>(
+  "../../../../utils/refreshTokenCookie.js"
+);
 const { exchangeGoogleCode, verifyGoogleIdentity } = await import("../google.client.js");
 const { issueRefreshToken } = await import("../../../../services/create.service.js");
 
@@ -39,7 +46,12 @@ const signGoogleStateMock = vi.mocked(signGoogleState);
 const verifyGoogleStateMock = vi.mocked(verifyGoogleState);
 const signGoogleLinkPendingMock = vi.mocked(signGoogleLinkPending);
 const verifyGoogleLinkPendingMock = vi.mocked(verifyGoogleLinkPending);
-const parseCookiesMock = vi.mocked(parseCookies);
+const readCookieMock = vi.mocked(readCookie);
+/** Stands in for the request cookies; `cookieJarMock.mockReturnValue(jar)` sets them for a test. */
+const cookieJarMock = vi.fn<() => Map<string, string>>();
+beforeEach(() => {
+  readCookieMock.mockImplementation((_header, name) => cookieJarMock().get(name));
+});
 const exchangeGoogleCodeMock = vi.mocked(exchangeGoogleCode);
 const verifyGoogleIdentityMock = vi.mocked(verifyGoogleIdentity);
 const issueRefreshTokenMock = vi.mocked(issueRefreshToken);
@@ -87,16 +99,28 @@ describe("buildGoogleAuthUrl with a link user", () => {
 describe("handleGoogleCallback", () => {
   it("throws a 400 when the state cookie is missing", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map());
+    cookieJarMock.mockReturnValue(new Map());
 
     await expect(
       handleGoogleCallback({ state: "state-token", cookieHeader: undefined, code: "c1" })
     ).rejects.toThrow("Invalid OAuth state");
   });
 
+  it.each(["\u00a0__Host-flowledger_google_oauth_state=nonce-1", "\ufeff__Host-flowledger_google_oauth_state=nonce-1"])(
+    "ignores the look-alike cookie name in %j",
+    async (cookieHeader) => {
+      verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
+      readCookieMock.mockImplementationOnce(actualReadCookie);
+
+      await expect(
+        handleGoogleCallback({ state: "state-token", cookieHeader, code: "c1" })
+      ).rejects.toThrow("Invalid OAuth state");
+    }
+  );
+
   it("rejects a legacy unprefixed nonce cookie and creates no user, session, or pending link", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map([["flowledger_google_oauth_state", "nonce-1"]]));
+    cookieJarMock.mockReturnValue(new Map([["flowledger_google_oauth_state", "nonce-1"]]));
 
     await expect(
       handleGoogleCallback({ state: "state-token", cookieHeader: "x", code: "c1" })
@@ -109,7 +133,7 @@ describe("handleGoogleCallback", () => {
 
   it("throws a 400 when the cookie nonce doesn't match the state nonce", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "different-nonce"]])
     );
 
@@ -120,7 +144,7 @@ describe("handleGoogleCallback", () => {
 
   it("throws a 401 when Google reports an error (user cancelled)", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
 
@@ -135,7 +159,7 @@ describe("handleGoogleCallback", () => {
 
   it("throws a 401 when there's no code and no error", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
 
@@ -146,7 +170,7 @@ describe("handleGoogleCallback", () => {
 
   it("reuses an existing linked account without creating a new user", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/dashboard", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
     exchangeGoogleCodeMock.mockResolvedValue({
@@ -194,7 +218,7 @@ describe("handleGoogleCallback", () => {
       redirect: "/",
       keepLoggedIn: false
     });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
@@ -227,7 +251,7 @@ describe("handleGoogleCallback", () => {
 
   it("refuses when an unlinked account has the email, creating no link, user or session", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
@@ -266,7 +290,7 @@ describe("handleGoogleCallback", () => {
 
   it("enters the winner's user when a concurrent callback commits between the identity and email reads", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
@@ -301,7 +325,7 @@ describe("handleGoogleCallback", () => {
 
   it("creates a brand-new user when no account or email match exists", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]])
     );
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
@@ -353,7 +377,7 @@ describe("handleGoogleCallback", () => {
 
   it("maps an email unique violation from the database to a 409", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
     verifyGoogleIdentityMock.mockResolvedValue({
       providerAccountId: "google-sub-4",
@@ -385,7 +409,7 @@ describe("handleGoogleCallback", () => {
 
   function setupSignIn(email: string, tx: unknown) {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
     verifyGoogleIdentityMock.mockResolvedValue({
       providerAccountId: "google-sub-5",
@@ -439,7 +463,7 @@ describe("handleGoogleCallback", () => {
 
   it("retries the whole transaction with a new username when the generated one collides", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
     verifyGoogleIdentityMock.mockResolvedValue({
       providerAccountId: "google-sub-3",
@@ -477,7 +501,7 @@ describe("handleGoogleCallback", () => {
         keepLoggedIn: true,
         linkUserId: "user-1"
       });
-      parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+      cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
       exchangeGoogleCodeMock.mockResolvedValue({} as never);
       verifyGoogleIdentityMock.mockResolvedValue({
         providerAccountId: "google-sub-1",
@@ -539,7 +563,7 @@ describe("handleGoogleCallback", () => {
 
     it("rejects a mismatched nonce before linking", async () => {
       linkState();
-      parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "wrong"]]));
+      cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "wrong"]]));
       const tx = linkTx(null);
 
       await expect(callback()).rejects.toThrow("Invalid OAuth state");
@@ -549,7 +573,7 @@ describe("handleGoogleCallback", () => {
 
   it("never returns a pending token in sign-in mode", async () => {
     verifyGoogleStateMock.mockReturnValue({ nonce: "nonce-1", redirect: "/", keepLoggedIn: true });
-    parseCookiesMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
+    cookieJarMock.mockReturnValue(new Map([["__Host-flowledger_google_oauth_state", "nonce-1"]]));
     exchangeGoogleCodeMock.mockResolvedValue({} as never);
     verifyGoogleIdentityMock.mockResolvedValue({
       providerAccountId: "google-sub-1",
@@ -577,7 +601,7 @@ describe("handleGoogleCallback", () => {
 
 describe("completeGoogleLink", () => {
   function pendingCookie(linkUserId = "user-1") {
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["flowledger_google_link_pending", "pending-jwt"]])
     );
     verifyGoogleLinkPendingMock.mockReturnValue({
@@ -632,7 +656,7 @@ describe("completeGoogleLink", () => {
   });
 
   it("rejects a missing cookie with a generic 400", async () => {
-    parseCookiesMock.mockReturnValue(new Map());
+    cookieJarMock.mockReturnValue(new Map());
     const tx = linkTx(null);
 
     await expect(completeGoogleLink("user-1", undefined)).rejects.toMatchObject({
@@ -643,7 +667,7 @@ describe("completeGoogleLink", () => {
   });
 
   it("propagates the 400 for an expired or forged cookie", async () => {
-    parseCookiesMock.mockReturnValue(
+    cookieJarMock.mockReturnValue(
       new Map([["flowledger_google_link_pending", "forged"]])
     );
     verifyGoogleLinkPendingMock.mockImplementation(() => {
