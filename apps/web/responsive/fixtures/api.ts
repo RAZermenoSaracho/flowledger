@@ -1,7 +1,7 @@
 import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import type { Page } from "@playwright/test";
 import {
-  ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
+  ACCOUNTS, ANA, BOB, CARD_BILLING, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
 } from "./data";
 
 /** Origin the web build is compiled against (`VITE_API_URL`); every request to it is answered from fixtures. */
@@ -61,6 +61,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
   ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 } })],
+  ["GET", /^\/accounts\/acc-card\/credit-card$/, () => J(CARD_BILLING)],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],

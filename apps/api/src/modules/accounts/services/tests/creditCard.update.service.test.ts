@@ -23,7 +23,7 @@ const NOW = new Date("2026-12-05T18:00:00Z");
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 const november = 2026 * 12 + 10;
 
-type Row = { accountId: string; userId: string; monthIndex: number; closingDate: Date | null; dueDate: Date | null };
+type Row = { accountId: string; userId: string; monthIndex: number; closingDate: Date | null; dueDate: Date | null; statementAmount?: Prisma.Decimal | null };
 let rows: Row[];
 
 beforeEach(() => {
@@ -50,6 +50,7 @@ const stored = (over: Partial<Row>): Row => ({
   monthIndex: november,
   closingDate: null,
   dueDate: null,
+  statementAmount: null,
   ...over
 });
 
@@ -60,8 +61,8 @@ describe("updateBillingPeriodOverride", () => {
     expect(prismaMock.account.findFirst).toHaveBeenCalledWith({ where: { id: "card-1", userId: "user-1", type: "credit_card" } });
     expect(prismaMock.creditCardPeriodOverride.upsert).toHaveBeenCalledWith({
       where: { accountId_monthIndex: { accountId: "card-1", monthIndex: november } },
-      create: { userId: "user-1", accountId: "card-1", monthIndex: november, closingDate: utc("2026-11-23"), dueDate: null },
-      update: { closingDate: utc("2026-11-23"), dueDate: null }
+      create: { userId: "user-1", accountId: "card-1", monthIndex: november, closingDate: utc("2026-11-23"), dueDate: null, statementAmount: null },
+      update: { closingDate: utc("2026-11-23"), dueDate: null, statementAmount: null }
     });
     expect(period).toMatchObject({ key: "2026-11", end: "2026-11-23", endAdjusted: true, dueAdjusted: false, defaultEnd: "2026-11-20" });
   });
@@ -71,7 +72,7 @@ describe("updateBillingPeriodOverride", () => {
     const period = await updateBillingPeriodOverride("user-1", "card-1", "2026-11", { dueDate: "2026-12-18" }, NOW);
 
     expect(prismaMock.creditCardPeriodOverride.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { closingDate: utc("2026-11-23"), dueDate: utc("2026-12-18") } })
+      expect.objectContaining({ update: { closingDate: utc("2026-11-23"), dueDate: utc("2026-12-18"), statementAmount: null } })
     );
     expect(period).toMatchObject({ end: "2026-11-23", dueDate: "2026-12-18", endAdjusted: true, dueAdjusted: true });
   });
@@ -253,6 +254,75 @@ describe("updateBillingPeriodOverride", () => {
     const period = await updateBillingPeriodOverride("user-1", "card-1", "2026-11", { closingDate: "2026-11-23" }, NOW);
     expect(period.end).toBe("2026-11-23");
     expect(rows[0]?.closingDate).toEqual(utc("2026-11-23"));
+  });
+
+  describe("confirmed statement amount", () => {
+    const patch = (body: Parameters<typeof updateBillingPeriodOverride>[3], key = "2026-11") =>
+      updateBillingPeriodOverride("user-1", "card-1", key, body, NOW);
+
+    it("stores one row and replaces its value on each edit", async () => {
+      await patch({ statementAmount: "10000" });
+      await patch({ statementAmount: "12000.50" });
+      const period = await patch({ statementAmount: "9000" });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.statementAmount?.toFixed()).toBe("9000");
+      expect(period).toMatchObject({ statementAmount: "9000", endAdjusted: false, dueAdjusted: false });
+    });
+
+    it("deletes the row on reset when no date is overridden", async () => {
+      await patch({ statementAmount: "0" });
+      expect(rows).toHaveLength(1);
+      const period = await patch({ statementAmount: null });
+      expect(rows).toEqual([]);
+      expect(period.statementAmount).toBeNull();
+    });
+
+    it("keeps date overrides on reset, and the amount when dates are reset", async () => {
+      await patch({ closingDate: "2026-11-23", statementAmount: "100" });
+      await patch({ statementAmount: null });
+      expect(rows).toEqual([stored({ closingDate: utc("2026-11-23"), statementAmount: null })]);
+      await patch({ statementAmount: "100" });
+      const period = await patch({ closingDate: null });
+      expect(rows).toHaveLength(1);
+      expect(period).toMatchObject({ statementAmount: "100", endAdjusted: false });
+    });
+
+    it.each(["1.001", "123456789012345678901"])("rejects %s for MXN, naming statementAmount", async (value) => {
+      await expect(patch({ statementAmount: value })).rejects.toMatchObject({
+        statusCode: 400,
+        details: { issues: { fieldErrors: { statementAmount: [expect.any(String)] } } }
+      });
+      expect(rows).toEqual([]);
+    });
+
+    it("rejects the open period and accepts a null there", async () => {
+      await expect(patch({ statementAmount: "1" }, "2026-12")).rejects.toMatchObject({ statusCode: 400 });
+      expect(rows).toEqual([]);
+      await expect(patch({ statementAmount: null }, "2026-12")).resolves.toMatchObject({ status: "open" });
+    });
+
+    it.each([
+      ["before the first period", "2026-06", 2026 * 12 + 5],
+      ["after the open period", "2027-02", 2027 * 12 + 1]
+    ])("accepts a reset of a stored amount %s and returns its period", async (_name, key, monthIndex) => {
+      rows = [stored({ monthIndex, statementAmount: new Prisma.Decimal(5) })];
+      await expect(patch({ statementAmount: null }, key)).resolves.toMatchObject({ key, statementAmount: null });
+      expect(rows).toEqual([]);
+    });
+
+    it("edits a stored amount on a month before the first transaction", async () => {
+      rows = [stored({ monthIndex: 2026 * 12 + 5, statementAmount: new Prisma.Decimal(5) })];
+      await expect(patch({ statementAmount: "7" }, "2026-06")).resolves.toMatchObject({ key: "2026-06", statementAmount: "7" });
+      await expect(patch({ statementAmount: "7" }, "2026-07")).resolves.toMatchObject({ key: "2026-07" });
+      await expect(patch({ statementAmount: "7" }, "2026-05")).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it("rejects periods outside the card's range and foreign or non-card accounts", async () => {
+      await expect(patch({ statementAmount: "1" }, "2026-08")).rejects.toMatchObject({ statusCode: 400 });
+      prismaMock.account.findFirst.mockResolvedValue(null);
+      await expect(patch({ statementAmount: "1" })).rejects.toMatchObject({ statusCode: 404 });
+      expect(rows).toEqual([]);
+    });
   });
 
   it("never writes to the ledger or the account", async () => {
