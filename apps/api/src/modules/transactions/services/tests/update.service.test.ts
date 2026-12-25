@@ -339,6 +339,20 @@ describe("updateTransaction", () => {
     expect(resolveTransactionCurrencyFieldsMock).toHaveBeenCalled();
   });
 
+  it("keeps a record saved without a price empty when only the amount changes", async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue(existingTransaction({ exchangeRate: null }) as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    const tx = mockTx();
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
+      (arg as (tx: unknown) => unknown)(tx)
+    );
+
+    await updateTransaction("user-1", "txn-1", { amount: "50", accountAmount: "50" });
+
+    expect(tx.transaction.update.mock.calls[0]![0].data).toMatchObject({ amountInPreferredCurrency: null });
+    expect(resolveTransactionCurrencyFieldsMock).not.toHaveBeenCalled();
+  });
+
   describe("sharedExpense", () => {
     const useTx = (tx: unknown) =>
       (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
