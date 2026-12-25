@@ -23,13 +23,14 @@ async function withPreferredCurrencyOutstandingAmounts<
   const converter = preferredCurrency ? createDisplayConverter(preferredCurrency) : null;
   return Promise.all(
     debts.map(async (debt) => {
-      const { value, status } = converter
+      const { value, status, asOf } = converter
         ? await converter.convert(debt.outstandingAmount, debt.currency)
-        : { value: debt.outstandingAmount, status: undefined };
+        : { value: debt.outstandingAmount, status: undefined, asOf: undefined };
       return {
         ...debt,
         outstandingAmountInPreferredCurrency: value?.toNumber() ?? null,
-        ...(status ? { rateStatus: status } : {})
+        ...(status ? { rateStatus: status } : {}),
+        ...(asOf ? { rateAsOf: asOf } : {})
       };
     })
   );

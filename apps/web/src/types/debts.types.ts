@@ -45,6 +45,7 @@ export type Debt = SharedExpenseParticipant & {
   outstandingAmount: string;
   outstandingAmountInPreferredCurrency?: number | null;
   rateStatus?: RateStatus;
+  rateAsOf?: string;
   /** Exact decimal string in the debt's `currency`. */
   pendingSettlementAmount: string;
   sharedExpense: SharedExpense & {
@@ -67,6 +68,7 @@ export type PersonBalance = {
   partial?: boolean;
   excluded?: string[];
   disclosures?: RateNotes["disclosures"];
+  pricesAsOf?: string;
 };
 
 /** Server-computed debts/balances/settlement-request payload returned by `listDebts`. */

@@ -44,13 +44,6 @@ describe("NotificationQueueList", () => {
     expect(await screen.findByText("Position 1")).toBeInTheDocument();
   });
 
-  it("shows why a queued run is waiting", async () => {
-    const reason = "The current price of BTC is unavailable. Try again later.";
-    server.use(...notificationModelHandlers({ queue: [makeNotificationRun({ id: "r1", status: "queued", reason })] }));
-    renderWithProviders(<NotificationQueueList modelId="nm-1" />);
-    expect(await screen.findByText(reason)).toBeInTheDocument();
-  });
-
   it("shows the empty state", async () => {
     server.use(...notificationModelHandlers());
     renderWithProviders(<NotificationQueueList modelId="nm-1" />);

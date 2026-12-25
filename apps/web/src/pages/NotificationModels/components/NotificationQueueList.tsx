@@ -32,7 +32,6 @@ function QueueRow({ run, position }: { run: NotificationRun; position: number | 
           </div>
         ) : null}
       </dl>
-      {run.reason ? <p className="break-words">{run.reason}</p> : null}
       {preview ? <p className="break-words">{preview}</p> : null}
     </div>
   );

@@ -12,10 +12,11 @@ export function createDisplayConverter(to: string) {
   const rates = new Map<string, ReturnType<typeof getDisplayRate>>();
   const excluded = new Set<string>();
   let outdated = false;
+  let oldest: string | undefined;
 
   return {
     currency: to,
-    async convert(amount: Prisma.Decimal, from: string): Promise<{ value: Prisma.Decimal | null; status?: RateStatus }> {
+    async convert(amount: Prisma.Decimal, from: string): Promise<{ value: Prisma.Decimal | null; status?: RateStatus; asOf?: string }> {
       if (from === to || amount.isZero()) return { value: amount };
       let pending = rates.get(from);
       if (!pending) {
@@ -28,14 +29,17 @@ export function createDisplayConverter(to: string) {
         return { value: null, status: "unavailable" };
       }
       const value = valueInCurrency(amount, found.rate, to);
-      if (!found.stale) return { value };
+      const asOf = found.asOf?.toISOString();
+      if (asOf && (!oldest || asOf < oldest)) oldest = asOf;
+      if (!found.stale) return { value, asOf };
       outdated = true;
-      return { value, status: "outdated" };
+      return { value, status: "outdated", asOf };
     },
     notes(): RateNotes {
       return {
         partial: excluded.size > 0,
         excluded: [...excluded].sort(),
+        ...(oldest ? { pricesAsOf: oldest } : {}),
         disclosures: [
           ...(excluded.size ? (["rates_missing"] as const) : []),
           ...(outdated ? (["stale_prices"] as const) : [])

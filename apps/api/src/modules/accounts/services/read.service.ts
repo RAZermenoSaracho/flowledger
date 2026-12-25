@@ -39,13 +39,14 @@ async function withPreferredCurrencyBalances<
   const converter = preferredCurrency ? createDisplayConverter(preferredCurrency) : null;
   return Promise.all(
     accounts.map(async (account) => {
-      const { value, status } = converter
+      const { value, status, asOf } = converter
         ? await converter.convert(account.currentBalance, account.currency)
-        : { value: account.currentBalance, status: undefined };
+        : { value: account.currentBalance, status: undefined, asOf: undefined };
       return {
         ...account,
         currentBalanceInPreferredCurrency: value?.toNumber() ?? null,
-        ...(status ? { rateStatus: status } : {})
+        ...(status ? { rateStatus: status } : {}),
+        ...(asOf ? { rateAsOf: asOf } : {})
       };
     })
   );

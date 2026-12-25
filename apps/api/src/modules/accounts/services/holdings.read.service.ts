@@ -12,8 +12,7 @@ import type { SecurityQuote } from "@prisma/client";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
-import { getBinanceTickerFetchedAt } from "../../currencies/providers/binance/binance.client.js";
-import { getCryptoUsdtPrice } from "../../currencies/providers/binance/services/read.service.js";
+import { getCryptoUsdtQuote } from "../../currencies/providers/binance/services/quote.service.js";
 import { isTickerStale } from "../../currencies/providers/binance/utils/isTickerStale.js";
 import { getDisplayRate, getExchangeRate } from "../../currencies/services/read.service.js";
 import { isQuoteStale } from "../../currencies/providers/twelveData/utils/isQuoteStale.js";
@@ -21,14 +20,12 @@ import type { AccountForHoldings, HoldingQuote } from "../types/holdings.types.j
 import { valueHoldings } from "../utils/holdingValuation.js";
 
 async function marketQuote(code: string): Promise<HoldingQuote> {
-  let price: number | null;
   try {
-    price = await getCryptoUsdtPrice(code);
+    const quote = await getCryptoUsdtQuote(code);
+    return quote ? { price: quote.price, currency: "USDT", fetchedAt: quote.fetchedAt } : { unsupported: true };
   } catch {
     return { unavailable: true };
   }
-  if (price === null) return { unsupported: true };
-  return { price, currency: "USDT", fetchedAt: code === "USDT" ? null : getBinanceTickerFetchedAt() };
 }
 
 async function outdatedAllowedRate(from: string, to: string) {

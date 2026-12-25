@@ -28,6 +28,6 @@ describe("NetWorthCard", () => {
       disclosures: [...disclosures]
     } as FinancialOverview;
     render(<NetWorthCard query={query({ data })} />);
-    expect(screen.queryByText(/outdated price/) !== null).toBe(shown);
+    expect(screen.queryByText(/not current/) !== null).toBe(shown);
   });
 });

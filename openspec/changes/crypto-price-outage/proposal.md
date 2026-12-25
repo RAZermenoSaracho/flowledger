@@ -4,18 +4,19 @@ While the crypto price source cannot be reached, the last price list is reused w
 
 ## What Changes
 
-- Only traded pairs are loaded. A coin that is no longer traded has no price: its value is unavailable. Showing the last price marked outdated was rejected: its age is unknown and can be years, so a total that includes it is wrong by an unknown amount, while a total that leaves it out and names it is correct for what it covers.
-- A save or rate lookup that needs an outdated or missing crypto price is refused with a 502. Saves that need no conversion are unaffected.
-- Accounts, debts, group summaries, reports and the financial overview keep showing an outdated price and say so; an amount with no rate is left out and the total is marked partial, instead of the whole request failing.
-- A notification run that needs an unavailable price goes back to the queue and is retried every 5 minutes for 24 hours after receipt, then fails.
+- Only traded pairs are loaded. A coin that is no longer traded has no price.
+- A save or rate lookup that needs an outdated or missing crypto price is refused with `502 Price unavailable for <code>`.
+- Accounts, debts, group summaries, reports and the financial overview keep showing an outdated price, say it is not current and when it was fetched; an amount with no rate is left out and the total is marked partial, instead of the whole request failing.
+- A holding with no price shows "Price unavailable" and asks to switch to manual pricing.
+- The last successful Binance price of each used code is stored in the existing `SecurityQuote` cache, so it survives a restart.
 
-No database change. Existing stored rates are not corrected: their source and time were never stored.
+No database migration. Existing stored rates are not corrected: their source and time were never stored.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `crypto-price-outage`: behavior of stored and shown conversions while a crypto price is outdated or missing.
+- `crypto-price-outage`: behavior of stored and shown conversions while a price is outdated or missing.
 
 ## Impact
 

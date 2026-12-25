@@ -32,7 +32,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
 | GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`). The summary's `currentBalance` is gross income minus gross expenses over the filtered period, not an account balance |
 | GET | `/currencies` | read | |
-| GET | `/currencies/rate?from=USD&to=MXN` | read | `502` while a needed crypto price is outdated or not published |
+| GET | `/currencies/rate?from=USD&to=MXN` | read | `502` `Price unavailable for <code>` while a needed crypto price is outdated or not published |
 | GET | `/currencies/securities?q=AAPL` | read | searches stocks and ETFs (`q` 1-20 characters, 30 requests per user per minute); returns `{ "available", "results": [{ "symbol", "name", "exchange", "micCode", "country", "currency", "type" }] }` with `type` `stock` or `etf`; `available: false` with no results when search is not configured, failed or out of credits |
 | GET | `/notifications` | read | 50 newest |
 | GET | `/notifications/unread-count` | read | `{ count }`, all unread |
@@ -119,12 +119,12 @@ Incompatible stored holdings in crypto accounts remain readable and valued; upda
 
 ## Outdated and missing exchange rates
 
-These rules hold for the internal routes, `/v1` and MCP. Creating or changing a record that needs a crypto price answers `502` with a message naming the coin while that price is outdated or not published.
+These rules hold for the internal routes, `/v1` and MCP. Creating or changing a record that needs a crypto price answers `502` `Price unavailable for <code>` while that price is outdated or not published.
 
 Reads do not fail for a missing rate:
 
-- `currentBalanceInPreferredCurrency` (accounts) and `outstandingAmountInPreferredCurrency` (debts) can be `null`, with `rateStatus: "unavailable"`; `rateStatus: "outdated"` marks a value from an old price. Without either, `rateStatus` is absent.
-- Debt person balances, the group `summary` and the three report responses have `partial`, `excluded` (currency codes left out of the totals) and `disclosures` (`rates_missing`, `stale_prices`). In `monthly-cashflow`, `partial` is also true when rows were cut off, with `excluded` empty.
+- `currentBalanceInPreferredCurrency` (accounts) and `outstandingAmountInPreferredCurrency` (debts) can be `null`, with `rateStatus: "unavailable"`; `rateStatus: "outdated"` marks a value from an old price. Without either, `rateStatus` is absent. `rateAsOf` (ISO time) says when the price or exchange rate used was fetched.
+- Debt person balances, the group `summary` and the three report responses have `partial`, `excluded` (currency codes left out of the totals) and `disclosures` (`rates_missing`, `stale_prices`), and `pricesAsOf` (when the oldest price or exchange rate used was fetched; absent when none was needed). The financial overview's `netWorth` has `pricesAsOf` too. In `monthly-cashflow`, `partial` is also true when rows were cut off, with `excluded` empty.
 
 ## Account contributions
 

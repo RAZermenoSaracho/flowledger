@@ -50,9 +50,9 @@ const CODE_PLACEHOLDERS: Partial<Record<HoldingKind, string>> = {
 };
 
 const MISSING_TEXT: Record<HoldingMissingReason, string> = {
-  unsupported: "No market price exists for this code. Set a manual price.",
-  price_unavailable: "No price is available right now. Set a manual price.",
-  rate_unavailable: "No exchange rate to the account currency is available."
+  unsupported: "Switch to manual pricing.",
+  price_unavailable: "Switch to manual pricing.",
+  rate_unavailable: "No exchange rate to the account currency."
 };
 
 /**
@@ -61,7 +61,7 @@ const MISSING_TEXT: Record<HoldingMissingReason, string> = {
  * them. Which asset types can be added follows `accountType` (crypto accounts: crypto only, no selector); a saved
  * holding of a type the account does not allow stays visible with a note and can only be removed. Quantities and
  * prices are shown exactly as stored; every value and timestamp comes from the API. A row edited since the last save
- * shows "Updates on Save" instead of its now-outdated value. A missing value reads "Value missing", never 0.
+ * shows "Updates on Save" instead of its now-outdated value. A missing value reads "Price unavailable", never 0.
  * A new Stock/ETF row starts with a listing search (`SecuritySearch`); selecting a result links it to Twelve Data and its
  * listing fields (symbol, exchange, name, currency) are fixed after save, while "Enter ticker manually" keeps the unlinked,
  * manual-price row. On mount, linked holdings are refreshed once in the background (`useRefreshLinkedHoldings`).
@@ -441,13 +441,10 @@ export function HoldingsTab({
             if (valuation.value === null) {
               return (
                 <div>
-                  <p className="font-semibold">Value missing</p>
+                  <p className="font-semibold">Price unavailable</p>
                   {valuation.missingReason ? (
                     <p className={mutedClassName}>
-                      {row.exchange &&
-                      valuation.missingReason === "price_unavailable"
-                        ? "Market price unavailable; set a manual price"
-                        : MISSING_TEXT[valuation.missingReason]}
+                      {MISSING_TEXT[valuation.missingReason]}
                     </p>
                   ) : null}
                 </div>

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { HttpError } from "../../../../utils/httpError.js";
-import { PriceOutageError } from "../../../currencies/utils/priceOutageError.js";
 
 const runScript = vi.fn();
 const createTransaction = vi.fn();
@@ -171,35 +170,5 @@ describe("processRun optional fields and currency", () => {
     propose({ kind: "expense", name: "X", amount: "1234.50", account: "card" });
     await processRun(run);
     expect(created().amount).toBe("1234.50");
-  });
-});
-
-describe("processRun during a price outage", () => {
-  const recent = () => ({ ...run, receivedAt: new Date(Date.now() - 60_000) });
-  beforeEach(() => {
-    runScript.mockResolvedValue({ kind: "proposal", proposal: expense, stdout: "" });
-    createTransaction.mockRejectedValue(new PriceOutageError("BTC"));
-  });
-
-  it("returns the run to the queue with the reason instead of failing it", async () => {
-    await expect(processRun(recent())).resolves.toBe("queued");
-    expect(prismaMock.notificationRun.updateMany).toHaveBeenCalledTimes(1);
-    expect(lastUpdate()).toMatchObject({
-      where: guard,
-      data: { status: "queued", workerId: null, reason: "The current price of BTC is unavailable. Try again later." }
-    });
-  });
-
-  it("fails with a clear reason once a day has passed", async () => {
-    await expect(processRun({ ...run, receivedAt: new Date(Date.now() - 25 * 3_600_000) })).resolves.toBe("failed");
-    expect(lastUpdate().data).toMatchObject({
-      status: "failed",
-      reason: "The current price of BTC is unavailable. Try again later. Retried for 24 hours."
-    });
-  });
-
-  it("fails at once for a coin with no price at all", async () => {
-    createTransaction.mockRejectedValue(new HttpError(502, "Exchange rate is unavailable for XMR"));
-    await expect(processRun(recent())).resolves.toBe("failed");
   });
 });

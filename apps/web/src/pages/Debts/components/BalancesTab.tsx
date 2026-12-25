@@ -6,6 +6,7 @@ import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
 import { routes } from "../../../constants/routes";
 import type { PersonBalance } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
+import { formatValuationTime } from "../../../utils/dateTime";
 import { recordLinkState } from "../../../utils/recordPager";
 import { displayPerson } from "../utils/debtDisplay";
 import {
@@ -87,8 +88,10 @@ export function BalancesTab({
                 </p>
                 <p className="ml-auto max-w-40 break-words text-xs text-slate-500 sm:max-w-none dark:text-slate-400">
                   {recordCount} record{recordCount === 1 ? "" : "s"}
-                  {balance.partial ? ` · Partial: excludes ${balance.excluded?.join(", ")}` : null}
-                  {balance.disclosures?.includes("stale_prices") ? " · Outdated price" : null}
+                  {balance.partial ? ` · Partial. Price unavailable: ${balance.excluded?.join(", ")}` : null}
+                  {balance.disclosures?.includes("stale_prices") && balance.pricesAsOf
+                    ? ` · Price not current, from ${formatValuationTime(balance.pricesAsOf)}`
+                    : null}
                 </p>
               </div>
             }

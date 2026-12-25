@@ -2,12 +2,19 @@ import { Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let binanceUp = true;
+const rows = new Map<string, { price: number; checkedAt: Date }>();
+const findUnique = vi.fn(async ({ where }) => rows.get(where.symbol_exchange.symbol) ?? null);
+const upsert = vi.fn(async ({ where, create }) => void rows.set(where.symbol_exchange.symbol, create));
+vi.mock("../../../db/prisma.js", () => ({ prisma: { securityQuote: { findUnique, upsert } } }));
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
   binanceUp = true;
+  rows.clear();
+  findUnique.mockClear();
+  upsert.mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
   globalThis.fetch = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input));
@@ -42,13 +49,14 @@ describe("crypto price outage", () => {
     const { getExchangeRate } = await outage();
     await expect(getExchangeRate("BTC", "USD")).rejects.toMatchObject({
       statusCode: 502,
-      message: "The current price of BTC is unavailable. Try again later."
+      message: "Price unavailable for BTC"
     });
   });
 
-  it("keeps showing the outdated price, marked as such", async () => {
+  it("keeps showing the outdated price, marked as such, with the time it was fetched", async () => {
+    const fetched = new Date();
     const { getDisplayRate } = await outage();
-    expect(await getDisplayRate("BTC", "USD")).toEqual({ rate: 60000, stale: true });
+    expect(await getDisplayRate("BTC", "USD")).toEqual({ rate: 60000, stale: true, asOf: fetched });
   });
 
   it("leaves conversions that need no crypto price working", async () => {
@@ -65,6 +73,38 @@ describe("crypto price outage", () => {
   });
 });
 
+describe("stored price", () => {
+  it("is written once per fetched price list, as a BINANCE quote", async () => {
+    const { getExchangeRate } = await rates();
+    await getExchangeRate("BTC", "USD");
+    await getExchangeRate("BTC", "USD");
+
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0]![0].create).toMatchObject({ symbol: "BTC", exchange: "BINANCE", currency: "USDT", price: 60000 });
+  });
+
+  it("is shown as not current, with its own time, after a restart during an outage", async () => {
+    const stored = new Date();
+    await (await rates()).getExchangeRate("BTC", "USD");
+    binanceUp = false;
+    vi.advanceTimersByTime(3 * 60_000);
+    vi.resetModules();
+    const { getDisplayRate, getExchangeRate } = await rates();
+
+    expect(await getDisplayRate("BTC", "USD")).toEqual({ rate: 60000, stale: true, asOf: stored });
+    await expect(getExchangeRate("BTC", "USD")).rejects.toMatchObject({ statusCode: 502 });
+  });
+
+  it("does not fail a read when it cannot be written or read", async () => {
+    upsert.mockRejectedValueOnce(new Error("database down"));
+    expect(await (await rates()).getExchangeRate("BTC", "USD")).toBe(60000);
+    binanceUp = false;
+    vi.resetModules();
+    findUnique.mockRejectedValueOnce(new Error("database down"));
+    expect(await (await rates()).getDisplayRate("BTC", "USD")).toBeNull();
+  });
+});
+
 describe("coin that is no longer traded", () => {
   it("has no rate to store or show", async () => {
     const { getExchangeRate, getDisplayRate } = await rates();
@@ -78,6 +118,11 @@ describe("coin that is no longer traded", () => {
 
     expect((await converter.convert(new Prisma.Decimal(2), "XMR")).value).toBeNull();
     expect((await converter.convert(new Prisma.Decimal("0.5"), "BTC")).value?.toString()).toBe("30000");
-    expect(converter.notes()).toEqual({ partial: true, excluded: ["XMR"], disclosures: ["rates_missing"] });
+    expect(converter.notes()).toEqual({
+      partial: true,
+      excluded: ["XMR"],
+      pricesAsOf: new Date().toISOString(),
+      disclosures: ["rates_missing"]
+    });
   });
 });

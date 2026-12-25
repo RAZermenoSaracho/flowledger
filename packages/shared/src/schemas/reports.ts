@@ -57,7 +57,8 @@ export const financialOverviewNetWorthSchema = z.discriminatedUnion("status", [
     iOwe: z.number(),
     partial: z.boolean(),
     excluded: z.array(z.string()),
-    awaitingAcceptance: z.number().int().nonnegative()
+    awaitingAcceptance: z.number().int().nonnegative(),
+    pricesAsOf: z.string().optional()
   }),
   z.object({ status: z.literal("error") })
 ]);

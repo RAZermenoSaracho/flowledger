@@ -121,22 +121,3 @@ describe("claimNextRun", () => {
     await expect(claimNextRun("w1")).rejects.toThrow("boom");
   });
 });
-
-describe("claimNextRun and deferred runs", () => {
-  it("passes over a run that waits for a price until 5 minutes after its last attempt", async () => {
-    setup([], [head("a", "m1", 1)]);
-    const before = Date.now();
-
-    await claimNextRun("w1");
-
-    for (const where of [
-      (prismaMock.notificationRun.groupBy as unknown as Mock).mock.calls[2]![0].where,
-      prismaMock.notificationRun.findFirst.mock.calls[0]![0]!.where
-    ]) {
-      expect(where.OR.slice(0, 2)).toEqual([{ reason: null }, { startedAt: null }]);
-      const cutoff = where.OR[2].startedAt.lt.getTime();
-      expect(cutoff).toBeGreaterThanOrEqual(before - 5 * 60_000);
-      expect(cutoff).toBeLessThanOrEqual(Date.now() - 5 * 60_000);
-    }
-  });
-});

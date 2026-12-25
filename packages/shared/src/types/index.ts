@@ -350,4 +350,6 @@ export type RateNotes = {
   partial: boolean;
   excluded: string[];
   disclosures: ("rates_missing" | "stale_prices")[];
+  /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
+  pricesAsOf?: string;
 };

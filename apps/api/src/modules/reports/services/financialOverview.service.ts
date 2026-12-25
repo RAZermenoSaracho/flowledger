@@ -153,6 +153,14 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   });
   if (excluded.length) disclosures.add("rates_missing");
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.add("stale_prices");
+  const pricesAsOf = [
+    converter.notes().pricesAsOf,
+    ...[...holdingsByAccount.values()].flatMap((account) =>
+      account.holdings.map((holding) => (holding.valuation.source === "market" ? holding.valuation.valuedAt : null))
+    )
+  ]
+    .filter((time) => time != null)
+    .sort()[0];
 
   return {
     value: {
@@ -163,7 +171,8 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
       iOwe: iOwe.toNumber(),
       partial: excluded.length > 0,
       excluded,
-      awaitingAcceptance
+      awaitingAcceptance,
+      ...(pricesAsOf ? { pricesAsOf } : {})
     },
     disclosures: [...disclosures]
   };

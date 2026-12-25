@@ -19,6 +19,7 @@ type BalanceDebt = {
   outstandingAmountInPreferredCurrency: number | null;
   currency: string;
   rateStatus?: RateStatus;
+  rateAsOf?: string;
   user: PublicUserLike | null;
   sharedExpense: {
     ownerUserId: string;
@@ -46,9 +47,11 @@ function addValuation(total: number, debt: BalanceDebt) {
 
 function rateNotes(debts: BalanceDebt[]): RateNotes {
   const excluded = [...new Set(debts.filter((d) => d.rateStatus === "unavailable").map((d) => d.currency))].sort();
+  const pricesAsOf = debts.flatMap((d) => d.rateAsOf ?? []).sort()[0];
   return {
     partial: excluded.length > 0,
     excluded,
+    ...(pricesAsOf ? { pricesAsOf } : {}),
     disclosures: [
       ...(excluded.length ? (["rates_missing"] as const) : []),
       ...(debts.some((d) => d.rateStatus === "outdated") ? (["stale_prices"] as const) : [])

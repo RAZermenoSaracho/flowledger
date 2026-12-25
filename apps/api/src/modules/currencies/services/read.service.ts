@@ -1,14 +1,12 @@
-import {
-  getCryptoCurrencies,
-  getCryptoUsdtPrice
-} from "../providers/binance/services/read.service.js";
-import { getBinanceTickerFetchedAt } from "../providers/binance/binance.client.js";
+import { getCryptoCurrencies } from "../providers/binance/services/read.service.js";
+import { getCryptoUsdtQuote } from "../providers/binance/services/quote.service.js";
 import { isTickerStale } from "../providers/binance/utils/isTickerStale.js";
-import { PriceOutageError, UnpublishedPriceError } from "../utils/priceOutageError.js";
+import { PriceUnavailableError } from "../utils/priceUnavailableError.js";
 import {
   getFiatCodeMatcher,
   getFiatCurrencies,
-  getFiatExchangeRate
+  getFiatExchangeRate,
+  getFiatRateFetchedAt
 } from "../providers/frankfurter/services/read.service.js";
 
 /** Combines fiat and crypto currency lists, each and together sorted by code. A fiat code is listed once, as fiat. */
@@ -32,66 +30,65 @@ export async function listCurrencies() {
   };
 }
 
-// USD value of 1 unit of `code`, bridging crypto through Binance's USDT quote. `outdated` is set when the price list is old.
-async function usdValueOf(code: string, codeIsFiat: boolean): Promise<{ usd: number; outdated: boolean }> {
-  if (codeIsFiat) {
-    return { usd: code === "USD" ? 1 : await getFiatExchangeRate(code, "USD"), outdated: false };
-  }
-  if (code === "USDT") return { usd: 1, outdated: false };
+type RateSide = { usd: number; outdated: boolean; asOf: Date | null };
 
-  let price: number | null;
-  try {
-    price = await getCryptoUsdtPrice(code);
-  } catch {
-    throw new PriceOutageError(code);
+// USD value of 1 unit of `code`, bridging crypto through Binance's USDT quote. `outdated` is set when the price is old.
+async function usdValueOf(code: string, codeIsFiat: boolean): Promise<RateSide> {
+  if (codeIsFiat) {
+    if (code === "USD") return { usd: 1, outdated: false, asOf: null };
+    const usd = await getFiatExchangeRate(code, "USD");
+    return { usd, outdated: false, asOf: getFiatRateFetchedAt(code, "USD") };
   }
-  if (price === null) {
-    throw new UnpublishedPriceError(code);
-  }
-  const fetchedAt = getBinanceTickerFetchedAt();
-  return { usd: price, outdated: fetchedAt !== null && isTickerStale(fetchedAt) };
+  if (code === "USDT") return { usd: 1, outdated: false, asOf: null };
+
+  const quote = await getCryptoUsdtQuote(code).catch(() => null);
+  if (!quote) throw new PriceUnavailableError(code);
+  return { usd: quote.price, outdated: quote.fetchedAt !== null && isTickerStale(quote.fetchedAt), asOf: quote.fetchedAt };
 }
 
-async function lookupRate(from: string, to: string): Promise<{ rate: number; outdatedCode: string | null }> {
+async function lookupRate(from: string, to: string): Promise<{ rate: number; outdatedCode: string | null; asOf: Date | null }> {
   const fromCode = from.trim().toUpperCase();
   const toCode = to.trim().toUpperCase();
-  if (fromCode === toCode) return { rate: 1, outdatedCode: null };
+  if (fromCode === toCode) return { rate: 1, outdatedCode: null, asOf: null };
 
   const isFiat = await getFiatCodeMatcher();
   const fromIsFiat = isFiat(fromCode);
   const toIsFiat = isFiat(toCode);
 
   if (fromIsFiat && toIsFiat) {
-    return { rate: await getFiatExchangeRate(fromCode, toCode), outdatedCode: null };
+    const rate = await getFiatExchangeRate(fromCode, toCode);
+    return { rate, outdatedCode: null, asOf: getFiatRateFetchedAt(fromCode, toCode) };
   }
 
   const [perFrom, perTo] = await Promise.all([
     usdValueOf(fromCode, fromIsFiat),
     usdValueOf(toCode, toIsFiat)
   ]);
+  const times = [perFrom.asOf, perTo.asOf].filter((time) => time !== null);
 
   return {
     rate: perFrom.usd / perTo.usd,
-    outdatedCode: perFrom.outdated ? fromCode : perTo.outdated ? toCode : null
+    outdatedCode: perFrom.outdated ? fromCode : perTo.outdated ? toCode : null,
+    asOf: times.length ? new Date(Math.min(...times.map((time) => time.getTime()))) : null
   };
 }
 
 /**
  * Current rate such that `1 unit of from == rate units of to`, for anything that is stored or suggested for storing.
  * Fiat/fiat pairs come straight from Frankfurter; any pair involving a crypto asset bridges through Binance's USDT quote.
- * Throws a 502 when a needed crypto price is outdated ({@link PriceOutageError}) or not published.
+ * Throws a 502 ({@link PriceUnavailableError}) when a needed crypto price is outdated or missing.
  */
 export async function getExchangeRate(from: string, to: string): Promise<number> {
   const { rate, outdatedCode } = await lookupRate(from, to);
-  if (outdatedCode) throw new PriceOutageError(outdatedCode);
+  if (outdatedCode) throw new PriceUnavailableError(outdatedCode);
   return rate;
 }
 
-/** The rate for showing a figure, never for storing one: `stale` marks an outdated crypto price, `null` means there is no rate. */
-export async function getDisplayRate(from: string, to: string): Promise<{ rate: number; stale: boolean } | null> {
+/** The rate for showing a figure, never for storing one: `stale` marks an outdated crypto price, `asOf` is when the oldest price used was fetched, `null` means there is no rate. */
+export async function getDisplayRate(from: string, to: string): Promise<{ rate: number; stale: boolean; asOf: Date | null } | null> {
   try {
-    const { rate, outdatedCode } = await lookupRate(from, to);
-    return { rate, stale: outdatedCode !== null };
+    const { rate, outdatedCode, asOf } = await lookupRate(from, to);
+    return { rate, stale: outdatedCode !== null, asOf };
   } catch {
     return null;
   }

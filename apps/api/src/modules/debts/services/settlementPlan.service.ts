@@ -4,7 +4,6 @@ import { moneyText } from "../../notifications/utils/moneyText.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { resolveAppliedAmounts } from "../../transactions/utils/appliedAmounts.js";
 import { resolveTransactionCurrencyFields } from "../../transactions/utils/transactionCurrency.js";
-import { UnpublishedPriceError } from "../../currencies/utils/priceOutageError.js";
 import { publicUserSelect } from "../../users/utils/publicUser.js";
 import type { SettlementApprovalChoices } from "../types/debts.types.js";
 import { debtOutstanding, participantStatus, settlementNotes } from "../utils/debtCalculations.js";
@@ -102,10 +101,7 @@ export async function resolveSettlementCurrencyFields(
   const [debtor, creditor] = await Promise.all([
     resolveTransactionCurrencyFields({ executionCurrency: currency, amount: request.amount, preferredCurrency: debtorUser.preferredCurrency }),
     resolveTransactionCurrencyFields({ executionCurrency: currency, amount: request.amount, preferredCurrency: creditorUser.preferredCurrency })
-  ]).catch((error: unknown) => {
-    if (!(error instanceof UnpublishedPriceError)) throw error;
-    throw new HttpError(502, `${error.message}. Use "Settle directly" instead, which records no transactions.`);
-  });
+  ]);
   return { debtor, creditor };
 }
 
