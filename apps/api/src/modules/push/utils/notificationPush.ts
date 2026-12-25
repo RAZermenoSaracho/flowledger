@@ -10,6 +10,7 @@ const BODY_LABELS: Record<NotificationType, string> = {
   settlement_requested: "A settlement needs your review",
   settlement_approved: "A settlement was approved",
   settlement_rejected: "A settlement was rejected",
+  settlement_withdrawn: "A settlement request was withdrawn",
   settlement_payment_registration_needed: "A settlement payment needs registering",
   settlement_reversal_requested: "A settlement reversal needs your review",
   settlement_reversal_approved: "A settlement reversal was approved",
@@ -63,6 +64,7 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
     case "settlement_requested":
     case "settlement_approved":
     case "settlement_rejected":
+    case "settlement_withdrawn":
     case "settlement_payment_registration_needed": {
       const participantId = str(metadata, "participantId");
       if (participantId) params.set("debtId", participantId);

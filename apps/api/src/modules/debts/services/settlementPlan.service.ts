@@ -48,8 +48,8 @@ async function asSide<T>(side: "you" | "requester", message: string | null, run:
 
 /**
  * Loads the pending settlement request the caller is creditor of, with its debt, expense and parties.
- * A request that is already approved answers 409 "already approved" (so retries and double clicks are explicit);
- * anything else missing, rejected, or not the caller's is a 404.
+ * A request that is already approved or was withdrawn by its sender answers 409 (so retries, double clicks and a lost
+ * race against a withdrawal are explicit); anything else missing, rejected, or not the caller's is a 404.
  */
 export async function loadApprovableSettlementRequest(client: Client, userId: string, settlementRequestId: string) {
   // This covers only a concurrent delete of the original transaction. Prisma loads the shared expense and its transaction in separate queries, so a concurrent delete of the
@@ -78,11 +78,12 @@ export async function loadApprovableSettlementRequest(client: Client, userId: st
     if (expense.transactionId === null || expense.transaction !== null || attempt === 2) return request;
   }
 
-  const approved = await client.settlementRequest.findFirst({
-    where: { id: settlementRequestId, creditorUserId: userId, status: "approved" },
-    select: { id: true }
+  const resolved = await client.settlementRequest.findFirst({
+    where: { id: settlementRequestId, creditorUserId: userId, status: { in: ["approved", "withdrawn"] } },
+    select: { status: true }
   });
-  if (approved) throw conflict("This settlement request was already approved");
+  if (resolved?.status === "withdrawn") throw conflict("This settlement request was withdrawn");
+  if (resolved) throw conflict("This settlement request was already approved");
   throw notFound("Settlement request");
 }
 

@@ -12,6 +12,7 @@ Notifications are created by calling `createNotifications()` (`notifications/ser
 | Settlement requested | `settlement_requested` | Creditor |
 | Settlement approved | `settlement_approved` | Debtor |
 | Settlement rejected | `settlement_rejected` | Debtor |
+| Settlement request withdrawn | `settlement_withdrawn` | Creditor |
 | Settlement payment needed | `settlement_payment_registration_needed` | Debtor |
 | Provider transactions pending | `provider_transactions_pending` | Transaction owner |
 | Notification model run completed / failed / skipped, when the model's setting is on | `notification_run_completed` / `notification_run_failed` / `notification_run_skipped` | Model owner ([details](notification-models.md#outcome-notifications)) |

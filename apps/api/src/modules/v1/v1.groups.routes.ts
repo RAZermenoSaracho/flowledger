@@ -38,6 +38,7 @@ import {
   postBatchApproveSettlements,
   postCancelSettlementReversal,
   postRejectSettlement,
+  postWithdrawSettlement,
   postRejectSettlementReversal,
   postSettle
 } from "../debts/controllers/update.controller.js";
@@ -197,6 +198,12 @@ v1GroupsRouter.post(
   auditV1Write("settlement.reject"),
   requireScope("write"),
   asyncHandler(postRejectSettlement)
+);
+v1GroupsRouter.post(
+  "/settlements/:id/withdraw",
+  auditV1Write("settlement.withdraw"),
+  requireScope("write"),
+  asyncHandler(postWithdrawSettlement)
 );
 
 v1GroupsRouter.get(

@@ -8,7 +8,7 @@ import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js"
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 
 /**
- * Hides a settled, rejected or reversed settlement from the caller's own history. Only the caller's `hiddenBy*At` column
+ * Hides a settled, rejected, withdrawn or reversed settlement from the caller's own history. Only the caller's `hiddenBy*At` column
  * changes (the side is derived from the row, never from input); the debt, `paidAmount`, transactions, relations, balances and
  * the counterparty's view are untouched and nobody is notified. Idempotent: hiding again changes nothing.
  *

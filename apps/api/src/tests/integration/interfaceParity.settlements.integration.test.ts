@@ -370,13 +370,13 @@ describe("settlement and shared-expense interface parity", () => {
     it("lists the new tools only for write keys, with destructive flags per the matrix", async () => {
       const read = (await a.mcp.read.listTools()).tools;
       const write = (await a.mcp.write.listTools()).tools;
-      const writeOnly = ["approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly", "request_settlements_batch", "update_shared_expense"];
+      const writeOnly = ["approve_settlement", "approve_settlements_batch", "reject_settlement", "withdraw_settlement", "settle_debt_directly", "request_settlements_batch", "update_shared_expense"];
       expect(read.map((t) => t.name)).toContain("preview_settlement_approval");
       for (const name of writeOnly) {
         expect(read.map((t) => t.name)).not.toContain(name);
         expect(write.map((t) => t.name)).toContain(name);
       }
-      for (const name of ["approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly"]) {
+      for (const name of ["approve_settlement", "approve_settlements_batch", "reject_settlement", "withdraw_settlement", "settle_debt_directly"]) {
         expect(write.find((t) => t.name === name)!.annotations).toMatchObject({ destructiveHint: true });
       }
       for (const name of ["request_settlements_batch", "update_shared_expense"]) {

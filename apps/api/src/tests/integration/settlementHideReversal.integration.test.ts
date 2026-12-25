@@ -633,4 +633,62 @@ describe("settlement hide and reversal", () => {
       expect(await ids(debtor.client)).toContain(requestId);
     });
   });
+
+  describe("withdraw", () => {
+    const withdraw = (u: Pick<Actor, "token">, id: string) => as(u, request(app).post(`/settlements/${id}/withdraw`));
+    const inboxOf = (u: Actor) => prisma.notification.count({ where: { userId: u.user.id, type: "settlement_withdrawn" } });
+
+    it("is for the sender only, writes no money and frees the amount at once", async () => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+      const before = await moneySnapshot(s);
+
+      expect((await withdraw(s.a, requestId)).status).toBe(404);
+      expect((await withdraw(s.c, requestId)).status).toBe(404);
+      expect((await withdraw(s.b, "missing")).status).toBe(404);
+      expect((await settlementRow(requestId)).status).toBe("pending");
+
+      const res = await withdraw(s.b, requestId);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.settlementRequest).toMatchObject({ status: "withdrawn" });
+      expect(res.body.settlementRequest.creditorAccountId).toBeUndefined();
+      expect(await moneySnapshot(s)).toBe(before);
+      expect((await participantRow(s)).paidAmount.toString()).toBe("0");
+      expect(await inboxOf(s.a)).toBe(1);
+      expect((await withdraw(s.b, requestId)).status).toBe(409);
+      expect((await approve(s, requestId)).status).toBe(409);
+      expect((await as(s.a, request(app).post(`/settlements/${requestId}/reject`))).status).toBe(409);
+      expect(await inboxOf(s.a)).toBe(1);
+      await requestSettlement(s, "40");
+    });
+
+    it("unblocks a request whose source category was deleted and account archived", async () => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+      const removed = await as(s.b, request(app).delete(`/categories/${s.b.expenseCategoryId}`));
+      expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
+      await prisma.account.update({ where: { id: s.b.accountId }, data: { isArchived: true } });
+      expect((await approve(s, requestId)).status).toBe(400);
+
+      expect((await withdraw(s.b, requestId)).status).toBe(200);
+      expect((await settlementRow(requestId)).status).toBe("withdrawn");
+    });
+
+    it.each(["approve", "reject"] as const)("lets only one of withdraw and %s win", async (action) => {
+      const s = await scenario();
+      const requestId = await requestSettlement(s, "40");
+      const [withdrawn, decided] = await Promise.all([
+        withdraw(s.b, requestId),
+        action === "approve" ? approve(s, requestId) : as(s.a, request(app).post(`/settlements/${requestId}/reject`))
+      ]);
+
+      expect([withdrawn.status, decided.status].sort()).toEqual([200, 409]);
+      const won = withdrawn.status === 200;
+      expect((await settlementRow(requestId)).status).toBe(won ? "withdrawn" : action === "approve" ? "approved" : "rejected");
+      const paid = !won && action === "approve";
+      expect(await prisma.transaction.count({ where: { userId: s.b.user.id } })).toBe(paid ? 1 : 0);
+      expect((await participantRow(s)).paidAmount.toString()).toBe(paid ? "40" : "0");
+      expect(await inboxOf(s.a)).toBe(won ? 1 : 0);
+    });
+  });
 });

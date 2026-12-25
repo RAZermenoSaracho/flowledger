@@ -5,6 +5,7 @@ vi.mock("../../services/update.service.js", () => ({
   approveBatchSettlements: vi.fn(),
   approveSettlement: vi.fn(),
   rejectSettlement: vi.fn(),
+  withdrawSettlement: vi.fn(),
   settleDebtDirectly: vi.fn()
 }));
 vi.mock("../../services/reversal.service.js", () => ({
@@ -18,6 +19,7 @@ const {
   approveBatchSettlements,
   approveSettlement,
   rejectSettlement,
+  withdrawSettlement,
   settleDebtDirectly
 } = await import("../../services/update.service.js");
 const {
@@ -27,7 +29,8 @@ const {
   postCancelSettlementReversal,
   postRejectSettlement,
   postRejectSettlementReversal,
-  postSettle
+  postSettle,
+  postWithdrawSettlement
 } = await import("../update.controller.js");
 
 describe("postSettle", () => {
@@ -82,6 +85,18 @@ describe("postRejectSettlement", () => {
     await postRejectSettlement(mockRequest({ params: { id: "sr-1" } }), res);
 
     expect(rejectSettlement).toHaveBeenCalledWith("user-1", "sr-1");
+  });
+});
+
+describe("postWithdrawSettlement", () => {
+  it("withdraws the settlement request as the caller", async () => {
+    vi.mocked(withdrawSettlement).mockResolvedValue({ id: "sr-1" } as never);
+    const res = mockResponse();
+
+    await postWithdrawSettlement(mockRequest({ params: { id: "sr-1" } }), res);
+
+    expect(withdrawSettlement).toHaveBeenCalledWith("user-1", "sr-1");
+    expect(res.json).toHaveBeenCalledWith({ settlementRequest: { id: "sr-1" } });
   });
 });
 

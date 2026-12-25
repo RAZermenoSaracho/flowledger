@@ -134,6 +134,7 @@ const WRITE_TOOLS = [
   "preview_settlement_approval",
   "publish_notification_model",
   "reject_settlement",
+  "withdraw_settlement",
   "reject_settlement_reversal",
   "reject_shared_expense",
   "remove_group_member",

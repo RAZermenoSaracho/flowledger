@@ -150,7 +150,8 @@ const WRITE_TOOLS = [
   "update_preferences",
   "update_shared_expense",
   "update_transaction",
-  "validate_notification_code"
+  "validate_notification_code",
+  "withdraw_settlement"
 ];
 
 const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01-01" };
@@ -162,7 +163,7 @@ describe("registerTools", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the seventy-three tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the seventy-four tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });

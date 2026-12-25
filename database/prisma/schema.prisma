@@ -45,6 +45,7 @@ enum SettlementStatus {
   approved
   rejected
   reversed
+  withdrawn
 }
 
 enum SettlementReversalStatus {
@@ -103,6 +104,7 @@ enum NotificationType {
   notification_run_completed
   notification_run_failed
   notification_run_skipped
+  settlement_withdrawn
 }
 
 enum PaymentDueRule {
