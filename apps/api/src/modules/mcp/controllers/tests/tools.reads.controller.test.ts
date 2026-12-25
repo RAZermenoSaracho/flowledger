@@ -18,8 +18,10 @@ vi.mock("../../../reports/services/read.service.js", () => ({
   getMonthlyCashflowReport: vi.fn()
 }));
 vi.mock("../../../transactions/services/read.service.js", () => ({
-  listImportedTransactions: vi.fn(),
   getTransactionById: vi.fn()
+}));
+vi.mock("../../../transactions/services/importedTransactionRead.service.js", () => ({
+  listImportedTransactions: vi.fn()
 }));
 
 const { getCreditCardBilling } = await import("../../../accounts/services/creditCard.read.service.js");
@@ -32,7 +34,8 @@ const { getCurrentUser } = await import("../../../users/services/read.service.js
 const { getSummaryReport, getByCategoryReport, getMonthlyCashflowReport } = await import(
   "../../../reports/services/read.service.js"
 );
-const { listImportedTransactions, getTransactionById } = await import("../../../transactions/services/read.service.js");
+const { getTransactionById } = await import("../../../transactions/services/read.service.js");
+const { listImportedTransactions } = await import("../../../transactions/services/importedTransactionRead.service.js");
 const { registerPersonalReadTools } = await import("../tools.reads.controller.js");
 
 type Handler = (args: Record<string, unknown>) => Promise<{

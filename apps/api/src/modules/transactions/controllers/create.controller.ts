@@ -3,11 +3,11 @@ import type { Request, Response } from "express";
 import { badRequest, notFound } from "../../../utils/httpError.js";
 import { serialize } from "../../../utils/serialize.js";
 import type { ImportedTransactionSelection } from "../types/transactions.types.js";
+import { createTransaction } from "../services/create.service.js";
 import {
   batchImportProviderImportedTransactions,
-  createTransaction,
   importProviderImportedTransaction
-} from "../services/create.service.js";
+} from "../services/importedTransactionCreate.service.js";
 
 /** Creates a transaction for the authenticated user; a repeated `Idempotency-Key` answers with the original. */
 export async function postTransaction(req: Request, res: Response) {

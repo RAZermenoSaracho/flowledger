@@ -2,10 +2,10 @@ import type { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../debts/services/read.service.js", () => ({ listDebts: vi.fn() }));
-vi.mock("../../../transactions/services/read.service.js", () => ({ listImportedTransactions: vi.fn() }));
+vi.mock("../../../transactions/services/importedTransactionRead.service.js", () => ({ listImportedTransactions: vi.fn() }));
 
 const { listDebts } = await import("../../../debts/services/read.service.js");
-const { listImportedTransactions } = await import("../../../transactions/services/read.service.js");
+const { listImportedTransactions } = await import("../../../transactions/services/importedTransactionRead.service.js");
 const { getV1Debts, getV1ImportedTransactions } = await import("../v1.controller.js");
 
 const res = () => ({ json: vi.fn() }) as unknown as Response & { json: ReturnType<typeof vi.fn> };
