@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
-import type { SearchBarQuery } from "../../components/SearchBar";
+import { useListView, useRememberListView } from "../../hooks/useListView";
 import * as groupsClient from "../../services/groups.client";
 import { GroupCreateCard } from "./components/GroupCreateCard";
 import { GroupsListCard } from "./components/GroupsListCard";
 import { useGroupManagement } from "./hooks/useGroupManagement";
+import { useGroupRecordActions } from "./hooks/useGroupRecordActions";
 
 /** Groups overview at `/groups`: a card grid with search, inline create (which opens the new group), and the legacy `?groupId=` redirect to `/groups/:id`. */
 export function GroupsPage() {
@@ -15,7 +15,9 @@ export function GroupsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const legacyGroupId = searchParams.get("groupId");
-  const [groupQuery, setGroupQuery] = useState<SearchBarQuery>({});
+  const view = useListView("groups");
+  const groupQuery = view.query;
+  useRememberListView("groups", { query: groupQuery });
 
   const groupsQuery = useQuery({
     queryKey: ["groups", groupQuery],
@@ -31,6 +33,11 @@ export function GroupsPage() {
   const management = useGroupManagement({
     selectedGroupId: null,
     onCreated: (groupId) => navigate(routes.group(groupId))
+  });
+
+  const recordActions = useGroupRecordActions({
+    management,
+    currentUserId: auth.user?.id
   });
 
   if (legacyGroupId) {
@@ -50,13 +57,16 @@ export function GroupsPage() {
         isSaving={management.createGroup.isPending}
       />
       <GroupsListCard
-        onQueryChange={setGroupQuery}
+        onQueryChange={view.setQuery}
+        searchProps={view.searchProps}
         onAddGroup={() => management.setIsCreateOpen(true)}
         visibleGroups={groupsQuery.data ?? []}
         currentUserId={auth.user?.id}
+        recordActions={recordActions}
         isLoading={groupsQuery.isLoading}
         error={groupsQuery.error ? "Could not load groups." : null}
       />
+      {recordActions.dialog}
     </div>
   );
 }

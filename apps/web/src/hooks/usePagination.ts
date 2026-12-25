@@ -50,7 +50,8 @@ export function usePagination<R extends PageResult>({
   fetchPage,
   defaultLimit,
   storageKey,
-  refetchIntervalMs
+  refetchIntervalMs,
+  initialOffset = 0
 }: {
   queryKey: QueryKey;
   resetKey: string;
@@ -58,10 +59,12 @@ export function usePagination<R extends PageResult>({
   defaultLimit: number;
   storageKey?: string;
   refetchIntervalMs?: number;
+  /** Window start on mount, for a restored list; `resetKey` must then start as it was left. */
+  initialOffset?: number;
 }) {
   const [state, setState] = useState(() => ({
     key: resetKey,
-    offset: 0,
+    offset: initialOffset,
     limit: readStoredLimit(storageKey, defaultLimit)
   }));
   const { limit } = state;

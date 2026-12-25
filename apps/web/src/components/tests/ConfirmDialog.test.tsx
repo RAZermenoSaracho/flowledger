@@ -28,6 +28,13 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it("shows the name to type with its spaces intact", async () => {
+    setup({ requireText: "Two  spaces" });
+    expect(screen.getByText("Two  spaces", { normalizer: (text) => text })).toHaveClass("whitespace-pre-wrap");
+    await userEvent.setup().type(screen.getByRole("textbox"), "Two  spaces");
+    expect(screen.getByRole("button", { name: "Revoke key" })).toBeEnabled();
+  });
+
   it("disables confirm while pending", () => {
     setup({ pending: true });
     expect(screen.getByRole("button", { name: "Revoke key" })).toBeDisabled();
