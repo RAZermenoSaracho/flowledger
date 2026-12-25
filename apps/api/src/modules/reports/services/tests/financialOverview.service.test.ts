@@ -318,6 +318,21 @@ describe("net worth with holdings", () => {
     expect(result.disclosures).not.toContain("stale_prices");
   });
 
+  it.each([
+    ["old", 60 * 60_000, true],
+    ["fresh", 1_000, false]
+  ])("discloses an outdated crypto price for an %s price list", async (_case, age, stale) => {
+    // The mocked Binance list was fetched at 11:00.
+    vi.useFakeTimers({ now: new Date("2026-11-10T11:00:00Z").getTime() + age });
+    rateMock.mockResolvedValue(1);
+    vi.mocked(getCryptoUsdtPrice).mockResolvedValue(60000);
+    seed({ accounts: [account("cry", { type: "crypto" })], holdings: [holdingRow("cry", "BTC")] });
+    const result = await overview();
+    vi.useRealTimers();
+    expect(result.netWorth).toMatchObject({ total: 60000 });
+    expect(result.disclosures.includes("stale_prices")).toBe(stale);
+  });
+
   it("adds no age-based disclosure for a year-old manual price", async () => {
     rateMock.mockResolvedValue(1);
     seed({

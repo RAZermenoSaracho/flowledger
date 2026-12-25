@@ -328,9 +328,10 @@ export function HoldingsTab({
         </span>
       );
     const price = formatMoney(valuation.unitPrice, valuation.priceCurrency);
-    const quote = row.exchange ? row.marketQuote : null;
+    const quote = row.marketQuote;
     const quoteProps = {
-      checkedAt: quote?.checkedAt,
+      // A crypto price has no separate check time: it equals "Last updated".
+      checkedAt: row.exchange ? quote?.checkedAt : undefined,
       note: quote?.stale ? `Stale: ${staleReasonText(quote)}` : undefined
     };
     return (
@@ -375,9 +376,9 @@ export function HoldingsTab({
             <option value="manual">Manual</option>
           </select>
         </EditableField>
-        {isLinked && row.priceSource === "automatic" ? (
+        {row.priceSource === "automatic" && (isLinked || row.marketQuote?.stale) ? (
           <p className={mutedClassName}>
-            Prices may be delayed or end-of-day.
+            {isLinked ? "Prices may be delayed or end-of-day." : null}
             {row.marketQuote?.stale ? (
               <span
                 title={staleReasonText(row.marketQuote)}

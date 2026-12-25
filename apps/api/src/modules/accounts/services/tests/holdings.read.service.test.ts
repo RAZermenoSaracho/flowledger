@@ -130,6 +130,30 @@ describe("getAccountHoldings", () => {
     expect(valuation).toMatchObject({ source: "market", valuedAt: earlier.toISOString(), value: "60000.00" });
   });
 
+  it.each([
+    ["just over twice the refresh interval", 120_001, true],
+    ["within twice the refresh interval", 120_000, false]
+  ])("flags a crypto price whose list is %s", async (_case, age, stale) => {
+    vi.useFakeTimers({ now: FETCHED_AT.getTime() + age });
+    seed([row("BTC"), row("USDT")]);
+    priceMock.mockImplementation(async (code) => (code === "USDT" ? 1 : 60000));
+    fetchedAtMock.mockReturnValue(FETCHED_AT);
+    rateMock.mockResolvedValue(1);
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+    vi.useRealTimers();
+    expect(holdings[0]!.marketQuote).toEqual({
+      provider: "binance",
+      price: "60000",
+      currency: "USDT",
+      quotedAt: FETCHED_AT.toISOString(),
+      checkedAt: FETCHED_AT.toISOString(),
+      stale,
+      failureReason: stale ? "unavailable" : null
+    });
+    expect(holdings[0]!.valuation).toMatchObject({ source: "market", value: "60000.00" });
+    expect(holdings[1]!.marketQuote).toBeNull();
+  });
+
   it("reports an unsupported code as missing, partial, and never 0", async () => {
     seed([row("USD", { kind: "fiat", quantity: dec("100") }), row("XYZ")]);
     priceMock.mockResolvedValue(null);
@@ -251,7 +275,7 @@ describe("provider-linked security holdings", () => {
       marketQuote: { price: null, quotedAt: null, stale: false },
       valuation: { value: null, missingReason: "price_unavailable" }
     });
-    expect(result.holdings[2]!.marketQuote).toBeNull();
+    expect(result.holdings[2]!.marketQuote).toMatchObject({ provider: "binance" });
     expect(result.valuation).toMatchObject({ status: "partial", missingCount: 1 });
   });
 
