@@ -23,7 +23,7 @@ import { server } from "../mocks/server";
 
 export const API_URL = "http://localhost:4000";
 
-export const user = {
+const user = {
   id: "user-1",
   name: "Jane",
   email: "jane@example.com",
@@ -33,6 +33,7 @@ export const user = {
   updatedAt: ""
 };
 
+/** An expense row as the transactions API returns it. */
 export const transaction = (id: string, name: string, category = "Food") => ({
   id,
   name,
@@ -50,6 +51,7 @@ export const transaction = (id: string, name: string, category = "Food") => ({
   updatedAt: ""
 });
 
+/** A checking account row as the accounts API returns it. */
 export const account = (id: string, name: string) => ({
   id,
   name,
@@ -64,7 +66,7 @@ export const account = (id: string, name: string) => ({
   updatedAt: "2024-01-01T00:00:00.000Z"
 });
 
-export const group = (id: string, name: string) => ({
+const group = (id: string, name: string) => ({
   id,
   name,
   isArchived: false,
@@ -74,7 +76,7 @@ export const group = (id: string, name: string) => ({
   updatedAt: ""
 });
 
-export const sharedExpense = (id: string, title: string) => ({
+const sharedExpense = (id: string, title: string) => ({
   id,
   title,
   ownerUserId: "user-1",
@@ -87,7 +89,7 @@ export const sharedExpense = (id: string, title: string) => ({
   updatedAt: ""
 });
 
-export const balance = (key: string, name: string) => ({
+const balance = (key: string, name: string) => ({
   key,
   person: { id: key, username: key, nickname: null, displayName: name },
   fallbackName: name,
@@ -100,6 +102,7 @@ export const balance = (key: string, name: string) => ({
 
 export const names = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"];
 
+/** The record id used for a display name. */
 export const slug = (name: string) => name.toLowerCase();
 
 export let transactions = names.map((name) => transaction(slug(name), name));
@@ -160,7 +163,7 @@ function mockApi() {
   );
 }
 
-export function HistoryBack() {
+function HistoryBack() {
   const navigate = useNavigate();
   return (
     <button type="button" onClick={() => navigate(-1)}>
@@ -169,6 +172,7 @@ export function HistoryBack() {
   );
 }
 
+/** Renders the app routes at `entry` and returns the user-event actor. */
 export function renderAt(entry: string | { pathname: string; state: unknown }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
@@ -200,12 +204,16 @@ export function renderAt(entry: string | { pathname: string; state: unknown }) {
   return userEvent.setup();
 }
 
+/** The pager's Next record button. */
 export const next = () => screen.getByRole("button", { name: "Next record" });
 
+/** The pager's Previous record button. */
 export const previous = () => screen.getByRole("button", { name: "Previous record" });
 
+/** Waits for the page heading of the open record. */
 export const heading = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
 
+/** Opens a record from its list link once the list has settled. */
 export const open = async (actor: ReturnType<typeof userEvent.setup>, name: RegExp) => {
   await screen.findByRole("link", { name });
   // The list is fetched again once its SearchBar reports, replacing the first rows.
