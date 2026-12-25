@@ -317,7 +317,7 @@ export function AccountDetailPage() {
                 {
                   id: "credit-card",
                   label: "Credit card",
-                  content: <CreditCardTab key={account.id} account={account} />
+                  content: <CreditCardTab account={account} />
                 }
               ]
             : []),
