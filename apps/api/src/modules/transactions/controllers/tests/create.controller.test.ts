@@ -20,10 +20,26 @@ describe("postTransaction", () => {
     vi.mocked(createTransaction).mockResolvedValue({ id: "txn-1" } as never);
     const res = mockResponse();
 
-    await postTransaction(mockRequest({ body: { name: "Coffee" } }), res);
+    await postTransaction(mockRequest({ body: { name: "Coffee" }, header: vi.fn() }), res);
 
-    expect(createTransaction).toHaveBeenCalledWith("user-1", { name: "Coffee" });
+    expect(createTransaction).toHaveBeenCalledWith("user-1", { name: "Coffee" }, undefined, undefined);
     expect(res.status).toHaveBeenCalledWith(201);
+  });
+
+  it("passes the Idempotency-Key header on", async () => {
+    vi.mocked(createTransaction).mockResolvedValue({ id: "txn-1" } as never);
+    const header = vi.fn().mockReturnValue("key-1");
+
+    await postTransaction(mockRequest({ body: {}, header }), mockResponse());
+
+    expect(header).toHaveBeenCalledWith("Idempotency-Key");
+    expect(createTransaction).toHaveBeenCalledWith("user-1", {}, undefined, "key-1");
+  });
+
+  it.each(["", "k".repeat(129)])("rejects a key outside 1 to 128 characters", async (key) => {
+    await expect(
+      postTransaction(mockRequest({ header: vi.fn().mockReturnValue(key) }), mockResponse())
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 });
 
