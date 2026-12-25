@@ -5,3 +5,4 @@
 - [x] 1.3 Show the price time and store used crypto prices
 - [x] 1.4 "Price unavailable" wording and manual pricing hint
 - [x] 1.5 Tests and docs
+- [x] 1.6 Nullable transaction value, value entered by hand, partial summary, migration

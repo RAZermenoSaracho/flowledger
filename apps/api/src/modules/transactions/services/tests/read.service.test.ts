@@ -551,7 +551,7 @@ describe("getTransactionsSummary", () => {
 
     const result = await getTransactionsSummary("user-1", undefined);
 
-    expect(result).toEqual({ income: 1000, expenses: 400, balance: 600 });
+    expect(result).toMatchObject({ income: 1000, expenses: 400, balance: 600 });
   });
 
   it("defaults missing income/expense buckets to 0", async () => {
@@ -560,7 +560,26 @@ describe("getTransactionsSummary", () => {
     expect(await getTransactionsSummary("user-1", undefined)).toEqual({
       income: 0,
       expenses: 0,
-      balance: 0
+      balance: 0,
+      partial: false,
+      excluded: [],
+      disclosures: []
+    });
+  });
+
+  it("says which currencies have records with no value, which the totals leave out", async () => {
+    (groupByMock as unknown as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation((args) =>
+      Promise.resolve(
+        /"amountInPreferredCurrency":(null|\{"equals":null)/.test(JSON.stringify(args))
+          ? [{ executionCurrency: "XMR" }, { executionCurrency: "DAI" }]
+          : [{ type: "expense", total: "400" }]
+      ));
+
+    expect(await getTransactionsSummary("user-1", undefined)).toMatchObject({
+      expenses: 400,
+      partial: true,
+      excluded: ["DAI", "XMR"],
+      disclosures: ["rates_missing"]
     });
   });
 });

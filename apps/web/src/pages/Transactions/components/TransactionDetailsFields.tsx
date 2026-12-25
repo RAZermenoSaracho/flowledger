@@ -166,13 +166,29 @@ export function TransactionDetailsFields({
         />
       </EditableField>
       {transaction && preferredCurrency && preferredCurrency !== transaction.executionCurrency ? (
-        <EditableField
-          label="Amount in your currency"
-          readOnly
-          display={formatMoney(transaction.amountInPreferredCurrency, preferredCurrency)}
-        >
-          {null}
-        </EditableField>
+        transaction.amountInPreferredCurrency === null ? (
+          <div>
+            <EditableField label={`Value in ${preferredCurrency}`} {...field("amountInPreferredCurrency")}>
+              <input
+                className={editableControlClassName}
+                type="number"
+                step="any"
+                placeholder="Price unavailable"
+                value={values.amountInPreferredCurrency}
+                onChange={(event) => draft.setField("amountInPreferredCurrency", event.target.value)}
+              />
+            </EditableField>
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">Price unavailable. You can enter the value by hand.</p>
+          </div>
+        ) : (
+          <EditableField
+            label="Amount in your currency"
+            readOnly
+            display={formatMoney(transaction.amountInPreferredCurrency, preferredCurrency)}
+          >
+            {null}
+          </EditableField>
+        )
       ) : null}
       <EditableField label={isTransfer ? "From account" : "Account"} {...field("accountId")}>
         <select

@@ -177,33 +177,31 @@ export async function updateTransaction(userId: string, id: string, input: Updat
 
   let currencyFields:
     | Awaited<ReturnType<typeof resolveTransactionCurrencyFields>>
-    | { amountInPreferredCurrency: Prisma.Decimal }
+    | { amountInPreferredCurrency: Prisma.Decimal | null }
     | undefined;
-  if (
-    body.executionCurrency !== undefined &&
-    body.executionCurrency !== existing.executionCurrency
-  ) {
+  const currencyChanged =
+    body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
+  if (currencyChanged || body.amountInPreferredCurrency !== undefined || body.amount !== undefined) {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { preferredCurrency: true }
     });
-    currencyFields = await resolveTransactionCurrencyFields({
-      executionCurrency: body.executionCurrency,
-      amount: body.amount !== undefined ? body.amount : existing.amount,
-      preferredCurrency: user.preferredCurrency
-    });
-  } else if (body.amount !== undefined) {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { preferredCurrency: true }
-    });
-    currencyFields = {
-      amountInPreferredCurrency: valueInCurrency(
-        body.amount,
-        existing.exchangeRate,
-        user.preferredCurrency ?? existing.executionCurrency
-      )
-    };
+    if (currencyChanged || body.amountInPreferredCurrency !== undefined) {
+      currencyFields = await resolveTransactionCurrencyFields({
+        executionCurrency: body.executionCurrency ?? existing.executionCurrency,
+        amount: body.amount ?? existing.amount,
+        preferredCurrency: user.preferredCurrency,
+        amountInPreferredCurrency: body.amountInPreferredCurrency
+      });
+    } else {
+      // A record saved without a price stays without one: a later rate is not its rate.
+      currencyFields = {
+        amountInPreferredCurrency:
+          existing.exchangeRate === null
+            ? null
+            : valueInCurrency(body.amount!, existing.exchangeRate, user.preferredCurrency ?? existing.executionCurrency)
+      };
+    }
   }
 
   const date = body.date
@@ -217,6 +215,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
       where: { id: existing.id },
       data: {
         ...body,
+        amountInPreferredCurrency: undefined,
         ...(clearsCategory ? { categoryId: null } : {}),
         ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
         ...(date ? { date } : {}),

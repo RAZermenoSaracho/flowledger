@@ -1,21 +1,22 @@
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getExchangeRate } from "../../../currencies/services/read.service.js";
+import { getDisplayRate } from "../../../currencies/services/read.service.js";
 import { resolveTransactionCurrencyFields } from "../transactionCurrency.js";
 
 vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
+  getDisplayRate: vi.fn()
 }));
 
-const getExchangeRateMock = vi.mocked(getExchangeRate);
+const getDisplayRateMock = vi.mocked(getDisplayRate);
+const current = (rate: number) => ({ rate, stale: false, asOf: null });
 
 describe("resolveTransactionCurrencyFields", () => {
   beforeEach(() => {
-    getExchangeRateMock.mockReset();
+    getDisplayRateMock.mockReset();
   });
 
   it("values a decimal-string amount for the preferred currency", async () => {
-    getExchangeRateMock.mockResolvedValue(17);
+    getDisplayRateMock.mockResolvedValue(current(17));
 
     const result = await resolveTransactionCurrencyFields({
       executionCurrency: "USD",
@@ -27,7 +28,7 @@ describe("resolveTransactionCurrencyFields", () => {
   });
 
   it("normalizes currency codes to uppercase and converts using preferredCurrency", async () => {
-    getExchangeRateMock.mockResolvedValue(2);
+    getDisplayRateMock.mockResolvedValue(current(2));
 
     const result = await resolveTransactionCurrencyFields({
       executionCurrency: "usd",
@@ -35,7 +36,7 @@ describe("resolveTransactionCurrencyFields", () => {
       preferredCurrency: "mxn"
     });
 
-    expect(getExchangeRateMock).toHaveBeenCalledWith("USD", "MXN");
+    expect(getDisplayRateMock).toHaveBeenCalledWith("USD", "MXN");
     expect(result).toEqual({
       executionCurrency: "USD",
       exchangeRate: 2,
@@ -44,7 +45,7 @@ describe("resolveTransactionCurrencyFields", () => {
   });
 
   it("falls back to executionCurrency when preferredCurrency is null", async () => {
-    getExchangeRateMock.mockResolvedValue(1);
+    getDisplayRateMock.mockResolvedValue(current(1));
 
     const result = await resolveTransactionCurrencyFields({
       executionCurrency: "usd",
@@ -52,12 +53,12 @@ describe("resolveTransactionCurrencyFields", () => {
       preferredCurrency: null
     });
 
-    expect(getExchangeRateMock).toHaveBeenCalledWith("USD", "USD");
+    expect(getDisplayRateMock).toHaveBeenCalledWith("USD", "USD");
     expect(result.amountInPreferredCurrency).toEqual(new Prisma.Decimal("50"));
   });
 
   it("rounds the converted amount to 2 decimals", async () => {
-    getExchangeRateMock.mockResolvedValue(17.123456);
+    getDisplayRateMock.mockResolvedValue(current(17.123456));
 
     const result = await resolveTransactionCurrencyFields({
       executionCurrency: "usd",
@@ -66,5 +67,40 @@ describe("resolveTransactionCurrencyFields", () => {
     });
 
     expect(result.amountInPreferredCurrency).toEqual(new Prisma.Decimal("171.23"));
+  });
+
+  it.each([
+    ["there is no rate", null],
+    ["the price is outdated", { rate: 60000, stale: true, asOf: null }]
+  ])("leaves the value empty, never zero or old, when %s", async (_, found) => {
+    getDisplayRateMock.mockResolvedValue(found);
+
+    expect(await resolveTransactionCurrencyFields({ executionCurrency: "BTC", amount: 1, preferredCurrency: "USD" })).toEqual({
+      executionCurrency: "BTC",
+      exchangeRate: null,
+      amountInPreferredCurrency: null
+    });
+  });
+
+  it("takes a value entered by hand and derives the rate, without a price lookup", async () => {
+    const result = await resolveTransactionCurrencyFields({
+      executionCurrency: "XMR",
+      amount: "2",
+      preferredCurrency: "USD",
+      amountInPreferredCurrency: "300.50"
+    });
+
+    expect(result.amountInPreferredCurrency).toEqual(new Prisma.Decimal("300.5"));
+    expect(result.exchangeRate).toEqual(new Prisma.Decimal("150.25"));
+    expect(getDisplayRateMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["more decimals than the currency has", "BTC", "1.005"],
+    ["a value that differs from the amount in the same currency", "USD", "5"]
+  ])("rejects %s", async (_, executionCurrency, amountInPreferredCurrency) => {
+    await expect(
+      resolveTransactionCurrencyFields({ executionCurrency, amount: "1", preferredCurrency: "USD", amountInPreferredCurrency })
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 });

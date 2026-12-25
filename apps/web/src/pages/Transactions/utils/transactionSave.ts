@@ -130,6 +130,7 @@ export function buildUpdateBody(
       body.feeCurrency = null;
     }
   }
+  if (draft.amountInPreferredCurrency.trim()) body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;

@@ -61,6 +61,7 @@ export function validateTransactionDraft(draft: TransactionDraft, accounts: Acco
     name: draft.name,
     amount: draft.amount.trim(),
     accountAmount: draft.accountAmount.trim() || undefined,
+    amountInPreferredCurrency: draft.amountInPreferredCurrency.trim() || undefined,
     destinationAmount: draft.destinationAmount.trim() || undefined,
     feeAmount: draft.feeAmount.trim() || undefined,
     feeCurrency: draft.feeCurrency || undefined,

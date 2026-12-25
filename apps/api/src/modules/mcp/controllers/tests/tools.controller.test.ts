@@ -175,7 +175,7 @@ describe("registerTools", () => {
     vi.mocked(listAccounts).mockResolvedValue([] as never);
     vi.mocked(listCategories).mockResolvedValue([] as never);
     vi.mocked(listTransactions).mockResolvedValue({ data: [], meta: {} } as never);
-    vi.mocked(getTransactionsSummary).mockResolvedValue({ income: 1, expenses: 2, balance: -1 });
+    vi.mocked(getTransactionsSummary).mockResolvedValue({ income: 1, expenses: 2, balance: -1, partial: false, excluded: [], disclosures: [] });
 
     await tools.get("list_accounts")!.handler({});
     await tools.get("list_categories")!.handler({});
@@ -187,7 +187,7 @@ describe("registerTools", () => {
     expect(listTransactions).toHaveBeenCalledWith("u1", expect.stringContaining('"pageSize":5'));
     expect(getTransactionsSummary).toHaveBeenCalledWith("u1", expect.stringContaining('"income"'));
     expect(search.isError).toBeUndefined();
-    expect(summary.content[0]!.text).toBe('{"income":1,"expenses":2,"balance":-1}');
+    expect(summary.content[0]!.text).toBe('{"income":1,"expenses":2,"balance":-1,"partial":false,"excluded":[],"disclosures":[]}');
   });
 
   it("maps service errors to isError results", async () => {

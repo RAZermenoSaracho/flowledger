@@ -40,8 +40,8 @@ export interface TransactionRecord {
   name: string;
   amount: number;
   executionCurrency: string;
-  exchangeRate: number;
-  amountInPreferredCurrency: number;
+  exchangeRate: number | null;
+  amountInPreferredCurrency: number | null;
   type: "income" | "expense" | "transfer";
   date: Date;
   categoryId: string | null;
@@ -248,5 +248,9 @@ export type ResolvedImport = {
   categoryId: string | null | undefined;
   type: "income" | "expense";
   appliedAmounts: AppliedAmounts;
-  currencyFields: { executionCurrency: string; exchangeRate: number; amountInPreferredCurrency: Prisma.Decimal };
+  currencyFields: {
+    executionCurrency: string;
+    exchangeRate: number | Prisma.Decimal | null;
+    amountInPreferredCurrency: Prisma.Decimal | null;
+  };
 };

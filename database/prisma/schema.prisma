@@ -417,8 +417,9 @@ model Transaction {
   feeAmount                   Decimal?                     @db.Decimal(38, 18)
   feeCurrency                 String?
   executionCurrency           String                       @default("USD")
-  exchangeRate                Decimal                      @default(1) @db.Decimal(38, 18)
-  amountInPreferredCurrency   Decimal                      @db.Decimal(38, 18)
+  /// `null` with `amountInPreferredCurrency` when no price was available at save time.
+  exchangeRate                Decimal?                     @db.Decimal(38, 18)
+  amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
   type                        TransactionType
   date                        DateTime
   categoryId                  String?

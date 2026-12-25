@@ -27,7 +27,9 @@ Archived categories follow the same rule: an update whose `categoryId` or `expen
 
 ## Currency
 
-Every `Transaction` is denominated in `executionCurrency` (defaults to the account's currency, falling back to the user's `preferredCurrency`, falling back to `"USD"`). `resolveTransactionCurrencyFields()` in `transactions/utils/transactionCurrency.ts` looks up the live rate from `executionCurrency` to the user's `preferredCurrency` (via `currencies/services/read.service.ts`'s `getExchangeRate()`) and snapshots it as `exchangeRate`, with `amountInPreferredCurrency = amount * exchangeRate`. This snapshot is only recomputed when the transaction's `executionCurrency` or `amount` changes — it does not retroactively update if the user later changes their `preferredCurrency`.
+Every `Transaction` is denominated in `executionCurrency` (defaults to the account's currency, falling back to the user's `preferredCurrency`, falling back to `"USD"`). `resolveTransactionCurrencyFields()` in `transactions/utils/transactionCurrency.ts` looks up the current rate from `executionCurrency` to the user's `preferredCurrency` and snapshots it as `exchangeRate`, with `amountInPreferredCurrency = amount * exchangeRate`. This snapshot is only recomputed when the transaction's `executionCurrency` or `amount` changes — it does not retroactively update if the user later changes their `preferredCurrency`.
+
+A transaction can always be saved. Without a current price (missing, or a crypto price that is outdated) both fields are `null`: never zero, never an old rate. Nothing fills them later, because a later rate is not the rate of that transaction; an amount edit keeps them empty and a currency change looks the price up again. The user can set `amountInPreferredCurrency` by hand (web, `/v1`, MCP), and the rate is derived from it. The transactions summary leaves empty values out and says so (`partial`, `excluded`, `disclosures`). Numeric filters do not match an empty value. Period reports are unaffected: they convert `amount` at the current rate.
 
 ## Account balance calculation
 

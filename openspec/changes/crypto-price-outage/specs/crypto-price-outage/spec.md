@@ -1,16 +1,24 @@
 ## ADDED Requirements
 
-### Requirement: An outdated crypto price is never stored
+### Requirement: A missing price never blocks a save and is never invented
 
-A save or rate lookup that needs a crypto price SHALL be refused with a 502 `Price unavailable for <code>` when the price list is outdated (more than two minutes old) or has no traded pair for the coin. A save that needs no such price SHALL work.
+A transaction SHALL be saved with an empty exchange rate and preferred-currency value when there is no current price for them (missing, or a crypto price more than two minutes old). The value SHALL NEVER be zero or an old price, and SHALL NOT be filled in later by the system. A rate lookup without a current price SHALL be refused with a 502 `Price unavailable for <code>`.
 
 #### Scenario: Price source down
 - **WHEN** the price list is outdated and a BTC expense is saved by a user whose preferred currency is USD
-- **THEN** the request is refused and nothing is stored
+- **THEN** the expense is stored with no USD value, shown as "Price unavailable"
 
 #### Scenario: No conversion
 - **WHEN** the price list is outdated and a user whose preferred currency is BTC saves a BTC expense
-- **THEN** the expense is stored
+- **THEN** the expense is stored with its value
+
+### Requirement: A value can be entered by hand
+
+The user SHALL be able to set a transaction's preferred-currency value by hand, and the system SHALL derive the rate from it. Totals that leave out empty values SHALL say they are partial and name the currencies.
+
+#### Scenario: Resolving an empty value
+- **WHEN** the user enters 55.50 as the value of a transaction with no value
+- **THEN** it is stored with that value and is counted in the transaction summary
 
 ### Requirement: Shown conversions say when they are outdated or incomplete
 

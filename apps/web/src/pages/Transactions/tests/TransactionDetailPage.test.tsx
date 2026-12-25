@@ -583,6 +583,27 @@ describe("TransactionDetailPage (existing transaction)", () => {
     });
   });
 
+  it("offers to enter the value by hand for a transaction saved without a price", async () => {
+    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, accountId: null, account: null });
+    mockBaseline({ transaction });
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "tok", user: { id: "user-1", name: "Jane", email: "jane@example.com", preferredCurrency: "USD" } })
+      )
+    );
+    const put = mockPut(() => HttpResponse.json({ transaction }));
+    const user = userEvent.setup();
+    renderPage();
+    await loaded();
+
+    expect(await screen.findByText(/Price unavailable\./)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Value in /), "55.5");
+    await user.click(saveButton());
+
+    await waitFor(() => expect(put.calls).toBe(1));
+    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
+  });
+
   describe("date display", () => {
     it.each(["America/Mexico_City", "Pacific/Kiritimati"])(
       "shows the local date and time in %s",
