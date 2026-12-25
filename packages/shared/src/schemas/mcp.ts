@@ -114,7 +114,7 @@ export const removeGroupMemberToolSchema = z
 /** Input of the MCP `request_settlement` tool: the debt id plus the REST settlement request fields. */
 export const requestSettlementToolSchema = settlementRequestSchema.extend({ debtId: z.string().min(1) });
 
-/** Input of the MCP `reject_settlement` tool: the pending settlement request `id` only. */
+/** Input of the MCP `reject_settlement` and `withdraw_settlement` tools: the pending settlement request `id` only. */
 export const settlementIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
 /** Input of the MCP `preview_settlement_approval` tool: the settlement request `id` plus the REST preview query fields. */

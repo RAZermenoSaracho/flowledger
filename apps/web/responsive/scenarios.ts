@@ -237,6 +237,14 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "settlement requests: withdraw confirmation",
+    url: "/debts?tab=settlementRequests&settlementSub=byMe",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Withdraw request for/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
     name: "debts settled history: hide settlement confirmation",
     url: "/debts?tab=settled",
     open: async (page) => {

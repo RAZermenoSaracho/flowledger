@@ -5,6 +5,7 @@ import type { Debt, SettlementRequest } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate } from "../../../utils/dateTime";
 import { formatPublicUser } from "../../../utils/publicUser";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useHideSettlement } from "../hooks/useHideSettlement";
 import { RequestReversalDialog } from "./RequestReversalDialog";
 import {
@@ -54,10 +55,16 @@ export function DebtSettlementList({
             }`}
           >
             <div>
-              {request.status === "rejected" ? (
+              {request.status === "rejected" || request.status === "withdrawn" ? (
                 <>
-                  <span className="mr-2 rounded bg-rose-100 px-2 py-1 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                    Rejected
+                  <span
+                    className={`mr-2 rounded px-2 py-1 ${
+                      request.status === "rejected"
+                        ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                        : "bg-slate-200 dark:bg-slate-700"
+                    }`}
+                  >
+                    {formatEnumLabel(request.status)}
                   </span>
                   Settlement request of{" "}
                   {formatMoney(request.amount, debt.currency)} on{" "}

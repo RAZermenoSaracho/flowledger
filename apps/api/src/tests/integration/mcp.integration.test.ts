@@ -161,7 +161,8 @@ const WRITE_TOOLS = [
   "update_preferences",
   "update_shared_expense",
   "update_transaction",
-  "validate_notification_code"
+  "validate_notification_code",
+  "withdraw_settlement"
 ];
 
 describe("MCP server", () => {

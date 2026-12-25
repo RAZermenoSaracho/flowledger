@@ -1,5 +1,7 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { server } from "../../../../tests/mocks/server";
 import { useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
@@ -459,4 +461,47 @@ describe("SettlementRequestsTab", () => {
 it("never renders reversal content", () => {
   renderWithProviders(<SettlementRequestsTab {...baseProps()} />);
   expect(screen.queryByText(/reversal/i)).not.toBeInTheDocument();
+});
+
+describe("SettlementRequestsTab withdrawal", () => {
+  it("withdraws an outgoing request only after confirmation and keeps keyboard focus on the list", async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    server.use(
+      http.post("http://localhost:4000/settlements/:id/withdraw", ({ params }) => {
+        posted.push(String(params.id));
+        return HttpResponse.json({ settlementRequest: makeRequest({ status: "withdrawn" }) });
+      })
+    );
+    renderWithProviders(
+      <SettlementRequestsTab {...baseProps({ pendingFromMe: [makeRequest()], visiblePendingFromMe: [makeRequest()] })} />
+    );
+    const trigger = screen.getByRole("button", { name: "Withdraw request for Dinner split" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(posted).toEqual([]);
+
+    await user.click(trigger);
+    // The real refetch drops the card while the dialog is open.
+    trigger.remove();
+    await user.click(screen.getByRole("button", { name: "Withdraw" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(posted).toEqual(["sr-1"]);
+    expect(screen.getByRole("group", { name: "Requests by me" })).toHaveFocus();
+  });
+
+  it("keeps the dialog open with the server's message when the request was resolved meanwhile", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("http://localhost:4000/settlements/:id/withdraw", () =>
+        HttpResponse.json({ message: "This settlement request was already resolved" }, { status: 409 })
+      )
+    );
+    renderWithProviders(
+      <SettlementRequestsTab {...baseProps({ pendingFromMe: [makeRequest()], visiblePendingFromMe: [makeRequest()] })} />
+    );
+    await user.click(screen.getByRole("button", { name: "Withdraw request for Dinner split" }));
+    await user.click(screen.getByRole("button", { name: "Withdraw" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already resolved");
+  });
 });

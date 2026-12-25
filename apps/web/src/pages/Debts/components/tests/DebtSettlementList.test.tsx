@@ -10,6 +10,12 @@ import { debt, settlement, reversal } from "./reversalFixtures";
 const API = "http://localhost:4000";
 
 describe("DebtSettlementList", () => {
+  it("labels a withdrawn request and offers no reversal", () => {
+    renderWithProviders(<DebtSettlementList viewerUserId="debtor" debt={debt([settlement({ status: "withdrawn" })])} />);
+    expect(screen.getByText("Withdrawn")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Request reversal/ })).not.toBeInTheDocument();
+  });
+
   it.each(["debtor", "creditor"])(
     "shows resolved rows with Hide to %s",
     (viewer) => {

@@ -43,6 +43,7 @@ import {
   approveBatchSettlements,
   approveSettlement,
   rejectSettlement,
+  withdrawSettlement,
   settleDebtDirectly
 } from "../../debts/services/update.service.js";
 import { hideSettlement } from "../../debts/services/hide.service.js";
@@ -403,6 +404,22 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   );
 
   server.registerTool(
+    "withdraw_settlement",
+    {
+      description:
+        "Withdraw the user's own pending settlement request by id (only its sender; any other id is not found). Affects another user: the creditor is notified. No transaction or balance changes, and the amount can be requested again. Confirm with the user before calling.",
+      inputSchema: settlementIdToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
+    },
+    async (args) =>
+      runWrite(auth, "mcp.withdraw_settlement", args.id, async () => {
+        const { id } = settlementIdToolSchema.parse(args);
+        const settlementRequest = await withdrawSettlement(userId, id);
+        return { data: { settlementRequest }, resourceId: id, status: 200 };
+      })
+  );
+
+  server.registerTool(
     "settle_debt_directly",
     {
       description:
@@ -423,7 +440,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "delete_settlement",
     {
       description:
-        "Hide a settlement (approved, rejected or reversed) from the user's own history by id; the counterparty still sees it. Only the caller's view changes: the debt, balances and every transaction stay exactly as they are, nobody is notified and a settled debt stays settled. Idempotent. Refused while the settlement is pending or a reversal of it is pending. To undo a payment use `request_settlement_reversal` instead.",
+        "Hide a settlement (approved, rejected, withdrawn or reversed) from the user's own history by id; the counterparty still sees it. Only the caller's view changes: the debt, balances and every transaction stay exactly as they are, nobody is notified and a settled debt stays settled. Idempotent. Refused while the settlement is pending or a reversal of it is pending. To undo a payment use `request_settlement_reversal` instead.",
       inputSchema: deleteSettlementToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: true }
     },

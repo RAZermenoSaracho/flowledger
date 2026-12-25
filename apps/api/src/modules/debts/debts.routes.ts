@@ -28,14 +28,15 @@ import {
   postCancelSettlementReversal,
   postRejectSettlement,
   postRejectSettlementReversal,
-  postSettle
+  postSettle,
+  postWithdrawSettlement
 } from "./controllers/update.controller.js";
 
 /** Router for `/debts` — listing debts and creating/settling settlement requests. */
 export const debtsRouter = Router();
 /** Router for `/settlement-reversals` — listing and deciding settlement reversal attempts. */
 export const settlementReversalsRouter = Router();
-/** Router for `/settlements` — approving, rejecting and deleting settlement requests. */
+/** Router for `/settlements` — approving, rejecting, withdrawing and deleting settlement requests. */
 export const settlementsRouter = Router();
 
 debtsRouter.get("/", asyncHandler(getDebts));
@@ -84,6 +85,7 @@ settlementsRouter.post(
 );
 
 settlementsRouter.post("/:id/reject", asyncHandler(postRejectSettlement));
+settlementsRouter.post("/:id/withdraw", asyncHandler(postWithdrawSettlement));
 
 settlementsRouter.delete(
   "/:id",

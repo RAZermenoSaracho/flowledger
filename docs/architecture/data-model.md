@@ -16,12 +16,12 @@ Source of truth: `database/prisma/schema.prisma`
 | `HoldingKind` | `crypto`, `fiat`, `stock`, `etf`, `other` |
 | `SharedExpenseStatus` | `open`, `settled`, `cancelled` |
 | `ParticipantStatus` | `pending`, `partial`, `paid` |
-| `SettlementStatus` | `pending`, `approved`, `rejected`, `reversed` |
+| `SettlementStatus` | `pending`, `approved`, `rejected`, `reversed`, `withdrawn` |
 | `SettlementReversalStatus` | `requested`, `approved`, `rejected`, `cancelled`, `voided` |
 | `SettlementReversalOutcome` | `removed`, `kept`, `already_deleted`, `not_applicable` |
 | `SettlementReversalKeepReason` | `not_consented`, `link_mismatch`, `corrected`, `category_changed`, `shared_expense_attached`, `modified_after_consent`, `relation_missing` |
 | `GroupRole` | `admin`, `member` |
-| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue`, `notification_run_completed`, `notification_run_failed`, `notification_run_skipped` |
+| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue`, `notification_run_completed`, `notification_run_failed`, `notification_run_skipped`, `settlement_withdrawn` |
 | `PaymentDueRule` | `day_of_next_month`, `days_after_closing` |
 | `CreditCardKind` | `payment`, `refund`, `cashback`, `interest` |
 
@@ -374,7 +374,7 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `creditorUserId` | String | FK → User |
 | `amount` | Decimal(38,18) | Settlement amount, in the debt currency |
 | `debtorAccountAmount` | Decimal(30,18)? | Amount applied to the debtor account, stated when its currency differs from the debt's |
-| `status` | SettlementStatus | `pending`, `approved`, `rejected`, `reversed` |
+| `status` | SettlementStatus | `pending`, `approved`, `rejected`, `reversed`, `withdrawn` |
 | `note` / `paymentInfo` | String? | Optional notes |
 | `debtorAccountId` | String? | Debtor's payment account |
 | `debtorCategoryId` | String? | Debtor's expense category |

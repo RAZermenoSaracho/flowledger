@@ -33,7 +33,7 @@ export const SHARED_EXPENSE_STATUSES = [
   "cancelled"
 ] as const;
 export const PARTICIPANT_STATUSES = ["pending", "partial", "paid"] as const;
-export const SETTLEMENT_STATUSES = ["pending", "approved", "rejected", "reversed"] as const;
+export const SETTLEMENT_STATUSES = ["pending", "approved", "rejected", "reversed", "withdrawn"] as const;
 export const SETTLEMENT_REVERSAL_STATUSES = ["requested", "approved", "rejected", "cancelled", "voided"] as const;
 export const SETTLEMENT_REVERSAL_OUTCOMES = ["removed", "kept", "already_deleted", "not_applicable"] as const;
 export const SETTLEMENT_REVERSAL_KEEP_REASONS = [
@@ -80,7 +80,8 @@ export const NOTIFICATION_TYPES = [
   "credit_card_payment_overdue",
   "notification_run_completed",
   "notification_run_failed",
-  "notification_run_skipped"
+  "notification_run_skipped",
+  "settlement_withdrawn"
 ] as const;
 export const IDENTITY_VISIBILITIES = [
   "username_only",
