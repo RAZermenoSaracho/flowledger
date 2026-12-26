@@ -34,6 +34,8 @@ const CLICKABLE_CARD_CLASS = "cursor-pointer transition hover:bg-slate-50 dark:h
  * size; a card with many/long actions collapses to the three-dot menu even on a wide screen if
  * inline buttons would dominate the row.
  *
+ * On a narrow card, trailing content that would leave the title less than 7rem wraps below it.
+ *
  * With `to` or `onOpen` the title becomes the card's single link or button and the whole card is
  * its click target, so `title` must then hold only phrasing content. Only such a card highlights on
  * hover. The actions stay above the target; any other control placed in the card needs its own `relative z-10`.
@@ -118,7 +120,7 @@ export function RecordCard({
         }`}
       >
         {leading}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_7rem]">
           {to ? (
             <Link to={to} state={linkState} className={STRETCHED_TARGET_CLASS}>
               {title}
@@ -132,7 +134,7 @@ export function RecordCard({
           )}
           {subtitle}
         </div>
-        {trailing ? <div className="shrink-0">{trailing}</div> : null}
+        {trailing ? <div className="ml-auto max-w-full shrink-0">{trailing}</div> : null}
         {hasActions ? (
           <div
             className={`relative z-10 shrink-0 flex-wrap gap-2 ${showInlineActions ? "flex" : "hidden"}`}

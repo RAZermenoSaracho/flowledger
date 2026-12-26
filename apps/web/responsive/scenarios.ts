@@ -423,6 +423,17 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: a very large amount leaves the title readable",
+    url: "/transactions",
+    open: async (page) => {
+      const title = page.locator("a[href='/transactions/tx-long']");
+      const amount = page.getByText("987,654,321.99");
+      expect((await title.boundingBox())!.width).toBeGreaterThan(140);
+      await amount.scrollIntoViewIfNeeded();
+      await expect(amount).toBeInViewport({ ratio: 1 });
+    }
+  },
+  {
     name: "transactions: search bar stays one row with any number of filters",
     url: "/transactions",
     open: async (page) => {
