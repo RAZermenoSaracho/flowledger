@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../../components/Button";
 import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
+import { useIsMounted } from "../../../hooks/useIsMounted";
 import { getNotificationLibraryEntry, installNotificationModel } from "../../../services/notificationModels.client";
 import type { NotificationLibraryEntry } from "../../../types/notificationModels.types";
 import { CodeEditor } from "./CodeEditor";
@@ -11,6 +12,7 @@ import { CodeEditor } from "./CodeEditor";
 /** One library row: name, version, author and description, a read-only code view fetched on demand, slots, and Install (hidden for the caller's own model, replaced by "Installed — Open" once a copy exists), which opens the new copy's Form tab to bind its slots. */
 export function LibraryEntryCard({ entry }: { entry: NotificationLibraryEntry }) {
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const queryClient = useQueryClient();
   const [showCode, setShowCode] = useState(false);
   const code = useQuery({
@@ -25,7 +27,7 @@ export function LibraryEntryCard({ entry }: { entry: NotificationLibraryEntry })
         queryClient.invalidateQueries({ queryKey: ["notification-library"] }),
         queryClient.invalidateQueries({ queryKey: ["notification-models"] })
       ]);
-      navigate(routes.notificationModel(model.id, "form"));
+      if (isMounted()) navigate(routes.notificationModel(model.id, "form"));
     }
   });
 
