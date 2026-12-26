@@ -1,25 +1,25 @@
 import {
   getCryptoCurrencies,
-  getCryptoUsdtPrice,
-  isCryptoCurrencyCode
+  getCryptoUsdtPrice
 } from "../providers/binance/services/read.service.js";
 import {
+  getFiatCodeMatcher,
   getFiatCurrencies,
-  getFiatExchangeRate,
-  isFiatCurrencyCode
+  getFiatExchangeRate
 } from "../providers/frankfurter/services/read.service.js";
 import { HttpError } from "../../../utils/httpError.js";
 
-/** Combines fiat and crypto currency lists, each and together sorted by code. */
+/** Combines fiat and crypto currency lists, each and together sorted by code. A fiat code is listed once, as fiat. */
 export async function listCurrencies() {
-  const [fiatUnsorted, cryptoUnsorted] = await Promise.all([
+  const [fiatUnsorted, cryptoUnsorted, isFiat] = await Promise.all([
     getFiatCurrencies(),
-    getCryptoCurrencies()
+    getCryptoCurrencies(),
+    getFiatCodeMatcher()
   ]);
   const fiat = [...fiatUnsorted].sort((a, b) => a.code.localeCompare(b.code));
-  const crypto = [...cryptoUnsorted].sort((a, b) =>
-    a.code.localeCompare(b.code)
-  );
+  const crypto = cryptoUnsorted
+    .filter((currency) => !isFiat(currency.code))
+    .sort((a, b) => a.code.localeCompare(b.code));
 
   return {
     currencies: [...fiat, ...crypto].sort((a, b) =>
@@ -28,12 +28,6 @@ export async function listCurrencies() {
     fiat,
     crypto
   };
-}
-
-async function isFiat(code: string): Promise<boolean> {
-  if (code === "USD") return true;
-  if (await isCryptoCurrencyCode(code)) return false;
-  return isFiatCurrencyCode(code);
 }
 
 // USD value of 1 unit of `code`, bridging crypto through Binance's USDT quote.
@@ -59,10 +53,9 @@ export async function getExchangeRate(from: string, to: string): Promise<number>
   const toCode = to.trim().toUpperCase();
   if (fromCode === toCode) return 1;
 
-  const [fromIsFiat, toIsFiat] = await Promise.all([
-    isFiat(fromCode),
-    isFiat(toCode)
-  ]);
+  const isFiat = await getFiatCodeMatcher();
+  const fromIsFiat = isFiat(fromCode);
+  const toIsFiat = isFiat(toCode);
 
   if (fromIsFiat && toIsFiat) {
     return getFiatExchangeRate(fromCode, toCode);
