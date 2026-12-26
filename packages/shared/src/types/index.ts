@@ -261,19 +261,23 @@ export interface Holding {
   exchange: string | null;
   /** The listing's currency; set together with `exchange`. */
   quoteCurrency: string | null;
-  /** The shared market quote of the listing, for provider-linked holdings (also when a manual price overrides it); otherwise null. */
+  /**
+   * The market quote behind the price: the listing's shared quote for provider-linked holdings (also when a manual price
+   * overrides it), the Binance price for a crypto holding valued from it; otherwise null.
+   */
   marketQuote: SecurityMarketQuote | null;
   valuation: HoldingValuation;
 }
 
 /**
- * The shared, cached quote of a stock/ETF listing. `quotedAt` is when the price applies according to the provider ("Last
+ * The shared, cached quote of a stock/ETF listing, or a crypto holding's Binance price (`quotedAt` and `checkedAt` are then
+ * the price list's fetch time, and `stale` means that list is older than twice its refresh interval). `quotedAt` is when the price applies according to the provider ("Last
  * updated"); `checkedAt` is FlowLedger's last successful provider response ("Last checked"). `price`/`currency` are the last
  * valid quote (null before any). `stale` is true when the latest attempt failed (`failureReason` says why) or when an open
  * market returned a quote older than twice the refresh interval; a stale quote still counts in totals.
  */
 export interface SecurityMarketQuote {
-  provider: "twelve_data";
+  provider: "twelve_data" | "binance";
   price: string | null;
   currency: string | null;
   quotedAt: string | null;

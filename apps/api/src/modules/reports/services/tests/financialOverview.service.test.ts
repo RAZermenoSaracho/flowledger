@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../../../currencies/services/read.service.js", () => ({
@@ -89,6 +89,8 @@ async function overview(tz = "UTC") {
   if (result.netWorth.status !== "ok") throw new Error("net worth failed");
   return { ...result, netWorth: result.netWorth };
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe("net worth", () => {
   it("sums accounts, owed to me and I owe", async () => {
@@ -285,6 +287,51 @@ describe("net worth with holdings", () => {
     const cashOnly = await overview();
     expect(cashOnly.disclosures).toContain("investment_without_holdings");
     expect(cashOnly.disclosures).not.toContain("crypto_usdt_as_usd");
+  });
+
+  it.each([
+    ["the last refresh failed", { failedAt: NOW }, true],
+    ["the price is current", { failedAt: null }, false]
+  ])("discloses an outdated security price only when %s", async (_case, extra, stale) => {
+    rateMock.mockResolvedValue(1);
+    prismaMock.securityQuote.findMany.mockResolvedValue([
+      { symbol: "VOO", exchange: "ARCX", price: dec(10), currency: "USD", quotedAt: NOW, checkedAt: null, marketOpen: false, failureReason: null, ...extra }
+    ] as never);
+    seed({
+      accounts: [account("inv", { type: "investment" })],
+      holdings: [holdingRow("inv", "VOO", { kind: "etf", exchange: "ARCX", quoteCurrency: "USD" })]
+    });
+    const result = await overview();
+    expect(result.netWorth).toMatchObject({ total: 10, partial: false });
+    expect(result.disclosures.includes("stale_prices")).toBe(stale);
+  });
+
+  it("discloses nothing when a manual price overrides a stale quote", async () => {
+    rateMock.mockResolvedValue(1);
+    prismaMock.securityQuote.findMany.mockResolvedValue([
+      { symbol: "VOO", exchange: "ARCX", price: dec(10), currency: "USD", quotedAt: NOW, checkedAt: null, marketOpen: false, failureReason: "unavailable", failedAt: NOW }
+    ] as never);
+    seed({
+      accounts: [account("inv", { type: "investment" })],
+      holdings: [holdingRow("inv", "VOO", { kind: "etf", exchange: "ARCX", quoteCurrency: "USD", manualUnitPrice: dec(12), manualPriceCurrency: "USD", manualPricedAt: NOW })]
+    });
+    const result = await overview();
+    expect(result.netWorth).toMatchObject({ total: 12 });
+    expect(result.disclosures).not.toContain("stale_prices");
+  });
+
+  it.each([
+    ["old", 60 * 60_000, true],
+    ["fresh", 1_000, false]
+  ])("discloses an outdated crypto price for an %s price list", async (_case, age, stale) => {
+    // The mocked Binance list was fetched at 11:00.
+    vi.useFakeTimers({ now: new Date("2026-11-10T11:00:00Z").getTime() + age });
+    rateMock.mockResolvedValue(1);
+    vi.mocked(getCryptoUsdtPrice).mockResolvedValue(60000);
+    seed({ accounts: [account("cry", { type: "crypto" })], holdings: [holdingRow("cry", "BTC")] });
+    const result = await overview();
+    expect(result.netWorth).toMatchObject({ total: 60000 });
+    expect(result.disclosures.includes("stale_prices")).toBe(stale);
   });
 
   it("adds no age-based disclosure for a year-old manual price", async () => {
