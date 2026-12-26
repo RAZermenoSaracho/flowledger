@@ -4,10 +4,24 @@ import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 const notifyRunOutcome = vi.fn();
 vi.mock("../notify.service.js", () => ({ notifyRunOutcome }));
 
-const { applyRetention, failLostRuns } = await import("../maintenance.service.js");
+const { applyRetention, failAbandonedRuns, failLostRuns } = await import("../maintenance.service.js");
 
 const now = new Date("2026-06-01T12:00:00Z");
 const terminal = { in: ["completed", "skipped", "failed"] };
+
+describe("failAbandonedRuns", () => {
+  it("fails only this worker's processing runs that are not in flight and notifies them", async () => {
+    prismaMock.notificationRun.updateManyAndReturn.mockResolvedValue([{ id: "r1" }] as never);
+
+    await expect(failAbandonedRuns("w1", ["r2"])).resolves.toBe(1);
+
+    expect(prismaMock.notificationRun.updateManyAndReturn.mock.calls[0]![0]).toMatchObject({
+      where: { status: "processing", workerId: "w1", id: { notIn: ["r2"] } },
+      data: { status: "failed", reason: "internal_error" }
+    });
+    expect(notifyRunOutcome).toHaveBeenCalledWith(["r1"]);
+  });
+});
 
 describe("failLostRuns", () => {
   it("fails processing runs of workers not seen within 2 minutes and prunes old worker rows", async () => {
