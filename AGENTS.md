@@ -135,6 +135,8 @@ When a task ends: remove only the task's own merged branches and worktrees (loca
 
 The full standard applies to every file in the monorepo. Every exported function, class, type, interface, component and hook gets a `/** ... */` TSDoc block; an inline `//` only explains a non-obvious why, never narrates a fix or restates the code. A file's role is fixed by its location (types in `types/`, services in `services/`, API clients in `*.client.ts`, controllers in `controllers/`, tests in `tests/`). Full standard and naming: [`docs/development/code-style.md`](docs/development/code-style.md); checklist: `.claude/rules/code-style.md`.
 
+File size is a review prompt, not a CI limit: look for a split when application source passes 500 lines, a unit test file 750 or an integration test file 1,000. Split by responsibility or flow; a cohesive file may stay longer. Declarative schemas and scenario catalogs are exempt.
+
 ## Where to find deeper docs
 
 [`docs/README.md`](docs/README.md) indexes everything. Module guides: `apps/api/CLAUDE.md` (module system, request lifecycle, providers), `apps/web/CLAUDE.md` (routing, page modules, shared components), `database/CLAUDE.md` (schema conventions, migrations), `packages/shared/CLAUDE.md` (schema, type and constant structure).

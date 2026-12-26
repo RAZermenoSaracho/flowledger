@@ -2,14 +2,14 @@ import type { Request, Response } from "express";
 import { notFound } from "../../../utils/httpError.js";
 import { serialize } from "../../../utils/serialize.js";
 import type { ImportedTransactionSelection } from "../types/transactions.types.js";
+import { updateTransaction } from "../services/update.service.js";
 import {
   batchIgnoreImportedTransactions,
   batchUnignoreImportedTransactions,
   ignoreImportedTransaction,
   unignoreImportedTransaction,
-  updateImportedTransactionCategory,
-  updateTransaction
-} from "../services/update.service.js";
+  updateImportedTransactionCategory
+} from "../services/importedTransactionUpdate.service.js";
 
 /** Updates the category on a pending imported transaction. */
 export async function patchImportedTransaction(req: Request, res: Response) {

@@ -2,19 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
 
-vi.mock("../../../transactions/services/create.service.js", () => ({
+vi.mock("../../../transactions/services/importedTransactionCreate.service.js", () => ({
   batchImportProviderImportedTransactions: vi.fn()
 }));
-vi.mock("../../../transactions/services/update.service.js", () => ({
+vi.mock("../../../transactions/services/importedTransactionUpdate.service.js", () => ({
   batchIgnoreImportedTransactions: vi.fn(),
   batchUnignoreImportedTransactions: vi.fn(),
   updateImportedTransactionCategory: vi.fn()
 }));
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
-const { batchImportProviderImportedTransactions } = await import("../../../transactions/services/create.service.js");
+const { batchImportProviderImportedTransactions } = await import("../../../transactions/services/importedTransactionCreate.service.js");
 const { batchIgnoreImportedTransactions, batchUnignoreImportedTransactions, updateImportedTransactionCategory } =
-  await import("../../../transactions/services/update.service.js");
+  await import("../../../transactions/services/importedTransactionUpdate.service.js");
 const { auditLog } = await import("../../../../utils/auditLog.js");
 const { registerImportedWriteTools } = await import("../tools.imports.controller.js");
 
