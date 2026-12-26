@@ -41,7 +41,8 @@ export const financialOverviewDisclosureSchema = z.enum([
   "investment_recorded_balance",
   "investment_without_holdings",
   "synced_balances",
-  "crypto_usdt_as_usd"
+  "crypto_usdt_as_usd",
+  "stale_prices"
 ]);
 
 export type FinancialOverviewDisclosure = z.infer<typeof financialOverviewDisclosureSchema>;
