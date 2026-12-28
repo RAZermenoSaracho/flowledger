@@ -41,8 +41,13 @@ function validateAppliedAmounts(draft: TransactionDraft, accounts: Account[], er
  * row whose share first pushes the total over the amount also gets its own error). Amounts are
  * checked as decimal strings against their currency's precision (never rounded); with `accounts`, a
  * differing account or destination currency makes `accountAmount` / `destinationAmount` required, and a fee needs both halves.
+ * A `storedValue` (the saved `amountInPreferredCurrency`) cannot be emptied, only replaced.
  */
-export function validateTransactionDraft(draft: TransactionDraft, accounts: Account[] = []): FormErrors {
+export function validateTransactionDraft(
+  draft: TransactionDraft,
+  accounts: Account[] = [],
+  storedValue: number | null = null
+): FormErrors {
   const errors: FormErrors = {};
   const isTransfer = draft.type === "transfer";
   const date = new Date(draft.date);
@@ -76,6 +81,9 @@ export function validateTransactionDraft(draft: TransactionDraft, accounts: Acco
     groupId: isTransfer ? null : draft.groupId || null,
     notes: draft.notes || null
   });
+  if (storedValue !== null && !draft.amountInPreferredCurrency.trim()) {
+    errors.amountInPreferredCurrency = "Enter a value";
+  }
   if (draft.creditCardKind === "refund" && !draft.expenseOffsetCategoryId) {
     errors.expenseOffsetCategoryId = "Choose the refunded category";
   }
