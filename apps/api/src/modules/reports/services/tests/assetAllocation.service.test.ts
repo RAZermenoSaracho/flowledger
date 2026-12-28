@@ -210,6 +210,16 @@ describe("getAssetAllocationReport", () => {
     );
   });
 
+  it("dates an outdated holding by the older of its quote time and its rate time", async () => {
+    vi.mocked(getCryptoUsdtPrice).mockResolvedValue(1);
+    vi.mocked(getDisplayRate).mockResolvedValue({ rate: 0.00002, stale: true, asOf: new Date("2026-11-11T00:00:00Z") });
+    seed([account("a1", "BTC", "crypto")], [holding("a1", "crypto", { code: "ETH" })]);
+
+    const report = await getAssetAllocationReport("u1", { currency: "BTC" });
+
+    expect(report.stale).toEqual([{ name: "Acct a1 · ETH", asOf: "2026-11-10T11:00:00.000Z" }]);
+  });
+
   it("dates the oldest price behind the total, ignoring cash and holdings left out", async () => {
     vi.mocked(getDisplayRate).mockResolvedValue(null);
     seed(
