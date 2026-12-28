@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { FormDraft, FormErrors, UseFormDraftOptions } from "../types/common.types";
 import { structuralEqual } from "../utils/structuralEqual";
 
@@ -22,7 +22,7 @@ function overlayKeys<T extends object>(base: T | null, source: T | null, keys: (
 /**
  * The form state machine behind every editable record view: a local draft over `initial`, per-key
  * dirty tracking (structural equality, so retyping the saved value is clean), a validation gate,
- * one batch `save` and a `beforeunload` guard while dirty. Nothing persists until `save()`, which also gets the keys the
+ * one batch `save`. Nothing persists until `save()`, which also gets the keys the
  * user entered (`touched`, a reverted key excluded), including ones typed back to the saved value.
  *
  * When `initial` changes the draft rebases onto it and keeps only the keys the user edited, so a
@@ -60,13 +60,6 @@ export function useFormDraft<T extends object>({
 
   const changedKeys = changedKeysOf(draft, baseline);
   const isDirty = changedKeys.length > 0;
-
-  useEffect(() => {
-    if (!isDirty) return;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [isDirty]);
 
   const errors = draft ? validate(draft) : {};
   const fieldErrors: FormErrors = { ...serverErrors };

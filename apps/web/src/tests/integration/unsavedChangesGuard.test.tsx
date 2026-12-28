@@ -597,3 +597,41 @@ describe("routes under the data router", () => {
     });
   });
 });
+
+describe("unsaved changes: leaving while a save is in flight", () => {
+  function hold(method: "post" | "put", path: string, body: Record<string, unknown>) {
+    const held = { release: () => {} };
+    const released = new Promise<void>((resolve) => (held.release = resolve));
+    server.use(
+      http[method](`${API_URL}${path}`, async () => {
+        await released;
+        return HttpResponse.json(body);
+      })
+    );
+    return held;
+  }
+
+  it.each([
+    ["an edit", "/transactions/alpha", "put", "/transactions/alpha", { transaction: transactions[0] }],
+    ["a new record", "/accounts/new", "post", "/accounts", { account }]
+  ] as const)(
+    "says %s may still be saved, then goes where the user was heading once it is",
+    async (_, entry, method, apiPath, body) => {
+      const held = hold(method, apiPath, body);
+      const actor = renderAt(entry);
+      if (entry === "/accounts/new") await actor.type(await field(), "Wallet");
+      else await edit(actor);
+      await actor.click(screen.getByRole("button", { name: "Save" }));
+
+      await actor.click(sidebar("Groups"));
+      expect(dialogs()[0]).toHaveTextContent("may still be saved");
+      held.release();
+
+      await waitFor(() => expect(dialogs()).toHaveLength(0));
+      expect(path()).toBe("/groups");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(path()).toBe("/groups");
+    }
+  );
+});
+

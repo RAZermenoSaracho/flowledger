@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Unsaved-change protection
-While a draft is dirty, the hook SHALL register a `beforeunload` guard and remove it when clean. Any in-app navigation to a different path, including the back arrow, app navigation, links, notification clicks and browser Back or Forward, SHALL ask for confirmation once, through the app's in-app confirm dialog and not `window.confirm`, and SHALL navigate and discard the draft only when confirmed. Cancel, tab switches, the redirect after a create, delete or leave, and the redirect to sign-in SHALL NOT ask.
+While a draft is dirty, the guard SHALL register a `beforeunload` handler and remove it when clean, for every guarded form, the inline category edit included. Any in-app navigation to a different path, including the back arrow, app navigation, links, notification clicks and browser Back or Forward, SHALL ask for confirmation once, through the app's in-app confirm dialog and not `window.confirm`, and SHALL navigate and discard the draft only when confirmed. Cancel, tab switches, the redirect after a create, delete or leave, and the redirect to sign-in SHALL NOT ask.
 
 #### Scenario: Close tab with edits
 - **WHEN** a user closes or reloads the page with a dirty draft
@@ -30,6 +30,14 @@ While a draft is dirty, the hook SHALL register a `beforeunload` guard and remov
 #### Scenario: Category edit card with edits
 - **WHEN** a user follows an app link while an inline category edit has unsaved changes
 - **THEN** the same confirm dialog appears
+
+#### Scenario: Leaving during a save
+- **WHEN** a user leaves a dirty form while its save is in flight
+- **THEN** the dialog says the changes may still be saved, not that they will be lost
+
+#### Scenario: The save succeeds while the dialog is open
+- **WHEN** the save of an existing or new record succeeds before the user answers
+- **THEN** the app continues to where the user was going, without the redirect to the new record
 
 #### Scenario: Clean draft
 - **WHEN** the draft is clean

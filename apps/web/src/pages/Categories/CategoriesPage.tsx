@@ -235,7 +235,11 @@ export function CategoriesPage() {
         emptyText="No categories found."
       />
       {recordActions.dialog}
-      {isEditingCard && isEditDirty ? <LeaveGuard onDiscard={() => setEditingCategoryId(null)} /> : null}
+      <LeaveGuard
+        when={isEditingCard && isEditDirty}
+        saving={updateCategory.isPending}
+        onDiscard={() => setEditingCategoryId(null)}
+      />
     </div>
   );
 }

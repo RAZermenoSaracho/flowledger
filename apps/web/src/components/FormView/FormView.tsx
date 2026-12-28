@@ -147,7 +147,7 @@ export function FormView({
       {headerExtra}
       {tabs && tabs.length > 0 ? <UrlTabs tabs={tabs} /> : null}
       {children}
-      {draft?.isDirty ? <LeaveGuard onDiscard={draft.cancel} /> : null}
+      {draft ? <LeaveGuard when={draft.isDirty} saving={draft.isSaving} onDiscard={draft.cancel} /> : null}
     </div>
   );
 }

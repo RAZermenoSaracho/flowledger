@@ -11,7 +11,7 @@ function renderGuard() {
   const onDiscard = vi.fn();
   render(
     <TestRouter router={router}>
-      <LeaveGuard onDiscard={onDiscard} />
+      <LeaveGuard when onDiscard={onDiscard} />
     </TestRouter>
   );
   return { router, onDiscard, go: (to: string, state?: unknown) => act(() => router.navigate(to, { state })) };
@@ -51,7 +51,7 @@ describe("LeaveGuard with the browser history", () => {
   it("holds browser Back until the user discards", async () => {
     const actor = userEvent.setup();
     window.history.replaceState(null, "", "/");
-    const router = createBrowserRouter([{ path: "*", element: <LeaveGuard onDiscard={() => {}} /> }]);
+    const router = createBrowserRouter([{ path: "*", element: <LeaveGuard when onDiscard={() => {}} /> }]);
     render(<RouterProvider router={router} />);
     await act(() => router.navigate("/first"));
     // The guard itself asks on this push.

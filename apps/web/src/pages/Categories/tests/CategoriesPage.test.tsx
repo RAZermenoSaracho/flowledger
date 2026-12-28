@@ -382,6 +382,9 @@ it("asks before leaving a card with unsaved edits, and not once it is cancelled"
   );
   await user.click(await screen.findByRole("button", { name: /^Groceries/ }));
   await user.type(screen.getByLabelText("Name"), " more");
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
   await user.click(screen.getByRole("link", { name: "Elsewhere" }));
 
   expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
