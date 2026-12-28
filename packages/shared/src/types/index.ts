@@ -170,7 +170,12 @@ export interface BillingPeriod {
   endAt: string;
   dueDate: string;
   status: BillingPeriodStatus;
+  /** Calculated debt at closing, whether or not an amount was confirmed. */
   closingDebt: string | null;
+  /** Bank-reported amount required to avoid interest, entered by the owner; replaces `closingDebt` as the obligation. Null when not confirmed. */
+  statementAmount: string | null;
+  /** `closingDebt - statementAmount`, signed; null when not confirmed. */
+  carriedForward: string | null;
   credits: string;
   creditsBreakdown: CreditBreakdown;
   remaining: string | null;
@@ -203,6 +208,12 @@ export interface CreditCardBilling {
     status: BillingPeriodStatus;
     daysUntilDue: number;
     estimate: InterestEstimate;
+    /** The latest closed period's calculated closing debt, confirmed amount and difference; see {@link BillingPeriod}. */
+    closingDebt: string;
+    statementAmount: string | null;
+    carriedForward: string | null;
+    /** Total balance owed minus `remaining`, signed: negative for a credit balance or when the bank asks for more than is recorded. */
+    currentPeriodAmount: string;
   } | null;
   periods: BillingPeriod[];
   page: number;
@@ -299,6 +310,26 @@ export interface SecuritySearchResult {
 export interface SecuritySearchResponse {
   available: boolean;
   results: SecuritySearchResult[];
+}
+
+/**
+ * Progress of an account's savings goal, in the account currency (exact decimal strings). `current` is the balance, or the
+ * holdings value for investment and crypto accounts; `partial` means holdings are missing a value or there are none, and
+ * `stale` that a market price has not refreshed.
+ */
+export interface SavingsGoalProgress {
+  target: string;
+  /** `YYYY-MM-DD`, or null when the goal has no date. */
+  targetDate: string | null;
+  current: string;
+  remaining: string;
+  /** Rounded down, never below 0; may exceed 100. */
+  percent: number;
+  requiredPerMonth: string | null;
+  reached: boolean;
+  overdue: boolean;
+  partial: boolean;
+  stale: boolean;
 }
 
 /**

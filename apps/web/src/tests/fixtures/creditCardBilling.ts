@@ -27,6 +27,8 @@ export function makePeriod(overrides: Partial<BillingPeriod> = {}): BillingPerio
     remaining: "4000",
     onTimeRemaining: "4000",
     confirmedInterest: "0",
+    statementAmount: null,
+    carriedForward: null,
     estimate: noEstimate,
     ...overrides
   };
@@ -62,6 +64,10 @@ export function makeBilling(overrides: Partial<CreditCardBilling> = {}): CreditC
       remaining: "4000",
       status: "partially_paid",
       daysUntilDue: 5,
+      closingDebt: "9000",
+      statementAmount: null,
+      carriedForward: null,
+      currentPeriodAmount: "5000",
       estimate: {
         status: "estimated",
         amount: "123.45",

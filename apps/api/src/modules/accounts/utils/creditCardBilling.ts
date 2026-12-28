@@ -107,7 +107,7 @@ export function toCycleConfig(account: CardBillingAccount, overrides?: PeriodOve
  * Builds the full billing projection of one credit card from its configuration and ledger entries; pure and deterministic
  * for a given `now`. `metrics.balance` equals `calculateAccountBalance` over the same ledger. Periods run from the one
  * containing the earlier of the account's creation and its first entry up to the open period, newest first, `BILLING_PAGE_SIZE`
- * per 1-based `page`. A closed period's payment window runs from its closing to the later of the next closing and its own due date, so a payment made after the next closing but before the due date counts toward both statements (closing debts are cumulative, so the next statement already contains the unpaid remainder). `overrides` replaces the closing and/or due date of individual periods; everything else derives from the effective dates. A card without a complete cycle configuration returns metrics and no periods. All amounts are exact decimal strings.
+ * per 1-based `page`. A closed period's payment window runs from its closing to the later of the next closing and its own due date, so a payment made after the next closing but before the due date counts toward both statements (closing debts are cumulative, so the next statement already contains the unpaid remainder). `overrides` replaces the closing and/or due date of individual periods; everything else derives from the effective dates. A closed period's `statementAmount` override replaces its closing debt as the obligation (remaining, status, estimate); the ledger figures, `closingDebt` included, are unaffected. A card without a complete cycle configuration returns metrics and no periods. All amounts are exact decimal strings.
  */
 export function buildCardBilling(input: {
   account: CardBillingAccount;
@@ -115,6 +115,8 @@ export function buildCardBilling(input: {
   now: Date;
   page: number;
   overrides?: PeriodOverrides;
+  /** Extends the listed periods to this month index, so a period that a reset just removed can still be returned. */
+  include?: number;
 }): CreditCardBilling {
   const { account, now, page } = input;
   const entries = [...input.entries].sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -173,6 +175,10 @@ export function buildCardBilling(input: {
     entries.length > 0 && entries[0]!.date < account.createdAt ? entries[0]!.date : account.createdAt;
   const indexes = enumeratePeriodIndexes(config, firstInstant, now);
   const openIndex = indexes[indexes.length - 1]!;
+  if (input.include !== undefined) {
+    while (input.include < indexes[0]!) indexes.unshift(indexes[0]! - 1);
+    while (input.include > indexes[indexes.length - 1]!) indexes.push(indexes[indexes.length - 1]! + 1);
+  }
 
   // Interest accrues only until the next closing, even when the due date falls later: it posts on the next statement.
   const estimateFor = (bounds: PeriodBounds, nextClose: Date, remaining: Prisma.Decimal, onTimeRemaining: Prisma.Decimal) => {
@@ -217,11 +223,14 @@ export function buildCardBilling(input: {
       if (entries[i]!.role === "interest") interest = interest.minus(entries[i]!.delta);
     }
 
-    if (monthIndex === openIndex) {
+    if (monthIndex >= openIndex) {
       return {
         ...base,
         status: "open",
         closingDebt: null,
+        // Stored before the month reopened: shown so it can be reset, applied only once the period closes.
+        statementAmount: override?.statementAmount?.toFixed() ?? null,
+        carriedForward: null,
         credits: "0",
         creditsBreakdown: { transfers: "0", payments: "0", refunds: "0", cashback: "0", other: "0" },
         remaining: null,
@@ -246,11 +255,13 @@ export function buildCardBilling(input: {
       credits = credits.plus(entry.delta);
       if (i < onTimeEnd) onTimeCredits = onTimeCredits.plus(entry.delta);
     }
-    const remaining = positive(closingDebt.minus(credits));
-    const onTimeRemaining = positive(closingDebt.minus(onTimeCredits));
+    const statementAmount = override?.statementAmount ?? null;
+    const required = statementAmount ?? closingDebt;
+    const remaining = positive(required.minus(credits));
+    const onTimeRemaining = positive(required.minus(onTimeCredits));
 
     let status: BillingPeriodStatus;
-    if (closingDebt.isZero() || onTimeRemaining.isZero()) status = "paid";
+    if (required.isZero() || onTimeRemaining.isZero()) status = "paid";
     else if (remaining.isZero()) status = "paid_late";
     else if (now.getTime() >= bounds.dueInstant.getTime()) status = "overdue";
     else status = credits.isZero() ? "pending" : "partially_paid";
@@ -259,6 +270,8 @@ export function buildCardBilling(input: {
       ...base,
       status,
       closingDebt: closingDebt.toFixed(),
+      statementAmount: statementAmount?.toFixed() ?? null,
+      carriedForward: statementAmount ? closingDebt.minus(statementAmount).toFixed() : null,
       credits: credits.toFixed(),
       creditsBreakdown: {
         transfers: breakdown.transfers.toFixed(),
@@ -276,7 +289,7 @@ export function buildCardBilling(input: {
 
   const newestFirst = rows.reverse();
   const open = periodBounds(config, openIndex);
-  const latestClosed = newestFirst[1];
+  const latestClosed = newestFirst.find((row) => row.status !== "open");
   const today = localDateOf(now, zone);
 
   return {
@@ -303,7 +316,11 @@ export function buildCardBilling(input: {
           remaining: latestClosed.remaining!,
           status: latestClosed.status,
           daysUntilDue: daysBetween(today, parseLocalDate(latestClosed.dueDate)),
-          estimate: latestClosed.estimate
+          estimate: latestClosed.estimate,
+          closingDebt: latestClosed.closingDebt!,
+          statementAmount: latestClosed.statementAmount,
+          carriedForward: latestClosed.carriedForward,
+          currentPeriodAmount: balance.negated().minus(latestClosed.remaining!).toFixed()
         }
       : null,
     periods: newestFirst.slice((page - 1) * BILLING_PAGE_SIZE, page * BILLING_PAGE_SIZE),

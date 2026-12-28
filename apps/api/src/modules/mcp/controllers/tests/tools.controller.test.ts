@@ -50,6 +50,7 @@ const READ_TOOLS = [
   "get_transaction_summary",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -105,6 +106,7 @@ const WRITE_TOOLS = [
   "install_notification_model",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -141,6 +143,7 @@ const WRITE_TOOLS = [
   "unignore_imported_transactions",
   "update_account",
   "update_category",
+  "update_credit_card_period",
   "update_group",
   "update_group_member_role",
   "update_holdings",
@@ -158,11 +161,11 @@ const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerTools", () => {
-  it("registers exactly the twenty-eight read tools for a read credential", () => {
+  it("registers exactly the twenty-nine read tools for a read credential", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the seventy-three tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the seventy-nine tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });

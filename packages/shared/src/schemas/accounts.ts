@@ -134,8 +134,23 @@ export const accountSchema = accountBaseSchema.superRefine(
   refineCreditCardAccount
 );
 
-/** `PUT /accounts/:id` body: every field optional and none defaulted. */
-export const updateAccountSchema = z.object(accountFields).partial();
+const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((value) => {
+    const [y, m, d] = value.split("-").map(Number) as [number, number, number];
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+  }, "Not a valid calendar date");
+
+/** `PUT /accounts/:id` body: every field optional and none defaulted. `goalAmount`/`goalDate` set the account's savings goal; `null` clears. */
+export const updateAccountSchema = z
+  .object({
+    ...accountFields,
+    goalAmount: positiveDecimalAmountSchema.nullable(),
+    goalDate: calendarDateSchema.nullable()
+  })
+  .partial();
 
 // GET /accounts accepts a single JSON-encoded `query` param (DSQL
 // where/sort), same shape and rationale as transactions' query param — see
@@ -159,29 +174,27 @@ export const creditCardBillingQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1)
 });
 
-const calendarDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-  .refine((value) => {
-    const [y, m, d] = value.split("-").map(Number) as [number, number, number];
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-  }, "Not a valid calendar date");
-
 /** Route params of `PATCH /accounts/:id/credit-card/periods/:key`; `key` is the `YYYY-MM` of the period's default closing month. */
 export const billingPeriodKeyParamsSchema = z.object({
   id: z.string().min(1),
   key: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Period key must be YYYY-MM")
 });
 
-/** Body of `PATCH /accounts/:id/credit-card/periods/:key`: absent field = unchanged, `null` = reset to the card's default. */
+/**
+ * Body of `PATCH /accounts/:id/credit-card/periods/:key`: absent field = unchanged, `null` = reset to the card's default.
+ * `statementAmount` is the bank-reported amount required to avoid interest (not the minimum payment); `null` returns to the calculated closing debt.
+ */
 export const updateBillingPeriodSchema = z
   .object({
     closingDate: calendarDateSchema.nullable().optional(),
-    dueDate: calendarDateSchema.nullable().optional()
+    dueDate: calendarDateSchema.nullable().optional(),
+    statementAmount: decimalAmountSchema
+      .refine((value) => !value.startsWith("-"), "Amount must be 0 or more")
+      .nullable()
+      .optional()
   })
-  .refine((body) => body.closingDate !== undefined || body.dueDate !== undefined, {
-    message: "Provide closingDate, dueDate or both"
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: "Provide closingDate, dueDate or statementAmount"
   });
 
 export type UpdateBillingPeriodInput = z.infer<typeof updateBillingPeriodSchema>;

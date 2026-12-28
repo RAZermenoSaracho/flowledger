@@ -1,0 +1,304 @@
+import type { Server } from "node:http";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { addLocalDays, localDateOf, startOfLocalDay } from "@flowledger/shared";
+import type { Express } from "express";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createAuthedUser } from "../helpers/authTestUser.js";
+import { loopbackOrigin } from "../helpers/loopback.js";
+import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
+
+// Needs Docker (see docs/development/testing.md). Rates are fixed so the two figures under comparison cannot drift.
+const rates = vi.hoisted(() => ({ missing: new Set<string>() }));
+vi.mock("../../modules/currencies/services/read.service.js", async (importOriginal) => {
+  const perMxn: Record<string, number> = { MXN: 1, USD: 20, EUR: 22.3333, GBP: 25 };
+  return {
+    ...(await importOriginal<object>()),
+    getExchangeRate: async (from: string, to: string) => {
+      const { HttpError } = await import("../../utils/httpError.js");
+      if (from !== to && (rates.missing.has(from) || rates.missing.has(to))) {
+        throw new HttpError(502, `Exchange rate is unavailable for ${from}`);
+      }
+      return perMxn[from]! / perMxn[to]!;
+    }
+  };
+});
+
+let app: Express;
+let prisma: (typeof import("../../db/prisma.js"))["prisma"];
+let server: Server;
+
+// UTC+14 and UTC-11: the local month differs from the UTC month for many hours around each boundary.
+const PARTIAL = "Partial figure: amounts without an exchange rate are not included.";
+const ZONES = ["Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Mexico_City"];
+
+/** First instant of the current local month in `zone`, shifted by `ms`; `next` picks the following month. */
+function monthEdge(zone: string, ms = 0, next = false) {
+  const today = localDateOf(new Date(), zone);
+  let first = { y: today.y, m: today.m, d: 1 };
+  if (next) first = { ...addLocalDays(first, 32), d: 1 };
+  return new Date(startOfLocalDay(first, zone).getTime() + ms).toISOString();
+}
+
+/** The `dateFrom`/`dateTo` a user would pick in the report for the current local month. */
+function monthRange(zone: string) {
+  const { y, m } = localDateOf(new Date(), zone);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return { dateFrom: `${y}-${pad(m)}-01`, dateTo: `${y}-${pad(m)}-${new Date(Date.UTC(y, m, 0)).getUTCDate()}` };
+}
+
+async function actor() {
+  const { token, user } = await createAuthedUser(app);
+  await prisma.user.update({ where: { id: user.id }, data: { preferredCurrency: "MXN" } });
+  const auth = { Authorization: `Bearer ${token}` };
+
+  const account = async (currency: string) =>
+    (await request(app).post("/accounts").set(auth).send({ name: currency, type: "checking", currency })).body.account.id as string;
+  const category = async (name: string, type = "expense") =>
+    (await request(app).post("/categories").set(auth).send({ name, type })).body.category.id as string;
+  const tx = async (body: Record<string, unknown>) => {
+    const res = await request(app).post("/transactions").set(auth).send({ name: "tx", type: "expense", date: new Date().toISOString(), ...body });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.transaction.id as string;
+  };
+  const setBudget = (id: string, monthlyBudget: string | null) =>
+    request(app).put(`/categories/${id}`).set(auth).send({ monthlyBudget });
+  const budgets = async (timeZone = "UTC") => {
+    const res = await request(app).get("/categories/budgets").query({ timeZone }).set(auth);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body as {
+      month: string;
+      currency: string;
+      budgets: { categoryId: string; limit: string; currency: string; spent: string; remaining: string; percent: number; partial: boolean; note?: string }[];
+      total: null | { currency: string; limit: string; spent: string; remaining: string; partial: boolean; note?: string };
+    };
+  };
+  const budgetOf = async (id: string, timeZone = "UTC") => (await budgets(timeZone)).budgets.find((b) => b.categoryId === id);
+  const reportTotal = async (id: string, timeZone = "UTC", currency = "MXN") => {
+    const res = await request(app).get("/reports/by-category").query({ ...monthRange(timeZone), timeZone, currency }).set(auth);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return (res.body.expenseCategories as { categoryId: string; netExpenseTotal: number }[])
+      .find((row) => row.categoryId === id)?.netExpenseTotal ?? 0;
+  };
+  return { token, user, auth, account, category, tx, setBudget, budgets, budgetOf, reportTotal };
+}
+
+describe("category monthly budgets (real Postgres)", () => {
+  beforeAll(async () => {
+    await startTestDatabase();
+    ({ app } = await import("../../app.js"));
+    ({ prisma } = await import("../../db/prisma.js"));
+    server = app.listen(0);
+  }, 180_000);
+
+  afterAll(async () => {
+    server?.close();
+    await prisma?.$disconnect();
+    await stopTestDatabase();
+  });
+
+  it("spent equals the category report with refunds, several currencies and card transfers", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    const salary = await a.category("Salary", "income");
+    const [mxn, usd, eur] = [await a.account("MXN"), await a.account("USD"), await a.account("EUR")];
+    await a.tx({ amount: "1000", accountId: mxn, categoryId: food });
+    await a.tx({ amount: "10.55", accountId: usd, categoryId: food });
+    await a.tx({ amount: "7.77", accountId: eur, categoryId: food });
+    await a.tx({ amount: "3.33", accountId: eur, categoryId: food });
+    await a.tx({ type: "income", amount: "400", accountId: mxn, categoryId: salary, expenseOffsetCategoryId: food });
+    await a.tx({ type: "income", amount: "1.01", accountId: usd, categoryId: salary, expenseOffsetCategoryId: food });
+    await a.tx({ type: "income", amount: "9999", accountId: mxn, categoryId: salary });
+    expect((await a.setBudget(food, "5000")).status).toBe(200);
+
+    expect((await a.budgets()).currency).toBe("MXN");
+    const budget = await a.budgetOf(food);
+    const reported = await a.reportTotal(food);
+    expect(reported).toBeGreaterThan(0);
+    expect(budget).toMatchObject({ currency: "MXN", limit: "5000", partial: false });
+    expect(Number(budget!.spent)).toBe(reported);
+    expect(Number(budget!.remaining)).toBeCloseTo(5000 - reported, 2);
+  });
+
+  it("can go negative from reimbursements alone, exactly as the report does", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    const salary = await a.category("Salary", "income");
+    const mxn = await a.account("MXN");
+    await a.tx({ type: "income", amount: "50", accountId: mxn, categoryId: salary, expenseOffsetCategoryId: food });
+    await a.setBudget(food, "100");
+
+    expect(await a.budgetOf(food)).toMatchObject({ spent: "-50", remaining: "150" });
+    expect(await a.reportTotal(food)).toBe(-50);
+  });
+
+  it("over the limit: negative remaining and more than 100 percent", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    await a.tx({ amount: "250", accountId: await a.account("MXN"), categoryId: food });
+    await a.setBudget(food, "200");
+
+    expect(await a.budgetOf(food)).toMatchObject({ spent: "250", remaining: "-50", percent: 125 });
+  });
+
+  it("counts a shared expense in full for the payer and nothing for a participant without their own record, as the report does", async () => {
+    const a = await actor();
+    const b = await actor();
+    const foodA = await a.category("Food");
+    const foodB = await b.category("Food");
+    const txId = await a.tx({ amount: "900", accountId: await a.account("MXN"), categoryId: foodA });
+    const shared = await request(app).put(`/transactions/${txId}`).set(a.auth).send({
+      sharedExpense: { enabled: true, title: "Dinner", participants: [{ userId: b.user.id, share: "300" }] }
+    });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: b.user.id, sharedExpense: { transactionId: txId } } });
+    expect((await request(app).post(`/shared-expenses/${share.sharedExpenseId}/accept`).set(b.auth)).status).toBe(200);
+    await a.setBudget(foodA, "1000");
+    await b.setBudget(foodB, "1000");
+
+    expect(Number((await a.budgetOf(foodA))!.spent)).toBe(await a.reportTotal(foodA));
+    expect((await a.budgetOf(foodA))!.spent).toBe("900");
+    expect(Number((await b.budgetOf(foodB))!.spent)).toBe(await b.reportTotal(foodB));
+    expect((await b.budgetOf(foodB))!.spent).toBe("0");
+  });
+
+  it.each(ZONES)("uses the local month boundaries of %s, as the report does", async (zone) => {
+    const a = await actor();
+    const food = await a.category("Food");
+    const mxn = await a.account("MXN");
+    await a.tx({ amount: "1", accountId: mxn, categoryId: food, date: monthEdge(zone, -1) });
+    await a.tx({ amount: "10", accountId: mxn, categoryId: food, date: monthEdge(zone) });
+    await a.tx({ amount: "100", accountId: mxn, categoryId: food, date: monthEdge(zone, -1, true) });
+    await a.tx({ amount: "1000", accountId: mxn, categoryId: food, date: monthEdge(zone, 0, true) });
+    await a.setBudget(food, "500");
+
+    expect((await a.budgetOf(food, zone))!.spent).toBe("110");
+    expect(await a.reportTotal(food, zone)).toBe(110);
+    const { y, m } = localDateOf(new Date(), zone);
+    expect((await a.budgets(zone)).month).toBe(`${y}-${String(m).padStart(2, "0")}`);
+  });
+
+  it("falls back to the profile time zone", async () => {
+    const a = await actor();
+    const zone = "Pacific/Kiritimati";
+    await prisma.user.update({ where: { id: a.user.id }, data: { timeZone: zone } });
+    const food = await a.category("Food");
+    await a.tx({ amount: "10", accountId: await a.account("MXN"), categoryId: food, date: monthEdge(zone) });
+    await a.setBudget(food, "500");
+
+    const res = await request(app).get("/categories/budgets").set(a.auth);
+    expect(res.body.budgets[0].spent).toBe("10");
+  });
+
+  it("labels a figure partial when a rate is missing and still returns the others; mixed currencies give no total", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    const fun = await a.category("Fun");
+    const [mxn, gbp] = [await a.account("MXN"), await a.account("GBP")];
+    await a.tx({ amount: "100", accountId: mxn, categoryId: food });
+    await a.tx({ amount: "8", accountId: gbp, categoryId: food });
+    await a.tx({ amount: "30", accountId: mxn, categoryId: fun });
+    await a.setBudget(food, "1000");
+    await a.setBudget(fun, "500");
+
+    rates.missing.add("GBP");
+    try {
+      expect(await a.budgetOf(food)).toMatchObject({ spent: "100", partial: true, note: PARTIAL });
+      expect(await a.budgetOf(fun)).toMatchObject({ spent: "30", partial: false });
+      expect(await a.budgetOf(fun)).not.toHaveProperty("note");
+      expect((await a.budgets()).total).toEqual({ currency: "MXN", limit: "1500", spent: "130", remaining: "1370", partial: true, note: PARTIAL });
+    } finally {
+      rates.missing.clear();
+    }
+    expect((await a.budgets()).total).toMatchObject({ spent: "330", partial: false });
+
+    await prisma.user.update({ where: { id: a.user.id }, data: { preferredCurrency: "USD" } });
+    await a.setBudget(fun, "25");
+    const mixed = await a.budgets();
+    expect(mixed.total).toBeNull();
+    expect((await a.budgetOf(food))!.currency).toBe("MXN");
+    expect(await a.budgetOf(fun)).toMatchObject({ currency: "USD", spent: "1.5" });
+    expect(Number((await a.budgetOf(fun))!.spent)).toBe(await a.reportTotal(fun, "UTC", "USD"));
+  });
+
+  it("rejects a zero, negative or over-precise limit, and income or group categories; null clears", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    const salary = await a.category("Salary", "income");
+    const group = (await request(app).post("/groups").set(a.auth).send({ name: "Trip" })).body.group.id as string;
+    const groupCategory = (await request(app).post("/categories").set(a.auth).send({ name: "G", type: "expense" })).body.category.id as string;
+    await prisma.category.update({ where: { id: groupCategory }, data: { groupId: group } });
+
+    for (const bad of ["0", "-5", "1.234"]) expect((await a.setBudget(food, bad)).status, bad).toBe(400);
+    expect((await a.setBudget(salary, "10")).status).toBe(400);
+    expect((await a.setBudget(groupCategory, "10")).status).toBe(400);
+    expect((await a.budgets()).budgets).toEqual([]);
+    expect((await a.budgets()).total).toBeNull();
+
+    await a.setBudget(food, "10");
+    expect((await a.budgets()).budgets).toHaveLength(1);
+    expect((await a.setBudget(food, null)).status).toBe(200);
+    expect((await a.budgets()).budgets).toEqual([]);
+  });
+
+  it("leaves out archived and no-longer-expense categories without erasing the limit; deleting removes it", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    await a.setBudget(food, "10");
+
+    await request(app).post(`/categories/${food}/archive`).set(a.auth);
+    expect((await a.budgets()).budgets).toEqual([]);
+    expect((await a.setBudget(food, "20")).status).toBe(400);
+    await request(app).post(`/categories/${food}/restore`).set(a.auth);
+    expect((await a.budgetOf(food))!.limit).toBe("10");
+
+    await request(app).put(`/categories/${food}`).set(a.auth).send({ type: "income" });
+    expect((await a.budgets()).budgets).toEqual([]);
+    await request(app).put(`/categories/${food}`).set(a.auth).send({ type: "expense" });
+    expect((await a.budgetOf(food))!.limit).toBe("10");
+
+    expect((await request(app).delete(`/categories/${food}`).set(a.auth)).status).toBe(204);
+    expect((await a.budgets()).budgets).toEqual([]);
+    expect(await prisma.categoryUser.count({ where: { categoryId: food } })).toBe(0);
+  });
+
+  it("returns amounts as exact decimal strings, however large or small", async () => {
+    const a = await actor();
+    const food = await a.category("Food");
+    await a.tx({ amount: "12345678901234567.89", accountId: await a.account("MXN"), categoryId: food });
+    await a.setBudget(food, "12345678901234567.90");
+    expect(await a.budgetOf(food)).toMatchObject({ limit: "12345678901234567.9", spent: "12345678901234567.89", remaining: "0.01" });
+
+    const sats = await a.category("Sats");
+    await prisma.user.update({ where: { id: a.user.id }, data: { preferredCurrency: "BTC" } });
+    await a.setBudget(sats, "0.00000001");
+    expect(await a.budgetOf(sats)).toMatchObject({ limit: "0.00000001", spent: "0", remaining: "0.00000001" });
+  });
+
+  it("isolates users and serves the same figures on /v1 and MCP; a read key cannot set a limit", async () => {
+    const a = await actor();
+    const b = await actor();
+    const food = await a.category("Food");
+    await a.tx({ amount: "5", accountId: await a.account("MXN"), categoryId: food });
+    await a.setBudget(food, "10");
+
+    expect((await b.setBudget(food, "99")).status).toBe(404);
+    expect((await b.budgets()).budgets).toEqual([]);
+
+    const key = (await request(app).post("/users/me/api-keys").set(a.auth).send({ name: "k", allowWrite: false, lifetime: "1m" })).body.key as string;
+    const readAuth = { Authorization: `Bearer ${key}` };
+    const internal = await a.budgets();
+    expect((await request(app).get("/v1/categories/budgets").query({ timeZone: "UTC" }).set(readAuth)).body).toEqual(internal);
+    expect((await request(app).put(`/v1/categories/${food}`).set(readAuth).send({ monthlyBudget: "99" })).status).toBe(403);
+
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${loopbackOrigin(server)}/mcp`), { requestInit: { headers: readAuth } })
+    );
+    const result = await client.callTool({ name: "list_budgets", arguments: { timeZone: "UTC" } });
+    expect(result.structuredContent).toEqual(internal);
+    await client.close();
+    expect((await a.budgetOf(food))!.limit).toBe("10");
+  });
+});
