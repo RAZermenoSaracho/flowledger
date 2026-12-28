@@ -22,7 +22,8 @@ describe("fetchFrankfurterCurrencies", () => {
       EUR: "Euro"
     });
     expect(global.fetch).toHaveBeenCalledWith(
-      "https://api.frankfurter.app/currencies"
+      "https://api.frankfurter.app/currencies",
+      { signal: expect.any(AbortSignal) }
     );
   });
 
@@ -54,7 +55,8 @@ describe("fetchFrankfurterRate", () => {
 
     await expect(fetchFrankfurterRate("USD", "MXN")).resolves.toBe(17.5);
     expect(global.fetch).toHaveBeenCalledWith(
-      "https://api.frankfurter.app/latest?from=USD&to=MXN"
+      "https://api.frankfurter.app/latest?from=USD&to=MXN",
+      { signal: expect.any(AbortSignal) }
     );
   });
 
@@ -68,7 +70,8 @@ describe("fetchFrankfurterRate", () => {
     await fetchFrankfurterRate("A B", "A B");
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "https://api.frankfurter.app/latest?from=A%20B&to=A%20B"
+      "https://api.frankfurter.app/latest?from=A%20B&to=A%20B",
+      { signal: expect.any(AbortSignal) }
     );
   });
 

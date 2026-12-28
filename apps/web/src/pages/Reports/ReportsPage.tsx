@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PartialDataNotice } from "../../components/PartialDataNotice";
+import { RateNotice } from "../../components/RateNotice";
 import { useAuth } from "../../hooks/useAuth";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
@@ -41,8 +42,7 @@ export function ReportsPage() {
   });
   const summaryQuery = useQuery({
     queryKey: ["summary", reportQuery],
-    queryFn: async () =>
-      (await reportsClient.getSummaryReport(reportQuery)).summary
+    queryFn: async () => reportsClient.getSummaryReport(reportQuery)
   });
   const categoryQuery = useQuery({
     queryKey: ["category-report", reportQuery],
@@ -67,7 +67,7 @@ export function ReportsPage() {
     filters.categoryIds.length > 0;
   const expenseCategories = categoryQuery.data?.expenseCategories ?? [];
   const incomeCategories = categoryQuery.data?.incomeCategories ?? [];
-  const summary = summaryQuery.data;
+  const summary = summaryQuery.data?.summary;
   const totalIncome = summary?.reportIncome ?? 0;
   const totalExpenses = summary?.reportExpenses ?? 0;
   const reportBalance = summary?.reportBalance ?? 0;
@@ -87,6 +87,8 @@ export function ReportsPage() {
         reportAmountMode={reportAmountMode}
         onReportAmountModeChange={setReportAmountMode}
       />
+
+      <RateNotice notes={[summaryQuery.data, categoryQuery.data, cashflowQuery.data]} />
 
       <ReportSummaryCards
         currency={currency}
@@ -117,7 +119,7 @@ export function ReportsPage() {
         />
       </section>
 
-      <PartialDataNotice show={cashflowQuery.data?.partial === true} />
+      <PartialDataNotice show={cashflowQuery.data?.partial === true && !cashflowQuery.data.excluded?.length} />
       <MonthlyCashflowChart
         rows={cashflowRows}
         currency={currency}

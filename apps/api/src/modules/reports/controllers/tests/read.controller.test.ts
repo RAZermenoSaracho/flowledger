@@ -78,3 +78,15 @@ describe("getFinancialOverviewHandler", () => {
     expect(res.json).toHaveBeenCalledWith(overview);
   });
 });
+
+describe("getMonthlyCashflow with a missing rate", () => {
+  it("passes on what the totals leave out, as the other report routes and MCP do", async () => {
+    const notes = { partial: true, excluded: ["XMR"], disclosures: ["rates_missing"] };
+    vi.mocked(getMonthlyCashflowReport).mockResolvedValue({ cashflow: [], currency: "USD", ...notes } as never);
+    const res = mockResponse();
+
+    await getMonthlyCashflow(mockRequest({ query: {} }), res);
+
+    expect(res.json).toHaveBeenCalledWith({ cashflow: [], currency: "USD", ...notes });
+  });
+});

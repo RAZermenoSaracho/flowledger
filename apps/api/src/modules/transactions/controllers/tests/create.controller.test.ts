@@ -2,16 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { mockRequest, mockResponse } from "../../../../tests/helpers/httpMocks.js";
 
 vi.mock("../../services/create.service.js", () => ({
+  createTransaction: vi.fn()
+}));
+vi.mock("../../services/importedTransactionCreate.service.js", () => ({
   batchImportProviderImportedTransactions: vi.fn(),
-  createTransaction: vi.fn(),
   importProviderImportedTransaction: vi.fn()
 }));
 
+const { createTransaction } = await import("../../services/create.service.js");
 const {
   batchImportProviderImportedTransactions,
-  createTransaction,
   importProviderImportedTransaction
-} = await import("../../services/create.service.js");
+} = await import("../../services/importedTransactionCreate.service.js");
 const { postBatchImport, postImportedTransactionImport, postTransaction } =
   await import("../create.controller.js");
 

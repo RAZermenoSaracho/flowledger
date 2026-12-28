@@ -36,6 +36,8 @@ export type TransactionDraft = {
   name: string;
   amount: string;
   accountAmount: string;
+  /** Value in the preferred currency: the stored one (empty without a price) until the user types another. */
+  amountInPreferredCurrency: string;
   destinationAmount: string;
   feeAmount: string;
   feeCurrency: string;

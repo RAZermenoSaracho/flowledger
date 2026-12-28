@@ -422,7 +422,7 @@ describe("HoldingsTab", () => {
     await waitFor(() => expect(bodies).toEqual([{ upsert: [], remove: ["h-usd"] }]));
   });
 
-  it("reads Value missing with its reason, never 0", async () => {
+  it("reads Price unavailable and suggests manual pricing, never 0", async () => {
     const missing = makeHolding({
       code: "FOO",
       valuation: {
@@ -440,9 +440,9 @@ describe("HoldingsTab", () => {
     );
     await openHoldings(userEvent.setup());
 
-    expect(await screen.findByText("Value missing")).toBeInTheDocument();
-    expect(screen.getByText(/No market price exists/)).toBeInTheDocument();
-    const row = screen.getByText("Value missing").closest("tr") as HTMLElement;
+    expect(await screen.findByText("Price unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Switch to manual pricing.")).toBeInTheDocument();
+    const row = screen.getByText("Price unavailable").closest("tr") as HTMLElement;
     expect(within(row).queryByText(/\$0\.00/)).not.toBeInTheDocument();
     expect(within(row).queryByText(/Last updated/)).not.toBeInTheDocument();
   });
@@ -624,6 +624,25 @@ describe("account header", () => {
       );
       return () => calls;
     }
+
+    it("labels an outdated crypto price as stale", async () => {
+      const btc = makeHolding({
+        marketQuote: { ...quote, provider: "binance", stale: true, failureReason: "unavailable" },
+        valuation: {
+          source: "market",
+          unitPrice: "60000",
+          priceCurrency: "USDT",
+          valuedAt: quote.quotedAt,
+          value: "60000",
+          missingReason: null
+        }
+      });
+      mockApi(makeAccount(), [btc]);
+      mockRefresh([btc]);
+      await openHoldings(userEvent.setup());
+      expect(await screen.findByTitle("The price provider could not be reached")).toHaveTextContent("Stale");
+      expect(screen.queryByText(/delayed or end-of-day/)).not.toBeInTheDocument();
+    });
 
     it("searches, selects, and saves the listing without a manual price", async () => {
       mockApi(makeAccount(), []);
@@ -830,7 +849,7 @@ describe("account header", () => {
       mockApi(makeAccount(), [missing]);
       mockRefresh([missing]);
       await openHoldings(userEvent.setup());
-      expect(await screen.findByText("Market price unavailable; set a manual price")).toBeInTheDocument();
+      expect(await screen.findByText("Switch to manual pricing.")).toBeInTheDocument();
     });
 
     it("sends only the quantity when a linked holding is edited", async () => {

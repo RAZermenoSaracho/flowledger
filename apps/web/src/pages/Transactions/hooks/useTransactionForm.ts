@@ -41,7 +41,7 @@ export function useTransactionForm({
 
   return useFormDraft<TransactionDraft>({
     initial,
-    validate: (values) => validateTransactionDraft(values, accounts),
+    validate: (values) => validateTransactionDraft(values, accounts, original?.amountInPreferredCurrency),
     save: async (values, changedKeys) => {
       const saved = await saveTransactionDraft({ draft: values, changedKeys, original });
       await Promise.all(
