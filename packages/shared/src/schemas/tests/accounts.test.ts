@@ -411,3 +411,21 @@ describe("accountDeleteQuerySchema", () => {
     expect(accountDeleteQuerySchema.safeParse({ confirm: "yes" }).success).toBe(false);
   });
 });
+
+describe("updateAccountSchema savings goal", () => {
+  it("accepts a positive amount with a calendar date, and null for both", () => {
+    expect(updateAccountSchema.parse({ goalAmount: "1000.50", goalDate: "2027-02-28" })).toEqual({ goalAmount: "1000.50", goalDate: "2027-02-28" });
+    expect(updateAccountSchema.parse({ goalAmount: null, goalDate: null })).toEqual({ goalAmount: null, goalDate: null });
+  });
+
+  it.each([{ goalAmount: "0" }, { goalAmount: "-1" }, { goalAmount: 10 }, { goalDate: "2027-02-30" }, { goalDate: "2027-02-28T00:00:00Z" }])(
+    "rejects %j",
+    (body) => {
+      expect(updateAccountSchema.safeParse(body).success).toBe(false);
+    }
+  );
+
+  it("does not add a goal at account creation", () => {
+    expect(accountSchema.parse({ name: "a", type: "savings", goalAmount: "5" })).not.toHaveProperty("goalAmount");
+  });
+});

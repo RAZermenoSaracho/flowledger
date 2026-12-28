@@ -56,7 +56,9 @@ const baseAccount = {
 };
 
 export const ACCOUNTS: Account[] = [
-  { ...baseAccount, id: "acc-checking", name: "Primary checking account with a deliberately very long display name", type: "checking", currency: "MXN", identifier: "0123456789012345678901234567890", currentBalance: "123456789.12", currentBalanceInPreferredCurrency: 123456789.12 },
+  { ...baseAccount, id: "acc-checking", name: "Primary checking account with a deliberately very long display name", type: "checking", currency: "MXN", identifier: "0123456789012345678901234567890", currentBalance: "123456789.12", currentBalanceInPreferredCurrency: 123456789.12,
+    goalAmount: "987654321.99", goalDate: "2028-03-15T00:00:00.000Z",
+    goal: { target: "987654321.99", targetDate: "2028-03-15", current: "123456789.12", remaining: "864197532.87", percent: 12.49, requiredPerMonth: "54012345.81", reached: false, overdue: false, partial: false, stale: false } },
   { ...baseAccount, id: "acc-savings", name: "Savings", type: "savings", currency: "USD", currentBalance: "5400.50", currentBalanceInPreferredCurrency: 98000 },
   {
     ...baseAccount, id: "acc-card", name: "Platinum credit card", type: "credit_card", currency: "MXN", creditLimit: "50000.00",
@@ -65,7 +67,9 @@ export const ACCOUNTS: Account[] = [
   },
   {
     ...baseAccount, id: "acc-invest", name: "Brokerage", type: "investment", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0,
-    holdingsValuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 }
+    holdingsValuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 },
+    goalAmount: "1000000", goalDate: "2026-01-01T00:00:00.000Z",
+    goal: { target: "1000000", targetDate: "2026-01-01", current: "0", remaining: "1000000", percent: 0, requiredPerMonth: null, reached: false, overdue: true, partial: true, stale: true }
   }
 ];
 

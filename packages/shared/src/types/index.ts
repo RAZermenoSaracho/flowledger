@@ -313,6 +313,26 @@ export interface SecuritySearchResponse {
 }
 
 /**
+ * Progress of an account's savings goal, in the account currency (exact decimal strings). `current` is the balance, or the
+ * holdings value for investment and crypto accounts; `partial` means holdings are missing a value or there are none, and
+ * `stale` that a market price has not refreshed.
+ */
+export interface SavingsGoalProgress {
+  target: string;
+  /** `YYYY-MM-DD`, or null when the goal has no date. */
+  targetDate: string | null;
+  current: string;
+  remaining: string;
+  /** Rounded down, never below 0; may exceed 100. */
+  percent: number;
+  requiredPerMonth: string | null;
+  reached: boolean;
+  overdue: boolean;
+  partial: boolean;
+  stale: boolean;
+}
+
+/**
  * Value of an investment or crypto account, in the account currency: the sum of its holdings and the account's only value
  * (the transaction-derived balance never counts). `value` is the known subtotal (missing holdings excluded, rounded once);
  * `status` is `partial` when any holding is missing and `empty` (value zero) when the account has no holdings.

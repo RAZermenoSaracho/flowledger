@@ -10,7 +10,7 @@ export type UseFormDraftOptions<T extends object> = {
   /** Returns an error per invalid field; any entry blocks `save`. */
   validate: (values: T) => FormErrors;
   /** Persists the draft (may run several requests); `changedKeys` lists the top-level keys that differ from `initial`. */
-  save: (values: T, changedKeys: (keyof T & string)[]) => Promise<void>;
+  save: (values: T, changedKeys: (keyof T & string)[], touched: ReadonlySet<string>) => Promise<void>;
 };
 
 /** The state `FormView` reads from a draft; every `FormDraft` satisfies it. */

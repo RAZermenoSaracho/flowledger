@@ -148,6 +148,8 @@ A financial account owned by a user. Can be manual (user-created) or linked to a
 | `paymentDueValue` | Int? | Credit cards only; day of next month (`day_of_next_month`, 1..closing day) or days after closing (`days_after_closing`, 1..28) |
 | `billingTimeZone` | String? | Credit cards only; IANA zone in which closing and due dates are evaluated |
 | `annualInterestRate` | Decimal(38,18)? | Credit cards only; annual rate in percent (0-1000) used for interest estimates |
+| `goalAmount` | Decimal(38,18)? | Savings goal target in the account currency; never on a credit card |
+| `goalDate` | Date? | Optional target date of the goal |
 
 The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `billingTimeZone`) are set all together or not at all.
 

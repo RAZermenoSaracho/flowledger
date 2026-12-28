@@ -7,6 +7,7 @@ import { routes } from "../../../constants/routes";
 import type { Account } from "../../../types/accounts.types";
 import { formatMoney } from "../../../utils/currency";
 import { getAccountTypeLabel } from "../utils/accountDisplay";
+import { AccountGoalProgress } from "./AccountGoalProgress";
 
 /** One row in the accounts list: a summary that links to the account's own view, with its actions menu and the last refused action. */
 export function AccountListItem({
@@ -94,6 +95,7 @@ export function AccountListItem({
               ) : null}
             </>
           )}
+          {account.goal ? <AccountGoalProgress goal={account.goal} currency={account.currency} /> : null}
           {account.identifier ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {account.identifier}
