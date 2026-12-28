@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORY_TYPES } from "../constants/index.js";
+import { DECIMAL_AMOUNT_PATTERN, timeZoneSchema } from "./common.js";
 
 export const categorySchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -18,12 +19,26 @@ export const categoriesQueryParamSchema = z.object({
   query: z.string().max(4000).optional()
 });
 
+const MONTHLY_BUDGET_MESSAGE =
+  "Enter the monthly budget as a number greater than 0, without commas or symbols (for example 5000.50)";
+
+/** A positive decimal amount whose message a person can act on. */
+export const monthlyBudgetSchema = z
+  .string()
+  .regex(DECIMAL_AMOUNT_PATTERN, MONTHLY_BUDGET_MESSAGE)
+  .refine((value) => !value.startsWith("-") && /[1-9]/.test(value), MONTHLY_BUDGET_MESSAGE);
+
+/** Body of the category update. `monthlyBudget` sets the caller's monthly limit (personal expense categories only) and `null` clears it. */
 export const updateCategorySchema = categorySchema
   .partial()
+  .extend({ monthlyBudget: monthlyBudgetSchema.nullable().optional() })
   .refine(
     (value) => Object.keys(value).length > 0,
     "At least one category field is required"
   );
+
+/** Query of `GET /categories/budgets` and input of the MCP `list_budgets` tool. */
+export const categoryBudgetsQuerySchema = z.object({ timeZone: timeZoneSchema.optional() });
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CategoriesQueryParam = z.infer<typeof categoriesQueryParamSchema>;

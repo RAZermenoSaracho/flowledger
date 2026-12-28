@@ -5,6 +5,7 @@ import {
   accountDeleteQuerySchema,
   accountsQueryParamSchema,
   categoriesQueryParamSchema,
+  categoryBudgetsQuerySchema,
   categorySchema,
   currencyRateQuerySchema,
   holdingsChangeSetSchema,
@@ -37,7 +38,7 @@ import {
   putAccount
 } from "../accounts/controllers/update.controller.js";
 import { postCategory } from "../categories/controllers/create.controller.js";
-import { getCategories } from "../categories/controllers/read.controller.js";
+import { getCategories, getCategoryBudgets } from "../categories/controllers/read.controller.js";
 import { deleteCategoryController } from "../categories/controllers/delete.controller.js";
 import {
   postCategoryArchive,
@@ -104,6 +105,12 @@ v1Router.get(
   requireScope("read"),
   validate(categoriesQueryParamSchema, "query"),
   asyncHandler(getCategories)
+);
+v1Router.get(
+  "/categories/budgets",
+  requireScope("read"),
+  validate(categoryBudgetsQuerySchema, "query"),
+  asyncHandler(getCategoryBudgets)
 );
 v1Router.get(
   "/transactions/summary",

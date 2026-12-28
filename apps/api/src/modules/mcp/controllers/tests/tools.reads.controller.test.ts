@@ -56,6 +56,7 @@ describe("registerPersonalReadTools", () => {
     expect([...tools.keys()]).toEqual([
       "list_debts",
       "get_report",
+      "list_budgets",
       "get_exchange_rate",
       "list_notifications",
       "get_transaction",

@@ -172,6 +172,16 @@ const expectPagerMatchesMenu = async (page: Page) => {
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
+    name: "categories: edit form with a monthly budget",
+    url: "/categories",
+    open: async (page) => {
+      const card = page.locator("div.relative.rounded-md").filter({ hasText: "Food and groceries" }).first();
+      await card.getByRole("progressbar").waitFor();
+      await card.getByRole("button", { name: /^Food and groceries/ }).click();
+      await page.getByLabel("Monthly budget (MXN)").waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {
