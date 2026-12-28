@@ -243,6 +243,7 @@ export interface PossibleDuplicate {
  * A holding's resolved valuation. Known valuations have a decimal-string `value` in the account currency and a null
  * `missingReason`; missing ones have `value: null` and a reason, never `"0"`. `unitPrice`/`priceCurrency` keep the
  * original quotation or manual entry currency. `valuedAt` is the last successful update (null for `cash` and missing).
+ * `outdatedRateAsOf` is present only when `value` was converted with a rate that is not current: when it was fetched.
  */
 export interface HoldingValuation {
   source: HoldingValuationSource | null;
@@ -251,6 +252,7 @@ export interface HoldingValuation {
   valuedAt: string | null;
   value: string | null;
   missingReason: HoldingMissingReason | null;
+  outdatedRateAsOf?: string;
 }
 
 /**

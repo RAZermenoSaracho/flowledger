@@ -5,12 +5,12 @@ export function rateServiceMock() {
   const getExchangeRate = vi.fn();
   return {
     getExchangeRate,
-    getDisplayRate: async (from: string, to: string) => {
+    getDisplayRate: vi.fn(async (from: string, to: string) => {
       try {
         return { rate: (await getExchangeRate(from, to)) as number, stale: false };
       } catch {
         return null;
       }
-    }
+    })
   };
 }

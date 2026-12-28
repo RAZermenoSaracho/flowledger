@@ -58,7 +58,7 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 - Exact holding values are summed per account currency and kind, converted once, then added per kind; `total` is the sum of the rows. Net worth instead rounds each account in the account's currency and then converts, so the two can differ, per account, by up to half a minor unit of the account currency times the rate, plus the rounding of each kind (USD 10.005 at 20 MXN is 200.20 in net worth and 200.10 here). Percentages have one decimal and may not add to exactly 100.
 - A holding without a price or exchange rate (`<account> · <code or name>`), and an account whose currency cannot be converted (its name), are listed in `excluded`; the report is then `partial` and they are never counted as zero.
-- A holding valued from an outdated quote (stock, ETF or crypto), and an account converted with an outdated crypto rate, are counted and listed in `stale` as `{ name, asOf }`.
+- A holding valued from an outdated quote (stock, ETF or crypto), a holding converted from USDT with an outdated rate, and an account converted with an outdated crypto rate, are counted and listed in `stale` as `{ name, asOf }`.
 - Prices are the latest stored or entered ones. `oldestPriceAt` is when the oldest one in the total was stored (market) or entered (manual); cash and USDT carry no date, and it is `null` when nothing counted has one.
 - `accountsWithoutHoldings` names holding accounts that have none.
 

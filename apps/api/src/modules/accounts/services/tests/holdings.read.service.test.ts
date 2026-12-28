@@ -13,7 +13,7 @@ vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
   getBinanceTickerFetchedAt: vi.fn()
 }));
 
-const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
+const { getDisplayRate, getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
 const { getBinanceTickerFetchedAt } = await import("../../../currencies/providers/binance/binance.client.js");
 const { getAccountHoldings } = await import("../holdings.read.service.js");
@@ -191,6 +191,42 @@ describe("stablecoin and cash", () => {
     expect(result.holdings[1]!.valuation).toMatchObject({ source: "cash", valuedAt: null });
     expect(priceMock).toHaveBeenCalledTimes(1);
     expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("outdated USDT conversion", () => {
+  const RATE_AT = new Date("2026-11-16T07:00:00Z");
+  const seedBtcAccount = () =>
+    seed(
+      [
+        row("USDT", { quantity: dec("10") }),
+        row("ABC", { manualUnitPrice: dec("2"), manualPriceCurrency: "USDT", manualPricedAt: FETCHED_AT })
+      ],
+      { currency: "BTC" }
+    );
+
+  beforeEach(() => priceMock.mockResolvedValue(1));
+
+  it("labels a USDT holding price and a manual USDT price with the time of the outdated rate", async () => {
+    seedBtcAccount();
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: true, asOf: RATE_AT });
+
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+
+    expect(holdings.map((holding) => holding.valuation.outdatedRateAsOf)).toEqual([RATE_AT.toISOString(), RATE_AT.toISOString()]);
+    expect(holdings[1]!.valuation).toMatchObject({ source: "manual", valuedAt: FETCHED_AT.toISOString() });
+  });
+
+  it("does not label them while the rate is current", async () => {
+    seedBtcAccount();
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: false, asOf: RATE_AT });
+
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+
+    expect(holdings.map((holding) => holding.valuation)).toEqual([
+      expect.not.objectContaining({ outdatedRateAsOf: expect.anything() }),
+      expect.not.objectContaining({ outdatedRateAsOf: expect.anything() })
+    ]);
   });
 });
 

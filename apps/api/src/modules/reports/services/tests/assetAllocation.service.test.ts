@@ -190,6 +190,26 @@ describe("getAssetAllocationReport", () => {
     });
   });
 
+  it("names each holding converted with an outdated USDT rate once, with the rate's time", async () => {
+    vi.mocked(getCryptoUsdtPrice).mockResolvedValue(1);
+    vi.mocked(getDisplayRate).mockResolvedValue({ rate: 0.00002, stale: true, asOf: new Date("2026-11-09T00:00:00Z") });
+    seed(
+      [account("a1", "BTC", "crypto")],
+      [
+        holding("a1", "crypto", { code: "USDT" }),
+        holding("a1", "crypto", { code: "ABC", ...manual(3, "USDT") }),
+        // Its quote (fetched at the mocked 2026-11-10) is outdated as well.
+        holding("a1", "crypto", { code: "ETH" })
+      ]
+    );
+
+    const report = await getAssetAllocationReport("u1", { currency: "BTC" });
+
+    expect(report.stale).toEqual(
+      ["USDT", "ABC", "ETH"].map((code) => ({ name: `Acct a1 · ${code}`, asOf: "2026-11-09T00:00:00.000Z" }))
+    );
+  });
+
   it("dates the oldest price behind the total, ignoring cash and holdings left out", async () => {
     vi.mocked(getDisplayRate).mockResolvedValue(null);
     seed(
