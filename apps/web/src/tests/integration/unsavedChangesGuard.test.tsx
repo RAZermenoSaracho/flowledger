@@ -611,6 +611,84 @@ describe("unsaved changes: leaving while a save is in flight", () => {
     return held;
   }
 
+  async function createAndTypeOn() {
+    let posts = 0;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post(`${API_URL}/accounts`, async () => {
+        posts += 1;
+        await released;
+        return HttpResponse.json({ account });
+      })
+    );
+    const actor = renderAt("/accounts/new");
+    await actor.type(await field(), "Wallet");
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+    await actor.type(await field(), " two");
+    await actor.click(sidebar("Groups"));
+    return { actor, release, posts: () => posts };
+  }
+
+  it.each([
+    ["Open saved record", "/accounts/acc-a"],
+    ["Discard changes", "/groups"]
+  ])("after a create with text typed during it, %s leaves the create form without a second record", async (button, to) => {
+    const { actor, release, posts } = await createAndTypeOn();
+    release();
+
+    await waitFor(() => expect(dialogs()[0]).toHaveTextContent("Saved. What you typed while saving will be lost."));
+    expect(screen.queryByRole("button", { name: "Keep editing" })).not.toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: button }));
+
+    await waitFor(() => expect(path()).toBe(to));
+    await waitFor(() => expect(dialogs()).toHaveLength(0));
+    expect(posts()).toBe(1);
+  });
+
+  it("opens the new record when the user keeps editing and the create then succeeds", async () => {
+    const { actor, release, posts } = await createAndTypeOn();
+    await keep(actor);
+    release();
+
+    await expectLeft("/accounts/acc-a");
+    expect(posts()).toBe(1);
+  });
+
+  it("keeps the edits and keeps asking when the save fails with the dialog open", async () => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.put(`${API_URL}/transactions/alpha`, async () => {
+        await released;
+        return HttpResponse.json({ error: "Server down" }, { status: 500 });
+      })
+    );
+    const actor = renderAt("/transactions/alpha");
+    const input = await edit(actor);
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+    await actor.click(sidebar("Groups"));
+    release();
+
+    await waitFor(() => expect(dialogs()[0]).toHaveTextContent("Your edits will be lost."));
+    await keep(actor);
+    expect(path()).toBe("/transactions/alpha");
+    expect(input).toHaveValue("Alphax");
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("does not prompt on tab close for a clean form, nor after a successful save", async () => {
+    server.use(http.put(`${API_URL}/transactions/alpha`, () => HttpResponse.json({ transaction: transactions[0] })));
+    const actor = renderAt("/transactions/alpha");
+    await waitFor(async () => expect(await field()).toHaveValue("Alpha"));
+    expect(unloadIsBlocked()).toBe(false);
+    await edit(actor);
+    expect(unloadIsBlocked()).toBe(true);
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(unloadIsBlocked()).toBe(false));
+  });
+
   it.each([
     ["an edit", "/transactions/alpha", "put", "/transactions/alpha", { transaction: transactions[0] }],
     ["a new record", "/accounts/new", "post", "/accounts", { account }]

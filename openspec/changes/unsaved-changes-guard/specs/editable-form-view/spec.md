@@ -39,6 +39,10 @@ While a draft is dirty, the guard SHALL register a `beforeunload` handler and re
 - **WHEN** the save of an existing or new record succeeds before the user answers
 - **THEN** the app continues to where the user was going, without the redirect to the new record
 
+#### Scenario: Typed during a create that then succeeds
+- **WHEN** the dialog is open, a create succeeds and text typed during the save is unsaved
+- **THEN** the dialog says that text will be lost and offers the saved record or the chosen page, never the create form, and one record exists
+
 #### Scenario: Clean draft
 - **WHEN** the draft is clean
 - **THEN** no guard or confirm appears
