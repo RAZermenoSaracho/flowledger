@@ -240,3 +240,30 @@ export const NOTIFICATIONS: Notification[] = Array.from({ length: 15 }, (_, i) =
   createdAt: `2026-11-${String(14 - i).padStart(2, "0")}T00:00:00.000Z`,
   updatedAt: `2026-11-${String(14 - i).padStart(2, "0")}T00:00:00.000Z`
 }));
+
+const noEstimate = { status: "none", amount: null, projected: false, avoidAmount: null, assumptions: [] };
+const cardPeriod = (key: string, over: Record<string, unknown>) => ({
+  key, endAdjusted: false, dueAdjusted: false, defaultEnd: `${key}-15`, defaultDue: `${key}-28`,
+  start: `${key}-01`, end: `${key}-15`, startAt: `${key}-01T06:00:00.000Z`, endAt: `${key}-16T06:00:00.000Z`, dueDate: `${key}-28`,
+  status: "partially_paid", closingDebt: "987654321.99", statementAmount: null, carriedForward: null, credits: "1000.00",
+  creditsBreakdown: { transfers: "1000.00", payments: "0", refunds: "0", cashback: "0", other: "0" },
+  remaining: "987653321.99", onTimeRemaining: "987653321.99", confirmedInterest: "0", estimate: noEstimate, ...over
+});
+
+/** Billing of `acc-card`: a confirmed amount above the total debt, with long figures, so every statement-amount element renders. */
+export const CARD_BILLING = {
+  accountId: "acc-card", configured: true,
+  config: { creditLimit: "50000.00", statementClosingDay: 15, paymentDueRule: "days_after_closing", paymentDueValue: 20, billingTimeZone: "America/Mexico_City", annualInterestRate: null },
+  metrics: { currency: "MXN", balance: "-987654321.99", debt: "987654321.99", creditBalance: "0", creditLimit: "50000.00", availableCredit: "-987604321.99", utilizationPercent: "1975308.64", overLimit: true },
+  openPeriod: { start: "2026-11-16", nextClosingDate: "2026-12-15", nextDueDate: "2027-01-04" },
+  current: {
+    closingDate: "2026-11-15", dueDate: "2026-11-28", remaining: "1234567890.12", status: "pending", daysUntilDue: 5, estimate: noEstimate,
+    closingDebt: "987654321.99", statementAmount: "1234568890.12", carriedForward: "-246914568.13", currentPeriodAmount: "-246913568.13"
+  },
+  periods: [
+    cardPeriod("2026-12", { status: "open", closingDebt: null, remaining: null, onTimeRemaining: null, statementAmount: "1234568890.12" }),
+    cardPeriod("2026-11", { statementAmount: "1234568890.12", carriedForward: "-246914568.13", remaining: "1234567890.12" }),
+    cardPeriod("2026-10", {})
+  ],
+  page: 1, pageSize: 12, totalPeriods: 3
+};

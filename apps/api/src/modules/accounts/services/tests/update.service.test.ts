@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { archiveAccount, restoreAccount, updateAccount } from "../update.service.js";
 
@@ -309,5 +309,40 @@ describe("updateAccount with billing period overrides", () => {
       expect.objectContaining({ data: expect.objectContaining({ type: "savings", statementClosingDay: null }) })
     );
     expect(updated).toEqual({ id: "acc-1" });
+  });
+});
+
+describe("updateAccount currency lock for a confirmed statement amount", () => {
+  const card = { id: "card-1", userId: "user-1", type: "credit_card", currency: "MXN" };
+
+  beforeEach(() => {
+    prismaMock.account.findFirst.mockResolvedValue(card as never);
+    prismaMock.transaction.findFirst.mockResolvedValue(null);
+  });
+
+  it("rejects a currency change while an amount is stored, naming currency", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue({ id: "o-1" } as never);
+    await expect(updateAccount("user-1", "card-1", { currency: "USD" })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { currency: [expect.any(String)] } } }
+    });
+    expect(prismaMock.creditCardPeriodOverride.findFirst).toHaveBeenCalledWith({
+      where: { accountId: "card-1", userId: "user-1", statementAmount: { not: null } },
+      select: { id: true }
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("allows it when the account also stops being a card, which deletes the amount", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue({ id: "o-1" } as never);
+    await updateAccount("user-1", "card-1", { currency: "USD", type: "checking" });
+    expect(prismaMock.creditCardPeriodOverride.deleteMany).toHaveBeenCalledWith({ where: { accountId: "card-1", userId: "user-1" } });
+    expect(prismaMock.account.update).toHaveBeenCalled();
+  });
+
+  it("allows it when none is stored", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue(null);
+    await updateAccount("user-1", "card-1", { currency: "USD" });
+    expect(prismaMock.account.update).toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ const PAYLOADS: Record<string, Record<string, unknown>> = {
   updateBillingPeriodSchema: { closingDate: "2026-12-01" },
   updateCategorySchema: { name: "Food" },
   updateCategoryToolSchema: { id: "c1", name: "Food" },
+  updateCreditCardPeriodToolSchema: { id: "a1", key: "2026-12", statementAmount: "1" },
   updateFromSourceSchema: { versionId: "v1" },
   updateGroupMemberRoleSchema: { role: "admin" },
   updateGroupMemberRoleToolSchema: { groupId: "g1", userId: "u1", role: "admin" },

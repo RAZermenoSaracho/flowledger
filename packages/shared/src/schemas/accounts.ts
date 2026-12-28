@@ -174,14 +174,21 @@ export const billingPeriodKeyParamsSchema = z.object({
   key: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Period key must be YYYY-MM")
 });
 
-/** Body of `PATCH /accounts/:id/credit-card/periods/:key`: absent field = unchanged, `null` = reset to the card's default. */
+/**
+ * Body of `PATCH /accounts/:id/credit-card/periods/:key`: absent field = unchanged, `null` = reset to the card's default.
+ * `statementAmount` is the bank-reported amount required to avoid interest (not the minimum payment); `null` returns to the calculated closing debt.
+ */
 export const updateBillingPeriodSchema = z
   .object({
     closingDate: calendarDateSchema.nullable().optional(),
-    dueDate: calendarDateSchema.nullable().optional()
+    dueDate: calendarDateSchema.nullable().optional(),
+    statementAmount: decimalAmountSchema
+      .refine((value) => !value.startsWith("-"), "Amount must be 0 or more")
+      .nullable()
+      .optional()
   })
-  .refine((body) => body.closingDate !== undefined || body.dueDate !== undefined, {
-    message: "Provide closingDate, dueDate or both"
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: "Provide closingDate, dueDate or statementAmount"
   });
 
 export type UpdateBillingPeriodInput = z.infer<typeof updateBillingPeriodSchema>;

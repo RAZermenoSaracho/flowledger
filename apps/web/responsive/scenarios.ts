@@ -172,6 +172,14 @@ const expectPagerMatchesMenu = async (page: Page) => {
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
+    name: "credit card: statement amount editor open",
+    url: "/accounts/acc-card?tab=credit-card",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Edit bank amount for period/ }).first().click();
+      await page.getByRole("textbox", { name: /^Bank amount to avoid interest/ }).waitFor();
+    }
+  },
+  {
     name: "transaction opened from the list: record header with pager",
     url: "/transactions",
     open: async (page) => {

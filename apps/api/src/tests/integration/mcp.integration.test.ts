@@ -152,6 +152,7 @@ const WRITE_TOOLS = [
   "unignore_imported_transactions",
   "update_account",
   "update_category",
+  "update_credit_card_period",
   "update_group",
   "update_group_member_role",
   "update_holdings",

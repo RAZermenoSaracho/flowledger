@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { PROVIDER_IMPORTED_TRANSACTION_STATUSES, TRANSACTION_TYPES } from "../constants/index.js";
 import {
+  billingPeriodKeyParamsSchema,
   creditCardBillingQuerySchema,
+  updateBillingPeriodSchema,
   holdingUpsertSchema,
   updateAccountSchema
 } from "./accounts.js";
@@ -73,6 +75,11 @@ export const setArchivedToolSchema = z.object({ id: z.string().min(1), archived:
 /** Input of the MCP `get_credit_card` tool: the card account `id` and an optional 1-based billing-periods `page`. */
 export const getCreditCardToolSchema = z
   .object({ id: z.string().min(1), page: creditCardBillingQuerySchema.shape.page })
+  .strict();
+
+/** Input of the MCP `update_credit_card_period` tool: card account `id`, period `key` and the REST body fields of `updateBillingPeriodSchema`, which validates the change. */
+export const updateCreditCardPeriodToolSchema = z
+  .object({ id: z.string().min(1), key: billingPeriodKeyParamsSchema.shape.key, ...updateBillingPeriodSchema.shape })
   .strict();
 
 /** Input of the MCP `update_holdings` tool: the account `id` plus the holdings change set (`upsert`, `remove`), both optional here and validated together by `holdingsChangeSetSchema`. */

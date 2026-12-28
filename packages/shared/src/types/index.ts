@@ -170,7 +170,12 @@ export interface BillingPeriod {
   endAt: string;
   dueDate: string;
   status: BillingPeriodStatus;
+  /** Calculated debt at closing, whether or not an amount was confirmed. */
   closingDebt: string | null;
+  /** Bank-reported amount required to avoid interest, entered by the owner; replaces `closingDebt` as the obligation. Null when not confirmed. */
+  statementAmount: string | null;
+  /** `closingDebt - statementAmount`, signed; null when not confirmed. */
+  carriedForward: string | null;
   credits: string;
   creditsBreakdown: CreditBreakdown;
   remaining: string | null;
@@ -203,6 +208,12 @@ export interface CreditCardBilling {
     status: BillingPeriodStatus;
     daysUntilDue: number;
     estimate: InterestEstimate;
+    /** The latest closed period's calculated closing debt, confirmed amount and difference; see {@link BillingPeriod}. */
+    closingDebt: string;
+    statementAmount: string | null;
+    carriedForward: string | null;
+    /** Total balance owed minus `remaining`, signed: negative for a credit balance or when the bank asks for more than is recorded. */
+    currentPeriodAmount: string;
   } | null;
   periods: BillingPeriod[];
   page: number;

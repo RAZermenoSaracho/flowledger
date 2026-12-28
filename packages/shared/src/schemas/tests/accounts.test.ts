@@ -237,6 +237,20 @@ describe("updateBillingPeriodSchema", () => {
   });
 });
 
+describe("updateBillingPeriodSchema statementAmount", () => {
+  it.each(["0", "10000", "10000.50", null])("accepts %s", (statementAmount) => {
+    expect(updateBillingPeriodSchema.safeParse({ statementAmount }).success).toBe(true);
+  });
+
+  it.each(["-1", "-0", "abc", "1e3", "1,000", "", 10000])("rejects %s", (statementAmount) => {
+    expect(updateBillingPeriodSchema.safeParse({ statementAmount }).success).toBe(false);
+  });
+
+  it("still needs at least one field", () => {
+    expect(updateBillingPeriodSchema.safeParse({}).success).toBe(false);
+  });
+});
+
 describe("billingPeriodKeyParamsSchema", () => {
   it("accepts YYYY-MM keys and rejects others", () => {
     expect(billingPeriodKeyParamsSchema.safeParse({ id: "a", key: "2026-11" }).success).toBe(true);
