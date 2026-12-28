@@ -21,6 +21,11 @@ describe("validateTransactionDraft", () => {
     expect(validateTransactionDraft(valid({ type: "income", creditCardKind: "payment" })).expenseOffsetCategoryId).toBeUndefined();
   });
 
+  it("does not accept emptying a stored converted value, which cannot be cleared", () => {
+    expect(validateTransactionDraft(valid(), [], 1700).amountInPreferredCurrency).toBe("Enter a value");
+    expect(validateTransactionDraft(valid(), [], null).amountInPreferredCurrency).toBeUndefined();
+  });
+
   it("accepts a valid draft", () => {
     expect(validateTransactionDraft(valid())).toEqual({});
   });

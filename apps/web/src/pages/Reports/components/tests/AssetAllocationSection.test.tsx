@@ -69,12 +69,12 @@ describe("AssetAllocationSection", () => {
     renderWith({
       partial: true,
       excluded: ["Broker · XYZ"],
-      stale: ["Broker · AAA"],
+      stale: [{ name: "Broker · AAA", asOf: "2026-11-10T10:00:00.000Z" }],
       accountsWithoutHoldings: ["Wallet"]
     });
 
-    expect(await screen.findByText(/Partial total.*Broker · XYZ/)).toBeInTheDocument();
-    expect(screen.getByText(/Outdated price.*Broker · AAA/)).toBeInTheDocument();
+    expect(await screen.findByText(/Partial total\. Price unavailable: Broker · XYZ/)).toBeInTheDocument();
+    expect(screen.getByText(/Price not current.*Broker · AAA \(2026\/11\/\d\d \d\d:\d\d\)/)).toBeInTheDocument();
     expect(screen.getByText(/No holdings recorded in.*Wallet/)).toBeInTheDocument();
   });
 

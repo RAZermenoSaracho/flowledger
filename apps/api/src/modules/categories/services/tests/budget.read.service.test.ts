@@ -38,8 +38,8 @@ describe("listCategoryBudgets", () => {
   it("marks only the unconverted category partial and gives no total across currencies", async () => {
     prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "10"), row("b", "10", "USD")] as never);
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
-    vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, currency, unconverted) => {
-      if (currency === "MXN") unconverted!.add("expense:a");
+    vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, converter, gaps) => {
+      if (converter.currency === "MXN") gaps!.unconverted.add("expense:a");
       return totals({}) as never;
     });
 
@@ -48,5 +48,20 @@ describe("listCategoryBudgets", () => {
     expect(result.budgets.map((b) => b.partial)).toEqual([true, false]);
     expect(result.budgets.map((b) => "note" in b)).toEqual([true, false]);
     expect(result.total).toBeNull();
+  });
+
+  it("says when a figure includes an outdated price", async () => {
+    prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "10"), row("b", "10")] as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, _converter, gaps) => {
+      gaps!.outdated.add("expense:a");
+      return totals({ a: "5" }) as never;
+    });
+
+    const result = await listCategoryBudgets("user-1", "UTC");
+
+    const note = "Includes amounts converted with an outdated price.";
+    expect(result.budgets.map((b) => ("note" in b ? b.note : null))).toEqual([note, null]);
+    expect(result.total).toMatchObject({ partial: false, note });
   });
 });

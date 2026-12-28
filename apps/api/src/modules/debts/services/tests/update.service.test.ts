@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../utils/httpError.js";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
@@ -41,6 +41,7 @@ const {
   approveBatchSettlements,
   approveSettlement,
   rejectSettlement,
+  withdrawSettlement,
   settleDebtDirectly,
   settleSharedExpenseIfComplete
 } = await import("../update.service.js");
@@ -265,6 +266,42 @@ describe("rejectSettlement", () => {
     const [, notifications] = createNotificationsMock.mock.calls[0]!;
     expect(notifications).toEqual([expect.objectContaining({ userId: "user-1", type: "settlement_rejected" })]);
     expect(JSON.stringify(notifications)).not.toMatch(/TransactionId|AccountId|CategoryId/);
+  });
+});
+
+describe("withdrawSettlement", () => {
+  beforeEach(() => {
+    prismaMock.$transaction.mockImplementation(((run: (tx: typeof prismaMock) => unknown) => run(prismaMock)) as never);
+  });
+
+  it("claims only the sender's own pending request and notifies the creditor", async () => {
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 1 } as never);
+    prismaMock.settlementRequest.findUniqueOrThrow.mockResolvedValue(
+      pendingSettlementRequest({ status: "withdrawn", sharedExpenseParticipant: debtRow() }) as never
+    );
+
+    await withdrawSettlement("user-1", "sr-1");
+
+    expect(prismaMock.settlementRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: "sr-1", debtorUserId: "user-1", status: "pending" },
+      data: { status: "withdrawn" }
+    });
+    const [, notifications] = createNotificationsMock.mock.calls[0]!;
+    expect(notifications).toEqual([expect.objectContaining({ userId: "owner-1", type: "settlement_withdrawn" })]);
+    expect(JSON.stringify(notifications)).not.toMatch(/TransactionId|AccountId|CategoryId/);
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+    expect(prismaMock.sharedExpenseParticipant.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a resolved request", { id: "sr-1" }, 409],
+    ["a missing or foreign request", null, 404]
+  ])("refuses %s without notifying", async (_label, found, statusCode) => {
+    prismaMock.settlementRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+    prismaMock.settlementRequest.findFirst.mockResolvedValue(found as never);
+
+    await expect(withdrawSettlement("user-1", "sr-1")).rejects.toMatchObject({ statusCode });
+    expect(createNotificationsMock).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { serialize } from "../../../../utils/serialize.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({ getExchangeRate: vi.fn() }));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 vi.mock("../../../currencies/providers/binance/services/read.service.js", () => ({
   getCryptoUsdtPrice: vi.fn()
 }));

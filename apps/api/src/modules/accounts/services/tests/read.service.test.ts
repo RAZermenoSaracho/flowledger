@@ -3,9 +3,9 @@ import { serialize } from "../../../../utils/serialize.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
-}));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
@@ -156,6 +156,23 @@ describe("listAccounts — currency enrichment", () => {
     expect(result[0]).toMatchObject({
       currentBalanceInPreferredCurrency: 1700
     });
+  });
+
+  it("lists every account when one has no rate, with that value unavailable", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "xmr", currency: "XMR", initialBalance: 2, providerAccounts: [] },
+      { id: "usd", currency: "USD", initialBalance: 100, providerAccounts: [] }
+    ] as never);
+    getExchangeRateMock.mockImplementation(async (from: string) => {
+      if (from === "XMR") throw new Error("no rate");
+      return 17;
+    });
+
+    const result = await listAccounts("user-1", undefined);
+
+    expect(result[0]).toMatchObject({ currentBalanceInPreferredCurrency: null, rateStatus: "unavailable" });
+    expect(result[1]).toMatchObject({ currentBalanceInPreferredCurrency: 1700 });
   });
 
   it("marks source 'manual' when there are no providerAccounts", async () => {

@@ -29,6 +29,8 @@ export const baseTransactionSchema =z.object({
   name: z.string().trim().min(1).max(160),
   amount: decimalAmountSchema,
   accountAmount: decimalAmountSchema.optional(),
+  /** Value in the preferred currency entered by hand; omitted, the server uses the current price or leaves it empty. */
+  amountInPreferredCurrency: decimalAmountSchema.optional(),
   destinationAmount: decimalAmountSchema.optional(),
   feeAmount: decimalAmountSchema.optional(),
   feeCurrency: currencyCodeSchema.optional(),

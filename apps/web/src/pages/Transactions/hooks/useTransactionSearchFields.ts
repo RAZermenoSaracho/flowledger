@@ -34,10 +34,13 @@ export function useTransactionSearchFields() {
         accounts: accountsQuery.data ?? [],
         categories: categoriesQuery.data ?? [],
         groups: groupsQuery.data ?? [],
+        // An account can hold a coin that is no longer traded, so is not in the currency list.
         currencyOptions: [
-          ...(currenciesQuery.data?.fiat ?? []),
-          ...(currenciesQuery.data?.crypto ?? [])
-        ].map((currency) => currency.code)
+          ...new Set([
+            ...[...(currenciesQuery.data?.fiat ?? []), ...(currenciesQuery.data?.crypto ?? [])].map((currency) => currency.code),
+            ...(accountsQuery.data ?? []).map((account) => account.currency)
+          ])
+        ]
       }),
     [
       accountsQuery.data,

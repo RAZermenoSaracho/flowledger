@@ -58,7 +58,8 @@ export const financialOverviewNetWorthSchema = z.discriminatedUnion("status", [
     iOwe: z.number(),
     partial: z.boolean(),
     excluded: z.array(z.string()),
-    awaitingAcceptance: z.number().int().nonnegative()
+    awaitingAcceptance: z.number().int().nonnegative(),
+    pricesAsOf: z.string().optional()
   }),
   z.object({ status: z.literal("error") })
 ]);
@@ -97,7 +98,8 @@ export type AssetAllocationQuery = z.infer<typeof assetAllocationQuerySchema>;
 
 /**
  * Response of `GET /reports/asset-allocation`: holdings only (no bank balances), current estimate. `excluded` names
- * holdings or accounts left out (`partial` is then true); `stale` names counted holdings whose stored price is outdated;
+ * holdings or accounts left out (`partial` is then true); `stale` names counted holdings or accounts that use a price that
+ * is not current, with its time;
  * `oldestPriceAt` is when the oldest price in the total was stored or entered, `null` when only cash is counted.
  */
 export type AssetAllocationReport = {
@@ -106,7 +108,7 @@ export type AssetAllocationReport = {
   partial: boolean;
   rows: { kind: HoldingKind; value: number; percent: number }[];
   excluded: string[];
-  stale: string[];
+  stale: { name: string; asOf: string | null }[];
   accountsWithoutHoldings: string[];
   oldestPriceAt: string | null;
 };

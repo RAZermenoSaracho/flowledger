@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../../../components/Button";
 import { ListView } from "../../../components/ListView";
@@ -15,6 +15,7 @@ import {
 } from "../utils/debtSearchFields";
 import { ApprovalActions } from "./ApprovalActions";
 import { SettlementRequestCard } from "./SettlementRequestCard";
+import { WithdrawSettlementDialog } from "./WithdrawSettlementDialog";
 
 /**
  * Tab listing pending settlement requests (never reversals) as two sub-tabs, "Requests by me" (`byMe`) and
@@ -83,6 +84,15 @@ export function SettlementRequestsTab({
         ? "forMe"
         : "byMe";
 
+  const [withdrawing, setWithdrawing] = useState<SettlementRequest | null>(null);
+  const byMeRef = useRef<HTMLDivElement>(null);
+  const wasWithdrawing = useRef(false);
+  useEffect(() => {
+    // The withdrawn card takes its button with it, so the dialog has nothing to give focus back to.
+    if (!withdrawing && wasWithdrawing.current && document.activeElement === document.body) byMeRef.current?.focus();
+    wasWithdrawing.current = Boolean(withdrawing);
+  }, [withdrawing]);
+
   function selectTab(id: string) {
     setSearchParams(
       (current) => {
@@ -109,7 +119,7 @@ export function SettlementRequestsTab({
     });
 
   const byMeList = (
-    <div className="grid gap-3">
+    <div ref={byMeRef} tabIndex={-1} role="group" aria-label="Requests by me" className="grid gap-3">
       <ListView
         // Both lists sit at the same position inside `Tabs`; distinct keys force a remount so the
         // remounted SearchBar re-emits its empty query and the parent filter matches the empty box.
@@ -138,9 +148,22 @@ export function SettlementRequestsTab({
           <SettlementRequestCard
             request={request}
             isHighlighted={highlightedSettlementId === request.id}
+            actions={
+              <Button
+                type="button"
+                variant="secondary"
+                className="min-h-11"
+                disabled={isActing}
+                aria-label={`Withdraw request for ${request.sharedExpenseParticipant?.sharedExpense.title ?? "settlement"}`}
+                onClick={() => setWithdrawing(request)}
+              >
+                Withdraw
+              </Button>
+            }
           />
         )}
       />
+      {withdrawing ? <WithdrawSettlementDialog request={withdrawing} onClose={() => setWithdrawing(null)} /> : null}
     </div>
   );
 

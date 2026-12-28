@@ -11,23 +11,26 @@ import type { Prisma, SecurityQuote } from "@prisma/client";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
-import { getBinanceTickerFetchedAt } from "../../currencies/providers/binance/binance.client.js";
-import { getCryptoUsdtPrice } from "../../currencies/providers/binance/services/read.service.js";
+import { getCryptoUsdtQuote } from "../../currencies/providers/binance/services/quote.service.js";
 import { isTickerStale } from "../../currencies/providers/binance/utils/isTickerStale.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
+import { getDisplayRate, getExchangeRate } from "../../currencies/services/read.service.js";
 import { isQuoteStale } from "../../currencies/providers/twelveData/utils/isQuoteStale.js";
 import type { AccountForHoldings, HoldingQuote } from "../types/holdings.types.js";
 import { valueHoldings } from "../utils/holdingValuation.js";
 
 async function marketQuote(code: string): Promise<HoldingQuote> {
-  let price: number | null;
   try {
-    price = await getCryptoUsdtPrice(code);
+    const quote = await getCryptoUsdtQuote(code);
+    return quote ? { price: quote.price, currency: "USDT", fetchedAt: quote.fetchedAt } : { unsupported: true };
   } catch {
     return { unavailable: true };
   }
-  if (price === null) return { unsupported: true };
-  return { price, currency: "USDT", fetchedAt: code === "USDT" ? null : getBinanceTickerFetchedAt() };
+}
+
+async function outdatedAllowedRate(from: string, to: string) {
+  const found = await getDisplayRate(from, to);
+  if (!found) throw new Error(`no rate for ${from}`);
+  return found.rate;
 }
 
 const listingKey = (symbol: string, exchange: string) => `${symbol}:${exchange}`;
@@ -98,7 +101,8 @@ export async function valueAccountHoldings(
     const key = `${from}>${to}`;
     let found = rates.get(key);
     if (!found) {
-      found = getExchangeRate(from, to);
+      // USDT is what crypto quotes come in: its conversion goes outdated together with the quote, which already says so.
+      found = from === "USDT" ? outdatedAllowedRate(from, to) : getExchangeRate(from, to);
       rates.set(key, found);
     }
     return found;

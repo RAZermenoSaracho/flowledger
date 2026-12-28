@@ -27,11 +27,11 @@ A holding without a price or exchange rate SHALL be listed as excluded, the repo
 - **THEN** the report is partial, names it, and computes percentages over the valued total
 
 ### Requirement: Outdated prices are labelled
-A holding valued from a stored market quote that is outdated SHALL be counted and named as outdated.
+A holding valued from a market quote that is outdated, or an account converted with an outdated rate, SHALL be counted and named as not current, with the time of that price.
 
 #### Scenario: Stale quote
 - **WHEN** a holding is valued from a stored quote marked stale
-- **THEN** the report counts it and names it as using an outdated price
+- **THEN** the report counts it and names it, with the price time, as not current
 
 ### Requirement: Price age is shown
 The report SHALL say that it uses the latest stored or entered prices and SHALL give the date of the oldest price in the total.

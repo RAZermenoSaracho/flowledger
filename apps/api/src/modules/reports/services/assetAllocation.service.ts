@@ -8,7 +8,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { valueAccountHoldings } from "../../accounts/services/holdings.read.service.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import { resolveReportCurrency } from "./read.service.js";
 
@@ -16,7 +16,8 @@ import { resolveReportCurrency } from "./read.service.js";
  * Value of the user's holdings per asset kind over non-archived accounts, in the requested or preferred currency.
  * Exact values are summed per account currency and kind and converted once. Holdings without a price or rate, and
  * accounts whose currency cannot be converted, are named in `excluded` and make the report partial. Holdings valued
- * from an outdated stored quote are counted and named in `stale`. `oldestPriceAt` dates the oldest price in the total.
+ * from an outdated quote, and accounts converted with an outdated rate, are counted and named in `stale` with the time
+ * of that price. `oldestPriceAt` dates the oldest holding price in the total.
  */
 export async function getAssetAllocationReport(
   userId: string,
@@ -33,42 +34,46 @@ export async function getAssetAllocationReport(
     exactValues.push({ holding, exact })
   );
 
-  const rates = new Map<string, number | null>([[currency, 1]]);
-  for (const account of accounts) {
-    if (rates.has(account.currency)) continue;
-    rates.set(account.currency, await getExchangeRate(account.currency, currency).catch(() => null));
-  }
-
   const excluded: string[] = [];
-  const stale: string[] = [];
+  const stale: AssetAllocationReport["stale"] = [];
   const accountsWithoutHoldings: string[] = [];
   const priceDates: string[] = [];
-  const currencyById = new Map<string, string>();
-  for (const account of accounts) {
-    const { holdings } = valued.get(account.id)!;
-    if (holdings.length === 0) accountsWithoutHoldings.push(account.name);
-    else if (rates.get(account.currency) === null) excluded.push(account.name);
-    else {
-      currencyById.set(account.id, account.currency);
-      for (const holding of holdings) {
-        const label = `${account.name} · ${holding.code ?? holding.name}`;
-        if (holding.valuation.value === null) excluded.push(label);
-        else if (holding.valuation.source === "market" && holding.marketQuote?.stale) stale.push(label);
-        if (holding.valuation.value !== null && holding.valuation.valuedAt) priceDates.push(holding.valuation.valuedAt);
-      }
-    }
-  }
-
   const sums = new Map<string, { from: string; kind: HoldingKind; sum: Prisma.Decimal }>();
+  const currencyById = new Map(accounts.map((account) => [account.id, account.currency]));
   for (const { holding, exact } of exactValues) {
-    const from = currencyById.get(holding.accountId);
-    if (!from) continue;
+    const from = currencyById.get(holding.accountId)!;
     const key = `${from}:${holding.kind}`;
     sums.set(key, { from, kind: holding.kind, sum: exact.plus(sums.get(key)?.sum ?? 0) });
   }
+
+  const converter = createDisplayConverter(currency);
   const byKind = new Map<HoldingKind, Prisma.Decimal>();
+  const unconvertible = new Set<string>();
+  const outdatedRates = new Map<string, string | null>();
   for (const { from, kind, sum } of sums.values()) {
-    byKind.set(kind, valueInCurrency(sum, rates.get(from)!, currency).plus(byKind.get(kind) ?? 0));
+    const { value, status, asOf } = await converter.convert(sum, from);
+    if (value === null) unconvertible.add(from);
+    else {
+      // The converter returns same-currency amounts unrounded.
+      byKind.set(kind, valueInCurrency(value, 1, currency).plus(byKind.get(kind) ?? 0));
+      if (status === "outdated") outdatedRates.set(from, asOf ?? null);
+    }
+  }
+
+  for (const account of accounts) {
+    const { holdings } = valued.get(account.id)!;
+    if (holdings.length === 0) accountsWithoutHoldings.push(account.name);
+    else if (unconvertible.has(account.currency)) excluded.push(account.name);
+    else {
+      if (outdatedRates.has(account.currency)) stale.push({ name: account.name, asOf: outdatedRates.get(account.currency)! });
+      for (const holding of holdings) {
+        const label = `${account.name} · ${holding.code ?? holding.name}`;
+        const { value, source, valuedAt } = holding.valuation;
+        if (value === null) excluded.push(label);
+        else if (source === "market" && holding.marketQuote?.stale) stale.push({ name: label, asOf: valuedAt });
+        if (value !== null && valuedAt) priceDates.push(valuedAt);
+      }
+    }
   }
   const total = Prisma.Decimal.sum(0, ...byKind.values());
 

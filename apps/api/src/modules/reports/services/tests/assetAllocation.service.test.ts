@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
+  getExchangeRate: vi.fn(),
+  getDisplayRate: vi.fn()
 }));
 vi.mock("../../../currencies/providers/binance/services/read.service.js", () => ({
   getCryptoUsdtPrice: vi.fn()
@@ -13,7 +14,7 @@ vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
 }));
 
 const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
-const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
+const { getDisplayRate, getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const { getAssetAllocationReport } = await import("../assetAllocation.service.js");
 
 const dec = (n: number | string) => new Prisma.Decimal(n);
@@ -71,6 +72,7 @@ function seed(accounts: ReturnType<typeof account>[], holdings: ReturnType<typeo
 describe("getAssetAllocationReport", () => {
   beforeEach(() => {
     vi.mocked(getExchangeRate).mockReset();
+    vi.mocked(getDisplayRate).mockReset();
     vi.mocked(getCryptoUsdtPrice).mockReset();
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "usd" } as never);
   });
@@ -120,7 +122,7 @@ describe("getAssetAllocationReport", () => {
   });
 
   it("converts each account currency into the requested currency", async () => {
-    vi.mocked(getExchangeRate).mockResolvedValue(20);
+    vi.mocked(getDisplayRate).mockResolvedValue({ rate: 20, stale: false, asOf: null });
     seed([account("a1")], [holding("a1", "stock", manual(10))]);
     const report = await getAssetAllocationReport("u1", { currency: "MXN" });
     expect(report).toMatchObject({ currency: "MXN", total: 200, partial: false });
@@ -138,7 +140,7 @@ describe("getAssetAllocationReport", () => {
   });
 
   it("names accounts whose currency cannot be converted to the report currency", async () => {
-    vi.mocked(getExchangeRate).mockRejectedValue(new Error("no rate"));
+    vi.mocked(getDisplayRate).mockResolvedValue(null);
     seed(
       [account("a1"), account("a2", "XYZ")],
       [holding("a1", "etf", manual(100)), holding("a2", "etf", manual(5, "XYZ"))]
@@ -158,11 +160,38 @@ describe("getAssetAllocationReport", () => {
       [quoteRow("AAA", stale), quoteRow("BBB", stale)]
     );
     const report = await getAssetAllocationReport("u1", {});
-    expect(report).toMatchObject({ partial: false, total: 150, stale: ["Acct a1 · AAA"], excluded: [] });
+    expect(report).toMatchObject({
+      partial: false,
+      total: 150,
+      stale: [{ name: "Acct a1 · AAA", asOf: "2026-11-10T10:00:00.000Z" }],
+      excluded: []
+    });
+  });
+
+  it("names an outdated crypto price, and an account converted with an outdated rate, with the price time", async () => {
+    vi.mocked(getCryptoUsdtPrice).mockResolvedValue(10);
+    vi.mocked(getDisplayRate).mockImplementation(async (from) => ({
+      rate: 1,
+      stale: from === "BTC",
+      asOf: new Date("2026-11-09T00:00:00Z")
+    }));
+    seed(
+      [account("a1", "USD", "crypto"), account("a2", "BTC", "crypto")],
+      [holding("a1", "crypto", { code: "ETH" }), holding("a2", "crypto", manual(1, "BTC"))]
+    );
+
+    await expect(getAssetAllocationReport("u1", {})).resolves.toMatchObject({
+      partial: false,
+      total: 11,
+      stale: [
+        { name: "Acct a1 · ETH", asOf: "2026-11-10T11:00:00.000Z" },
+        { name: "Acct a2", asOf: "2026-11-09T00:00:00.000Z" }
+      ]
+    });
   });
 
   it("dates the oldest price behind the total, ignoring cash and holdings left out", async () => {
-    vi.mocked(getExchangeRate).mockRejectedValue(new Error("no rate"));
+    vi.mocked(getDisplayRate).mockResolvedValue(null);
     seed(
       [account("a1"), account("a2", "XYZ")],
       [

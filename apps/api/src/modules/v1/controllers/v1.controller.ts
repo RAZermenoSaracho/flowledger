@@ -3,7 +3,7 @@ import { capList } from "../../../utils/listCap.js";
 import { serialize } from "../../../utils/serialize.js";
 import { capDebtLists } from "../../debts/utils/capDebtLists.js";
 import { listDebts } from "../../debts/services/read.service.js";
-import { listImportedTransactions } from "../../transactions/services/read.service.js";
+import { listImportedTransactions } from "../../transactions/services/importedTransactionRead.service.js";
 
 /** Maximum imported transactions returned per `/v1` response. */
 const IMPORTED_LIST_CAP = 100;

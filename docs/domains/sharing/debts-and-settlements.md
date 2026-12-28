@@ -61,6 +61,15 @@ Settlement request data returned to a user (`/debts`, `/v1/debts`, approve, requ
 1. Marks `SettlementRequest.status = "rejected"`
 2. Notifies debtor: `settlement_rejected` notification
 
+### Withdrawal (sender)
+
+`POST /settlements/:requestId/withdraw`, the `withdraw_settlement` MCP tool, and "Withdraw" under Debts, Settlement Requests, "Requests by me".
+
+1. Only the debtor who sent the request, only while it is `pending`; anyone else gets 404, a resolved request 409
+2. Marks `SettlementRequest.status = "withdrawn"` with the same pending claim approve and reject use, so only one wins (approving or previewing a withdrawn request answers 409)
+3. Notifies the creditor (`settlement_withdrawn`) in the same transaction
+4. No transaction or debt change; the amount can be requested again at once. No account or category is read, so a request whose category, group or account was deleted or archived can still be withdrawn
+
 ### Direct settlement (creditor)
 
 `POST /debts/:participantId/settle`
