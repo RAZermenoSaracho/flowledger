@@ -60,7 +60,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
-  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 } })],
+  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null } })],
   ["GET", /^\/accounts\/acc-card\/credit-card$/, () => J(CARD_BILLING)],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],

@@ -361,7 +361,7 @@ describe("/accounts/:id/holdings", () => {
 
     const refused = await auth(request(app).delete(`/accounts/${accountId}`));
     expect(refused.status).toBe(409);
-    expect(refused.body).toMatchObject({ transactionCount: 0, holdingCount: 1 });
+    expect(refused.body).toMatchObject({ transactionCount: 0, holdingCount: 1, outdatedAsOf: null });
     expect(await prisma.holding.count({ where: { accountId } })).toBe(1);
 
     expect((await auth(request(app).delete(`/accounts/${accountId}?confirm=true`))).status).toBe(204);
@@ -391,7 +391,7 @@ describe("/accounts/:id/holdings", () => {
     const path = `/accounts/${accountId}/holdings`;
     const response = await auth(request(app).patch(path)).send({ upsert: [{ kind, code: kind === "fiat" ? "USD" : "AAPL", quantity: "1", ...(kind === "stock" ? { manualUnitPrice: "10", manualPriceCurrency: "USD" } : {}) }] });
     expect(response.status).toBe(400);
-    expect((await auth(request(app).get(path))).body).toMatchObject({ holdings: [], valuation: { value: "0.00", status: "empty", holdingCount: 0 } });
+    expect((await auth(request(app).get(path))).body).toMatchObject({ holdings: [], valuation: { value: "0.00", status: "empty", holdingCount: 0, outdatedAsOf: null } });
   });
 
   it("persists stock, ETF and multiple named assets and blocks investment to crypto", async () => {
@@ -405,7 +405,7 @@ describe("/accounts/:id/holdings", () => {
       { ...price, kind: "other", name: "Art" }
     ] });
     expect(response.status).toBe(200);
-    expect(response.body.valuation).toMatchObject({ value: "80.00", holdingCount: 4 });
+    expect(response.body.valuation).toMatchObject({ value: "80.00", holdingCount: 4, outdatedAsOf: null });
     expect(response.body.holdings.find((h: { name: string | null }) => h.name === "Gold")).toMatchObject({ code: null, unit: "oz" });
     expect((await auth(request(app).put(`/accounts/${accountId}`)).send({ type: "crypto" })).status).toBe(400);
   });
@@ -416,11 +416,11 @@ describe("/accounts/:id/holdings", () => {
     const account = await prisma.account.findUniqueOrThrow({ where: { id: accountId } });
     const holding = await prisma.holding.create({ data: { accountId, userId: account.userId, kind: "fiat", code: "USD", quantity: "10" } });
     const path = `/accounts/${accountId}/holdings`;
-    expect((await auth(request(app).get(path))).body.valuation).toMatchObject({ value: "10.00", holdingCount: 1 });
+    expect((await auth(request(app).get(path))).body.valuation).toMatchObject({ value: "10.00", holdingCount: 1, outdatedAsOf: null });
     expect((await auth(request(app).patch(path)).send({ upsert: [{ id: holding.id, quantity: "20" }] })).status).toBe(400);
     const removed = await auth(request(app).patch(path)).send({ remove: [holding.id] });
     expect(removed.status).toBe(200);
-    expect(removed.body.valuation).toMatchObject({ value: "0.00", status: "empty", holdingCount: 0 });
+    expect(removed.body.valuation).toMatchObject({ value: "0.00", status: "empty", holdingCount: 0, outdatedAsOf: null });
   });
 
   describe("provider-linked securities", () => {

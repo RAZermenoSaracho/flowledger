@@ -13,7 +13,6 @@ const goal: SavingsGoalProgress = {
   reached: false,
   overdue: false,
   partial: false,
-  stale: false
 };
 
 const show = (overrides: Partial<SavingsGoalProgress> = {}) =>
@@ -41,8 +40,9 @@ describe("AccountGoalProgress", () => {
   });
 
   it("labels partial and outdated values", () => {
-    show({ partial: true, stale: true });
+    render(<AccountGoalProgress goal={{ ...goal, partial: true }} currency="USD" outdatedAsOf="2026-11-16T07:00:00Z" />);
     expect(screen.getByText(/Partial:/)).toBeInTheDocument();
-    expect(screen.getByText(/Outdated:/)).toBeInTheDocument();
+    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
+    expect(screen.getByText(/Prices as of 2026\/11\//)).toBeInTheDocument();
   });
 });

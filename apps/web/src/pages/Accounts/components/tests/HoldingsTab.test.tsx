@@ -24,7 +24,7 @@ const holdingsValuation = {
   value: "1600",
   status: "complete" as const,
   missingCount: 0,
-  holdingCount: 2
+  holdingCount: 2, outdatedAsOf: null
 };
 
 function makeAccount(overrides: Partial<Account> = {}): Account {
@@ -560,7 +560,7 @@ describe("account header", () => {
   it("notes an empty account", async () => {
     mockApi(
       makeAccount({
-        holdingsValuation: { ...holdingsValuation, value: "0", status: "empty", holdingCount: 0 }
+        holdingsValuation: { ...holdingsValuation, value: "0", status: "empty", holdingCount: 0, outdatedAsOf: null }
       }),
       []
     );

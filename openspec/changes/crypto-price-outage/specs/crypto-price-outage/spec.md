@@ -47,3 +47,7 @@ The system SHALL show when the oldest price or exchange rate behind a converted 
 #### Scenario: Never priced
 - **WHEN** no price was ever stored for a coin and the source is down
 - **THEN** its value is shown as "Price unavailable" and left out of totals that say so
+
+#### Scenario: Outdated account total
+- **WHEN** any holding behind an account total is valued from an outdated quote or rate
+- **THEN** the total states the oldest such time, and states none when all of it is current
