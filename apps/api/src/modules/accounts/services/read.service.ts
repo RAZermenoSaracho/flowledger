@@ -182,7 +182,11 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
             today,
             partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? ""),
             stale: Boolean(
-              holdings.get(account.id)?.holdings.some((h) => h.valuation.source === "market" && h.marketQuote?.stale)
+              holdings
+                .get(account.id)
+                ?.holdings.some(
+                  (h) => h.valuation.outdatedRateAsOf || (h.valuation.source === "market" && h.marketQuote?.stale)
+                )
             )
           })
         : null,

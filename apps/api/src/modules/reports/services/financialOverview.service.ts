@@ -125,8 +125,11 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
     if (holdings.holdings.some((holding) => holding.valuation.source === "market")) {
       disclosures.add("crypto_usdt_as_usd");
     }
-    // `source` is `market` only when the holding was valued from the quote, so a manual price never counts.
-    if (holdings.holdings.some((holding) => holding.valuation.source === "market" && holding.marketQuote?.stale)) {
+    // An outdated quote counts only when the holding is valued from it (`source: market`), not under a manual price.
+    if (holdings.holdings.some(
+        (holding) =>
+          holding.valuation.outdatedRateAsOf || (holding.valuation.source === "market" && holding.marketQuote?.stale)
+      )) {
       disclosures.add("stale_prices");
     }
     for (const holding of holdings.holdings) {
@@ -156,7 +159,10 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   const pricesAsOf = [
     converter.notes().pricesAsOf,
     ...[...holdingsByAccount.values()].flatMap((account) =>
-      account.holdings.map((holding) => (holding.valuation.source === "market" ? holding.valuation.valuedAt : null))
+      account.holdings.flatMap((holding) => [
+        holding.valuation.source === "market" ? holding.valuation.valuedAt : null,
+        holding.valuation.outdatedRateAsOf
+      ])
     )
   ]
     .filter((time) => time != null)
