@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -270,24 +271,60 @@ describe("GroupDetailPage", () => {
     );
   });
 
-  it("returns to the overview after deleting the group", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("returns to the overview after the typed confirmation", async () => {
+    const confirm = vi.spyOn(window, "confirm");
     mock(makeGroup());
+    let deleted = 0;
     server.use(
-      http.delete(
-        `${API_URL}/groups/group-1`,
-        () => new HttpResponse(null, { status: 204 })
-      )
+      http.delete(`${API_URL}/groups/group-1`, () => {
+        deleted += 1;
+        return new HttpResponse(null, { status: 204 });
+      })
     );
     const user = userEvent.setup();
     renderDetail();
 
-    await user.click(
-      await screen.findByRole("button", { name: "Record actions" })
-    );
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(window.confirm).toHaveBeenCalled();
+    const dialog = within(screen.getByRole("dialog", { name: "Delete group?" }));
+    expect(deleted).toBe(0);
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.dblClick(dialog.getByRole("button", { name: "Delete group" }));
 
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/)
+    );
+    expect(deleted).toBe(1);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open on a refusal and archives instead", async () => {
+    mock(makeGroup());
+    let archived = false;
+    server.use(
+      http.delete(`${API_URL}/groups/group-1`, () =>
+        HttpResponse.json({ message: OTHER_USERS_GROUP_RECORDS_MESSAGE }, { status: 409 })
+      ),
+      http.post(`${API_URL}/groups/group-1/archive`, () => {
+        archived = true;
+        return HttpResponse.json({ group: makeGroup("admin", { isArchived: true }) });
+      })
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete group?" }));
+    await user.type(dialog.getByLabelText(/Type Roommates to confirm/), "Roommates");
+    await user.click(dialog.getByRole("button", { name: "Delete group" }));
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(OTHER_USERS_GROUP_RECORDS_MESSAGE);
+    expect(dialog.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await user.click(dialog.getByRole("button", { name: "Archive instead" }));
+
+    await waitFor(() => expect(archived).toBe(true));
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/)
     );

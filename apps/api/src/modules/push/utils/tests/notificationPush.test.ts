@@ -13,6 +13,12 @@ describe("pushBodyForType", () => {
 });
 
 describe("notificationTargetPath", () => {
+  it.each(["completed", "failed", "skipped"] as const)("opens the exact run for a %s outcome", (outcome) => {
+    const type = `notification_run_${outcome}` as const;
+    expect(notificationTargetPath(type, { modelId: "m1", runId: "r1" })).toBe("/notification-models/m1?tab=logs&run=r1");
+    expect(notificationTargetPath(type, {})).toBe("/notification-models");
+  });
+
   it("opens Debts on the participant, and the pending tab for a new reversal request", () => {
     const metadata = { participantId: "p1" };
     expect(notificationTargetPath("settlement_reversal_requested", metadata)).toBe("/debts?debtId=p1&tab=reversalRequests&reversalSub=forMe");

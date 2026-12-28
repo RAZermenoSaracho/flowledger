@@ -45,6 +45,9 @@ export type AccountDraft = {
   paymentDueValue: string;
   billingTimeZone: string;
   annualInterestRate: string;
+  /** Savings goal; empty means none. Not used by credit cards or unsaved accounts. */
+  goalAmount: string;
+  goalDate: string;
   holdings: HoldingDraft[];
 };
 

@@ -1,6 +1,7 @@
+import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE, OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import type { Page } from "@playwright/test";
 import {
-  ACCOUNTS, ANA, BOB, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
+  ACCOUNTS, ANA, BOB, CARD_BILLING, CATEGORIES, DEBTS, EMPTY_DEBTS, GROUPS, LONG_SENTENCE, ME, ME_PUBLIC, NOTIFICATIONS, SHARED_EXPENSES, TRANSACTIONS, UNBROKEN
 } from "./data";
 
 /** Origin the web build is compiled against (`VITE_API_URL`); every request to it is answered from fixtures. */
@@ -20,7 +21,7 @@ const model = {
   publication: { published: false, latestVersion: null, publishedAt: null }, lastRunStatus: "completed",
   endpointPath: "/v1/notification-models/nm-1/notifications", createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
   code: "def process(text, ctx):\n    return skip('x')\n", slots: [{ key: "card", kind: "account", label: "Card", required: true }],
-  bindings: {}, settings: {}, sourceVersionId: null, queued: 1, processing: 0
+  bindings: {}, settings: {}, sourceVersionId: null, notifyOnSuccess: false, notifyOnFailure: true, notifyOnSkip: false, queued: 1, processing: 0
 };
 const run = { id: "run-1", modelId: "nm-1", status: "queued", text: `Compraste $10.00 MXN en ${UNBROKEN}`, reason: null, transactionId: null, receivedAt: "2026-11-13T10:00:00.000Z", startedAt: null, finishedAt: null };
 const libraryEntry = {
@@ -50,11 +51,17 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   }],
   ["GET", /^\/currencies\/rate$/, () => J({ from: "USD", to: "MXN", rate: 17.5 })],
   ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
+  ["DELETE", /^\/categories\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE } })],
+  ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
+  ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
+    categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included."
+  }], total: none(c) ? null : { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", partial: true, note: "Partial figure: amounts without an exchange rate are not included." } })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
   ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 } })],
+  ["GET", /^\/accounts\/acc-card\/credit-card$/, () => J(CARD_BILLING)],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
@@ -88,7 +95,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
       oldestPriceAt: "2025-01-05T10:00:00.000Z"
     })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
-    currency: "MXN", netWorth: { status: "error" }, savingsRate: { status: "no_data", month: "2026-10" }, disclosures: []
+    currency: "MXN",
+    netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },
+    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "investment_without_holdings"]
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
   ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>

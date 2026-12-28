@@ -15,6 +15,8 @@ export type ReportQuery = {
   categoryIds?: string[];
   currency?: string;
   amountMode?: "net" | "gross";
+  /** IANA zone in which `dateFrom`/`dateTo` are calendar days. */
+  timeZone?: string;
 };
 
 /** Fetches income/expense summary totals. */

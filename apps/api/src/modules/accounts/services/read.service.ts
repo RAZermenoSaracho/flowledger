@@ -1,3 +1,4 @@
+import { localDateOf } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
@@ -8,8 +9,9 @@ import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import { calculateAccountContributions, withAccountBalances } from "../../transactions/utils/transactionCalculations.js";
 import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
-import { valueHoldingsForAccounts } from "./holdings.read.service.js";
-import type { AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
+import { goalProgress } from "../utils/goalProgress.js";
+import { valueAccountHoldings } from "./holdings.read.service.js";
+import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
 
 const accountsSieve = createSieve(prisma.account);
 
@@ -124,7 +126,7 @@ function expandVirtualConditions(
   return node as WhereInput<AccountListRecord>;
 }
 
-/** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), `transactionCount` (transactions referencing the account as either transfer leg; with `holdingsValuation.holdingCount` it is the delete impact the web confirmation dialog shows), provider sync summaries, native transfer `contributions` (null for non-holding types), and `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types). */
+/** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), `transactionCount` (transactions referencing the account as either transfer leg; with `holdingsValuation.holdingCount` it is the delete impact the web confirmation dialog shows), provider sync summaries, native transfer `contributions` (null for non-holding types), `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types), and `goal` (savings goal progress; `null` without a goal, while archived or on a credit card). A goal's current amount is the holdings value for holding accounts, else the balance. */
 export async function listAccounts(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<AccountsQueryInput>(rawQuery, "accounts");
   const expandedWhere = expandVirtualConditions(input.where);
@@ -140,7 +142,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
   const [user, accountsResult, transactions] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { preferredCurrency: true }
+      select: { preferredCurrency: true, timeZone: true }
     }),
     accountsSieve.query<AccountListRecord>({
       where,
@@ -160,11 +162,12 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
   ]);
 
   const accountsWithBalances = await withPreferredCurrencyBalances(
-    withAccountBalances(accountsResult.data, transactions),
+    withAccountBalances(accountsResult.data as (AccountListRecord & AccountGoalColumns)[], transactions),
     user.preferredCurrency
   );
 
-  const holdingsValuations = await valueHoldingsForAccounts(userId, accountsWithBalances);
+  const holdings = await valueAccountHoldings(userId, accountsWithBalances);
+  const today = localDateOf(new Date(), user.timeZone ?? "UTC");
 
   const transactionCounts = new Map<string, number>();
   for (const t of transactions) {
@@ -175,7 +178,21 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
 
   return accountsWithBalances.map((account) => ({
     ...accountListItemWithSyncSummary(account),
-    holdingsValuation: holdingsValuations.get(account.id) ?? null,
+    holdingsValuation: holdings.get(account.id)?.valuation ?? null,
+    goal:
+      account.goalAmount && !account.isArchived && account.type !== "credit_card"
+        ? goalProgress({
+            target: account.goalAmount,
+            targetDate: account.goalDate,
+            current: new Prisma.Decimal(holdings.get(account.id)?.valuation.value ?? account.currentBalance),
+            currency: account.currency,
+            today,
+            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? ""),
+            stale: Boolean(
+              holdings.get(account.id)?.holdings.some((h) => h.valuation.source === "market" && h.marketQuote?.stale)
+            )
+          })
+        : null,
     transactionCount: transactionCounts.get(account.id) ?? 0,
     contributions: account.type === "investment" || account.type === "crypto"
       ? calculateAccountContributions(account.id, account.currency, transactions)

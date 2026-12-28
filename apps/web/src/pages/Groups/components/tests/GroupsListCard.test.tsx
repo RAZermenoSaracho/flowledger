@@ -19,6 +19,8 @@ function makeGroup(overrides: Partial<Group> = {}): Group {
   };
 }
 
+const recordActions = { actionsFor: () => [], errorFor: () => undefined };
+
 describe("GroupsListCard", () => {
   it("renders each group as a card linking to its detail view", () => {
     renderWithProviders(
@@ -27,6 +29,7 @@ describe("GroupsListCard", () => {
         onAddGroup={vi.fn()}
         visibleGroups={[makeGroup()]}
         currentUserId="user-1"
+        recordActions={recordActions}
         isLoading={false}
         error={null}
       />
@@ -47,6 +50,7 @@ describe("GroupsListCard", () => {
         onAddGroup={vi.fn()}
         visibleGroups={[]}
         currentUserId="user-1"
+        recordActions={recordActions}
         isLoading={false}
         error={null}
       />
@@ -64,6 +68,7 @@ describe("GroupsListCard", () => {
         onAddGroup={onAddGroup}
         visibleGroups={[]}
         currentUserId="user-1"
+        recordActions={recordActions}
         isLoading={false}
         error={null}
       />
@@ -75,7 +80,7 @@ describe("GroupsListCard", () => {
   });
 
   it("shows loading and error states instead of the empty text", () => {
-    const props = { onQueryChange: vi.fn(), onAddGroup: vi.fn(), visibleGroups: [], currentUserId: "user-1", isLoading: false, error: null };
+    const props = { onQueryChange: vi.fn(), onAddGroup: vi.fn(), visibleGroups: [], currentUserId: "user-1", recordActions, isLoading: false, error: null };
     const { rerender } = renderWithProviders(<GroupsListCard {...props} isLoading />);
     expect(screen.getByText("Loading...")).toBeInTheDocument();
     expect(screen.queryByText("No groups found.")).not.toBeInTheDocument();

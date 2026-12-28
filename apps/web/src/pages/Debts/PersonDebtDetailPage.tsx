@@ -73,6 +73,10 @@ export function PersonDebtDetailPage() {
       <HighlightMissingNotice show={isHighlightMissing} />
       <FormView
         title={balance ? displayPerson(balance) : "Balance"}
+        recordPager={{
+          id: personKey!,
+          path: (key) => `${routes.debts}/balances/${encodeURIComponent(key)}`
+        }}
         backLink={{
           to: `${routes.debts}?tab=balances`,
           label: "Back to balances"

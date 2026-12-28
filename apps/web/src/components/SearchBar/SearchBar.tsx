@@ -53,6 +53,7 @@ export function SearchBar({
   defaultSearchField,
   initialSort,
   initialDomain,
+  initialGroupBy,
   placeholder = "Search",
   onQueryChange
 }: {
@@ -76,13 +77,17 @@ export function SearchBar({
    * once, on mount, same as `initialSort`.
    */
   initialDomain?: DomainGroupNode;
+  /** Group-bys active on mount; only read once, like `initialDomain`. */
+  initialGroupBy?: string[];
   placeholder?: string;
   onQueryChange: (query: SearchBarQuery) => void;
 }) {
   const [domain, setDomain] = useState<DomainGroupNode>(
     () => initialDomain ?? createEmptyGroup("and")
   );
-  const [groupBys, setGroupBys] = useState<string[]>([]);
+  const [groupBys, setGroupBys] = useState<string[]>(
+    () => initialGroupBy ?? []
+  );
   const [sortBy, setSortBy] = useState(
     initialSort?.field ?? sortableFields[0]?.name ?? ""
   );
@@ -96,6 +101,24 @@ export function SearchBar({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // A chip added while typing would otherwise leave the input scrolled out of the row.
+  const chipCount = domain.children.length + groupBys.length;
+  const previousChipCount = useRef(chipCount);
+  useEffect(() => {
+    const track = trackRef.current;
+    const grew = chipCount > previousChipCount.current;
+    previousChipCount.current = chipCount;
+    if (grew && track && document.activeElement === inputRef.current) track.scrollLeft = track.scrollWidth;
+  }, [chipCount]);
+
+  // The control that opened the editor is gone once it closes, and focus() is inert until the modal unmounts.
+  const wasFilterBuilderOpen = useRef(false);
+  useEffect(() => {
+    if (wasFilterBuilderOpen.current && !isFilterBuilderOpen) menuButtonRef.current?.focus();
+    wasFilterBuilderOpen.current = isFilterBuilderOpen;
+  }, [isFilterBuilderOpen]);
 
   useDismiss(containerRef, () => setIsPanelOpen(false), isPanelOpen);
 
@@ -122,17 +145,20 @@ export function SearchBar({
     );
   }
 
-  /** Single removal path for every chip: updates state, announces, and moves focus off the removed button. */
-  function removeChip(chip: {
-    kind: "filter" | "group";
-    id: string;
-    text: string;
-  }) {
+  /** Single removal path for every chip: updates state, announces, and moves focus off the removed button. A pointer removal does not scroll the chip row. */
+  function removeChip(
+    chip: {
+      kind: "filter" | "group";
+      id: string;
+      text: string;
+    },
+    byPointer = false
+  ) {
     if (chip.kind === "filter")
       setDomain((current) => removeNode(current, chip.id));
     else toggleGroupBy(chip.id);
     setAnnouncement(`Removed ${chip.text} filter`);
-    (inputRef.current ?? menuButtonRef.current)?.focus();
+    (inputRef.current ?? menuButtonRef.current)?.focus({ preventScroll: byPointer });
   }
 
   function groupChipText(groupById: string) {
@@ -198,29 +224,29 @@ export function SearchBar({
   }, [domain]);
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <div className="relative min-w-0" ref={containerRef}>
-        <div className="flex h-10 items-center overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
+        <div className="flex items-center h-10 overflow-hidden rounded-md border border-slate-200 bg-white focus-within:border-pine focus-within:ring-2 focus-within:ring-mint dark:border-slate-700 dark:bg-slate-950 dark:focus-within:ring-emerald-900">
           <Search
             className="ml-3 h-4 w-4 shrink-0 text-slate-400"
             aria-hidden="true"
           />
 
-          {/* Pills + free-text input scroll laterally in their own track;
-              the chevron trigger below is a normal flex sibling (not an
-              absolute overlay) so it never moves and this row's h-10 never
-              grows, no matter how many pills accumulate. */}
-          <div data-testid="scroll-x-search-chips" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
+          {/* Pills and the free-text input scroll sideways in their own track, so the bar never grows. */}
+          <div ref={trackRef} data-testid="scroll-x-search-chips" className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
             {domain.children.map((child) => (
               <FilterPill
                 key={child.id}
                 text={domainToSummaryText(child, fields)}
-                onRemove={() =>
-                  removeChip({
-                    kind: "filter",
-                    id: child.id,
-                    text: domainToSummaryText(child, fields)
-                  })
+                onRemove={(byPointer) =>
+                  removeChip(
+                    {
+                      kind: "filter",
+                      id: child.id,
+                      text: domainToSummaryText(child, fields)
+                    },
+                    byPointer
+                  )
                 }
               />
             ))}
@@ -232,8 +258,8 @@ export function SearchBar({
                 <FilterPill
                   key={`group-${groupById}`}
                   text={text}
-                  onRemove={() =>
-                    removeChip({ kind: "group", id: groupById, text })
+                  onRemove={(byPointer) =>
+                    removeChip({ kind: "group", id: groupById, text }, byPointer)
                   }
                 />
               );
@@ -280,7 +306,7 @@ export function SearchBar({
 
           <button
             type="button"
-            className="flex h-10 w-10 shrink-0 items-center justify-center border-l border-slate-200 text-slate-500 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="flex min-h-[2.375rem] w-10 shrink-0 items-center justify-center self-stretch border-l border-slate-200 text-slate-500 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
             ref={menuButtonRef}
             aria-haspopup="menu"
             aria-expanded={isPanelOpen}
@@ -408,23 +434,24 @@ function FilterPill({
   onRemove
 }: {
   text: string;
-  onRemove: () => void;
+  onRemove: (byPointer: boolean) => void;
 }) {
   return (
-    <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200">
-      <span className="max-w-64 truncate">{text}</span>
+    <span className="flex max-w-[80%] shrink-0 items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine dark:bg-emerald-950 dark:text-emerald-200 sm:max-w-none">
+      <span className="min-w-0 max-w-64 truncate">{text}</span>
       <button
         type="button"
-        className="rounded-full text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
+        className="-m-1.5 shrink-0 rounded-full p-1.5 sm:m-0 sm:p-0 text-pine/70 hover:text-pine dark:text-emerald-300/70 dark:hover:text-emerald-200"
         aria-label={`Remove ${text} filter`}
-        onClick={onRemove}
+        // A keyboard activation is a click with no click count.
+        onClick={(event) => onRemove(event.detail > 0)}
         onKeyDown={(event) => {
           if (
             (event.key === "Backspace" || event.key === "Delete") &&
             !event.repeat
           ) {
             event.preventDefault();
-            onRemove();
+            onRemove(false);
           }
         }}
       >

@@ -50,6 +50,7 @@ const READ_TOOLS = [
   "get_transaction_summary",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -105,6 +106,7 @@ const WRITE_TOOLS = [
   "install_notification_model",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -141,6 +143,7 @@ const WRITE_TOOLS = [
   "unignore_imported_transactions",
   "update_account",
   "update_category",
+  "update_credit_card_period",
   "update_group",
   "update_group_member_role",
   "update_holdings",
@@ -158,11 +161,11 @@ const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerTools", () => {
-  it("registers exactly the twenty-eight read tools for a read credential", () => {
+  it("registers exactly the twenty-nine read tools for a read credential", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the seventy-three tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the seventy-nine tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });
@@ -200,9 +203,16 @@ describe("registerTools", () => {
 describe("write tools", () => {
   it("create re-parses with the full schema, creates for the user and audits once", async () => {
     vi.mocked(createTransaction).mockResolvedValue({ id: "t1", ...validBody } as never);
-    const result = await register(["read", "write"]).get("create_transaction")!.handler(validBody);
+    const result = await register(["read", "write"])
+      .get("create_transaction")!
+      .handler({ ...validBody, idempotencyKey: "key-1" });
 
-    expect(createTransaction).toHaveBeenCalledWith("u1", expect.objectContaining({ name: "Coffee" }));
+    expect(createTransaction).toHaveBeenCalledWith(
+      "u1",
+      expect.not.objectContaining({ idempotencyKey: "key-1" }),
+      undefined,
+      "key-1"
+    );
     expect(result.isError).toBeUndefined();
     expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledWith({

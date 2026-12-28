@@ -236,6 +236,40 @@ describe("group and group category delete guards", () => {
     expect(await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: share.id } })).toMatchObject({ userId: b.userId, acceptance: "accepted" });
   });
 
+  it.each([
+    ["a transaction in the group without a category", "group"],
+    ["a transaction using a group category without the group", "category"]
+  ])("refuses every delete path while another member owns %s, leaving everything unchanged", async (_label, link) => {
+    const { groupId, categoryId } = await newGroup();
+    // The API refuses a group category without its group, so the second shape can only be stored directly.
+    const record = await prisma.transaction.create({
+      data: {
+        userId: b.userId, name: "Theirs", amount: 3, amountInPreferredCurrency: 3, type: "expense", date: new Date(),
+        ...(link === "group" ? { groupId } : { categoryId })
+      }
+    });
+    const before = await snapshot(groupId, categoryId);
+
+    const group = await request(app).delete(`/groups/${groupId}`).set(bearer(a.jwt));
+
+    expect(group.status).toBe(409);
+    expect(group.body.message).toBe(GROUP_MESSAGE);
+    if (link === "category") {
+      for (const res of [
+        await request(app).delete(`/categories/${categoryId}`).set(bearer(a.jwt)),
+        await request(app).delete(`/v1/categories/${categoryId}`).set(bearer(a.writeKey))
+      ]) {
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe(CATEGORY_MESSAGE);
+      }
+      const mcp = await mcpDeleteCategory(a, categoryId);
+      expect(mcp.isError).toBe(true);
+      expect(mcp.content[0]?.text).toContain(CATEGORY_MESSAGE);
+    }
+    expect(await snapshot(groupId, categoryId)).toEqual(before);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: record.id } })).toEqual(record);
+  });
+
   it("archives instead on REST and MCP, keeping every record", async () => {
     const { groupId, categoryId } = await newGroup();
     await createTransaction(b, groupId, categoryId);

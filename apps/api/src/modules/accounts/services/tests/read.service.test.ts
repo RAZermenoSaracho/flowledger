@@ -283,3 +283,71 @@ describe("transactionCount", () => {
     expect(byId).toEqual({ a: 2, b: 1 });
   });
 });
+
+describe("listAccounts — savings goal", () => {
+  const account = (extra: Record<string, unknown>) => ({
+    id: "acc-1",
+    type: "savings",
+    currency: "USD",
+    initialBalance: new Prisma.Decimal("250"),
+    goalAmount: new Prisma.Decimal("1000"),
+    goalDate: null,
+    isArchived: false,
+    providerAccounts: [],
+    ...extra
+  });
+
+  async function goalOf(extra: Record<string, unknown>) {
+    prismaMock.account.findMany.mockResolvedValue([account(extra)] as never);
+    const [result] = await listAccounts("user-1", undefined);
+    return result!.goal;
+  }
+
+  it("measures an active account's goal against its balance", async () => {
+    expect(await goalOf({})).toMatchObject({ current: "250", percent: 25, partial: false, stale: false });
+  });
+
+  it.each([{ isArchived: true }, { type: "credit_card" }, { goalAmount: null }])("reports no goal for %o", async (extra) => {
+    expect(await goalOf(extra)).toBeNull();
+  });
+
+  it("marks a holding account without holdings as partial", async () => {
+    prismaMock.holding.findMany.mockResolvedValue([]);
+    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "0", partial: true, stale: false });
+  });
+
+  it("marks a goal valued from a market price that failed to refresh as stale", async () => {
+    prismaMock.holding.findMany.mockResolvedValue([
+      {
+        id: "h1",
+        userId: "user-1",
+        accountId: "acc-1",
+        kind: "stock",
+        code: "AAPL",
+        exchange: "XNGS",
+        quoteCurrency: "USD",
+        quantity: new Prisma.Decimal("2"),
+        manualUnitPrice: null,
+        manualPriceCurrency: null,
+        manualPricedAt: null
+      }
+    ] as never);
+    const quotedAt = new Date("2026-11-16T20:59:00Z");
+    prismaMock.securityQuote.findMany.mockResolvedValue([
+      {
+        symbol: "AAPL",
+        exchange: "XNGS",
+        currency: "USD",
+        price: new Prisma.Decimal("100"),
+        quotedAt,
+        checkedAt: quotedAt,
+        marketOpen: false,
+        failedAt: new Date("2026-11-17T09:00:00Z"),
+        failureReason: "unavailable",
+        failureCount: 1,
+        nextAttemptAt: quotedAt
+      }
+    ] as never);
+    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "200", partial: false, stale: true });
+  });
+});

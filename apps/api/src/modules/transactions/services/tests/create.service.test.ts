@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
@@ -111,6 +112,46 @@ function createdData(tx: ReturnType<typeof useImportTx>, index = 0) {
 
 beforeEach(() => {
   findAccountCurrenciesMock.mockResolvedValue({ accountCurrency: null, destinationCurrency: null });
+});
+
+describe("createTransaction with an idempotency key", () => {
+  const body = { name: "Coffee", amount: "5", type: "expense" as const, date: "2024-01-01" };
+  const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  const row = (hash = requestHash) => ({ requestHash: hash, transaction: { id: "txn-original" } }) as never;
+  const uniqueViolation = new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "test" });
+
+  it("returns the original without writing on a replay", async () => {
+    prismaMock.transactionIdempotencyKey.findUnique.mockResolvedValue(row());
+
+    await expect(createTransaction("user-1", body, undefined, "key-1")).resolves.toEqual({ id: "txn-original" });
+
+    expect(prismaMock.transactionIdempotencyKey.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId_key: { userId: "user-1", key: "key-1" } } })
+    );
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a used key with a different payload", async () => {
+    prismaMock.transactionIdempotencyKey.findUnique.mockResolvedValue(row("other"));
+
+    await expect(createTransaction("user-1", body, undefined, "key-1")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("returns the winner when a concurrent twin took the key first", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
+    prismaMock.transactionIdempotencyKey.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row());
+    prismaMock.$transaction.mockRejectedValue(uniqueViolation);
+
+    await expect(createTransaction("user-1", body, undefined, "key-1")).resolves.toEqual({ id: "txn-original" });
+  });
+
+  it("rethrows a unique violation that no key explains", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
+    prismaMock.transactionIdempotencyKey.findUnique.mockResolvedValue(null);
+    prismaMock.$transaction.mockRejectedValue(uniqueViolation);
+
+    await expect(createTransaction("user-1", body, undefined, "key-1")).rejects.toBe(uniqueViolation);
+  });
 });
 
 describe("createTransaction", () => {

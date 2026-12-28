@@ -441,6 +441,29 @@ describe("AccountDetailPage", () => {
     expect(confirms).toEqual(["true"]);
   });
 
+  it("keeps the delete dialog and its message when the account is already gone", async () => {
+    mockAccounts([makeAccount()]);
+    let gone = false;
+    server.use(
+      http.get(`${API_URL}/accounts`, () => HttpResponse.json({ accounts: gone ? [] : [makeAccount()] })),
+      http.delete(`${API_URL}/accounts/acc-1`, () => {
+        gone = true;
+        return HttpResponse.json({ message: "Account not found" }, { status: 404 });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Record actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.type(screen.getByLabelText(/Type Checking to confirm/), "Checking");
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+
+    expect(await screen.findByRole("heading", { name: "Account not found" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Delete account?" })).toHaveTextContent("Account not found");
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
+  });
+
   it("archives instead from the delete dialog without deleting", async () => {
     mockAccounts([makeAccount()]);
     let archived = false;
@@ -719,5 +742,40 @@ describe("AccountDetailPage", () => {
       expect(await screen.findByText("Accounts list")).toBeInTheDocument();
       expect(posted).toBe(false);
     });
+  });
+});
+
+describe("AccountDetailPage savings goal", () => {
+  it("sends only the goal fields that changed, and null when cleared", async () => {
+    mockAccounts([makeAccount({ type: "savings", goalAmount: "1000", goalDate: "2028-03-15T00:00:00.000Z" })]);
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ account: makeAccount() });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const amount = await screen.findByLabelText("Target amount");
+    expect(amount).toHaveValue("1000");
+    expect(screen.getByLabelText("Target date (optional)")).toHaveValue("2028-03-15");
+    await user.clear(amount);
+    await user.clear(screen.getByLabelText("Target date (optional)"));
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(bodies).toEqual([{ goalAmount: null, goalDate: null }]));
+  });
+
+  it("refuses a date without an amount before sending", async () => {
+    mockAccounts([makeAccount({ type: "savings" })]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(await screen.findByLabelText("Target date (optional)"), "2028-03-15");
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Set a target amount, or clear the date")).toBeInTheDocument();
   });
 });

@@ -18,6 +18,7 @@ vi.mock("../../../categories/services/update.service.js", () => ({
   restoreCategory: vi.fn()
 }));
 vi.mock("../../../transactions/services/delete.service.js", () => ({ deleteTransaction: vi.fn() }));
+vi.mock("../../../accounts/services/creditCard.update.service.js", () => ({ updateBillingPeriodOverride: vi.fn() }));
 vi.mock("../../../../utils/auditLog.js", () => ({ auditLog: vi.fn() }));
 
 const { createAccount } = await import("../../../accounts/services/create.service.js");
@@ -28,6 +29,7 @@ const { applyHoldingChanges } = await import("../../../accounts/services/holding
 const { deleteAccount } = await import("../../../accounts/services/delete.service.js");
 const { deleteCategory } = await import("../../../categories/services/delete.service.js");
 const { deleteTransaction } = await import("../../../transactions/services/delete.service.js");
+const { updateBillingPeriodOverride } = await import("../../../accounts/services/creditCard.update.service.js");
 const { auditLog } = await import("../../../../utils/auditLog.js");
 const { registerPersonalWriteTools } = await import("../tools.writes.controller.js");
 
@@ -48,12 +50,13 @@ const run = (name: string, args: Record<string, unknown>) => write.get(name)!.ha
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerPersonalWriteTools", () => {
-  it("registers ten tools with the annotations from the spec", () => {
+  it("registers eleven tools with the annotations from the spec", () => {
     expect([...write.keys()]).toEqual([
       "create_account",
       "update_account",
       "set_account_archived",
       "update_holdings",
+      "update_credit_card_period",
       "create_category",
       "update_category",
       "set_category_archived",
@@ -119,6 +122,22 @@ describe("registerPersonalWriteTools", () => {
     });
     expect(result.structuredContent).toEqual({ accountId: "a1", holdings: [] });
     expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.update_holdings", resourceId: "a1", status: 200 }));
+  });
+
+  it("update_credit_card_period calls the shared service for the user, never passing unknown keys, and audits", async () => {
+    vi.mocked(updateBillingPeriodOverride).mockResolvedValue({ key: "2027-01" } as never);
+    await run("update_credit_card_period", { id: "card-1", key: "2027-01", statementAmount: "10000" });
+
+    expect(updateBillingPeriodOverride).toHaveBeenCalledWith("u1", "card-1", "2027-01", { statementAmount: "10000" });
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: "mcp.update_credit_card_period", resourceId: "card-1", status: 200 }));
+    expect(write.get("update_credit_card_period")!.config.description).toMatch(/not the minimum payment[\s\S]*null[\s\S]*No transaction/);
+  });
+
+  it("update_credit_card_period rejects numbers, empty changes and unknown keys", async () => {
+    for (const args of [{ statementAmount: 5 }, {}, { statementAmount: "1", userId: "evil" }]) {
+      expect((await run("update_credit_card_period", { id: "card-1", key: "2027-01", ...args })).isError).toBe(true);
+    }
+    expect(updateBillingPeriodOverride).not.toHaveBeenCalled();
   });
 
   it("update_holdings rejects a JSON number quantity and an empty change set, changing nothing", async () => {
@@ -235,7 +254,8 @@ describe("registerPersonalWriteTools", () => {
     expect(deleteCategory).not.toHaveBeenCalled();
     expect(createAccount).not.toHaveBeenCalled();
     expect(applyHoldingChanges).not.toHaveBeenCalled();
-    expect(auditLog).toHaveBeenCalledTimes(10);
+    expect(updateBillingPeriodOverride).not.toHaveBeenCalled();
+    expect(auditLog).toHaveBeenCalledTimes(11);
   });
 });
 

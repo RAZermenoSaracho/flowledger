@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
 import {
   RecordCard,
   type RecordCardAction
 } from "../../../components/RecordCard";
+import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
 import { formatTransactionDate, formatTransactionTimeZone } from "../../../utils/dateTime";
 import { parseTransactionAmount } from "../utils/transactions";
@@ -26,25 +26,21 @@ function transactionAccountLabel(transaction: Transaction) {
   return transaction.account?.name ?? "No account";
 }
 
-/** One transaction row for the Transactions `ListView`: classification highlight, amount colour and an edit/delete actions menu. */
+/** One transaction row for the Transactions `ListView`: classification highlight, amount colour and a delete actions menu. The whole card opens the transaction. */
 export function TransactionRow({
   transaction,
+  linkState,
   isDeleting,
-  onEdit,
   onDelete
 }: {
   transaction: Transaction;
+  /** Router state for the record pager of the originating list. */
+  linkState?: unknown;
   isDeleting: boolean;
-  onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 }) {
   const isPendingClassification = needsClassification(transaction);
   const actions: RecordCardAction[] = [
-    {
-      key: "edit",
-      label: "Edit",
-      onClick: () => onEdit(transaction)
-    },
     {
       key: "delete",
       label: "Delete",
@@ -60,13 +56,12 @@ export function TransactionRow({
           ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30"
           : undefined
       }
+      to={routes.transaction(transaction.id)}
+      linkState={linkState}
       title={
-        <Link
-          className="font-semibold text-pine dark:text-emerald-300"
-          to={`/transactions/${transaction.id}`}
-        >
+        <span className="font-semibold text-pine dark:text-emerald-300">
           {transaction.name}
-        </Link>
+        </span>
       }
       subtitle={
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -103,6 +98,7 @@ export function TransactionRow({
         </span>
       }
       actions={actions}
+      actionsDisplay="menu"
       actionsLabel={`Actions for ${transaction.name}`}
     >
       {isPendingClassification ? (

@@ -18,7 +18,10 @@ function draftFromModel(model: NotificationModel): NotificationModelDraft {
     isActive: model.isActive,
     slots: model.slots,
     bindings: model.bindings,
-    settings: model.settings
+    settings: model.settings,
+    notifyOnSuccess: model.notifyOnSuccess,
+    notifyOnFailure: model.notifyOnFailure,
+    notifyOnSkip: model.notifyOnSkip
   };
 }
 
@@ -30,7 +33,10 @@ const NEW_DRAFT: NotificationModelDraft = {
   isActive: false,
   slots: NEW_MODEL_SLOTS,
   bindings: {},
-  settings: {}
+  settings: {},
+  notifyOnSuccess: false,
+  notifyOnFailure: true,
+  notifyOnSkip: false
 };
 
 /**
@@ -60,7 +66,10 @@ export function useNotificationModelForm(model: NotificationModel | null, isNew:
         isActive: values.isActive,
         slots: values.slots,
         bindings: values.bindings,
-        settings: values.settings
+        settings: values.settings,
+        notifyOnSuccess: values.notifyOnSuccess,
+        notifyOnFailure: values.notifyOnFailure,
+        notifyOnSkip: values.notifyOnSkip
       };
       if (!model) {
         const { model: created } = await notificationModelsClient.createNotificationModel(body);

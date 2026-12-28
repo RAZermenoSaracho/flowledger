@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { archiveAccount, restoreAccount, updateAccount } from "../update.service.js";
 
@@ -309,5 +309,104 @@ describe("updateAccount with billing period overrides", () => {
       expect.objectContaining({ data: expect.objectContaining({ type: "savings", statementClosingDay: null }) })
     );
     expect(updated).toEqual({ id: "acc-1" });
+  });
+});
+
+describe("updateAccount currency lock for a confirmed statement amount", () => {
+  const card = { id: "card-1", userId: "user-1", type: "credit_card", currency: "MXN" };
+
+  beforeEach(() => {
+    prismaMock.account.findFirst.mockResolvedValue(card as never);
+    prismaMock.transaction.findFirst.mockResolvedValue(null);
+  });
+
+  it("rejects a currency change while an amount is stored, naming currency", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue({ id: "o-1" } as never);
+    await expect(updateAccount("user-1", "card-1", { currency: "USD" })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { currency: [expect.any(String)] } } }
+    });
+    expect(prismaMock.creditCardPeriodOverride.findFirst).toHaveBeenCalledWith({
+      where: { accountId: "card-1", userId: "user-1", statementAmount: { not: null } },
+      select: { id: true }
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("allows it when the account also stops being a card, which deletes the amount", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue({ id: "o-1" } as never);
+    await updateAccount("user-1", "card-1", { currency: "USD", type: "checking" });
+    expect(prismaMock.creditCardPeriodOverride.deleteMany).toHaveBeenCalledWith({ where: { accountId: "card-1", userId: "user-1" } });
+    expect(prismaMock.account.update).toHaveBeenCalled();
+  });
+
+  it("allows it when none is stored", async () => {
+    prismaMock.creditCardPeriodOverride.findFirst.mockResolvedValue(null);
+    await updateAccount("user-1", "card-1", { currency: "USD" });
+    expect(prismaMock.account.update).toHaveBeenCalled();
+  });
+});
+
+describe("updateAccount savings goal", () => {
+  const stored = {
+    id: "acc-1",
+    type: "savings",
+    currency: "MXN",
+    goalAmount: new Prisma.Decimal("1000"),
+    goalDate: new Date("2027-01-31T00:00:00Z")
+  };
+  const written = () => prismaMock.account.update.mock.calls[0]![0].data as Record<string, unknown>;
+
+  beforeEach(() => {
+    prismaMock.account.findFirst.mockResolvedValue(stored as never);
+    prismaMock.transaction.findFirst.mockResolvedValue(null);
+  });
+
+  it("stores the date as a calendar date", async () => {
+    await updateAccount("user-1", "acc-1", { goalAmount: "500", goalDate: "2027-06-30" });
+    expect(written()).toEqual({ goalAmount: "500", goalDate: new Date("2027-06-30T00:00:00Z") });
+  });
+
+  it("clears the date together with the amount", async () => {
+    await updateAccount("user-1", "acc-1", { goalAmount: null });
+    expect(written()).toEqual({ goalAmount: null, goalDate: null });
+  });
+
+  it("clears the goal on a currency change, unless the same request states a new amount", async () => {
+    await updateAccount("user-1", "acc-1", { currency: "USD" });
+    expect(written()).toEqual({ currency: "USD", goalAmount: null, goalDate: null });
+
+    prismaMock.account.update.mockClear();
+    await updateAccount("user-1", "acc-1", { currency: "USD", goalAmount: "60" });
+    expect(written()).toEqual({ currency: "USD", goalAmount: "60" });
+  });
+
+  it("clears the goal when the account becomes a credit card", async () => {
+    await updateAccount("user-1", "acc-1", { type: "credit_card" });
+    expect(written()).toMatchObject({ goalAmount: null, goalDate: null });
+  });
+
+  it.each([
+    ["a date without an amount", { goalAmount: null, goalDate: "2027-01-01" }, "goalDate"],
+    ["a goal on a card", { type: "credit_card" as const, goalAmount: "10" }, "goalAmount"],
+    ["more decimals than the currency has", { goalAmount: "1.001" }, "goalAmount"]
+  ])("rejects %s, naming the field", async (_label, body, field) => {
+    await expect(updateAccount("user-1", "acc-1", body)).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { [field]: [expect.any(String)] } } }
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("explains a date sent with a currency change but no new amount", async () => {
+    await expect(updateAccount("user-1", "acc-1", { currency: "USD", goalDate: "2027-06-30" })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Changing the currency removes the savings goal: enter a new target amount to keep a target date"
+    });
+  });
+
+  it("leaves the goal alone on an unrelated edit", async () => {
+    await updateAccount("user-1", "acc-1", { name: "Trip" });
+    expect(written()).toEqual({ name: "Trip" });
   });
 });

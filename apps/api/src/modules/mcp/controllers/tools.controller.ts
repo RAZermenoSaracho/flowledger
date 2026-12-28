@@ -1,5 +1,6 @@
 import {
   baseTransactionSchema,
+  transactionIdempotencyKeySchema,
   transactionSchema,
   transactionSearchFilterSchema,
   transactionSummaryFilterSchema,
@@ -29,7 +30,7 @@ import { registerPersonalWriteTools } from "./tools.writes.controller.js";
 const READ_ONLY = { readOnlyHint: true } as const;
 
 /**
- * Registers the FlowLedger tools on `server`: twenty-five read tools always, and the thirty-six write tools only when
+ * Registers the FlowLedger tools on `server`: the read tools always, and the write tools only when
  * `auth` holds the `write` scope (each write handler re-checks it). The acting user comes solely from `auth`.
  */
 export function registerTools(server: McpServer, auth: McpAuth) {
@@ -37,7 +38,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
 
   server.registerTool(
     "list_accounts",
-    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings. Includes archived accounts (check `archivedAt`) and `transactionCount` (transactions referencing the account as either transfer leg); with `holdingsValuation.holdingCount` it is what `delete_account` needs `confirm: true` for. Prefer `set_account_archived` over deleting.", annotations: READ_ONLY },
+    { description: "List the user's accounts with balances and informational transfer contributions for investment/crypto accounts (null for other types). `initialBalance` and `currentBalance` are decimal strings. Includes archived accounts (check `archivedAt`) and `transactionCount` (transactions referencing the account as either transfer leg); with `holdingsValuation.holdingCount` it is what `delete_account` needs `confirm: true` for. Prefer `set_account_archived` over deleting. `goal` is savings-goal progress (null without one or when archived): `partial` means holdings are missing or unvalued, `stale` that a market price has not refreshed.", annotations: READ_ONLY },
     () => runRead(async () => ({ accounts: await listAccounts(userId, undefined) }))
   );
 
@@ -86,13 +87,13 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "create_transaction",
     {
-      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency).",
-      inputSchema: baseTransactionSchema.shape
+      description: "Create a transaction for the user. Same rules as the FlowLedger web app. `date` is the execution time: a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); send a datetime when the time matters. Native amounts (`amount`, `accountAmount`, `destinationAmount`, `feeAmount`) are decimal strings such as \"1.234567890123456789\", never numbers, within the currency's minor units (18 decimals for non-ISO currencies). When the amount's currency differs from the account's, `accountAmount` is required; for a transfer to an account in another currency, `destinationAmount` is required. The server never derives them from a rate: use get_exchange_rate for a suggestion. An optional fee needs both `feeAmount` and `feeCurrency` (the amount's or the destination account's currency). Send a unique `idempotencyKey` per intended transaction and reuse it when retrying: a retry with the same arguments returns the original instead of creating another, and the same key with different arguments is an error.",
+      inputSchema: { ...baseTransactionSchema.shape, idempotencyKey: transactionIdempotencyKeySchema.optional() }
     },
     async (args) =>
       runWrite(auth, "mcp.create_transaction", null, async () => {
         const body = transactionSchema.parse(args);
-        const transaction = await createTransaction(userId, body);
+        const transaction = await createTransaction(userId, body, undefined, args.idempotencyKey);
         return { data: { transaction }, resourceId: transaction.id, status: 201 };
       })
   );

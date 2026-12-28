@@ -7,6 +7,8 @@ const processRun = vi.fn();
 const failLostRuns = vi.fn();
 const applyRetention = vi.fn();
 const runCreditCardReminders = vi.fn();
+const notifyRunOutcome = vi.fn();
+vi.mock("../services/notify.service.js", () => ({ notifyRunOutcome }));
 vi.mock("../../notifications/services/creditCardReminders.service.js", () => ({ runCreditCardReminders }));
 vi.mock("../services/claim.service.js", () => ({ claimNextRun }));
 vi.mock("../services/processRun.service.js", () => ({ processRun }));
@@ -116,6 +118,20 @@ describe("NotificationRunWorker", () => {
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain("Compraste");
     expect(JSON.stringify(log.mock.calls)).toContain("P2000");
+    log.mockRestore();
+    await w.stop();
+  });
+
+  it.each([
+    ["after processing", () => processRun.mockResolvedValue("failed")],
+    ["after an unexpected error", () => processRun.mockRejectedValue(new Error("boom"))]
+  ])("asks for the outcome notification %s", async (_case, arrange) => {
+    const w = new NotificationRunWorker();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    claimNextRun.mockResolvedValueOnce({ id: "r1" }).mockResolvedValue(null);
+    arrange();
+    await w.tick();
+    await vi.waitFor(() => expect(notifyRunOutcome).toHaveBeenCalledWith(["r1"]));
     log.mockRestore();
     await w.stop();
   });

@@ -1,5 +1,6 @@
+import { transactionIdempotencyKeySchema } from "@flowledger/shared";
 import type { Request, Response } from "express";
-import { notFound } from "../../../utils/httpError.js";
+import { badRequest, notFound } from "../../../utils/httpError.js";
 import { serialize } from "../../../utils/serialize.js";
 import type { ImportedTransactionSelection } from "../types/transactions.types.js";
 import {
@@ -8,9 +9,13 @@ import {
   importProviderImportedTransaction
 } from "../services/create.service.js";
 
-/** Creates a transaction for the authenticated user. */
+/** Creates a transaction for the authenticated user; a repeated `Idempotency-Key` answers with the original. */
 export async function postTransaction(req: Request, res: Response) {
-  const transaction = await createTransaction(req.user!.id, req.body);
+  const key = req.header("Idempotency-Key");
+  if (key !== undefined && !transactionIdempotencyKeySchema.safeParse(key).success) {
+    throw badRequest("Idempotency-Key must be 1 to 128 characters");
+  }
+  const transaction = await createTransaction(req.user!.id, req.body, undefined, key);
   res.status(201).json({ transaction: serialize(transaction) });
 }
 

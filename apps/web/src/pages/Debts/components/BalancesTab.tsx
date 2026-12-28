@@ -1,10 +1,12 @@
-import { Link } from "react-router-dom";
+import type { ComponentProps } from "react";
+import { useLocation } from "react-router-dom";
 import { ListView } from "../../../components/ListView";
 import { RecordCard } from "../../../components/RecordCard";
 import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
 import { routes } from "../../../constants/routes";
 import type { PersonBalance } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
+import { recordLinkState } from "../../../utils/recordPager";
 import { displayPerson } from "../utils/debtDisplay";
 import {
   BALANCE_DEFAULT_SEARCH_FIELD,
@@ -16,6 +18,7 @@ export function BalancesTab({
   balances,
   visibleBalances,
   onBalanceQueryChange,
+  searchProps,
   summaryCurrency,
   isLoading,
   error
@@ -23,10 +26,15 @@ export function BalancesTab({
   balances: PersonBalance[];
   visibleBalances: PersonBalance[];
   onBalanceQueryChange: (query: SearchBarQuery) => void;
+  /** Restored search. */
+  searchProps?: Partial<ComponentProps<typeof SearchBar>>;
   summaryCurrency: string;
   isLoading?: boolean;
   error?: string | null;
 }) {
+  const location = useLocation();
+  const displayedIds = visibleBalances.map((balance) => balance.key);
+
   return (
     <ListView
       title="Outstanding balances"
@@ -37,6 +45,7 @@ export function BalancesTab({
           defaultSearchField={BALANCE_DEFAULT_SEARCH_FIELD}
           placeholder="Search people or debts"
           onQueryChange={onBalanceQueryChange}
+          {...searchProps}
         />
       }
       items={visibleBalances}
@@ -52,39 +61,36 @@ export function BalancesTab({
       renderItem={(balance) => {
         const recordCount = balance.theyOweMe.length + balance.iOweThem.length;
         return (
-          <Link
+          <RecordCard
+            className="min-w-0"
             to={`${routes.debts}/balances/${encodeURIComponent(balance.key)}`}
-            className="block min-w-0"
-          >
-            <RecordCard
-              className="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800"
-              title={
-                <p className="truncate font-semibold">{displayPerson(balance)}</p>
-              }
-              subtitle={
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  They owe {formatMoney(balance.theyOweMeTotal, summaryCurrency)}{" "}
-                  · You owe {formatMoney(balance.iOweThemTotal, summaryCurrency)}
+            linkState={recordLinkState(location, displayedIds, balance.key)}
+            title={
+              <span className="block truncate font-semibold">{displayPerson(balance)}</span>
+            }
+            subtitle={
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                They owe {formatMoney(balance.theyOweMeTotal, summaryCurrency)}{" "}
+                · You owe {formatMoney(balance.iOweThemTotal, summaryCurrency)}
+              </p>
+            }
+            trailing={
+              <div className="text-right">
+                <p
+                  className={`font-semibold ${
+                    balance.netBalance >= 0
+                      ? "text-pine dark:text-emerald-400"
+                      : "text-coral dark:text-red-400"
+                  }`}
+                >
+                  {formatMoney(balance.netBalance, summaryCurrency)}
                 </p>
-              }
-              trailing={
-                <div className="text-right">
-                  <p
-                    className={`font-semibold ${
-                      balance.netBalance >= 0
-                        ? "text-pine dark:text-emerald-400"
-                        : "text-coral dark:text-red-400"
-                    }`}
-                  >
-                    {formatMoney(balance.netBalance, summaryCurrency)}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {recordCount} record{recordCount === 1 ? "" : "s"}
-                  </p>
-                </div>
-              }
-            />
-          </Link>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {recordCount} record{recordCount === 1 ? "" : "s"}
+                </p>
+              </div>
+            }
+          />
         );
       }}
     />

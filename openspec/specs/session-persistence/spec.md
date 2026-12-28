@@ -143,15 +143,27 @@ Non-production environments SHALL use different session cookie names from produc
 
 ### Requirement: Refresh cookie is limited to the API host
 
-The refresh-token cookie SHALL be host-only on the API host. The presence cookie SHALL keep its configured domain, and SHALL stay free of credentials. Browsers holding the older domain-scoped refresh cookie SHALL have it cleared without being signed out.
+The refresh-token cookie SHALL be host-only on the API host, and on HTTPS deployments SHALL carry the `__Host-` prefix so that no other subdomain can set it. The presence cookie SHALL keep its configured domain, and SHALL stay free of credentials. Browsers holding an older refresh cookie, unprefixed or domain-scoped, SHALL have it cleared without being signed out.
 
 #### Scenario: New or rotated session
-- **WHEN** the API sets a refresh cookie
-- **THEN** the cookie has no `Domain` attribute, and it keeps `HttpOnly`, `SameSite=Strict`, `Path=/auth`, and `Secure` in production
+- **WHEN** the API sets a refresh cookie on an HTTPS deployment
+- **THEN** it has the `__Host-` name, `Path=/`, `Secure`, `HttpOnly`, `SameSite=Strict` and no `Domain`
+
+#### Scenario: Plain-HTTP development
+- **WHEN** the API sets a refresh cookie over HTTP
+- **THEN** it keeps the unprefixed name and `Path=/auth`
 
 #### Scenario: Browser with the older cookie
-- **WHEN** a browser holding the domain-scoped refresh cookie refreshes
-- **THEN** the session continues, the response expires the domain-scoped cookie, and the next refresh presents only the host-only cookie
+- **WHEN** a browser holding only the older cookie refreshes during the transition
+- **THEN** the session continues, the new cookie is set and the older ones are expired
+
+#### Scenario: Planted unprefixed cookie
+- **WHEN** a request carries both the `__Host-` cookie and an unprefixed one
+- **THEN** only the `__Host-` cookie is used
+
+#### Scenario: Logout
+- **WHEN** a user logs out
+- **THEN** the token is revoked and both cookie names are cleared
 
 ### Requirement: Failed logout is reported
 
@@ -191,3 +203,19 @@ The web app SHALL hold the access token only in memory, never in `localStorage` 
 #### Scenario: Signing in stores no token
 - **WHEN** a user signs in, renews the session, or reloads the page
 - **THEN** no access token is written to `localStorage` or `sessionStorage`
+
+### Requirement: Password change can revoke API keys and connected apps
+
+A password change SHALL offer, unchecked by default, to revoke all of the user's API keys and OAuth grants, showing how many of each are active. When chosen, the revocation SHALL be atomic with the password update and the confirmation SHALL say that API keys and connected apps were revoked. When not chosen, keys and grants SHALL keep working. Other users' credentials SHALL never be affected, and a failed attempt SHALL revoke nothing.
+
+#### Scenario: Revocation chosen
+- **WHEN** a user changes their password with revocation chosen
+- **THEN** their API keys return 401, their connected apps can neither call nor refresh, and both lists are empty of active entries
+
+#### Scenario: Revocation not chosen
+- **WHEN** a user changes their password without choosing revocation
+- **THEN** their API keys and connected apps keep working
+
+#### Scenario: Wrong current password
+- **WHEN** the current password is incorrect and revocation is chosen
+- **THEN** the request returns 400 and nothing is revoked
