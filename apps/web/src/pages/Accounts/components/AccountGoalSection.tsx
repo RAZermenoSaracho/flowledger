@@ -54,7 +54,13 @@ export function AccountGoalSection({ account, draft }: { account: Account; draft
       {account.isArchived && account.goalAmount ? (
         <p className={note}>Progress is not shown while the account is archived.</p>
       ) : null}
-      {account.goal ? <AccountGoalProgress goal={account.goal} currency={account.currency} /> : null}
+      {account.goal ? (
+        <AccountGoalProgress
+          goal={account.goal}
+          currency={account.currency}
+          outdatedAsOf={account.holdingsValuation?.outdatedAsOf}
+        />
+      ) : null}
     </section>
   );
 }
