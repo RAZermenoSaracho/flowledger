@@ -1,6 +1,7 @@
 import type { FinancialOverview } from "@flowledger/shared";
 import { useFinancialOverview } from "../../../hooks/useFinancialOverview";
 import { formatMoney } from "../../../utils/currency";
+import { formatValuationTime } from "../../../utils/dateTime";
 import { DISCLOSURE_TEXT } from "../../../utils/financialDisclosures";
 
 function monthName(month: string) {
@@ -31,8 +32,11 @@ function NetWorth({ data }: { data: FinancialOverview }) {
       </p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-          Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}
+          Partial total. Price unavailable: {netWorth.excluded.join(", ")}
         </p>
+      ) : null}
+      {netWorth.pricesAsOf ? (
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Prices as of {formatValuationTime(netWorth.pricesAsOf)}</p>
       ) : null}
       {netWorth.awaitingAcceptance > 0 ? (
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

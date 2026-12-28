@@ -13,15 +13,18 @@ import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js"
 const rates = vi.hoisted(() => ({ missing: new Set<string>() }));
 vi.mock("../../modules/currencies/services/read.service.js", async (importOriginal) => {
   const perMxn: Record<string, number> = { MXN: 1, USD: 20, EUR: 22.3333, GBP: 25 };
+  const getExchangeRate = async (from: string, to: string) => {
+    const { HttpError } = await import("../../utils/httpError.js");
+    if (from !== to && (rates.missing.has(from) || rates.missing.has(to))) {
+      throw new HttpError(502, `Exchange rate is unavailable for ${from}`);
+    }
+    return perMxn[from]! / perMxn[to]!;
+  };
   return {
     ...(await importOriginal<object>()),
-    getExchangeRate: async (from: string, to: string) => {
-      const { HttpError } = await import("../../utils/httpError.js");
-      if (from !== to && (rates.missing.has(from) || rates.missing.has(to))) {
-        throw new HttpError(502, `Exchange rate is unavailable for ${from}`);
-      }
-      return perMxn[from]! / perMxn[to]!;
-    }
+    getExchangeRate,
+    getDisplayRate: (from: string, to: string) =>
+      getExchangeRate(from, to).then((rate) => ({ rate, stale: false, asOf: null }), () => null)
   };
 });
 
