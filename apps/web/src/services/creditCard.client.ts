@@ -8,7 +8,7 @@ export function getCreditCardBilling(accountId: string, page = 1) {
   });
 }
 
-/** Sets or resets (`null`) the closing and/or due date of one billing period; `key` is the period's `YYYY-MM`. Returns the recomputed period. */
+/** Sets or resets (`null`) the closing date, due date and/or bank-reported statement amount of one billing period; `key` is the period's `YYYY-MM`. Returns the recomputed period. */
 export function updateBillingPeriod(accountId: string, key: string, body: UpdateBillingPeriodInput) {
   return apiRequest<BillingPeriod>(`/accounts/${accountId}/credit-card/periods/${key}`, {
     method: "PATCH",

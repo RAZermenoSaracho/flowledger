@@ -4,8 +4,8 @@ import type { Prisma } from "@prisma/client";
 /** A calendar date in some time zone; `m` is 1-12. */
 export type LocalDate = { y: number; m: number; d: number };
 
-/** Manual dates of one billing period; an absent date keeps the card's default for it. */
-export type PeriodOverride = { closingDate?: LocalDate; dueDate?: LocalDate };
+/** Manual values of one billing period: an absent date keeps the card's default, an absent `statementAmount` keeps the calculated closing debt. */
+export type PeriodOverride = { closingDate?: LocalDate; dueDate?: LocalDate; statementAmount?: Prisma.Decimal };
 
 /** Period overrides keyed by the period's `monthIndex`. */
 export type PeriodOverrides = ReadonlyMap<number, PeriodOverride>;
