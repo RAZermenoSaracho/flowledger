@@ -433,7 +433,7 @@ describe("unsaved changes: redirects after create, delete and leave", () => {
     await expectLeft("/transactions/new-1");
   });
 
-  it("asks while a create is still in flight, and its late redirect does not take another record's edits", async () => {
+  it("asks while a create is still in flight, then never redirects from the form that was left", async () => {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     server.use(
@@ -454,10 +454,10 @@ describe("unsaved changes: redirects after create, delete and leave", () => {
     const input = await edit(actor);
 
     release();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
-    await waitFor(() => expect(dialogs()).toHaveLength(1));
+    expect(dialogs()).toHaveLength(0);
     expect(path()).toBe("/transactions/alpha");
-    await keep(actor);
     expect(input).toHaveValue("Alphax");
   });
 

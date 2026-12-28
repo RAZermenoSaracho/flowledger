@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { LeaveGuard } from "../../components/FormView/LeaveGuard";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -44,6 +45,7 @@ export function CategoriesPage() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null
   );
+  const [isEditDirty, setIsEditDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -220,6 +222,7 @@ export function CategoriesPage() {
               updateCategory.mutateAsync({ id: category.id, ...values })
             }
             onCancelEdit={() => setEditingCategoryId(null)}
+            onDirtyChange={setIsEditDirty}
             actions={recordActions.actionsFor(
               category,
               isEditingCard ? undefined : () => setEditingCategoryId(category.id)
@@ -232,6 +235,7 @@ export function CategoriesPage() {
         emptyText="No categories found."
       />
       {recordActions.dialog}
+      {isEditingCard && isEditDirty ? <LeaveGuard onDiscard={() => setEditingCategoryId(null)} /> : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { Link } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
@@ -368,4 +369,24 @@ describe("CategoriesPage", () => {
 
     await waitFor(() => expect(body).toMatchObject({ name: "Groceries", monthlyBudget: "750" }));
   });
+});
+
+it("asks before leaving a card with unsaved edits, and not once it is cancelled", async () => {
+  mockCategories([makeCategory()]);
+  const user = userEvent.setup();
+  renderWithProviders(
+    <>
+      <Link to="/elsewhere">Elsewhere</Link>
+      <CategoriesPage />
+    </>
+  );
+  await user.click(await screen.findByRole("button", { name: /^Groceries/ }));
+  await user.type(screen.getByLabelText("Name"), " more");
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+
+  expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

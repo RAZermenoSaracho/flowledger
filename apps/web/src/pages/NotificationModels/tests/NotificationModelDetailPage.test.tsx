@@ -104,6 +104,7 @@ describe("NotificationModelDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(requests).toBe(1));
     await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     release();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText("Models list")).toBeInTheDocument();

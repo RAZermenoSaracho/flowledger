@@ -6,6 +6,7 @@ A dirty Form View is protected on reload, tab close and its back arrow only. A s
 
 - Leaving a dirty Form View for another path asks "Discard unsaved changes?" with Keep editing and Discard changes, whatever triggered it.
 - The back arrow uses the same guard instead of its own check, so there is exactly one dialog.
+- The inline category edit card (not a Form View) asks the same way while it has unsaved edits; its Cancel does not ask.
 - Tab switches and other same-path URL changes never ask. Saving, creating, deleting and signing out never ask.
 
 ## Decisions

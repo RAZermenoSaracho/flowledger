@@ -1321,6 +1321,7 @@ describe("TransactionDetailPage (new draft)", () => {
     await user.click(saveButton());
     await waitFor(() => expect(requests).toBe(1));
     await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     release();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText("Transactions list")).toBeInTheDocument();

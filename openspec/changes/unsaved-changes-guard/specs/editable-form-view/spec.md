@@ -27,6 +27,10 @@ While a draft is dirty, the hook SHALL register a `beforeunload` guard and remov
 - **WHEN** a user confirms deletion of a record with a dirty draft
 - **THEN** the app leaves without a second dialog
 
+#### Scenario: Category edit card with edits
+- **WHEN** a user follows an app link while an inline category edit has unsaved changes
+- **THEN** the same confirm dialog appears
+
 #### Scenario: Clean draft
 - **WHEN** the draft is clean
 - **THEN** no guard or confirm appears
