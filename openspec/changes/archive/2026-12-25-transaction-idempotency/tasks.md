@@ -7,4 +7,4 @@
 ## 2. Verify
 
 - [x] 2.1 Integration tests (real Postgres) for every spec scenario, on all three surfaces; concurrent case with parallel requests
-- [ ] 2.2 `docs/api/` including retention; typecheck, lint, tests, docs:check, openspec, review
+- [x] 2.2 `docs/api/` including retention; typecheck, lint, tests, docs:check, openspec, review

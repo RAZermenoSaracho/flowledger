@@ -1,8 +1,11 @@
 import {
+  billingPeriodKeyParamsSchema,
+  updateBillingPeriodSchema,
   accountSchema,
   accountDeleteQuerySchema,
   accountsQueryParamSchema,
   categoriesQueryParamSchema,
+  categoryBudgetsQuerySchema,
   categorySchema,
   currencyRateQuerySchema,
   holdingsChangeSetSchema,
@@ -25,6 +28,7 @@ import { createRateLimiter } from "../../utils/rateLimit.js";
 import { postIngest } from "../notificationModels/controllers/ingest.controller.js";
 import { postAccount } from "../accounts/controllers/create.controller.js";
 import { getCreditCard } from "../accounts/controllers/creditCard.read.controller.js";
+import { patchBillingPeriod } from "../accounts/controllers/creditCard.update.controller.js";
 import { getHoldings, patchHoldings } from "../accounts/controllers/holdings.controller.js";
 import { getAccounts } from "../accounts/controllers/read.controller.js";
 import { deleteAccountHandler } from "../accounts/controllers/delete.controller.js";
@@ -34,7 +38,7 @@ import {
   putAccount
 } from "../accounts/controllers/update.controller.js";
 import { postCategory } from "../categories/controllers/create.controller.js";
-import { getCategories } from "../categories/controllers/read.controller.js";
+import { getCategories, getCategoryBudgets } from "../categories/controllers/read.controller.js";
 import { deleteCategoryController } from "../categories/controllers/delete.controller.js";
 import {
   postCategoryArchive,
@@ -80,6 +84,14 @@ v1Router.get(
   asyncHandler(getAccounts)
 );
 v1Router.get("/accounts/:id/credit-card", requireScope("read"), asyncHandler(getCreditCard));
+v1Router.patch(
+  "/accounts/:id/credit-card/periods/:key",
+  auditV1Write("account.credit-card.period.update"),
+  requireScope("write"),
+  validate(billingPeriodKeyParamsSchema, "params"),
+  validate(updateBillingPeriodSchema),
+  asyncHandler(patchBillingPeriod)
+);
 v1Router.get("/accounts/:id/holdings", requireScope("read"), asyncHandler(getHoldings));
 v1Router.patch(
   "/accounts/:id/holdings",
@@ -93,6 +105,12 @@ v1Router.get(
   requireScope("read"),
   validate(categoriesQueryParamSchema, "query"),
   asyncHandler(getCategories)
+);
+v1Router.get(
+  "/categories/budgets",
+  requireScope("read"),
+  validate(categoryBudgetsQuerySchema, "query"),
+  asyncHandler(getCategoryBudgets)
 );
 v1Router.get(
   "/transactions/summary",

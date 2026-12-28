@@ -1,5 +1,6 @@
 import {
   categoriesQueryParamSchema,
+  categoryBudgetsQuerySchema,
   categorySchema,
   updateCategorySchema
 } from "@flowledger/shared";
@@ -8,7 +9,7 @@ import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { postCategory } from "./controllers/create.controller.js";
 import { deleteCategoryController } from "./controllers/delete.controller.js";
-import { getCategories } from "./controllers/read.controller.js";
+import { getCategories, getCategoryBudgets } from "./controllers/read.controller.js";
 import {
   postCategoryArchive,
   postCategoryRestore,
@@ -22,6 +23,11 @@ categoriesRouter.get(
   "/",
   validate(categoriesQueryParamSchema, "query"),
   asyncHandler(getCategories)
+);
+categoriesRouter.get(
+  "/budgets",
+  validate(categoryBudgetsQuerySchema, "query"),
+  asyncHandler(getCategoryBudgets)
 );
 categoriesRouter.post("/", validate(categorySchema), asyncHandler(postCategory));
 categoriesRouter.put(

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
 import { ListView } from "../../components/ListView";
@@ -58,6 +59,13 @@ export function CategoriesPage() {
       ).categories
   });
 
+  const budgetsQuery = useQuery({
+    queryKey: ["category-budgets"],
+    queryFn: () => categoriesClient.listCategoryBudgets()
+  });
+  const budgetById = new Map(budgetsQuery.data?.budgets.map((budget) => [budget.categoryId, budget]));
+  const refreshBudgets = () => queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
+
   const visibleCategories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const groupedCategories = useMemo(
     () =>
@@ -82,9 +90,11 @@ export function CategoriesPage() {
       categoriesClient.updateCategory(category.id, {
         name: category.name,
         type: category.type,
-        color: category.color
+        color: category.color,
+        monthlyBudget: category.monthlyBudget
       }),
     onSuccess: async () => {
+      await refreshBudgets();
       setEditingCategoryId(null);
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -96,6 +106,7 @@ export function CategoriesPage() {
     mutationFn: (categoryId: string) =>
       categoriesClient.archiveCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
     }
@@ -105,6 +116,7 @@ export function CategoriesPage() {
     mutationFn: (categoryId: string) =>
       categoriesClient.restoreCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
     }
   });
@@ -112,8 +124,12 @@ export function CategoriesPage() {
   const deleteCategory = useMutation({
     mutationFn: (categoryId: string) =>
       categoriesClient.deleteCategory(categoryId),
-    onError: () => void queryClient.invalidateQueries({ queryKey: ["categories"] }),
+    onError: () => {
+      void refreshBudgets();
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
+    },
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
       await queryClient.invalidateQueries({ queryKey: ["category-report"] });
@@ -152,6 +168,23 @@ export function CategoriesPage() {
             </div>
         </Card>
       ) : null}
+      {budgetsQuery.error ? (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          Budget progress is unavailable.
+        </p>
+      ) : null}
+      {budgetsQuery.data?.budgets.length ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Budgets this month</h2>
+          {budgetsQuery.data.total ? (
+            <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+          ) : (
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Your budgets use different currencies, so there is no total.
+            </p>
+          )}
+        </Card>
+      ) : null}
       <ListView
         title="Categories"
         actions={
@@ -179,6 +212,8 @@ export function CategoriesPage() {
         renderItem={(category) => (
           <CategoryCard
             category={category}
+            budget={budgetById.get(category.id)}
+            budgetCurrency={category.groupId ? undefined : budgetsQuery.data?.currency}
             isEditing={editingCategoryId === category.id}
             savePending={updateCategory.isPending}
             onSave={(values) =>

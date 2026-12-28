@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
 import type { Category } from "../../../types/categories.types";
@@ -26,6 +26,31 @@ function makeCategory(overrides: Partial<Category> = {}): Category {
 function mockCategories(categories: Category[]) {
   server.use(http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })));
 }
+
+const budget = {
+  categoryId: "cat-1",
+  name: "Groceries",
+  color: null,
+  currency: "MXN",
+  limit: "500",
+  spent: "600",
+  remaining: "-100",
+  percent: 120,
+  partial: true,
+  note: "Partial figure: amounts without an exchange rate are not included."
+};
+
+function mockBudgets(budgets: (typeof budget)[] = [], total: object | null = null) {
+  server.use(
+    http.get(`${API_URL}/categories/budgets`, () =>
+      HttpResponse.json({ month: "2026-12", currency: "MXN", budgets, total })
+    )
+  );
+}
+
+beforeEach(() => {
+  mockBudgets();
+});
 
 describe("CategoriesPage", () => {
   it("renders the category list", async () => {
@@ -291,5 +316,56 @@ describe("CategoriesPage", () => {
       expect(screen.getByRole("heading", { level: 3, name: "expense" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 3, name: "income" })).toBeInTheDocument();
     });
+  });
+
+  it("shows progress on the card and the total, in words when over budget or partial", async () => {
+    mockCategories([makeCategory()]);
+    mockBudgets([budget], { currency: "MXN", limit: "500", spent: "600", remaining: "-100", partial: true, note: budget.note });
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByRole("progressbar", { name: "Groceries budget used" })).toHaveValue(100);
+    expect(screen.getByRole("progressbar", { name: "All budgets used" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Over budget by MX\$100\.00/)).toHaveLength(2);
+    expect(screen.getAllByText(/Partial figure:/)).toHaveLength(2);
+  });
+
+  it("says there is no total when budgets use different currencies", async () => {
+    mockCategories([]);
+    mockBudgets([budget, { ...budget, categoryId: "cat-2", currency: "USD" }]);
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText(/different currencies/)).toBeInTheDocument();
+  });
+
+  it("says so when budget progress cannot be loaded", async () => {
+    mockCategories([makeCategory()]);
+    server.use(http.get(`${API_URL}/categories/budgets`, () => HttpResponse.json({ message: "x" }, { status: 500 })));
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText("Budget progress is unavailable.")).toBeInTheDocument();
+  });
+
+  it("sends a changed budget with the category update", async () => {
+    mockCategories([makeCategory()]);
+    mockBudgets([budget], null);
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/categories/cat-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ category: makeCategory() });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await screen.findByRole("progressbar", { name: "Groceries budget used" });
+    await user.click(screen.getByRole("button", { name: "Groceries" }));
+    const field = screen.getByLabelText("Monthly budget (MXN)");
+    expect(field).toHaveValue("500");
+    await user.clear(field);
+    await user.type(field, "750");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(body).toMatchObject({ name: "Groceries", monthlyBudget: "750" }));
   });
 });

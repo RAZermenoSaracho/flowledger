@@ -7,7 +7,8 @@ import type {
   HoldingsValuation,
   PaymentDueRule,
   ProviderConnector,
-  ProviderInstitution
+  ProviderInstitution,
+  SavingsGoalProgress
 } from "@flowledger/shared";
 
 /** Account record shape as returned by the API. */
@@ -24,6 +25,11 @@ export type Account = {
   paymentDueValue?: number | null;
   billingTimeZone?: string | null;
   annualInterestRate?: string | null;
+  /** Savings goal target (account currency, exact string) and ISO date; null without a goal. */
+  goalAmount?: string | null;
+  goalDate?: string | null;
+  /** Progress of the goal; `null` without one, while archived or on a credit card. */
+  goal?: SavingsGoalProgress | null;
   currentBalance?: string;
   currentBalanceInPreferredCurrency?: number | null;
   rateStatus?: RateStatus;
