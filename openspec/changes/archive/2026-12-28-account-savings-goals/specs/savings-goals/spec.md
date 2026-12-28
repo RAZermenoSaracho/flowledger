@@ -28,7 +28,7 @@ The system SHALL report the current amount (the account balance, or holdings val
 
 #### Scenario: Outdated price
 - **WHEN** a holding is valued at a market price that has not refreshed
-- **THEN** the account total behind the goal states the time of the oldest outdated price or rate (`holdingsValuation.outdatedAsOf`), and states none when all of it is current
+- **THEN** the goal is marked stale
 
 ### Requirement: Archived accounts show no goal
 While an account is archived its goal SHALL NOT be reported; restoring the account SHALL show the same goal again.
