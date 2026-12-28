@@ -90,8 +90,9 @@ export function AccountDetailPage() {
     isNew && !auth.isInitializing
       ? {
           currency: auth.user?.preferredCurrency || "USD",
-          onCreated: (created) =>
-            navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) })
+          onCreated: (created) => {
+            if (isMounted()) navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) });
+          }
         }
       : undefined,
     holdingsBinding

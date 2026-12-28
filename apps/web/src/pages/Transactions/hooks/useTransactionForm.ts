@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import { useFormDraft } from "../../../hooks/useFormDraft";
 import { discardState } from "../../../utils/discardState";
+import { useIsMounted } from "../../../hooks/useIsMounted";
 import type { Account } from "../../../types/accounts.types";
 import type { Transaction } from "../../../types/transactions.types";
 import type { TransactionDraft } from "../types/transactions.types";
@@ -39,6 +40,7 @@ export function useTransactionForm({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const isMounted = useIsMounted();
 
   return useFormDraft<TransactionDraft>({
     initial,
@@ -48,7 +50,7 @@ export function useTransactionForm({
       await Promise.all(
         INVALIDATED_ON_SAVE.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
       );
-      if (!original) navigate(routes.transaction(saved.id), { replace: true, state: discardState(location.pathname, location.state) });
+      if (!original && isMounted()) navigate(routes.transaction(saved.id), { replace: true, state: discardState(location.pathname, location.state) });
     }
   });
 }
