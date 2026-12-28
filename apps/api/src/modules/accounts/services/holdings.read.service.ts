@@ -138,6 +138,14 @@ export async function valueAccountHoldings(
               : null,
         valuation: valuations[index]!
       }));
+      // When anything behind the total is not current: an outdated rate, or the outdated quote it is valued from.
+      const outdatedTimes = holdings.flatMap(({ valuation, marketQuote }) =>
+        valuation.value === null
+          ? []
+          : [valuation.outdatedRateAsOf, valuation.source === "market" && marketQuote?.stale ? valuation.valuedAt : null].filter(
+              (time) => time != null
+            )
+      );
       result.set(account.id, {
         accountId: account.id,
         holdings,
@@ -146,7 +154,8 @@ export async function valueAccountHoldings(
           value: valued.value.toFixed(currencyFractionDigits(account.currency)),
           status: own.length === 0 ? "empty" : valued.missingCount > 0 ? "partial" : "complete",
           missingCount: valued.missingCount,
-          holdingCount: own.length
+          holdingCount: own.length,
+          outdatedAsOf: outdatedTimes.sort()[0] ?? null
         }
       });
     })
@@ -171,7 +180,8 @@ export async function getAccountHoldings(userId: string, accountId: string): Pro
       value: (0).toFixed(currencyFractionDigits(account.currency)),
       status: "empty",
       missingCount: 0,
-      holdingCount: 0
+      holdingCount: 0,
+      outdatedAsOf: null
     }
   };
 }

@@ -69,7 +69,7 @@ describe("account savings goals (real Postgres)", () => {
 
     const after = await a.listed(id);
     expect(after).toMatchObject({ goalAmount: "1000", goalDate: nextYear });
-    expect(after.goal).toMatchObject({ target: "1000", targetDate: nextYear, current: "250", remaining: "750", percent: 25, overdue: false, partial: false, stale: false });
+    expect(after.goal).toMatchObject({ target: "1000", targetDate: nextYear, current: "250", remaining: "750", percent: 25, overdue: false, partial: false });
     expect(Number(after.goal.requiredPerMonth)).toBeGreaterThan(0);
     expect(after.currentBalance).toBe(before.currentBalance);
     expect(await prisma.transaction.count({ where: { userId: a.user.id } })).toBe(0);
@@ -115,7 +115,7 @@ describe("account savings goals (real Postgres)", () => {
 
     const add = (upsert: Json[]) => request(app).patch(`/accounts/${id}/holdings`).set(a.auth).send({ upsert });
     expect((await add([{ kind: "fiat", code: "USD", quantity: "400" }])).status).toBe(200);
-    expect((await a.listed(id)).goal).toMatchObject({ current: "400", percent: 40, partial: false, stale: false });
+    expect((await a.listed(id)).goal).toMatchObject({ current: "400", percent: 40, partial: false });
 
     await prisma.securityQuote.create({
       data: { symbol: "OLD", exchange: "XNAS", price: "10", currency: "USD", quotedAt: new Date("2020-01-01"), checkedAt: new Date("2020-01-01"), failedAt: new Date("2020-01-02") }
@@ -123,7 +123,8 @@ describe("account savings goals (real Postgres)", () => {
     await prisma.holding.create({
       data: { userId: a.user.id, accountId: id, kind: "stock", code: "OLD", exchange: "XNAS", quoteCurrency: "USD", quantity: "1" }
     });
-    expect((await a.listed(id)).goal).toMatchObject({ current: "410", stale: true, partial: false });
+    expect((await a.listed(id)).goal).toMatchObject({ current: "410", partial: false });
+    expect((await a.listed(id)).holdingsValuation.outdatedAsOf).not.toBeNull();
 
     await prisma.holding.create({ data: { userId: a.user.id, accountId: id, kind: "stock", code: "NONE", quantity: "1" } });
     expect((await a.listed(id)).goal).toMatchObject({ partial: true });
