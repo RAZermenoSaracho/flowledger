@@ -26,6 +26,7 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
+import { AccountGoalSection } from "./components/AccountGoalSection";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -252,6 +253,8 @@ export function AccountDetailPage() {
           </div>
 
           <AccountTypeSections type={values.type} draft={draft} />
+
+          {account ? <AccountGoalSection account={account} draft={draft} /> : null}
 
           {account ? (
             <div className="mt-4">

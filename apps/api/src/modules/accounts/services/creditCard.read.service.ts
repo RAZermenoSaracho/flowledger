@@ -69,6 +69,7 @@ export async function loadCardOverrides(
     const dueDate = toLocalDate(row.dueDate);
     if (closingDate) override.closingDate = closingDate;
     if (dueDate) override.dueDate = dueDate;
+    if (row.statementAmount != null) override.statementAmount = row.statementAmount;
     result.get(row.accountId)?.set(row.monthIndex, override);
   }
   return result;
@@ -82,7 +83,8 @@ export async function getCreditCardBilling(
   userId: string,
   accountId: string,
   page: number,
-  now: Date = new Date()
+  now: Date = new Date(),
+  include?: number
 ): Promise<CreditCardBilling> {
   const account = await prisma.account.findFirst({
     where: { id: accountId, userId, type: "credit_card" }
@@ -98,26 +100,30 @@ export async function getCreditCardBilling(
     entries: entries.get(account.id) ?? [],
     overrides: overrides.get(account.id),
     now,
-    page
+    page,
+    include
   });
 }
 
 /**
  * Returns one billing period of an owned credit card by its `YYYY-MM` key, or `null` when the card has no such period.
+ * `evenIfUnlisted` returns it regardless, for the response of a reset that removed the month from the listing.
  * Throws a 404 like {@link getCreditCardBilling}.
  */
 export async function getBillingPeriod(
   userId: string,
   accountId: string,
   key: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  evenIfUnlisted = false
 ): Promise<BillingPeriod | null> {
-  const first = await getCreditCardBilling(userId, accountId, 1, now);
+  const include = evenIfUnlisted ? monthIndexOfKey(key) : undefined;
+  const first = await getCreditCardBilling(userId, accountId, 1, now, include);
   const newest = first.periods[0];
   if (!newest) return null;
   const position = monthIndexOfKey(newest.key) - monthIndexOfKey(key);
   if (position < 0 || position >= first.totalPeriods) return null;
   const page = Math.floor(position / BILLING_PAGE_SIZE) + 1;
-  const billing = page === 1 ? first : await getCreditCardBilling(userId, accountId, page, now);
+  const billing = page === 1 ? first : await getCreditCardBilling(userId, accountId, page, now, include);
   return billing.periods.find((period) => period.key === key) ?? null;
 }
