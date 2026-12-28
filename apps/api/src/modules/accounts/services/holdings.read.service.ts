@@ -2,6 +2,7 @@ import {
   HOLDING_ACCOUNT_TYPES,
   currencyFractionDigits,
   type AccountHoldings,
+  type HoldingValuation,
   type Holding,
   type SecurityMarketQuote,
   type SecurityQuoteFailureReason
@@ -12,6 +13,7 @@ import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
 import { getBinanceTickerFetchedAt } from "../../currencies/providers/binance/binance.client.js";
 import { getCryptoUsdtPrice } from "../../currencies/providers/binance/services/read.service.js";
+import { isTickerStale } from "../../currencies/providers/binance/utils/isTickerStale.js";
 import { getExchangeRate } from "../../currencies/services/read.service.js";
 import { isQuoteStale } from "../../currencies/providers/twelveData/utils/isQuoteStale.js";
 import type { AccountForHoldings, HoldingQuote } from "../types/holdings.types.js";
@@ -40,6 +42,21 @@ function toMarketQuote(row: SecurityQuote | undefined): SecurityMarketQuote {
     checkedAt: row?.checkedAt?.toISOString() ?? null,
     stale: row ? isQuoteStale(row, env.SECURITIES_QUOTE_REFRESH_MINUTES) : false,
     failureReason: (row?.failureReason as SecurityQuoteFailureReason | null | undefined) ?? null
+  };
+}
+
+/** The Binance price behind a crypto holding's valuation as its `marketQuote`; `null` without one (manual, missing or the USDT identity). */
+function toCryptoQuote({ source, unitPrice, valuedAt }: HoldingValuation): SecurityMarketQuote | null {
+  if (source !== "market" || !valuedAt) return null;
+  const stale = isTickerStale(new Date(valuedAt));
+  return {
+    provider: "binance",
+    price: unitPrice,
+    currency: "USDT",
+    quotedAt: valuedAt,
+    checkedAt: valuedAt,
+    stale,
+    failureReason: stale ? "unavailable" : null
   };
 }
 
@@ -105,7 +122,12 @@ export async function valueAccountHoldings(
         manualPricedAt: row.manualPricedAt?.toISOString() ?? null,
         exchange: row.exchange,
         quoteCurrency: row.quoteCurrency,
-        marketQuote: row.exchange && row.code ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange))) : null,
+        marketQuote:
+          row.exchange && row.code
+            ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange)))
+            : row.kind === "crypto"
+              ? toCryptoQuote(valued.valuations[index]!)
+              : null,
         valuation: valued.valuations[index]!
       }));
       if (onExact) {

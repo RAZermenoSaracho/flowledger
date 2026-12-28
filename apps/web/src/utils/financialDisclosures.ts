@@ -8,5 +8,6 @@ export const DISCLOSURE_TEXT: Record<FinancialOverviewDisclosure, string> = {
   investment_recorded_balance: "Investment and crypto accounts without holdings count at recorded balance, not market value.",
   investment_without_holdings: "Investment and crypto accounts without holdings count as zero until you add holdings.",
   crypto_usdt_as_usd: "Crypto prices are Binance USDT quotes, converted as USDT = USD.",
+  stale_prices: "Includes an outdated price: the last stored price is used.",
   synced_balances: "Synced account balances come from recorded transactions and may differ from the bank."
 };
