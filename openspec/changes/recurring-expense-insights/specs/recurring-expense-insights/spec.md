@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Estimated monthly repeating expenses
-The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of the latest charge, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data.
+The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of the latest charge, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data. Settlement payments recorded as expenses can be listed.
 
 #### Scenario: Subscription
 - **WHEN** an expense named "Netflix" of 199 is recorded on the 5th of three consecutive months, the last within 45 days
