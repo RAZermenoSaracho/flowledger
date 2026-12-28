@@ -21,7 +21,8 @@ import {
   getMonthlyCashflowReport,
   getSummaryReport
 } from "../../reports/services/read.service.js";
-import { getTransactionById, listImportedTransactions } from "../../transactions/services/read.service.js";
+import { getTransactionById } from "../../transactions/services/read.service.js";
+import { listImportedTransactions } from "../../transactions/services/importedTransactionRead.service.js";
 import { getCurrentUser } from "../../users/services/read.service.js";
 import { publicUser, serialize } from "../../../utils/serialize.js";
 import { capList } from "../../../utils/listCap.js";

@@ -4,12 +4,12 @@ import {
   updateImportedToolSchema
 } from "@flowledger/shared";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { batchImportProviderImportedTransactions } from "../../transactions/services/create.service.js";
+import { batchImportProviderImportedTransactions } from "../../transactions/services/importedTransactionCreate.service.js";
 import {
   batchIgnoreImportedTransactions,
   batchUnignoreImportedTransactions,
   updateImportedTransactionCategory
-} from "../../transactions/services/update.service.js";
+} from "../../transactions/services/importedTransactionUpdate.service.js";
 import type { McpAuth } from "../types/mcp.types.js";
 import { runWrite } from "../utils/runTool.js";
 
