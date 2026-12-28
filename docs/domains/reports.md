@@ -13,17 +13,23 @@ Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the 
 - `totalGrossExpenses` — sum of all expense transactions
 - `totalExpenseReimbursements` — sum of income transactions that have `expenseOffsetCategoryId`
 - `totalNetExpenses` = `totalGrossExpenses - totalExpenseReimbursements`
-- `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`)
+- `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`). It is a flow over the filtered period, not money held: it ignores accounts and initial balances. Kept for API compatibility; no web page shows it
 - `reportIncome` / `reportExpenses` — `filters.amountMode` (`"net"`, the default, or `"gross"`) selects between the net and gross totals above
 - `reportBalance` = `reportIncome - reportExpenses`
 
 Transfers are excluded from all summary calculations.
+
+## Dashboard
+
+The web Dashboard shows income and net expenses from the summary report for the current calendar month (`dateFrom`/`dateTo`/`timeZone` of the viewer's active zone), the net worth estimate from the [financial overview](#financial-overview) with its partial, awaiting-acceptance and disclosure notes, and a cashflow chart of `reportIncome`/`reportExpenses`. Each block shows its own loading and error state instead of a placeholder figure. Amounts in other currencies are converted at current rates.
 
 ## Category report
 
 Groups transactions by `(categoryId, type, executionCurrency)`, then collapses to `targetCurrency`. Separately aggregates:
 - Expense reimbursements per expense category (from income transactions with `expenseOffsetCategoryId`)
 - Income offset amounts per income category (from income transactions with `expenseOffsetCategoryId`)
+
+Category budgets read the same per-category totals (`getCategoryTotals()`), so they cannot disagree with this report; see [monthly budgets](transactions/categories.md#monthly-budgets).
 
 Net expense = gross expense - reimbursements. Net income = gross income - income offsets. `filters.amountMode` selects which figure each row displays and which rows are included (`prepareCategoryChartRows()` in `categoryChartRows.ts` — e.g. in `"gross"` mode a category with only reimbursements and no gross expense is dropped). Rows are chart-ready: sorted by displayed total descending, with a display color/label attached.
 
@@ -52,7 +58,7 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 - Exact holding values are summed per account currency and kind, converted once, then added per kind; `total` is the sum of the rows. Net worth instead rounds each account in the account's currency and then converts, so the two can differ, per account, by up to half a minor unit of the account currency times the rate, plus the rounding of each kind (USD 10.005 at 20 MXN is 200.20 in net worth and 200.10 here). Percentages have one decimal and may not add to exactly 100.
 - A holding without a price or exchange rate (`<account> · <code or name>`), and an account whose currency cannot be converted (its name), are listed in `excluded`; the report is then `partial` and they are never counted as zero.
-- A holding valued from an outdated stored stock or ETF quote is counted and listed in `stale`. Crypto prices have no outdated flag.
+- A holding valued from an outdated quote (stock, ETF or crypto), and an account converted with an outdated crypto rate, are counted and listed in `stale` as `{ name, asOf }`.
 - Prices are the latest stored or entered ones. `oldestPriceAt` is when the oldest one in the total was stored (market) or entered (manual); cash and USDT carry no date, and it is `null` when nothing counted has one.
 - `accountsWithoutHoldings` names holding accounts that have none.
 
@@ -64,15 +70,15 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 - Charges of another amount under the same name form separate series, so a one-off purchase or a second subscription does not hide one. Identical charges on the same day count once.
 - A series is listed only if it is at least a third of the same-name, same-currency charges dated from its first to its last occurrence, so weekly spending at one place is not read as monthly.
 - `amount` is the latest charge, in full: shares of a shared expense are not deducted, and the reports' Gross/Net mode does not apply.
-- `monthlyEstimate` converts items at current rates. An item without a rate stays listed with `inEstimate: false` and makes the report `partial`.
+- `monthlyEstimate` converts items at current rates, with the same `excluded`, `disclosures` and `pricesAsOf` notes as the other reports: an item without a rate stays listed with `inEstimate: false` and makes the report `partial`; one converted with an outdated price is counted and disclosed as `stale_prices`. The stored `exchangeRate` and `amountInPreferredCurrency` of the transactions are not used.
 - At most `MAX_RECURRING_TRANSACTIONS` (20,000) expenses are read, newest first; beyond that `truncated` and `partial` are `true`.
 
 Known limits: any similar expense paid monthly is listed; weekly, annual and irregular cycles, descriptions that change (reference numbers), two charges at a similar price in one month and fewer than 3 occurrences are missed. The one-third rule also hides a real subscription among more than two other same-name charges for each of its own (for example four subscriptions under one name), and it does not remove every coincidence: in simulation, random amounts from 50 to 150 still produced an item for about 4% of weekly and 6% of two-weekly spenders. A price change over 10% starts a new series, listed once it has 3 charges; until then the old price can stay listed for up to 45 days after its last charge. Transfers and income are never included, so refunds and reimbursements are not deducted. Items cannot be dismissed or confirmed.
 
 ## Financial overview
 
-`GET /reports/financial-overview?timeZone=` (`reports/services/financialOverview.service.ts`), shown in the Profile General tab. Both metrics are in the user's `preferredCurrency` (USD fallback) and are computed independently: a failure in one returns `{ status: "error" }` for it while the other is still returned.
+`GET /reports/financial-overview?timeZone=` (`reports/services/financialOverview.service.ts`), shown in the Profile General tab (and its net worth on the Dashboard). Both metrics are in the user's `preferredCurrency` (USD fallback) and are computed independently: a failure in one returns `{ status: "error" }` for it while the other is still returned.
 
 - **Net worth (estimate)** = values of non-archived accounts + outstanding amounts owed to me − outstanding amounts I owe. Investment and crypto accounts always use their holdings aggregate, including zero when empty (see [Holdings and valuations](accounts/holdings.md)); other accounts use their transaction-derived balance. A holding without a value is listed in `excluded` as `<account> · <code or name>` and makes the result partial; the account's known subtotal still counts. Only **accepted** shares count (`isCountedShare()`); proposed shares are reported as `awaitingAcceptance` (a count) and are never added. Items whose exchange rate is unavailable are left out and listed in `excluded`, with `partial: true`.
 - **Savings rate** = (net income − net expenses) / net income × 100 for the previous complete calendar month in `timeZone`, using the monthly-cashflow net figures. Statuses: `ok`, `no_data` (no income/expense rows that month), `unavailable_income` (net income ≤ 0) and `unavailable_rate` (a conversion failed).
-- `disclosures` explain the estimate: `archived_balance_excluded`, `rates_missing`, `past_month_current_rates` (past months converted at current rates), `cross_currency_effects`, `investment_without_holdings` (`investment`/`crypto` accounts without holdings count as zero), `synced_balances` and `crypto_usdt_as_usd` (a counted holding uses a Binance USDT quotation, converted as USDT = USD).
+- `disclosures` explain the estimate: `archived_balance_excluded`, `rates_missing`, `past_month_current_rates` (past months converted at current rates), `cross_currency_effects`, `investment_without_holdings` (`investment`/`crypto` accounts without holdings count as zero), `synced_balances`, `crypto_usdt_as_usd` (a counted holding uses a Binance USDT quotation, converted as USDT = USD) and `stale_prices` (a counted stock, ETF or crypto holding uses a quote marked `stale`, see [Holdings and valuations](accounts/holdings.md); the figure is unchanged).

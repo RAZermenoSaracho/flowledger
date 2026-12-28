@@ -18,8 +18,9 @@ export type Transaction = {
   /** Execution or destination currency of the recorded fee. */
   feeCurrency?: string | null;
   executionCurrency: string;
-  exchangeRate: number;
-  amountInPreferredCurrency: number;
+  /** `null` with `amountInPreferredCurrency` when the transaction was saved without a price. */
+  exchangeRate: number | null;
+  amountInPreferredCurrency: number | null;
   type: TransactionType;
   date: string;
   categoryId?: string | null;

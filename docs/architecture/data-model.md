@@ -16,12 +16,12 @@ Source of truth: `database/prisma/schema.prisma`
 | `HoldingKind` | `crypto`, `fiat`, `stock`, `etf`, `other` |
 | `SharedExpenseStatus` | `open`, `settled`, `cancelled` |
 | `ParticipantStatus` | `pending`, `partial`, `paid` |
-| `SettlementStatus` | `pending`, `approved`, `rejected`, `reversed` |
+| `SettlementStatus` | `pending`, `approved`, `rejected`, `reversed`, `withdrawn` |
 | `SettlementReversalStatus` | `requested`, `approved`, `rejected`, `cancelled`, `voided` |
 | `SettlementReversalOutcome` | `removed`, `kept`, `already_deleted`, `not_applicable` |
 | `SettlementReversalKeepReason` | `not_consented`, `link_mismatch`, `corrected`, `category_changed`, `shared_expense_attached`, `modified_after_consent`, `relation_missing` |
 | `GroupRole` | `admin`, `member` |
-| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue` |
+| `NotificationType` | `group_member_added`, `shared_expense_added`, `debt_owes_money`, `debt_owed_money`, `settlement_requested`, `settlement_approved`, `settlement_rejected`, `settlement_payment_registration_needed`, `settlement_reversal_requested`, `settlement_reversal_approved`, `settlement_reversal_rejected`, `settlement_reversal_cancelled`, `provider_transactions_pending`, `credit_card_period_closed`, `credit_card_payment_due_soon`, `credit_card_period_partially_paid`, `credit_card_period_paid`, `credit_card_payment_overdue`, `notification_run_completed`, `notification_run_failed`, `notification_run_skipped`, `settlement_withdrawn` |
 | `PaymentDueRule` | `day_of_next_month`, `days_after_closing` |
 | `CreditCardKind` | `payment`, `refund`, `cashback`, `interest` |
 
@@ -148,6 +148,8 @@ A financial account owned by a user. Can be manual (user-created) or linked to a
 | `paymentDueValue` | Int? | Credit cards only; day of next month (`day_of_next_month`, 1..closing day) or days after closing (`days_after_closing`, 1..28) |
 | `billingTimeZone` | String? | Credit cards only; IANA zone in which closing and due dates are evaluated |
 | `annualInterestRate` | Decimal(38,18)? | Credit cards only; annual rate in percent (0-1000) used for interest estimates |
+| `goalAmount` | Decimal(38,18)? | Savings goal target in the account currency; never on a credit card |
+| `goalDate` | Date? | Optional target date of the goal |
 
 The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `billingTimeZone`) are set all together or not at all.
 
@@ -159,7 +161,7 @@ Only `investment` and `crypto` accounts may have holdings. Their value always eq
 
 ### CreditCardPeriodOverride
 
-Optional per-period manual closing and/or due date of a credit card. Billing periods themselves are never stored; a period is identified by `monthIndex` (`year * 12 + month - 1` of its default closing month, shown to clients as the `YYYY-MM` `key`). Unique `(accountId, monthIndex)`; `userId` indexed; cascades from User and Account. `closingDate` and `dueDate` are `Date` columns, null meaning "use the card's default"; a row exists only while at least one is set. Overrides are pure billing inputs: no ledger row or balance depends on them.
+Optional per-period manual closing date, due date and/or bank-reported amount required to avoid interest (`statementAmount`, `Decimal(38,18)`) of a credit card. Billing periods themselves are never stored; a period is identified by `monthIndex` (`year * 12 + month - 1` of its default closing month, shown to clients as the `YYYY-MM` `key`). Unique `(accountId, monthIndex)`; `userId` indexed; cascades from User and Account. `closingDate` and `dueDate` are `Date` columns, null meaning "use the card's default"; a null `statementAmount` means "use the calculated closing debt"; a row exists only while at least one of the three is set. Overrides are pure billing inputs: no ledger row or balance depends on them.
 
 ### Holding
 
@@ -223,7 +225,7 @@ Relations: `users` (CategoryUser), `transactions`, `expenseOffsetTransactions`, 
 
 ### CategoryUser
 
-Many-to-many join between Category and User. A user must be linked to a category to use it.
+Many-to-many join between Category and User. A user must be linked to a category to use it. Holds that user's `monthlyBudget` and `monthlyBudgetCurrency` (both null when unset).
 
 | Field | Notes |
 |---|---|
@@ -263,6 +265,20 @@ Key constraints:
 - `sharedExpense` (one-to-one optional): transaction can have an attached shared expense.
 
 Relations: `relations` / `relatedBy` (TransactionRelation, not exposed by the read API; see [Corrections and relations](../domains/transactions/corrections-and-relations.md)), `sharedExpense`, `debtorSettlementRequest`, `creditorSettlementRequest`, `providerImportedTransaction`
+
+---
+
+### TransactionIdempotencyKey
+
+The retry key of a transaction create ([rules](../api/rest-v1.md#create-a-transaction)). Lives as long as its transaction; never returned by the API.
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | String | FK → User, `onDelete: Cascade`; primary key with `key` |
+| `key` | String | Client-supplied, 1 to 128 characters |
+| `requestHash` | String | SHA-256 of the validated request body |
+| `transactionId` | String | FK → Transaction, `onDelete: Cascade` |
+| `createdAt` | DateTime | When the create happened |
 
 ---
 
@@ -360,7 +376,7 @@ A formal request from a debtor to a creditor to settle a shared expense debt. Tr
 | `creditorUserId` | String | FK → User |
 | `amount` | Decimal(38,18) | Settlement amount, in the debt currency |
 | `debtorAccountAmount` | Decimal(30,18)? | Amount applied to the debtor account, stated when its currency differs from the debt's |
-| `status` | SettlementStatus | `pending`, `approved`, `rejected`, `reversed` |
+| `status` | SettlementStatus | `pending`, `approved`, `rejected`, `reversed`, `withdrawn` |
 | `note` / `paymentInfo` | String? | Optional notes |
 | `debtorAccountId` | String? | Debtor's payment account |
 | `debtorCategoryId` | String? | Debtor's expense category |
@@ -570,6 +586,9 @@ Owner's editable Python notification script. Deleting the owner cascades models;
 | `bindings` | Json | Default `{}`; slot key → record ID; never published |
 | `settings` | Json | Default `{}`; string values published as defaults |
 | `sourceVersionId` | String? | FK → NotificationModelVersion; set null when source version is deleted |
+| `notifyOnSuccess` | Boolean | Default `false`; never published |
+| `notifyOnFailure` | Boolean | Default `true`; never published |
+| `notifyOnSkip` | Boolean | Default `false`; never published |
 | `createdAt` / `updatedAt` | DateTime | Auto-managed |
 
 Relations: `user`, `sourceVersion` (`InstalledFrom`), `versions` (`PublishedVersions`), `runs`. Indexes: `userId`, `visibility`.

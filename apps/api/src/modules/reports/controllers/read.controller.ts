@@ -33,7 +33,7 @@ export async function getByCategory(req: Request, res: Response) {
 export async function getMonthlyCashflow(req: Request, res: Response) {
   const filters = req.query as ReportFilters;
   const result = await getMonthlyCashflowReport(req.user!.id, filters);
-  res.json({ cashflow: serialize(result.cashflow), currency: result.currency, partial: result.partial });
+  res.json({ ...result, cashflow: serialize(result.cashflow) });
 }
 
 /** Returns the user's holdings value per asset kind. */

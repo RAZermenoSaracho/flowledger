@@ -39,6 +39,7 @@ export function notificationTarget(notification: Notification) {
     notification.type === "settlement_requested" ||
     notification.type === "settlement_approved" ||
     notification.type === "settlement_rejected" ||
+    notification.type === "settlement_withdrawn" ||
     notification.type === "settlement_payment_registration_needed"
   ) {
     const settlementRequestId = metadataString(metadata, "settlementRequestId");
@@ -109,6 +110,17 @@ export function notificationTarget(notification: Notification) {
     return accountId
       ? `${routes.account(encodeURIComponent(accountId))}?tab=credit-card`
       : routes.accounts;
+  }
+
+  if (
+    notification.type === "notification_run_completed" ||
+    notification.type === "notification_run_failed" ||
+    notification.type === "notification_run_skipped"
+  ) {
+    const modelId = metadataString(metadata, "modelId");
+    const runId = metadataString(metadata, "runId");
+    if (!modelId || !runId) return routes.notificationModels;
+    return `${routes.notificationModel(encodeURIComponent(modelId), "logs")}&run=${encodeURIComponent(runId)}`;
   }
 
   if (notification.type === "provider_transactions_pending") {

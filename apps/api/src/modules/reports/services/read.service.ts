@@ -3,8 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { calculateMonthlyCashflow } from "../../transactions/utils/transactionCalculations.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter, type DisplayConverter } from "../../currencies/utils/displayConverter.js";
 import type { CurrencyGroupedSum } from "../types/reports.types.js";
 import {
   baseReportWhere,
@@ -14,7 +13,6 @@ import {
   selectedCategoryIds,
   selectedGroupIds
 } from "../utils/reportFilters.js";
-import { convertAmount } from "../utils/reportCurrency.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
@@ -33,11 +31,12 @@ export async function resolveReportCurrency(userId: string, filters: Pick<Report
   return (user.preferredCurrency || "USD").toUpperCase();
 }
 
-/** Collapses per-currency `groupBy` buckets into a single map keyed by `keyOf`, valuing each bucket in `targetCurrency` (half-up to its minor units) before summing exactly. */
+/** Collapses per-currency `groupBy` buckets into a single map keyed by `keyOf`, valuing each bucket in the converter's currency (half-up to its minor units) before summing exactly; a bucket with no rate is left out and recorded by the converter. `gaps` also receives the keys of buckets left out or valued with an outdated price. */
 async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
   rows: TRow[],
   keyOf: (row: TRow) => TKey,
-  targetCurrency: string
+  converter: DisplayConverter,
+  gaps?: { unconverted: Set<TKey>; outdated: Set<TKey> }
 ): Promise<Map<TKey, Prisma.Decimal>> {
   const totals = new Map<TKey, Prisma.Decimal>();
 
@@ -45,17 +44,14 @@ async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
     const amount = row._sum.amount ?? new Prisma.Decimal(0);
     if (amount.isZero()) continue;
 
-    const rate =
-      row.executionCurrency === targetCurrency
-        ? 1
-        : await getExchangeRate(row.executionCurrency, targetCurrency);
+    const { value, status } = await converter.convert(amount, row.executionCurrency);
     const key = keyOf(row);
-    totals.set(
-      key,
-      (totals.get(key) ?? new Prisma.Decimal(0)).plus(
-        valueInCurrency(amount, rate, targetCurrency)
-      )
-    );
+    if (status === "outdated") gaps?.outdated.add(key);
+    if (!value) {
+      gaps?.unconverted.add(key);
+      continue;
+    }
+    totals.set(key, (totals.get(key) ?? new Prisma.Decimal(0)).plus(value));
   }
 
   return totals;
@@ -64,16 +60,16 @@ async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
 /** Sums a single currency-grouped bucket set into one exact converted total. */
 async function sumCurrencyRows(
   rows: CurrencyGroupedSum[],
-  targetCurrency: string
+  converter: DisplayConverter
 ): Promise<Prisma.Decimal> {
-  const totals = await collapseCurrencySums(rows, () => "total", targetCurrency);
+  const totals = await collapseCurrencySums(rows, () => "total", converter);
   return totals.get("total") ?? new Prisma.Decimal(0);
 }
 
 /** Sums credits that reduced credit-card debt: transfers into a card plus all income booked on a card, split by `creditCardKind`. Independent of the amount mode. */
 async function getCreditCardCredits(
   baseWhere: Prisma.TransactionWhereInput,
-  targetCurrency: string
+  converter: DisplayConverter
 ): Promise<CreditCardCredits> {
   const [transferRows, incomeRows] = await Promise.all([
     prisma.transaction.groupBy({
@@ -91,7 +87,7 @@ async function getCreditCardCredits(
       _sum: { amount: true }
     })
   ]);
-  const transfers = await sumCurrencyRows(transferRows, targetCurrency);
+  const transfers = await sumCurrencyRows(transferRows, converter);
   const byKind = await collapseCurrencySums(
     incomeRows,
     (row) =>
@@ -100,7 +96,7 @@ async function getCreditCardCredits(
       row.creditCardKind === "cashback"
         ? row.creditCardKind
         : "other",
-    targetCurrency
+    converter
   );
   const zero = new Prisma.Decimal(0);
   const payments = byKind.get("payment") ?? zero;
@@ -157,19 +153,20 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       })
     ]);
 
+  const converter = createDisplayConverter(targetCurrency);
   const [
     totalGrossIncome,
     totalNetIncome,
     totalGrossExpenses,
     totalExpenseReimbursements
   ] = await Promise.all([
-    sumCurrencyRows(incomeRows, targetCurrency),
-    sumCurrencyRows(netIncomeRows, targetCurrency),
-    sumCurrencyRows(expenseRows, targetCurrency),
-    sumCurrencyRows(expenseReimbursementRows, targetCurrency)
+    sumCurrencyRows(incomeRows, converter),
+    sumCurrencyRows(netIncomeRows, converter),
+    sumCurrencyRows(expenseRows, converter),
+    sumCurrencyRows(expenseReimbursementRows, converter)
   ]);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
-  const creditCardCredits = await getCreditCardCredits(baseWhere, targetCurrency);
+  const creditCardCredits = await getCreditCardCredits(baseWhere, converter);
   const amountMode = filters.amountMode ?? "net";
   const reportIncome = amountMode === "gross" ? totalGrossIncome : totalNetIncome;
   const reportExpenses =
@@ -190,21 +187,24 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       reportBalance: reportIncome.minus(reportExpenses).toNumber(),
       creditCardCredits
     },
-    currency: targetCurrency
+    currency: targetCurrency,
+    ...converter.notes()
   };
 }
 
-/** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
-export async function getByCategoryReport(
+/**
+ * The per-category totals behind the category report, exact and in the converter's currency. `filters.timeZone` must
+ * already be the effective zone. Amounts lacking a rate are left out; `gaps` receives the keys (`type:categoryId` for
+ * rows, the category id for reimbursements) that are missing an amount or include an outdated price.
+ */
+export async function getCategoryTotals(
   userId: string,
-  requested: ReportFilters
+  filters: ReportFilters,
+  converter: DisplayConverter,
+  gaps?: { unconverted: Set<string | null>; outdated: Set<string | null> }
 ) {
-  const filters = await withEffectiveTimeZone(userId, requested);
-  const targetCurrency = await resolveReportCurrency(userId, filters);
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
-  const groupIds = selectedGroupIds(filters);
-  const categoryIds = selectedCategoryIds(filters);
   const [rows, expenseReimbursementRows, incomeOffsetRows] = await Promise.all([
     prisma.transaction.groupBy({
       by: ["categoryId", "type", "executionCurrency"],
@@ -234,6 +234,41 @@ export async function getByCategoryReport(
     })
   ]);
 
+  const rowTotals = await collapseCurrencySums(
+    rows,
+    (row) => `${row.type}:${row.categoryId ?? "uncategorized"}`,
+    converter,
+    gaps
+  );
+  const reimbursementsByCategoryId = await collapseCurrencySums(
+    expenseReimbursementRows,
+    (row) => row.expenseOffsetCategoryId,
+    converter,
+    gaps
+  );
+  const incomeOffsetsByCategoryId = await collapseCurrencySums(
+    incomeOffsetRows,
+    (row) => row.categoryId,
+    converter,
+    gaps
+  );
+
+  return { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
+}
+
+/** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
+export async function getByCategoryReport(
+  userId: string,
+  requested: ReportFilters
+) {
+  const filters = await withEffectiveTimeZone(userId, requested);
+  const targetCurrency = await resolveReportCurrency(userId, filters);
+  const groupIds = selectedGroupIds(filters);
+  const categoryIds = selectedCategoryIds(filters);
+  const converter = createDisplayConverter(targetCurrency);
+  const { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId } =
+    await getCategoryTotals(userId, filters, converter);
+
   const categories = await prisma.category.findMany({
     where: {
       users: { some: { userId } },
@@ -243,22 +278,6 @@ export async function getByCategoryReport(
   });
   const categoryById = new Map(
     categories.map((category) => [category.id, category])
-  );
-
-  const rowTotals = await collapseCurrencySums(
-    rows,
-    (row) => `${row.type}:${row.categoryId ?? "uncategorized"}`,
-    targetCurrency
-  );
-  const reimbursementsByCategoryId = await collapseCurrencySums(
-    expenseReimbursementRows,
-    (row) => row.expenseOffsetCategoryId,
-    targetCurrency
-  );
-  const incomeOffsetsByCategoryId = await collapseCurrencySums(
-    incomeOffsetRows,
-    (row) => row.categoryId,
-    targetCurrency
   );
 
   const rowCombos = new Map<
@@ -336,14 +355,15 @@ export async function getByCategoryReport(
       "income",
       amountMode
     ),
-    currency: targetCurrency
+    currency: targetCurrency,
+    ...converter.notes()
   };
 }
 
 // ponytail: bounds memory for one report; past this many matching rows the report uses only the oldest and says `partial`; aggregate in SQL if it's ever reached.
 export const MAX_CASHFLOW_TRANSACTIONS = 100_000;
 
-/** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used. */
+/** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used, or when rows with no rate are left out (their currencies are in `excluded`). */
 export async function getMonthlyCashflowReport(
   userId: string,
   requested: ReportFilters
@@ -364,19 +384,17 @@ export async function getMonthlyCashflowReport(
     orderBy: { date: "asc" },
     take: MAX_CASHFLOW_TRANSACTIONS + 1
   });
-  const partial = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
-  const transactions = partial ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
-  const convertedTransactions = await Promise.all(
-    transactions.map(async ({ account, ...transaction }) => ({
-      ...transaction,
-      accountType: account?.type ?? null,
-      amount: await convertAmount(
-        transaction.amount,
-        transaction.executionCurrency,
-        targetCurrency
-      )
-    }))
-  );
+  const truncated = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
+  const transactions = truncated ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
+  const converter = createDisplayConverter(targetCurrency);
+  const convertedTransactions = (
+    await Promise.all(
+      transactions.map(async ({ account, ...transaction }) => {
+        const { value } = await converter.convert(transaction.amount, transaction.executionCurrency);
+        return value ? [{ ...transaction, accountType: account?.type ?? null, amount: value }] : [];
+      })
+    )
+  ).flat();
 
   const amountMode = filters.amountMode ?? "net";
   const cashflow = calculateMonthlyCashflow(
@@ -392,6 +410,7 @@ export async function getMonthlyCashflowReport(
   return {
     cashflow,
     currency: targetCurrency,
-    partial
+    ...converter.notes(),
+    partial: truncated || converter.notes().partial
   };
 }

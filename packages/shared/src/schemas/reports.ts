@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { HoldingKind } from "../types/index.js";
+import type { HoldingKind, RateNotes } from "../types/index.js";
 import { currencyCodeSchema, optionalDateStringSchema, timeZoneSchema } from "./common.js";
 
 const optionalIdArraySchema = z
@@ -42,7 +42,8 @@ export const financialOverviewDisclosureSchema = z.enum([
   "investment_recorded_balance",
   "investment_without_holdings",
   "synced_balances",
-  "crypto_usdt_as_usd"
+  "crypto_usdt_as_usd",
+  "stale_prices"
 ]);
 
 export type FinancialOverviewDisclosure = z.infer<typeof financialOverviewDisclosureSchema>;
@@ -57,7 +58,8 @@ export const financialOverviewNetWorthSchema = z.discriminatedUnion("status", [
     iOwe: z.number(),
     partial: z.boolean(),
     excluded: z.array(z.string()),
-    awaitingAcceptance: z.number().int().nonnegative()
+    awaitingAcceptance: z.number().int().nonnegative(),
+    pricesAsOf: z.string().optional()
   }),
   z.object({ status: z.literal("error") })
 ]);
@@ -96,7 +98,8 @@ export type AssetAllocationQuery = z.infer<typeof assetAllocationQuerySchema>;
 
 /**
  * Response of `GET /reports/asset-allocation`: holdings only (no bank balances), current estimate. `excluded` names
- * holdings or accounts left out (`partial` is then true); `stale` names counted holdings whose stored price is outdated;
+ * holdings or accounts left out (`partial` is then true); `stale` names counted holdings or accounts that use a price that
+ * is not current, with its time;
  * `oldestPriceAt` is when the oldest price in the total was stored or entered, `null` when only cash is counted.
  */
 export type AssetAllocationReport = {
@@ -105,7 +108,7 @@ export type AssetAllocationReport = {
   partial: boolean;
   rows: { kind: HoldingKind; value: number; percent: number }[];
   excluded: string[];
-  stale: string[];
+  stale: { name: string; asOf: string | null }[];
   accountsWithoutHoldings: string[];
   oldestPriceAt: string | null;
 };
@@ -118,12 +121,12 @@ export type RecurringExpensesQuery = z.infer<typeof recurringExpensesQuerySchema
 /**
  * Response of `GET /reports/recurring-expenses`: an estimate from history. Item `amount` is the latest full charge in the
  * item's currency; `monthlyEstimate` sums the items with `inEstimate` in `currency`. `truncated` means older history
- * was not read; `partial` means `truncated` or an item without an exchange rate.
+ * was not read; `partial` means `truncated` or an item without an exchange rate. `excluded`, `disclosures` and `pricesAsOf`
+ * are the conversion notes of the estimate (see {@link RateNotes}).
  */
-export type RecurringExpensesReport = {
+export type RecurringExpensesReport = RateNotes & {
   currency: string;
   monthlyEstimate: number;
-  partial: boolean;
   truncated: boolean;
   items: {
     name: string;

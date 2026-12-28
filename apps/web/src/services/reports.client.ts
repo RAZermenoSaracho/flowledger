@@ -1,4 +1,4 @@
-import type { AssetAllocationReport, FinancialOverview, RecurringExpensesReport } from "@flowledger/shared";
+import type { AssetAllocationReport, FinancialOverview, RateNotes, RecurringExpensesReport } from "@flowledger/shared";
 import { activeTimeZone } from "../utils/dateTime";
 import { apiRequest } from "./api.client";
 import type {
@@ -15,11 +15,13 @@ export type ReportQuery = {
   categoryIds?: string[];
   currency?: string;
   amountMode?: "net" | "gross";
+  /** IANA zone in which `dateFrom`/`dateTo` are calendar days. */
+  timeZone?: string;
 };
 
 /** Fetches income/expense summary totals. */
 export function getSummaryReport(query: ReportQuery) {
-  return apiRequest<{ summary: Summary; currency: string }>(
+  return apiRequest<{ summary: Summary; currency: string } & Partial<RateNotes>>(
     "/reports/summary",
     { query }
   );
@@ -31,12 +33,12 @@ export function getByCategoryReport(query: ReportQuery) {
     expenseCategories: CategoryChartRow[];
     incomeCategories: CategoryChartRow[];
     currency: string;
-  }>("/reports/by-category", { query });
+  } & Partial<RateNotes>>("/reports/by-category", { query });
 }
 
 /** Fetches monthly cashflow rows, bucketed by the active time zone (profile zone, else device). */
 export function getMonthlyCashflowReport(query: ReportQuery) {
-  return apiRequest<{ cashflow: CashflowRow[]; currency: string; partial: boolean }>(
+  return apiRequest<{ cashflow: CashflowRow[]; currency: string; partial: boolean } & Partial<RateNotes>>(
     "/reports/monthly-cashflow",
     { query: { ...query, timeZone: activeTimeZone() } }
   );

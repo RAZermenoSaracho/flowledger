@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { formatMoney } from "../../utils/currency";
+import { formatEnumLabel } from "../../utils/enumLabels";
 import { HighlightMissingNotice } from "../../components/HighlightMissingNotice";
 import type { SearchBarQuery } from "../../components/SearchBar";
 import { Tabs } from "../../components/Tabs";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { useListView, useRememberListView } from "../../hooks/useListView";
 import { useScrollToHighlight } from "../../hooks/useScrollToHighlight";
 import { SharedExpensesPage } from "../SharedExpenses/SharedExpensesPage";
 import { matchesWhere } from "../../utils/searchDomain";
@@ -92,7 +95,9 @@ export function DebtsPage() {
     });
   }
 
-  const [balanceQuery, setBalanceQuery] = useState<SearchBarQuery>({});
+  const balanceView = useListView("balances");
+  const balanceQuery = balanceView.query;
+  useRememberListView("balances", { query: balanceQuery });
   const [pendingFromMeQuery, setPendingFromMeQuery] = useState<SearchBarQuery>(
     {}
   );
@@ -222,6 +227,13 @@ export function DebtsPage() {
       sharedExpenseId: activeTab === "awaiting" ? highlightedSharedExpenseId : null
     });
 
+  // A "Settlement requested" notification can outlive its request, which is then in no pending list.
+  const resolvedHighlight = highlightedSettlementId
+    ? [...(debts?.iOwe ?? []), ...(debts?.owedToMe ?? []), ...(debts?.settledDebts ?? [])]
+        .flatMap((debt) => (debt.settlementRequests ?? []).map((request) => ({ debt, request })))
+        .find(({ request }) => request.id === highlightedSettlementId && request.status !== "pending")
+    : undefined;
+
   const reversalSettlements = useMemo(() => {
     const all = [
       ...(debts?.approvedSettlementRequests ?? []),
@@ -239,7 +251,8 @@ export function DebtsPage() {
       <BalancesTab
         balances={balances}
         visibleBalances={visibleBalances}
-        onBalanceQueryChange={setBalanceQuery}
+        onBalanceQueryChange={balanceView.setQuery}
+        searchProps={balanceView.searchProps}
         summaryCurrency={summaryCurrency}
         {...listState}
       />
@@ -339,6 +352,13 @@ export function DebtsPage() {
   return (
     <div className="grid gap-6">
       <HighlightMissingNotice show={isHighlightMissing} />
+      {activeTab === "settlementRequests" && resolvedHighlight ? (
+        <p role="status" className="break-words rounded-md border border-slate-300 p-3 text-sm dark:border-slate-700">
+          The {formatMoney(resolvedHighlight.request.amount, resolvedHighlight.debt.currency)} settlement request for{" "}
+          {resolvedHighlight.debt.sharedExpense.title} is no longer pending. Status:{" "}
+          {formatEnumLabel(resolvedHighlight.request.status)}.
+        </p>
+      ) : null}
       <ReversalFeedbackBanner
         feedback={reversalFeedback.feedback}
         onDismiss={() => {

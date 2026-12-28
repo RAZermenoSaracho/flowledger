@@ -1,9 +1,11 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { serialize } from "../../../../utils/serialize.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({ getExchangeRate: vi.fn() }));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 vi.mock("../../../currencies/providers/binance/services/read.service.js", () => ({
   getCryptoUsdtPrice: vi.fn()
 }));
@@ -14,7 +16,7 @@ vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
 const { getBinanceTickerFetchedAt } = await import("../../../currencies/providers/binance/binance.client.js");
-const { getAccountHoldings, valueHoldingsForAccounts } = await import("../holdings.read.service.js");
+const { getAccountHoldings } = await import("../holdings.read.service.js");
 
 const rateMock = vi.mocked(getExchangeRate);
 const priceMock = vi.mocked(getCryptoUsdtPrice);
@@ -56,6 +58,8 @@ beforeEach(() => {
   priceMock.mockResolvedValue(60000);
   fetchedAtMock.mockReturnValue(FETCHED_AT);
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("getAccountHoldings", () => {
   it("throws a 404 for an account the user does not own, scoping the lookup by userId", async () => {
@@ -130,6 +134,29 @@ describe("getAccountHoldings", () => {
     expect(valuation).toMatchObject({ source: "market", valuedAt: earlier.toISOString(), value: "60000.00" });
   });
 
+  it.each([
+    ["just over twice the refresh interval", 120_001, true],
+    ["within twice the refresh interval", 120_000, false]
+  ])("flags a crypto price whose list is %s", async (_case, age, stale) => {
+    vi.useFakeTimers({ now: FETCHED_AT.getTime() + age });
+    seed([row("BTC"), row("USDT")]);
+    priceMock.mockImplementation(async (code) => (code === "USDT" ? 1 : 60000));
+    fetchedAtMock.mockReturnValue(FETCHED_AT);
+    rateMock.mockResolvedValue(1);
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+    expect(holdings[0]!.marketQuote).toEqual({
+      provider: "binance",
+      price: "60000",
+      currency: "USDT",
+      quotedAt: FETCHED_AT.toISOString(),
+      checkedAt: FETCHED_AT.toISOString(),
+      stale,
+      failureReason: stale ? "unavailable" : null
+    });
+    expect(holdings[0]!.valuation).toMatchObject({ source: "market", value: "60000.00" });
+    expect(holdings[1]!.marketQuote).toBeNull();
+  });
+
   it("reports an unsupported code as missing, partial, and never 0", async () => {
     seed([row("USD", { kind: "fiat", quantity: dec("100") }), row("XYZ")]);
     priceMock.mockResolvedValue(null);
@@ -154,28 +181,6 @@ describe("getAccountHoldings", () => {
   });
 });
 
-describe("valueHoldingsForAccounts", () => {
-  it("issues one scoped holding query for many accounts and values empty holding accounts", async () => {
-    prismaMock.holding.findMany.mockResolvedValue([row("BTC")] as never);
-    const result = await valueHoldingsForAccounts("user-1", [
-      { id: "acc-1", currency: "USD", type: "crypto" },
-      { id: "acc-2", currency: "USD", type: "investment" }
-    ]);
-
-    expect(prismaMock.holding.findMany).toHaveBeenCalledTimes(1);
-    expect(prismaMock.holding.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "user-1", accountId: { in: ["acc-1", "acc-2"] } } })
-    );
-    expect(result.get("acc-1")).toMatchObject({ value: "60000.00", holdingCount: 1 });
-    expect(result.get("acc-2")).toMatchObject({ value: "0.00", status: "empty", holdingCount: 0 });
-  });
-
-  it("does not query when there are no accounts", async () => {
-    expect((await valueHoldingsForAccounts("user-1", [])).size).toBe(0);
-    expect(prismaMock.holding.findMany).not.toHaveBeenCalled();
-  });
-});
-
 describe("stablecoin and cash", () => {
   it("counts USDT and fiat cash once each and invents no timestamp", async () => {
     seed([row("USDT", { quantity: dec("10") }), row("USD", { kind: "fiat", quantity: dec("20") })]);
@@ -186,13 +191,6 @@ describe("stablecoin and cash", () => {
     expect(result.holdings[1]!.valuation).toMatchObject({ source: "cash", valuedAt: null });
     expect(priceMock).toHaveBeenCalledTimes(1);
     expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
-  });
-
-  it("returns null for bank accounts even if a stored holding exists", async () => {
-    prismaMock.holding.findMany.mockResolvedValue([row("BTC")] as never);
-    const result = await valueHoldingsForAccounts("user-1", [{ id: "acc-1", currency: "USD", type: "checking" }]);
-    expect(result.get("acc-1")).toBeNull();
-    expect(prismaMock.holding.findMany).not.toHaveBeenCalled();
   });
 });
 
@@ -251,7 +249,7 @@ describe("provider-linked security holdings", () => {
       marketQuote: { price: null, quotedAt: null, stale: false },
       valuation: { value: null, missingReason: "price_unavailable" }
     });
-    expect(result.holdings[2]!.marketQuote).toBeNull();
+    expect(result.holdings[2]!.marketQuote).toMatchObject({ provider: "binance" });
     expect(result.valuation).toMatchObject({ status: "partial", missingCount: 1 });
   });
 

@@ -7,7 +7,7 @@ import { NotificationModelListItem } from "../NotificationModelListItem";
 describe("NotificationModelListItem", () => {
   it("shows an inactive private model with no runs", () => {
     renderWithProviders(<NotificationModelListItem model={makeNotificationModel()} />);
-    expect(screen.getByRole("link", { name: "Plata" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Plata" })).toHaveClass("after:inset-0");
     expect(screen.getByText("Inactive")).toBeInTheDocument();
     expect(screen.queryByText(/published|public/i)).not.toBeInTheDocument();
     expect(screen.getByText("No runs yet")).toBeInTheDocument();

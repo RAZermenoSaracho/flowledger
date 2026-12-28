@@ -1,4 +1,5 @@
-import { useNavigate } from "react-router-dom";
+import type { ComponentProps } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AddRecordButton } from "../../../components/AddRecordButton";
 import { ListView } from "../../../components/ListView";
 import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
@@ -13,6 +14,7 @@ import {
 } from "../utils/sharedExpenseSearchFields";
 import { SharedExpenseListItem } from "./SharedExpenseListItem";
 import { formatEnumLabel } from "../../../utils/enumLabels";
+import { recordLinkState } from "../../../utils/recordPager";
 
 /** Derives the group key/label for a shared expense under a chosen group-by field. */
 export function sharedExpenseGroupKey(
@@ -30,6 +32,7 @@ const sharedExpenseSearchFields = buildSharedExpenseSearchFields();
 /** Search/filter/group/sort controls and list container for shared expenses. "Add shared expense" opens a new-transaction draft on its Sharing tab. */
 export function SharedExpensesListCard({
   onQueryChange,
+  searchProps,
   sharedExpenses,
   groupedSharedExpenses,
   isLoading,
@@ -39,6 +42,8 @@ export function SharedExpensesListCard({
   currentUserId
 }: {
   onQueryChange: (query: SearchBarQuery) => void;
+  /** Restored search, overriding the defaults. */
+  searchProps?: Partial<ComponentProps<typeof SearchBar>>;
   sharedExpenses: SharedExpense[];
   groupedSharedExpenses?: ListGroup<SharedExpense>[];
   isLoading?: boolean;
@@ -48,6 +53,10 @@ export function SharedExpensesListCard({
   currentUserId: string | undefined;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const displayedIds = (groupedSharedExpenses?.flatMap((group) => group.items) ?? sharedExpenses).map(
+    (sharedExpense) => sharedExpense.id
+  );
 
   return (
     <ListView
@@ -72,6 +81,7 @@ export function SharedExpensesListCard({
           initialSort={{ field: "createdAt", direction: "desc" }}
           placeholder="Search shared expenses"
           onQueryChange={onQueryChange}
+          {...searchProps}
         />
       }
       items={sharedExpenses}
@@ -80,6 +90,7 @@ export function SharedExpensesListCard({
       renderItem={(sharedExpense) => (
         <SharedExpenseListItem
           sharedExpense={sharedExpense}
+          linkState={recordLinkState(location, displayedIds, sharedExpense.id)}
           isHighlighted={highlightedSharedExpenseId === sharedExpense.id}
           highlightedParticipantId={highlightedParticipantId}
           currentUserId={currentUserId}

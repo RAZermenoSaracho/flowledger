@@ -62,7 +62,8 @@ export function AppLayout() {
             and nests a scroll inside the document's (an iOS Safari
             `position: fixed` hazard). `clip` leaves the y axis visible. */}
         <main className="mx-auto max-w-7xl min-w-0 overflow-x-clip px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
+          {/* Keyed so one record's unsaved draft or dialog never reaches another record of the same route. */}
+          <Outlet key={location.pathname} />
         </main>
       </div>
 

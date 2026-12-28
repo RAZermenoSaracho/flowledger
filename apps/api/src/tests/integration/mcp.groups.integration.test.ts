@@ -105,7 +105,7 @@ describe("MCP group tools", () => {
     const readNames = (await a.read.listTools()).tools.map((t) => t.name);
     const writeTools = (await a.write.listTools()).tools;
     const groupTools = ["list_groups", "list_shared_expenses", "search_users", "list_blocked_users", "preview_settlement_approval"];
-    const groupWrites = ["accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived", "remove_group_member", "create_shared_expense", "request_settlement", "add_group_member", "create_group_category", "delete_settlement", "delete_shared_expense", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly"];
+    const groupWrites = ["accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived", "remove_group_member", "create_shared_expense", "request_settlement", "add_group_member", "create_group_category", "delete_settlement", "delete_shared_expense", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch", "reject_settlement", "settle_debt_directly", "withdraw_settlement"];
 
     expect(readNames).toEqual(expect.arrayContaining(groupTools));
     for (const name of groupWrites) {

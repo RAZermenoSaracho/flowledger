@@ -7,7 +7,6 @@ import type { FormDraft } from "../../../types/common.types";
 import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { useRateSuggestion } from "../../../hooks/useRateSuggestion";
-import { formatMoney } from "../../../utils/currency";
 import {
   formatTransactionDate,
   formatInputTimeZone,
@@ -119,6 +118,23 @@ export function TransactionDetailsFields({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <EditableField label="Type" {...field("type")}>
+        <select
+          className={editableControlClassName}
+          value={values.type}
+          onChange={(event) =>
+            update((current) =>
+              changeType(current, event.target.value as TransactionDraft["type"], categoryOptions)
+            )
+          }
+        >
+          {TRANSACTION_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {formatEnumLabel(type)}
+            </option>
+          ))}
+        </select>
+      </EditableField>
       <EditableField label="Name" {...field("name")}>
         <input
           className={editableControlClassName}
@@ -140,6 +156,49 @@ export function TransactionDetailsFields({
           }}
         />
       </EditableField>
+      <EditableField label="Currency" hideLabel {...field("executionCurrency")}>
+        <CurrencySelect
+          label="Currency"
+          value={values.executionCurrency}
+          onChange={(value) => update((current) => ({ ...current, executionCurrency: value }))}
+          disabled={draft.isSaving}
+        />
+      </EditableField>
+      {transaction && preferredCurrency && preferredCurrency !== transaction.executionCurrency ? (
+        <div>
+          <EditableField label={`Value in ${preferredCurrency}`} {...field("amountInPreferredCurrency")}>
+            <input
+              className={editableControlClassName}
+              type="number"
+              step="any"
+              placeholder="Price unavailable"
+              value={values.amountInPreferredCurrency}
+              onChange={(event) => draft.setField("amountInPreferredCurrency", event.target.value)}
+            />
+          </EditableField>
+          {transaction.amountInPreferredCurrency === null ? (
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">Price unavailable. You can enter the value by hand.</p>
+          ) : null}
+        </div>
+      ) : null}
+      <EditableField label={isTransfer ? "From account" : "Account"} {...field("accountId")}>
+        <select
+          className={editableControlClassName}
+          value={values.accountId}
+          onChange={(event) =>
+            update((current) => selectAccount(current, event.target.value, accounts))
+          }
+        >
+          <option value="">{isTransfer ? "Select account" : "None"}</option>
+          {accountOptions
+            .filter((account) => !isTransfer || account.id !== values.transferToAccountId)
+            .map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.isArchived ? `${account.name} (archived)` : account.name}
+              </option>
+            ))}
+        </select>
+      </EditableField>
       {accountCurrency ? (
         <EditableField label="Amount in account currency" {...field("accountAmount")}>
           <input
@@ -150,6 +209,26 @@ export function TransactionDetailsFields({
             value={values.accountAmount}
             onChange={(event) => draft.setField("accountAmount", event.target.value)}
           />
+        </EditableField>
+      ) : null}
+      {isTransfer ? (
+        <EditableField label="To account" {...field("transferToAccountId")}>
+          <select
+            className={editableControlClassName}
+            value={values.transferToAccountId}
+            onChange={(event) =>
+              update((current) => selectTransferAccount(current, event.target.value))
+            }
+          >
+            <option value="">Select account</option>
+            {destinationOptions
+              .filter((account) => account.id !== values.accountId)
+              .map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.isArchived ? `${account.name} (archived)` : account.name}
+                </option>
+              ))}
+          </select>
         </EditableField>
       ) : null}
       {destinationCurrency ? (
@@ -198,99 +277,7 @@ export function TransactionDetailsFields({
           </EditableField>
         </>
       ) : null}
-      {transaction && preferredCurrency && preferredCurrency !== transaction.executionCurrency ? (
-        <EditableField
-          label="Amount in your currency"
-          readOnly
-          display={formatMoney(transaction.amountInPreferredCurrency, preferredCurrency)}
-        >
-          {null}
-        </EditableField>
-      ) : null}
-      <EditableField label={isTransfer ? "From account" : "Account"} {...field("accountId")}>
-        <select
-          className={editableControlClassName}
-          value={values.accountId}
-          onChange={(event) =>
-            update((current) => selectAccount(current, event.target.value, accounts))
-          }
-        >
-          <option value="">{isTransfer ? "Select account" : "None"}</option>
-          {accountOptions
-            .filter((account) => !isTransfer || account.id !== values.transferToAccountId)
-            .map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.isArchived ? `${account.name} (archived)` : account.name}
-              </option>
-            ))}
-        </select>
-      </EditableField>
-      <EditableField label="Currency" hideLabel {...field("executionCurrency")}>
-        <CurrencySelect
-          label="Currency"
-          value={values.executionCurrency}
-          onChange={(value) => update((current) => ({ ...current, executionCurrency: value }))}
-          disabled={draft.isSaving}
-        />
-      </EditableField>
-      <EditableField label="Type" {...field("type")}>
-        <select
-          className={editableControlClassName}
-          value={values.type}
-          onChange={(event) =>
-            update((current) =>
-              changeType(current, event.target.value as TransactionDraft["type"], categoryOptions)
-            )
-          }
-        >
-          {TRANSACTION_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {formatEnumLabel(type)}
-            </option>
-          ))}
-        </select>
-      </EditableField>
-      <div className="relative">
-        <EditableField label="Date and time" {...field("date")}>
-          <input
-            className={`${editableControlClassName} box-border max-w-full appearance-none`}
-            type="datetime-local"
-            value={values.date}
-            onChange={(event) => draft.setField("date", event.target.value)}
-          />
-        </EditableField>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Time zone: {formatInputTimeZone(values.date)}
-        </p>
-        {/* The native picker's own reset control is browser-rendered and unreliable on some mobile browsers. */}
-        <button
-          type="button"
-          onClick={() => draft.setField("date", transactionDateNowInputValue())}
-          className="absolute right-0 top-0 text-xs font-semibold text-pine hover:underline dark:text-emerald-300"
-        >
-          Reset to now
-        </button>
-      </div>
-      {isTransfer ? (
-        <EditableField label="To account" {...field("transferToAccountId")}>
-          <select
-            className={editableControlClassName}
-            value={values.transferToAccountId}
-            onChange={(event) =>
-              update((current) => selectTransferAccount(current, event.target.value))
-            }
-          >
-            <option value="">Select account</option>
-            {destinationOptions
-              .filter((account) => account.id !== values.accountId)
-              .map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.isArchived ? `${account.name} (archived)` : account.name}
-                </option>
-              ))}
-          </select>
-        </EditableField>
-      ) : (
+      {isTransfer ? null : (
         <>
           {cardOptions ? (
             <EditableField label="Card entry" {...field("creditCardKind")}>
@@ -379,6 +366,27 @@ export function TransactionDetailsFields({
           </EditableField>
         </>
       )}
+      <div className="relative">
+        <EditableField label="Date and time" {...field("date")}>
+          <input
+            className={`${editableControlClassName} box-border max-w-full appearance-none`}
+            type="datetime-local"
+            value={values.date}
+            onChange={(event) => draft.setField("date", event.target.value)}
+          />
+        </EditableField>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Time zone: {formatInputTimeZone(values.date)}
+        </p>
+        {/* The native picker's own reset control is browser-rendered and unreliable on some mobile browsers. */}
+        <button
+          type="button"
+          onClick={() => draft.setField("date", transactionDateNowInputValue())}
+          className="absolute right-0 top-0 text-xs font-semibold text-pine hover:underline dark:text-emerald-300"
+        >
+          Reset to now
+        </button>
+      </div>
       {transaction?.providerImportedTransaction ? (
         <EditableField
           label="Imported from provider"

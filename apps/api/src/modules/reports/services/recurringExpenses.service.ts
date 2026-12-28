@@ -2,7 +2,7 @@ import type { RecurringExpensesQuery, RecurringExpensesReport } from "@flowledge
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import { detectRecurringExpenses } from "../utils/recurringExpenses.js";
 import { resolveReportCurrency } from "./read.service.js";
@@ -12,8 +12,9 @@ export const MAX_RECURRING_TRANSACTIONS = 20_000;
 
 /**
  * Estimated monthly repeating expenses from the last 12 months of the user's history (see
- * {@link detectRecurringExpenses}); read only. Amounts are full charges, shared expenses included. `monthlyEstimate` is in the requested or preferred currency at current rates; an item without a rate stays
- * listed with `inEstimate: false` and makes the report `partial`, as does `truncated` history. `now` is injectable for tests.
+ * {@link detectRecurringExpenses}); read only. Amounts are full charges, shared expenses included. `monthlyEstimate` is in
+ * the requested or preferred currency at current rates; an item without a rate stays listed with `inEstimate: false` and
+ * makes the report `partial`, as does `truncated` history. `now` is injectable for tests.
  */
 export async function getRecurringExpensesReport(
   userId: string,
@@ -51,21 +52,21 @@ export async function getRecurringExpensesReport(
     now
   );
 
-  const rates = new Map<string, number | null>([[currency, 1]]);
+  const converter = createDisplayConverter(currency);
+  const valued: { item: (typeof series)[number]; value: Prisma.Decimal | null }[] = [];
   for (const item of series) {
-    if (rates.has(item.currency)) continue;
-    rates.set(item.currency, await getExchangeRate(item.currency, currency).catch(() => null));
+    const { value } = await converter.convert(item.amount, item.currency);
+    // The converter returns same-currency amounts unrounded.
+    valued.push({ item, value: value && valueInCurrency(value, 1, currency) });
   }
-  const valued = series.map((item) => {
-    const rate = rates.get(item.currency);
-    return { item, value: rate == null ? null : valueInCurrency(item.amount, rate, currency) };
-  });
   valued.sort((a, b) => (b.value ?? new Prisma.Decimal(-1)).comparedTo(a.value ?? -1));
 
+  const notes = converter.notes();
   return {
+    ...notes,
     currency,
     monthlyEstimate: Prisma.Decimal.sum(0, ...valued.flatMap(({ value }) => value ?? [])).toNumber(),
-    partial: truncated || valued.some(({ value }) => value === null),
+    partial: truncated || notes.partial,
     truncated,
     items: valued.map(({ item, value }) => ({ ...item, amount: item.amount.toNumber(), inEstimate: value !== null }))
   };

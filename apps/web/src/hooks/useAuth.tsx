@@ -15,6 +15,7 @@ import { deviceTimeZone, setProfileTimeZone } from "../utils/dateTime";
 import { syncAppBadge } from "../utils/appBadge";
 import { getCurrentPushEndpoint, unsubscribeThisDevice } from "../utils/pushDevice";
 import type { User } from "../types/users.types";
+import { setHistoryOwner } from "../utils/recordPager";
 
 type AuthContextValue = {
   user: User | null;
@@ -36,6 +37,8 @@ const SESSION_RETRY_MS = 5000;
 /** React context provider holding the authenticated user and login/register/logout actions; restores a session from the httpOnly refresh cookie on mount. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  // Set during render, so pages mounted by this same render already see whose history entries to trust.
+  setHistoryOwner(user?.id);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isSessionUnavailable, setIsSessionUnavailable] = useState(false);
   const queryClient = useQueryClient();

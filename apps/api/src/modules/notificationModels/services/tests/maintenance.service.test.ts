@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
-import { applyRetention, failLostRuns } from "../maintenance.service.js";
+
+const notifyRunOutcome = vi.fn();
+vi.mock("../notify.service.js", () => ({ notifyRunOutcome }));
+
+const { applyRetention, failLostRuns } = await import("../maintenance.service.js");
 
 const now = new Date("2026-06-01T12:00:00Z");
 const terminal = { in: ["completed", "skipped", "failed"] };
@@ -8,7 +12,7 @@ const terminal = { in: ["completed", "skipped", "failed"] };
 describe("failLostRuns", () => {
   it("fails processing runs of workers not seen within 2 minutes and prunes old worker rows", async () => {
     prismaMock.notificationWorker.findMany.mockResolvedValue([{ id: "w1" }] as never);
-    prismaMock.notificationRun.updateMany.mockResolvedValue({ count: 2 });
+    prismaMock.notificationRun.updateManyAndReturn.mockResolvedValue([{ id: "r1" }, { id: "r2" }] as never);
     prismaMock.notificationWorker.deleteMany.mockResolvedValue({ count: 0 });
 
     await expect(failLostRuns(now)).resolves.toBe(2);
@@ -16,10 +20,12 @@ describe("failLostRuns", () => {
     expect(prismaMock.notificationWorker.findMany.mock.calls[0]![0]!.where).toEqual({
       lastSeenAt: { gte: new Date(now.getTime() - 120_000) }
     });
-    expect(prismaMock.notificationRun.updateMany).toHaveBeenCalledWith({
+    expect(prismaMock.notificationRun.updateManyAndReturn).toHaveBeenCalledWith({
       where: { status: "processing", workerId: { notIn: ["w1"] } },
-      data: { status: "failed", reason: "worker_lost", finishedAt: now }
+      data: { status: "failed", reason: "worker_lost", finishedAt: now },
+      select: { id: true }
     });
+    expect(notifyRunOutcome).toHaveBeenCalledWith(["r1", "r2"]);
     expect(prismaMock.notificationWorker.deleteMany).toHaveBeenCalledWith({
       where: { lastSeenAt: { lt: new Date(now.getTime() - 3_600_000) } }
     });

@@ -1,12 +1,13 @@
 import type { CreditCardBilling } from "@flowledger/shared";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { routes } from "../../../constants/routes";
 import { Button } from "../../../components/Button";
 import { formatMoney } from "../../../utils/currency";
 import { formatFilterValue } from "../../../utils/dateTime";
 import { isNonZero, isPositive } from "../../../utils/money";
+import { withoutListViews } from "../../../utils/recordPager";
 import type { Account } from "../../../types/accounts.types";
 import { useCreditCard } from "../hooks/useCreditCard";
 import { periodStatusClass, periodStatusLabel } from "../utils/creditCardDisplay";
@@ -46,7 +47,7 @@ function EstimateMetric({ billing }: { billing: CreditCardBilling }) {
         </span>
       ) : (
         <>
-          <span>Estimated {formatMoney(estimate.amount, currency)}</span>
+          <span className="whitespace-nowrap">Estimated {formatMoney(estimate.amount, currency)}</span>
           {estimate.assumptions.length > 0 ? (
             <ul className="mt-1 list-disc pl-4 text-xs font-normal text-slate-500 dark:text-slate-400">
               {estimate.assumptions.map((assumption) => (
@@ -68,6 +69,7 @@ function EstimateMetric({ billing }: { billing: CreditCardBilling }) {
  */
 export function CreditCardTab({ account }: { account: Account }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [page, setPage] = useState(1);
   const query = useCreditCard(account.id, page);
   const billing = query.data;
@@ -81,6 +83,7 @@ export function CreditCardTab({ account }: { account: Account }) {
 
   const { metrics, current, openPeriod } = billing;
   const currency = metrics.currency;
+  const money = (value: string) => <span className="whitespace-nowrap tabular-nums">{formatMoney(value, currency)}</span>;
   const from = { from: creditCardTabPath(account.id) };
   const canPay = current != null && isPositive(current.remaining, currency);
   const confirmed = billing.periods.find((period) => period.end === current?.closingDate)?.confirmedInterest;
@@ -90,22 +93,22 @@ export function CreditCardTab({ account }: { account: Account }) {
       {!billing.configured ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
           Set the statement closing day, payment due rule and time zone on the{" "}
-          <Link to={`${routes.account(account.id)}?tab=general`} className="font-semibold underline">
+          <Link to={`${routes.account(account.id)}?tab=general`} state={withoutListViews(location.state)} className="font-semibold underline">
             General tab
           </Link>{" "}
           to see billing periods.
         </p>
       ) : null}
 
-      <section aria-label="Credit card figures" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Credit card figures" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Metric label="Outstanding debt" tone={isNonZero(metrics.debt) ? "warn" : undefined}>
-          {formatMoney(metrics.debt, currency)}
+          {money(metrics.debt)}
         </Metric>
         <Metric label="Credit limit" tone={metrics.overLimit ? "alert" : undefined}>
-          {metrics.creditLimit == null ? "No limit" : formatMoney(metrics.creditLimit, currency)}
+          {metrics.creditLimit == null ? "No limit" : money(metrics.creditLimit)}
         </Metric>
         <Metric label="Available credit" tone={metrics.overLimit ? "alert" : undefined}>
-          {metrics.availableCredit == null ? "—" : formatMoney(metrics.availableCredit, currency)}
+          {metrics.availableCredit == null ? "—" : money(metrics.availableCredit)}
         </Metric>
         <Metric label="Utilization" tone={metrics.overLimit ? "alert" : undefined}>
           {metrics.utilizationPercent == null ? "—" : `${metrics.utilizationPercent}%`}
@@ -123,14 +126,32 @@ export function CreditCardTab({ account }: { account: Account }) {
               label="Amount to avoid interest"
               tone={current.status === "overdue" ? "alert" : canPay ? "warn" : undefined}
             >
-              {formatMoney(current.remaining, currency)}
+              {money(current.remaining)}
               <span className={`block text-xs font-normal ${periodStatusClass(current.status)}`}>
                 {periodStatusLabel(current.status)} · due {formatFilterValue(current.dueDate)}
               </span>
+              {current.statementAmount != null ? (
+                <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+                  Confirmed by you: {money(current.statementAmount)} (calculated{" "}
+                  {money(current.closingDebt)})
+                </span>
+              ) : null}
+            </Metric>
+            <Metric label="Current period">
+              {money(current.currentPeriodAmount)}
+              {current.currentPeriodAmount.startsWith("-") ? (
+                <span className="block text-xs font-normal text-amber-700 dark:text-amber-300">
+                  {isNonZero(metrics.creditBalance)
+                    ? "Negative: credit balance on the card"
+                    : current.carriedForward?.startsWith("-")
+                      ? "Negative: your bank billed more than FlowLedger has recorded"
+                      : "Negative: payments dated after this statement are included"}
+                </span>
+              ) : null}
             </Metric>
             <EstimateMetric billing={billing} />
             <Metric label="Confirmed interest">
-              {confirmed == null ? "—" : formatMoney(confirmed, currency)}
+              {confirmed == null ? "—" : money(confirmed)}
             </Metric>
           </>
         ) : null}

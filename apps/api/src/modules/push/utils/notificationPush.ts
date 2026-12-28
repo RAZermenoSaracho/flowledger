@@ -10,6 +10,7 @@ const BODY_LABELS: Record<NotificationType, string> = {
   settlement_requested: "A settlement needs your review",
   settlement_approved: "A settlement was approved",
   settlement_rejected: "A settlement was rejected",
+  settlement_withdrawn: "A settlement request was withdrawn",
   settlement_payment_registration_needed: "A settlement payment needs registering",
   settlement_reversal_requested: "A settlement reversal needs your review",
   settlement_reversal_approved: "A settlement reversal was approved",
@@ -24,7 +25,10 @@ const BODY_LABELS: Record<NotificationType, string> = {
   credit_card_payment_due_soon: "A credit card payment is due soon",
   credit_card_period_partially_paid: "A credit card statement was partially paid",
   credit_card_period_paid: "A credit card statement was paid",
-  credit_card_payment_overdue: "A credit card payment is overdue"
+  credit_card_payment_overdue: "A credit card payment is overdue",
+  notification_run_completed: "A notification was processed",
+  notification_run_failed: "A notification could not be processed",
+  notification_run_skipped: "A notification was skipped"
 };
 
 /** Fixed, non-financial lock-screen text for a notification type; never includes amounts, names or accounts. */
@@ -60,6 +64,7 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
     case "settlement_requested":
     case "settlement_approved":
     case "settlement_rejected":
+    case "settlement_withdrawn":
     case "settlement_payment_registration_needed": {
       const participantId = str(metadata, "participantId");
       if (participantId) params.set("debtId", participantId);
@@ -114,6 +119,14 @@ export function notificationTargetPath(type: NotificationType, metadata: Metadat
     case "credit_card_payment_overdue": {
       const accountId = str(metadata, "accountId");
       return accountId ? `/accounts/${enc(accountId)}?tab=credit-card` : "/accounts";
+    }
+    case "notification_run_completed":
+    case "notification_run_failed":
+    case "notification_run_skipped": {
+      const modelId = str(metadata, "modelId");
+      const runId = str(metadata, "runId");
+      if (!modelId || !runId) return "/notification-models";
+      return `/notification-models/${enc(modelId)}?tab=logs&run=${enc(runId)}`;
     }
     case "provider_transactions_pending":
       return "/transactions?tab=imported&status=pending";

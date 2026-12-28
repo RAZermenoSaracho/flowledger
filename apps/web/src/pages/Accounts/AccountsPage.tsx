@@ -1,19 +1,23 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { ListView } from "../../components/ListView";
 import { groupByFields } from "../../utils/groupByFields";
-import { SearchBar, type SearchBarQuery } from "../../components/SearchBar";
+import { SearchBar } from "../../components/SearchBar";
 import {
   createConditionWithValue,
   createEmptyGroup
 } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
+import { useListView, useRememberListView } from "../../hooks/useListView";
+import { recordLinkState } from "../../utils/recordPager";
 import * as accountsClient from "../../services/accounts.client";
 import { AccountListItem } from "./components/AccountListItem";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { BankSyncUnavailableNotice } from "./components/UnavailableActionTooltip";
 import { useAccountProviderSync } from "./hooks/useAccountProviderSync";
+import { useAccountRecordActions } from "./hooks/useAccountRecordActions";
 import type { Account } from "../../types/accounts.types";
 import { getAccountTypeLabel } from "./utils/accountDisplay";
 import {
@@ -43,11 +47,14 @@ function accountGroupKey(account: Account, groupById: string) {
   return { key: "", label: "" };
 }
 
-/** Accounts list page: search/filter/group controls and "Add account" (the Manual account / Sync accounts chooser card); rows link to the account view. */
+/** Accounts list page: search/filter/group controls and "Add account" (the Manual account / Sync accounts chooser card); rows link to the account view and carry its actions menu. */
 export function AccountsPage() {
   const auth = useAuth();
 
-  const [accountQuery, setAccountQuery] = useState<SearchBarQuery>({});
+  const location = useLocation();
+  const view = useListView("accounts");
+  const accountQuery = view.query;
+  useRememberListView("accounts", { query: accountQuery });
   const accountSearchFields = useMemo(() => buildAccountSearchFields(), []);
 
   const accountsQuery = useQuery({
@@ -62,6 +69,7 @@ export function AccountsPage() {
   });
 
   const sync = useAccountProviderSync();
+  const recordActions = useAccountRecordActions();
 
   const visibleAccounts = useMemo(
     () => accountsQuery.data ?? [],
@@ -70,6 +78,10 @@ export function AccountsPage() {
   const groupedAccounts = useMemo(
     () => groupByFields(visibleAccounts, accountQuery.groupBy, accountGroupKey),
     [visibleAccounts, accountQuery.groupBy]
+  );
+
+  const displayedIds = (groupedAccounts?.flatMap((group) => group.items) ?? visibleAccounts).map(
+    (account) => account.id
   );
 
   return (
@@ -98,7 +110,8 @@ export function AccountsPage() {
             initialSort={{ field: "name", direction: "asc" }}
             initialDomain={initialAccountDomain}
             placeholder="Search accounts"
-            onQueryChange={setAccountQuery}
+            onQueryChange={view.setQuery}
+            {...view.searchProps}
           />
         }
         items={visibleAccounts}
@@ -107,13 +120,17 @@ export function AccountsPage() {
         renderItem={(account) => (
           <AccountListItem
             account={account}
+            linkState={recordLinkState(location, displayedIds, account.id)}
             preferredCurrency={auth.user?.preferredCurrency}
+            actions={recordActions.actionsFor(account)}
+            error={recordActions.errorFor(account.id)}
           />
         )}
         isLoading={accountsQuery.isLoading}
         error={accountsQuery.error?.message}
         emptyText="No accounts found."
       />
+      {recordActions.dialog}
     </div>
   );
 }

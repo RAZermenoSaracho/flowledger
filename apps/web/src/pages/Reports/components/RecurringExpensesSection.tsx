@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/Card";
+import { RateNotice } from "../../../components/RateNotice";
 import * as reportsClient from "../../../services/reports.client";
 import { formatMoney } from "../../../utils/currency";
 
@@ -12,7 +13,6 @@ export function RecurringExpensesSection({ currency }: { currency: string }) {
     queryKey: ["recurring-expenses", currency],
     queryFn: () => reportsClient.getRecurringExpensesReport(currency)
   });
-  const unconverted = data?.items.filter((item) => !item.inEstimate).map((item) => item.name) ?? [];
 
   return (
     <Card>
@@ -40,11 +40,7 @@ export function RecurringExpensesSection({ currency }: { currency: string }) {
           <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
         ) : (
           <>
-            {unconverted.length > 0 ? (
-              <p role="status" className={WARNING}>
-                Partial total: no exchange rate for {unconverted.join(", ")}. Not counted.
-              </p>
-            ) : null}
+            <RateNotice notes={[data]} />
             {data.truncated ? (
               <p role="status" className={WARNING}>
                 Partial data: too many expenses in the last year, so only the newest were read.

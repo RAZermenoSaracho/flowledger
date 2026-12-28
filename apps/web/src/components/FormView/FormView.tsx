@@ -7,15 +7,17 @@ import {
   useState,
   type ReactNode
 } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { FormDraftControls, FormViewTab } from "../../types/common.types";
+import type { RecordPagerConfig } from "../../types/recordPager.types";
+import { recordBackState } from "../../utils/recordPager";
 import { ActionMenu } from "../ActionMenu";
+import { ACTION_BUTTON_SIZE } from "../../constants/actionButton";
 import { Button } from "../Button";
 import { ModalDialog } from "../ModalDialog";
 import { Tabs } from "../Tabs";
 import { FormViewHeader } from "./FormViewHeader";
-
-const ACTION_BUTTON_SIZE = "h-9 w-9 shrink-0";
+import { RecordPager } from "./RecordPager";
 
 /**
  * Composition shell for an editable record: a header whose first row holds an optional icon-only `backLink` (top-left) and the action group (top-right), with the
@@ -28,6 +30,8 @@ const ACTION_BUTTON_SIZE = "h-9 w-9 shrink-0";
  * caller owns the draft hook, so the draft survives tab switches. There is no Edit mode.
  * `draft` is optional: without it the view is read-only chrome (title, back link, tabs, actions) with no
  * Save/Cancel, Ctrl/Cmd+S does nothing, and the back link navigates without the dirty guard.
+ * With `recordPager`, a record opened from a list also gets previous/next controls (same dirty
+ * confirmation), and the back link restores that list.
  */
 export function FormView({
   title,
@@ -39,7 +43,8 @@ export function FormView({
   onSave,
   backLink,
   isNew,
-  actions
+  actions,
+  recordPager
 }: {
   title: string;
   subtitle?: string;
@@ -51,11 +56,14 @@ export function FormView({
   backLink?: { to: string; label: string };
   isNew?: boolean;
   actions?: ReactNode;
+  recordPager?: RecordPagerConfig;
 }) {
   const reasonId = useId();
   const dialogTitleId = useId();
   const navigate = useNavigate();
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const location = useLocation();
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const listState = recordBackState(location.state);
   const hasErrors = Object.keys(draft?.fieldErrors ?? {}).length > 0;
   const saveReason = draft?.isSaving
     ? "Saving..."
@@ -68,6 +76,7 @@ export function FormView({
   const showSave = Boolean(draft) && (draft?.isDirty || Boolean(isNew));
   const iconButton = `${ACTION_BUTTON_SIZE} inline-flex items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-slate-950`;
 
+  const titleId = useId();
   const latest = useRef({ canSave: saveReason === null, doSave });
   latest.current = { canSave: saveReason === null, doSave };
   useEffect(() => {
@@ -82,26 +91,34 @@ export function FormView({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  /** Runs `go` now, or after the user agrees to lose unsaved edits. */
+  function leave(go: () => void) {
+    if (draft?.isDirty) setPendingLeave(() => go);
+    else go();
+  }
+
   function confirmLeave() {
-    const to = leaveTo;
-    setLeaveTo(null);
+    const go = pendingLeave;
+    setPendingLeave(null);
     draft?.cancel();
-    if (to) navigate(to);
+    go?.();
   }
 
   return (
     <div className="grid grid-cols-1 gap-4">
       <FormViewHeader
         title={title}
+        titleId={titleId}
         subtitle={subtitle}
-        backLink={backLink}
+        backLink={backLink && { ...backLink, state: listState }}
         onBackClick={(event) => {
           if (!draft?.isDirty || !backLink) return;
           event.preventDefault();
-          setLeaveTo(backLink.to);
+          leave(() => navigate(backLink.to, { state: listState }));
         }}
         actions={
           <>
+            <RecordPager config={recordPager} guard={leave} disabled={draft?.isSaving} compact={showSave} titleId={titleId} />
             {showSave ? (
               <button
                 type="button"
@@ -154,18 +171,18 @@ export function FormView({
       {headerExtra}
       {tabs && tabs.length > 0 ? <UrlTabs tabs={tabs} /> : null}
       {children}
-      {leaveTo ? (
+      {pendingLeave ? (
         <ModalDialog
           titleId={dialogTitleId}
           title="Discard unsaved changes?"
-          onCancel={() => setLeaveTo(null)}
+          onCancel={() => setPendingLeave(null)}
         >
           <p className="mt-2 text-sm">Your edits will be lost.</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setLeaveTo(null)}
+              onClick={() => setPendingLeave(null)}
             >
               Keep editing
             </Button>
@@ -181,6 +198,7 @@ export function FormView({
 
 function UrlTabs({ tabs }: { tabs: FormViewTab[] }) {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const activeId = (tabs.find((t) => t.id === params.get("tab")) ?? tabs[0]!)
     .id;
 
@@ -195,7 +213,7 @@ function UrlTabs({ tabs }: { tabs: FormViewTab[] }) {
             next.set("tab", id);
             return next;
           },
-          { replace: true }
+          { replace: true, state }
         )
       }
     />

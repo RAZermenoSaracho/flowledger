@@ -11,9 +11,9 @@ Over `expense` transactions of the last 12 months:
 4. Require at least 3 occurrences, the newest no more than 45 days ago.
 5. Require the series to be at least a third of the same-name, same-currency charges (same-day duplicates removed) dated within its run. Splitting by amount would otherwise find "monthly" series in weekly spending. Half was rejected: it hides three subscriptions under one name, and a subscription beside two one-off purchases a month.
 
-Item: name, latest category, currency, latest charge (a median could be an amount never charged), occurrences, last date, `inEstimate`. Total: item amounts converted at current rates to the report currency; an unconvertible item stays listed and marks the total partial. The query reads at most 20,000 expenses, newest first; beyond that the response says `truncated` and `partial`.
+Item: name, latest category, currency, latest charge (a median could be an amount never charged), occurrences, last date, `inEstimate`. Total: item amounts converted at current rates to the report currency; an unconvertible item stays listed and marks the total partial. The response carries the same conversion notes as the other reports (`excluded` currencies, `disclosures`, `pricesAsOf`). The query reads at most 20,000 expenses, newest first; beyond that the response says `truncated` and `partial`.
 
-`GET /reports/recurring-expenses?currency=&timeZone=` returns `{ currency, monthlyEstimate, partial, items }`. A pure util holds the rule; MCP `get_report` gains type `recurring_expenses`. UI: a `ReportsPage` section labelled "Estimated from your history", showing the rule in one sentence and ignoring the date, group and category filters.
+`GET /reports/recurring-expenses?currency=&timeZone=` returns `{ currency, monthlyEstimate, partial, truncated, excluded, disclosures, pricesAsOf, items }`. A pure util holds the rule; MCP `get_report` gains type `recurring_expenses`. UI: a `ReportsPage` section labelled "Estimated from your history", showing the rule in one sentence and ignoring the date, group and category filters.
 
 ## Known limits, stated in the UI and docs
 

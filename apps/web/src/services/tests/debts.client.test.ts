@@ -8,7 +8,8 @@ import {
   listSettlementReversals,
   rejectSettlementReversal,
   requestSettlementReversal,
-  ReversalAlreadyProcessedError
+  ReversalAlreadyProcessedError,
+  withdrawSettlement
 } from "../debts.client";
 
 const API = "http://localhost:4000";
@@ -23,6 +24,11 @@ describe("settlement reversal client", () => {
     expect(await hideSettlement("settlement/id")).toEqual({
       debt: { id: "debt" }
     });
+  });
+
+  it("withdraws through POST and encodes the settlement id", async () => {
+    server.use(http.post(`${API}/settlements/settlement%2Fid/withdraw`, () => HttpResponse.json({ settlementRequest: { id: "s" } })));
+    expect(await withdrawSettlement("settlement/id")).toEqual({ settlementRequest: { id: "s" } });
   });
 
   it("requests a reversal with required explicit consent", async () => {

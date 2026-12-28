@@ -12,8 +12,10 @@ Notifications are created by calling `createNotifications()` (`notifications/ser
 | Settlement requested | `settlement_requested` | Creditor |
 | Settlement approved | `settlement_approved` | Debtor |
 | Settlement rejected | `settlement_rejected` | Debtor |
+| Settlement request withdrawn | `settlement_withdrawn` | Creditor |
 | Settlement payment needed | `settlement_payment_registration_needed` | Debtor |
 | Provider transactions pending | `provider_transactions_pending` | Transaction owner |
+| Notification model run completed / failed / skipped, when the model's setting is on | `notification_run_completed` / `notification_run_failed` / `notification_run_skipped` | Model owner ([details](notification-models.md#outcome-notifications)) |
 
 The `provider_transactions_pending` notification is upserted (one per user, updated with current count). It is automatically marked read when all pending imported transactions are resolved.
 
@@ -23,7 +25,7 @@ Navigation targets for notifications are computed in `apps/web/src/layout/utils/
 
 ## Credit card reminders
 
-`notifications/services/creditCardReminders.service.ts` runs in the notification worker's maintenance (every minute) over every active, fully configured card, reusing `loadCardEntries` and `buildCardBilling`. For the latest closed period it creates `credit_card_period_closed` (closing debt > 0), `credit_card_payment_due_soon` (due in 0-3 days, remaining > 0), `credit_card_period_partially_paid` (credits > 0, remaining > 0) and `credit_card_period_paid` (closing debt > 0, remaining 0). For the most recent period whose due day has ended it creates `credit_card_payment_overdue` when remaining and the current card debt are both > 0. Each carries the dedupe key `cc:<type>:<accountId>:<closingDate>` (no amounts), unique per user in the database, so reruns, concurrent workers and later history edits never resend an event. Only the card owner is notified; archived cards are skipped.
+`notifications/services/creditCardReminders.service.ts` runs in the notification worker's maintenance (every minute) over every active, fully configured card, reusing `loadCardEntries` and `buildCardBilling`. Every rule uses the period's required amount: the [confirmed statement amount](../accounts/credit-cards.md#confirmed-statement-amount) when the owner stored one (the message then says so and also gives the calculated closing debt), else the closing debt. For the latest closed period it creates `credit_card_period_closed` (required > 0), `credit_card_payment_due_soon` (due in 0-3 days, remaining > 0), `credit_card_period_partially_paid` (credits > 0, remaining > 0) and `credit_card_period_paid` (required > 0, remaining 0). For the most recent period whose due day has ended it creates `credit_card_payment_overdue` when remaining and the current card debt are both > 0; for a period with a confirmed amount only its remaining has to be > 0, because the bank can ask for more than the recorded debt. Each carries the dedupe key `cc:<type>:<accountId>:<closingDate>` (no amounts), unique per user in the database, so reruns, concurrent workers and later history edits never resend an event. Only the card owner is notified; archived cards are skipped.
 
 ## Account net contributions
 

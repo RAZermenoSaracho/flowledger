@@ -46,12 +46,15 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
           <>
             {data.partial ? (
               <p role="status" className={WARNING}>
-                Partial total: no price or exchange rate for {data.excluded.join(", ")}. Not counted.
+                Partial total. Price unavailable: {data.excluded.join(", ")}
               </p>
             ) : null}
             {data.stale.length > 0 ? (
               <p role="status" className={WARNING}>
-                Outdated price: {data.stale.join(", ")}. The value uses the last stored price.
+                Price not current, the last one received is used:{" "}
+                {data.stale
+                  .map(({ name, asOf }) => (asOf ? `${name} (${formatValuationTime(asOf)})` : name))
+                  .join(", ")}
               </p>
             ) : null}
             {data.rows.length > 0 ? (

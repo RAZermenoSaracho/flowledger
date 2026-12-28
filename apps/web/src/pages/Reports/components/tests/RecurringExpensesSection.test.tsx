@@ -25,6 +25,8 @@ function renderWith(body: Partial<RecurringExpensesReport>) {
         currency: "USD",
         monthlyEstimate: 15,
         partial: false,
+        excluded: [],
+        disclosures: [],
         truncated: false,
         items: [item],
         ...body
@@ -64,14 +66,17 @@ describe("RecurringExpensesSection", () => {
     errors.mockRestore();
   });
 
-  it("names the items left out of a partial total and says when history was cut", async () => {
+  it("names the currencies left out of a partial total and says when history was cut", async () => {
     renderWith({
       partial: true,
+      excluded: ["XYZ"],
+      disclosures: ["rates_missing", "stale_prices"],
       truncated: true,
       items: [{ ...item, name: "Host", currency: "XYZ", inEstimate: false }]
     });
 
-    expect(await screen.findByText(/Partial total: no exchange rate for Host/)).toBeInTheDocument();
+    expect(await screen.findByText("Partial total. Price unavailable: XYZ")).toBeInTheDocument();
+    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
     expect(screen.getByText(/only the newest were read/)).toBeInTheDocument();
   });
 

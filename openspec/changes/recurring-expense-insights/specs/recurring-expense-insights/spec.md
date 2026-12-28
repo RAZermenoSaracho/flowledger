@@ -24,7 +24,7 @@ The system SHALL list the user's expenses that repeat monthly, being at least 3 
 - **THEN** they never appear
 
 ### Requirement: Partial total is labelled
-An item whose currency cannot be converted SHALL stay listed in its own currency and the monthly estimate SHALL be marked partial.
+An item whose currency cannot be converted SHALL stay listed in its own currency and the monthly estimate SHALL be marked partial. An estimate that uses an outdated price SHALL say so.
 
 #### Scenario: Missing rate
 - **WHEN** one item has no rate to the report currency

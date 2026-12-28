@@ -2,9 +2,9 @@ import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({ getExchangeRate: vi.fn() }));
+vi.mock("../../../currencies/services/read.service.js", () => ({ getDisplayRate: vi.fn() }));
 
-const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
+const { getDisplayRate } = await import("../../../currencies/services/read.service.js");
 const { getRecurringExpensesReport, MAX_RECURRING_TRANSACTIONS } = await import("../recurringExpenses.service.js");
 
 const NOW = new Date("2026-11-20T12:00:00Z");
@@ -24,7 +24,7 @@ const run = (query: { currency?: string; timeZone?: string } = {}) => getRecurri
 
 describe("getRecurringExpensesReport", () => {
   beforeEach(() => {
-    vi.mocked(getExchangeRate).mockReset();
+    vi.mocked(getDisplayRate).mockReset();
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "usd" } as never);
     prismaMock.user.findUnique.mockResolvedValue({ timeZone: "UTC" } as never);
   });
@@ -56,6 +56,8 @@ describe("getRecurringExpensesReport", () => {
       monthlyEstimate: 520,
       partial: false,
       truncated: false,
+      excluded: [],
+      disclosures: [],
       items: [
         { name: "Rent", category: "Bills", currency: "USD", amount: 500, occurrences: 3, lastDate: "2026-11-05", inEstimate: true },
         { name: "Phone", category: "Bills", currency: "USD", amount: 20, occurrences: 3, lastDate: "2026-11-05", inEstimate: true }
@@ -70,9 +72,8 @@ describe("getRecurringExpensesReport", () => {
   });
 
   it("converts other currencies at current rates and keeps an unconvertible item listed as partial", async () => {
-    vi.mocked(getExchangeRate).mockImplementation(async (from) => {
-      if (from === "EUR") return 1.5;
-      throw new Error("no rate");
+    vi.mocked(getDisplayRate).mockImplementation(async (from) => {
+      return from === "EUR" ? { rate: 1.5, stale: true, asOf: new Date("2026-11-19T00:00:00Z") } : null;
     });
     prismaMock.transaction.findMany.mockResolvedValue([...series("Host", 10, "EUR"), ...series("Odd", 7, "XYZ")] as never);
 
@@ -80,6 +81,9 @@ describe("getRecurringExpensesReport", () => {
       monthlyEstimate: 15,
       partial: true,
       truncated: false,
+      excluded: ["XYZ"],
+      disclosures: ["rates_missing", "stale_prices"],
+      pricesAsOf: "2026-11-19T00:00:00.000Z",
       items: [
         { name: "Host", currency: "EUR", amount: 10, inEstimate: true },
         { name: "Odd", currency: "XYZ", amount: 7, inEstimate: false }

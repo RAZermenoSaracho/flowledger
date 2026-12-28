@@ -23,6 +23,11 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
 const unhandledType = "unhandled_future_type" as unknown as Notification["type"];
 
 describe("notificationTarget", () => {
+  it.each(["notification_run_completed", "notification_run_failed", "notification_run_skipped"] as const)("opens the exact run for %s", (type) => {
+    expect(notificationTarget(makeNotification({ type, metadata: { modelId: "m1", runId: "r1" } }))).toBe("/notification-models/m1?tab=logs&run=r1");
+    expect(notificationTarget(makeNotification({ type, metadata: {} }))).toBe("/notification-models");
+  });
+
   it("links group_member_added to the group detail view when groupId is present", () => {
     const notification = makeNotification({
       type: "group_member_added",
@@ -73,6 +78,9 @@ describe("notificationTarget", () => {
       metadata: { participantId: "participant-1" }
     });
     expect(notificationTarget(rejected)).toBe("/debts?debtId=participant-1");
+
+    const withdrawn = makeNotification({ type: "settlement_withdrawn", metadata: { participantId: "participant-1" } });
+    expect(notificationTarget(withdrawn)).toBe("/debts?debtId=participant-1");
   });
 
   it("links settlement_payment_registration_needed to the debts page with debtId", () => {
