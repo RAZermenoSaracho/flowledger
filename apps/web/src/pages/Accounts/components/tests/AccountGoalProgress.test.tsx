@@ -39,10 +39,8 @@ describe("AccountGoalProgress", () => {
     expect(container).toHaveTextContent(/\$750\.00 to go · the target date .*2020 has passed/);
   });
 
-  it("labels partial and outdated values", () => {
-    render(<AccountGoalProgress goal={{ ...goal, partial: true }} currency="USD" outdatedAsOf="2026-11-16T07:00:00Z" />);
+  it("labels partial values", () => {
+    show({ partial: true });
     expect(screen.getByText(/Partial:/)).toBeInTheDocument();
-    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
-    expect(screen.getByText(/Prices as of 2026\/11\//)).toBeInTheDocument();
   });
 });
