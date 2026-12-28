@@ -69,9 +69,11 @@ export async function getAssetAllocationReport(
       for (const holding of holdings) {
         const label = `${account.name} · ${holding.code ?? holding.name}`;
         const { value, source, valuedAt, outdatedRateAsOf } = holding.valuation;
+        const outdated = [outdatedRateAsOf, source === "market" && holding.marketQuote?.stale ? valuedAt : null]
+          .filter((time) => time != null)
+          .sort();
         if (value === null) excluded.push(label);
-        else if (outdatedRateAsOf) stale.push({ name: label, asOf: outdatedRateAsOf });
-        else if (source === "market" && holding.marketQuote?.stale) stale.push({ name: label, asOf: valuedAt });
+        else if (outdated.length) stale.push({ name: label, asOf: outdated[0]! });
         if (value !== null && valuedAt) priceDates.push(valuedAt);
       }
     }
