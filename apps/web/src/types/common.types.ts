@@ -10,7 +10,7 @@ export type UseFormDraftOptions<T extends object> = {
   /** Returns an error per invalid field; any entry blocks `save`. */
   validate: (values: T) => FormErrors;
   /** Persists the draft (may run several requests); `changedKeys` lists the top-level keys that differ from `initial`. */
-  save: (values: T, changedKeys: (keyof T & string)[]) => Promise<void>;
+  save: (values: T, changedKeys: (keyof T & string)[], touched: ReadonlySet<string>) => Promise<void>;
 };
 
 /** The state `FormView` reads from a draft; every `FormDraft` satisfies it. */
@@ -78,6 +78,8 @@ export type RelatedListProps<Row> = {
   /** Stable row key; use the client `tempId` for rows not yet saved. */
   rowKey: (row: Row) => string;
   columns: RelatedListColumn<Row>[];
+  /** Breakpoint from which rows form a table instead of stacked records; `xl` for tables too wide for tablets. Default `sm`. */
+  tableFrom?: "sm" | "xl";
   isLoading?: boolean;
   error?: string | null;
   emptyText: string;

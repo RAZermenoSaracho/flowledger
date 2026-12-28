@@ -39,7 +39,10 @@ export async function updateModel(userId: string, id: string, patch: UpdateNotif
       ...(patch.bindings !== undefined ? { bindings: patch.bindings as Prisma.InputJsonValue } : {}),
       ...(patch.settings !== undefined ? { settings: patch.settings as Prisma.InputJsonValue } : {}),
       ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
-      ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {})
+      ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+      ...(patch.notifyOnSuccess !== undefined ? { notifyOnSuccess: patch.notifyOnSuccess } : {}),
+      ...(patch.notifyOnFailure !== undefined ? { notifyOnFailure: patch.notifyOnFailure } : {}),
+      ...(patch.notifyOnSkip !== undefined ? { notifyOnSkip: patch.notifyOnSkip } : {})
     }
   });
 }

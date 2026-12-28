@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
 import { ListView } from "../../components/ListView";
@@ -14,7 +15,7 @@ import {
 } from "../../utils/searchDomain";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
-import { deleteOrOfferArchive } from "../../utils/blockedDelete";
+import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
 import {
   buildCategorySearchFields,
   CATEGORY_DEFAULT_SEARCH_FIELD,
@@ -58,6 +59,13 @@ export function CategoriesPage() {
       ).categories
   });
 
+  const budgetsQuery = useQuery({
+    queryKey: ["category-budgets"],
+    queryFn: () => categoriesClient.listCategoryBudgets()
+  });
+  const budgetById = new Map(budgetsQuery.data?.budgets.map((budget) => [budget.categoryId, budget]));
+  const refreshBudgets = () => queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
+
   const visibleCategories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const groupedCategories = useMemo(
     () =>
@@ -82,9 +90,11 @@ export function CategoriesPage() {
       categoriesClient.updateCategory(category.id, {
         name: category.name,
         type: category.type,
-        color: category.color
+        color: category.color,
+        monthlyBudget: category.monthlyBudget
       }),
     onSuccess: async () => {
+      await refreshBudgets();
       setEditingCategoryId(null);
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -96,6 +106,7 @@ export function CategoriesPage() {
     mutationFn: (categoryId: string) =>
       categoriesClient.archiveCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
     }
@@ -105,6 +116,7 @@ export function CategoriesPage() {
     mutationFn: (categoryId: string) =>
       categoriesClient.restoreCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
     }
   });
@@ -112,23 +124,23 @@ export function CategoriesPage() {
   const deleteCategory = useMutation({
     mutationFn: (categoryId: string) =>
       categoriesClient.deleteCategory(categoryId),
+    onError: () => {
+      void refreshBudgets();
+      void queryClient.invalidateQueries({ queryKey: ["categories"] });
+    },
     onSuccess: async () => {
+      await refreshBudgets();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
       await queryClient.invalidateQueries({ queryKey: ["category-report"] });
     }
   });
 
-  async function confirmDelete(category: Category) {
-    const confirmed = window.confirm(
-      `Delete "${category.name}" permanently? This cannot be undone. Related financial data may also be deleted or disconnected from this category.`
-    );
-    if (!confirmed) return;
-    await deleteOrOfferArchive(
-      () => deleteCategory.mutateAsync(category.id),
-      () => archiveCategory.mutateAsync(category.id)
-    );
-  }
+  const recordActions = useCategoryRecordActions({
+    archive: archiveCategory,
+    restore: restoreCategory,
+    remove: deleteCategory
+  });
 
   return (
     <div className="grid gap-6">
@@ -154,6 +166,23 @@ export function CategoriesPage() {
                 }}
               />
             </div>
+        </Card>
+      ) : null}
+      {budgetsQuery.error ? (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          Budget progress is unavailable.
+        </p>
+      ) : null}
+      {budgetsQuery.data?.budgets.length ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Budgets this month</h2>
+          {budgetsQuery.data.total ? (
+            <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+          ) : (
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Your budgets use different currencies, so there is no total.
+            </p>
+          )}
         </Card>
       ) : null}
       <ListView
@@ -183,27 +212,26 @@ export function CategoriesPage() {
         renderItem={(category) => (
           <CategoryCard
             category={category}
+            budget={budgetById.get(category.id)}
+            budgetCurrency={category.groupId ? undefined : budgetsQuery.data?.currency}
             isEditing={editingCategoryId === category.id}
             savePending={updateCategory.isPending}
             onSave={(values) =>
               updateCategory.mutateAsync({ id: category.id, ...values })
             }
             onCancelEdit={() => setEditingCategoryId(null)}
-            actions={{
-              onEdit: isEditingCard ? undefined : () => setEditingCategoryId(category.id),
-              onArchive: () => archiveCategory.mutate(category.id),
-              onRestore: () => restoreCategory.mutate(category.id),
-              onDelete: () => confirmDelete(category),
-              archivePending: archiveCategory.isPending,
-              restorePending: restoreCategory.isPending,
-              deletePending: deleteCategory.isPending
-            }}
+            actions={recordActions.actionsFor(
+              category,
+              isEditingCard ? undefined : () => setEditingCategoryId(category.id)
+            )}
+            error={recordActions.errorFor(category.id)}
           />
         )}
         isLoading={categoriesQuery.isLoading}
         error={categoriesQuery.error?.message}
         emptyText="No categories found."
       />
+      {recordActions.dialog}
     </div>
   );
 }

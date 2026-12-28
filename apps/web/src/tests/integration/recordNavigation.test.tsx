@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, delay, http } from "msw";
 import { Route, Routes, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../hooks/useAuth";
 import { AppLayout } from "../../layout/AppLayout";
 import { ProtectedRoute } from "../../layout/ProtectedRoute";
@@ -234,7 +234,7 @@ beforeEach(() => {
 });
 
 describe("previous and next on a transaction", () => {
-  it("follows the filtered list, keeps focus on the used button and stops at the ends", async () => {
+  it("follows the filtered list, keeps focus on the used button and wraps at the ends", async () => {
     transactions = [
       transaction("alpha", "Cafe one"),
       transaction("x", "Rent"),
@@ -251,15 +251,15 @@ describe("previous and next on a transaction", () => {
     await actor.click(next());
     expect(await heading("Cafe three")).toBeInTheDocument();
     expect(screen.getByText("3 of 3")).toBeInTheDocument();
-    expect(next()).toBeDisabled();
-    // The used button is disabled at the end, so focus moves to the other one.
-    expect(previous()).toHaveFocus();
+    expect(next()).toHaveFocus();
 
-    await actor.click(previous());
-    await actor.click(await screen.findByRole("button", { name: "Previous record" }));
+    await actor.click(next());
     expect(await heading("Cafe one")).toBeInTheDocument();
     expect(screen.getByText("1 of 3")).toBeInTheDocument();
-    expect(previous()).toBeDisabled();
+    await actor.click(previous());
+    expect(await heading("Cafe three")).toBeInTheDocument();
+    expect(screen.getByText("3 of 3")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Rent/ })).not.toBeInTheDocument();
   });
 
   it("returns focus to the button that was used", async () => {
@@ -300,7 +300,7 @@ describe("previous and next on a transaction", () => {
     expect(screen.getByText("2 of 4")).toBeInTheDocument();
   });
 
-  it("stops when the list has shrunk since it was opened", async () => {
+  it("wraps to the first record when the list has shrunk since it was opened", async () => {
     smallPages();
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
@@ -308,9 +308,112 @@ describe("previous and next on a transaction", () => {
     transactions = transactions.slice(0, 2);
 
     await actor.click(next());
-    expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+    expect(await heading("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+  });
+
+  it("disables both once only the open record is left", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Bravo/);
+    await screen.findByText("2 of 5");
+    transactions = [transactions[1]!];
+
+    await actor.click(next());
+    expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("Only one record in this list.")).toHaveAttribute("aria-live", "polite");
     expect(next()).toBeDisabled();
+    expect(previous()).toBeDisabled();
     expect(screen.getByRole("heading", { level: 1, name: "Bravo" })).toBeInTheDocument();
+  });
+
+  it("wraps across the pages of a filtered and sorted list and continues from there", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    const listSort = listQueries.at(-1)!.sort;
+    const before = listQueries.length;
+
+    await actor.click(previous());
+    expect(await heading("Echo")).toBeInTheDocument();
+    expect(screen.getByText("5 of 5")).toBeInTheDocument();
+    expect(listQueries.slice(before)).toEqual([expect.objectContaining({ sort: listSort, pagination: { kind: "range", offset: 4, limit: 2 } })]);
+
+    await actor.click(previous());
+    expect(await heading("Delta")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Echo")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("1 of 5")).toBeInTheDocument();
+    await actor.click(next());
+    expect(await heading("Bravo")).toBeInTheDocument();
+  });
+
+  it("finds the real last record when records were added or deleted since the list was opened", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    transactions = [...transactions, transaction("foxtrot", "Foxtrot"), transaction("golf", "Golf")];
+
+    await actor.click(previous());
+    expect(await heading("Golf")).toBeInTheDocument();
+    expect(screen.getByText("7 of 7")).toBeInTheDocument();
+
+    await actor.click(next());
+    await screen.findByText("1 of 7");
+    transactions = transactions.slice(0, 3);
+    await actor.click(previous());
+    expect(await heading("Charlie")).toBeInTheDocument();
+    expect(screen.getByText("3 of 3")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the fetch fails", () => HttpResponse.json({ error: "boom" }, { status: 500 })],
+    ["the fetch comes back empty", () => HttpResponse.json({ data: [], meta: { total: 0 } })]
+  ])("stays, keeping the draft, when %s at the wrap", async (_case, response) => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await screen.findByText("1 of 5");
+    await actor.type(await screen.findByLabelText("Name"), " edited");
+    server.use(http.get(`${API_URL}/transactions`, response));
+
+    await actor.click(previous());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the previous record.");
+    expect(screen.getByLabelText("Name")).toHaveValue("Alpha edited");
+    expect(screen.getByText("1 of 5")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+  });
+
+  it("asks before wrapping over unsaved edits", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await actor.type(await screen.findByLabelText("Name"), " edited");
+
+    await actor.click(previous());
+    await actor.click(await screen.findByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Alpha edited");
+
+    await actor.click(previous());
+    await actor.click(await screen.findByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByDisplayValue("Echo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("returns to the list in one browser Back after wrapping", async () => {
+    smallPages();
+    const actor = renderAt("/transactions");
+    await open(actor, /Alpha/);
+    await actor.click(await screen.findByRole("button", { name: "Previous record" }));
+    await heading("Echo");
+
+    await actor.click(screen.getByRole("button", { name: "History back" }));
+    expect(await screen.findByRole("link", { name: /Alpha/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Transactions" })).toBeInTheDocument();
   });
 
   it("follows the displayed order of a grouped list", async () => {
@@ -555,6 +658,182 @@ describe("the other record types", () => {
   });
 });
 
+describe("record actions on a record reached through the pager", () => {
+  /** Opens Checking from the list, steps to Savings and opens its actions menu. */
+  async function menuOfNext(actor: ReturnType<typeof userEvent.setup>, list: string, link: RegExp, second: string) {
+    await open(actor, link);
+    await screen.findByText("1 of 2");
+    await actor.click(next());
+    await heading(second);
+    await actor.click(screen.getByRole("button", { name: "Record actions" }));
+  }
+
+  it.each([
+    ["account", "/accounts", /^Checking/, "Savings", "acc-b", "accounts"],
+    ["group", "/groups", /Home/, "Trip", "g-2", "groups"]
+  ])("returns to the list after deleting that %s", async (kind, list, link, second, id, path) => {
+    server.use(http.delete(`${API_URL}/${path}/${id}`, () => new HttpResponse(null, { status: 204 })));
+    const actor = renderAt(list);
+    await menuOfNext(actor, list, link, second);
+    await actor.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await actor.type(within(screen.getByRole("dialog", { name: `Delete ${kind}?` })).getByRole("textbox"), second);
+    await actor.click(screen.getByRole("button", { name: `Delete ${kind}` }));
+
+    expect(await screen.findByRole("link", { name: link })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Record navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: `Delete ${kind}?` })).not.toBeInTheDocument();
+
+    await actor.click(screen.getByRole("button", { name: "History back" }));
+    await delay(50);
+    expect(screen.queryByRole("heading", { level: 1, name: second })).not.toBeInTheDocument();
+  });
+});
+
+type Actor = ReturnType<typeof userEvent.setup>;
+
+/** Holds the mutation at `method path` until the returned release is called, then lets it succeed. */
+function holdMutation(method: "post" | "delete", path: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  server.use(
+    http[method](`${API_URL}${path}`, async () => {
+      await released;
+      return method === "delete" ? new HttpResponse(null, { status: 204 }) : HttpResponse.json({});
+    })
+  );
+  return () => release();
+}
+
+const menu = async (actor: Actor, item: string) => {
+  await actor.click(screen.getByRole("button", { name: "Record actions" }));
+  await actor.click(screen.getByRole("menuitem", { name: item }));
+};
+
+const typedDelete = (kind: string, name: string) => async (actor: Actor) => {
+  await menu(actor, "Delete");
+  await actor.type(within(screen.getByRole("dialog", { name: `Delete ${kind}?` })).getByRole("textbox"), name);
+  await actor.click(screen.getByRole("button", { name: `Delete ${kind}` }));
+};
+
+const lateActions = [
+  {
+    label: "a group delete", list: "/groups", link: /Home/, second: "Trip", method: "delete", path: "/groups/g-1",
+    refetched: "/groups/g-2", away: "Accounts", act: typedDelete("group", "Home")
+  },
+  {
+    label: "a group archive", list: "/groups", link: /Home/, second: "Trip", method: "post", path: "/groups/g-1/archive",
+    refetched: "/groups/g-2", away: "Accounts", act: (actor: Actor) => menu(actor, "Archive")
+  },
+  {
+    label: "a group archive instead of delete", list: "/groups", link: /Home/, second: "Trip", method: "post",
+    path: "/groups/g-1/archive", refetched: "/groups/g-2", away: "Accounts",
+    act: async (actor: Actor) => {
+      await menu(actor, "Delete");
+      await actor.click(screen.getByRole("button", { name: "Archive instead" }));
+    }
+  },
+  {
+    label: "leaving a group", list: "/groups", link: /Home/, second: "Trip", method: "delete",
+    path: "/groups/g-1/members/user-1", refetched: "/groups/g-2", away: "Accounts",
+    act: async (actor: Actor) => {
+      await menu(actor, "Leave group");
+      await actor.click(screen.getByRole("button", { name: "Leave group" }));
+    }
+  },
+  {
+    label: "an account delete", list: "/accounts", link: /^Checking/, second: "Savings", method: "delete",
+    path: "/accounts/acc-a", refetched: "/accounts", away: "Groups", act: typedDelete("account", "Checking")
+  },
+  {
+    label: "a transaction delete", list: "/transactions", link: /Alpha/, second: "Bravo", method: "delete",
+    path: "/transactions/alpha", refetched: "/accounts", away: "Accounts",
+    act: async (actor: Actor) => {
+      await menu(actor, "Delete");
+      await actor.click(screen.getByRole("button", { name: "Delete transaction" }));
+    }
+  },
+  {
+    label: "a notification model delete", list: "/notification-models", link: /Plata/, second: "Nu", method: "delete",
+    path: "/notification-models/nm-1", refetched: "/notification-models/nm-2", away: "Accounts",
+    act: async (actor: Actor) => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      await menu(actor, "Delete");
+    }
+  },
+  {
+    label: "a shared expense delete", list: "/debts?tab=sharedExpenses", link: /Dinner/, second: "Taxi",
+    method: "delete", path: "/shared-expenses/se-1", refetched: "", away: "Accounts",
+    act: async (actor: Actor) => {
+      await menu(actor, "Delete shared expense");
+      const dialog = screen.getByRole("dialog", { name: "Delete shared expense?" });
+      await actor.type(within(dialog).getByRole("textbox"), "Dinner");
+      await actor.click(within(dialog).getByRole("button", { name: "Delete shared expense" }));
+    }
+  }
+] as const;
+
+describe("an action that finishes after its record was left", () => {
+  /** Opens the first record of the list and starts its action, without letting the server answer. */
+  async function start(action: (typeof lateActions)[number]) {
+    const release = holdMutation(action.method, action.path);
+    const actor = renderAt(action.list);
+    await open(actor, action.link);
+    await screen.findByText(/^1 of /);
+    await delay(100);
+    await action.act(actor);
+    return { actor, release };
+  }
+
+  const gets: string[] = [];
+  const record = ({ request }: { request: Request }) => {
+    if (request.method === "GET") gets.push(new URL(request.url).pathname);
+  };
+  beforeEach(() => {
+    gets.length = 0;
+    server.events.on("request:start", record);
+    return () => server.events.removeListener("request:start", record);
+  });
+
+  it.each(lateActions)("stays on the next record and keeps its edit after $label", async (action) => {
+    const { actor, release } = await start(action);
+    await actor.click(next());
+    await heading(new RegExp(`^${action.second}`));
+    const field = await screen.findByLabelText(/^(Name|Title)$/);
+    await actor.type(field, " edited");
+    gets.length = 0;
+
+    release();
+    await delay(200);
+
+    expect(screen.getByLabelText(/^(Name|Title)$/)).toHaveValue(`${action.second} edited`);
+    expect(screen.getByText(/^2 of /)).toBeInTheDocument();
+    if (action.refetched) expect(gets).toContain(action.refetched);
+  });
+
+  it.each(lateActions)("does not move a user who used a menu link during $label", async (action) => {
+    const { actor, release } = await start(action);
+    await actor.click(screen.getAllByRole("link", { name: action.away })[0]!);
+    await heading(action.away).catch(() => screen.findByRole("heading", { name: action.away }));
+
+    release();
+    await delay(200);
+
+    expect(screen.getByRole("heading", { name: action.away })).toBeInTheDocument();
+  });
+
+  it.each(lateActions)("does not move a user who went Back during $label", async (action) => {
+    const { actor, release } = await start(action);
+    await actor.click(screen.getByRole("button", { name: "History back" }));
+    await screen.findByRole("link", { name: action.link });
+    await actor.click(screen.getAllByRole("link", { name: action.away })[0]!);
+
+    release();
+    await delay(200);
+
+    expect(screen.getByRole("heading", { name: action.away })).toBeInTheDocument();
+  });
+});
+
 const rows = (count: number) =>
   Array.from({ length: count }, (_, i) => transaction(`r${i + 1}`, `Row ${String(i + 1).padStart(2, "0")}`));
 const row = (n: number) => `Row ${String(n).padStart(2, "0")}`;
@@ -663,8 +942,8 @@ describe("records leaving the filter while stepping", () => {
 describe("focus and announcement", () => {
   it("describes both buttons with the position", async () => {
     renderAt({ pathname: "/transactions/bravo", state: { owner: "user-1", from: "/transactions", pager: { ids: ["alpha", "bravo"], offset: 0, total: 2 } } });
-    expect(await screen.findByRole("button", { name: "Next record" })).toHaveAccessibleDescription("2 of 2");
-    expect(previous()).toHaveAccessibleDescription("2 of 2");
+    expect(await screen.findByRole("button", { name: "Next record" })).toHaveAccessibleDescription("Bravo 2 of 2");
+    expect(previous()).toHaveAccessibleDescription("Bravo 2 of 2");
   });
 
   it("returns focus to the used button after a failed fetch", async () => {
@@ -688,15 +967,15 @@ describe("focus and announcement", () => {
     await waitFor(() => expect(next()).toHaveFocus());
   });
 
-  it("focuses the other button when the list shrank and the used one is disabled", async () => {
+  it("keeps focus on the used button when it wraps a shrunk list", async () => {
     smallPages();
     const actor = renderAt("/transactions");
     await open(actor, /Bravo/);
     await screen.findByText("2 of 5");
     transactions = transactions.slice(0, 2);
     await actor.click(next());
-    await screen.findByText("2 of 2");
-    await waitFor(() => expect(previous()).toHaveFocus());
+    await screen.findByText("1 of 2");
+    await waitFor(() => expect(next()).toHaveFocus());
   });
 });
 

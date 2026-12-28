@@ -33,11 +33,12 @@ async function resolveReportCurrency(userId: string, filters: ReportFilters) {
   return (user.preferredCurrency || "USD").toUpperCase();
 }
 
-/** Collapses per-currency `groupBy` buckets into a single map keyed by `keyOf`, valuing each bucket in `targetCurrency` (half-up to its minor units) before summing exactly. */
+/** Collapses per-currency `groupBy` buckets into a single map keyed by `keyOf`, valuing each bucket in `targetCurrency` (half-up to its minor units) before summing exactly. A bucket with no available rate throws, unless `unconverted` is given: its key is then added there and the bucket is left out. */
 async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
   rows: TRow[],
   keyOf: (row: TRow) => TKey,
-  targetCurrency: string
+  targetCurrency: string,
+  unconverted?: Set<TKey>
 ): Promise<Map<TKey, Prisma.Decimal>> {
   const totals = new Map<TKey, Prisma.Decimal>();
 
@@ -45,11 +46,17 @@ async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
     const amount = row._sum.amount ?? new Prisma.Decimal(0);
     if (amount.isZero()) continue;
 
-    const rate =
-      row.executionCurrency === targetCurrency
-        ? 1
-        : await getExchangeRate(row.executionCurrency, targetCurrency);
     const key = keyOf(row);
+    let rate = 1;
+    if (row.executionCurrency !== targetCurrency) {
+      try {
+        rate = await getExchangeRate(row.executionCurrency, targetCurrency);
+      } catch (error) {
+        if (!unconverted) throw error;
+        unconverted.add(key);
+        continue;
+      }
+    }
     totals.set(
       key,
       (totals.get(key) ?? new Prisma.Decimal(0)).plus(
@@ -194,17 +201,19 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   };
 }
 
-/** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
-export async function getByCategoryReport(
+/**
+ * The per-category totals behind the category report, exact and in `targetCurrency`. `filters.timeZone` must already be
+ * the effective zone. With `unconverted`, amounts lacking a rate are left out and their keys (`type:categoryId` for
+ * rows, the category id for reimbursements) reported there instead of throwing.
+ */
+export async function getCategoryTotals(
   userId: string,
-  requested: ReportFilters
+  filters: ReportFilters,
+  targetCurrency: string,
+  unconverted?: Set<string | null>
 ) {
-  const filters = await withEffectiveTimeZone(userId, requested);
-  const targetCurrency = await resolveReportCurrency(userId, filters);
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
-  const groupIds = selectedGroupIds(filters);
-  const categoryIds = selectedCategoryIds(filters);
   const [rows, expenseReimbursementRows, incomeOffsetRows] = await Promise.all([
     prisma.transaction.groupBy({
       by: ["categoryId", "type", "executionCurrency"],
@@ -234,6 +243,40 @@ export async function getByCategoryReport(
     })
   ]);
 
+  const rowTotals = await collapseCurrencySums(
+    rows,
+    (row) => `${row.type}:${row.categoryId ?? "uncategorized"}`,
+    targetCurrency,
+    unconverted
+  );
+  const reimbursementsByCategoryId = await collapseCurrencySums(
+    expenseReimbursementRows,
+    (row) => row.expenseOffsetCategoryId,
+    targetCurrency,
+    unconverted
+  );
+  const incomeOffsetsByCategoryId = await collapseCurrencySums(
+    incomeOffsetRows,
+    (row) => row.categoryId,
+    targetCurrency,
+    unconverted
+  );
+
+  return { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
+}
+
+/** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
+export async function getByCategoryReport(
+  userId: string,
+  requested: ReportFilters
+) {
+  const filters = await withEffectiveTimeZone(userId, requested);
+  const targetCurrency = await resolveReportCurrency(userId, filters);
+  const groupIds = selectedGroupIds(filters);
+  const categoryIds = selectedCategoryIds(filters);
+  const { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId } =
+    await getCategoryTotals(userId, filters, targetCurrency);
+
   const categories = await prisma.category.findMany({
     where: {
       users: { some: { userId } },
@@ -243,22 +286,6 @@ export async function getByCategoryReport(
   });
   const categoryById = new Map(
     categories.map((category) => [category.id, category])
-  );
-
-  const rowTotals = await collapseCurrencySums(
-    rows,
-    (row) => `${row.type}:${row.categoryId ?? "uncategorized"}`,
-    targetCurrency
-  );
-  const reimbursementsByCategoryId = await collapseCurrencySums(
-    expenseReimbursementRows,
-    (row) => row.expenseOffsetCategoryId,
-    targetCurrency
-  );
-  const incomeOffsetsByCategoryId = await collapseCurrencySums(
-    incomeOffsetRows,
-    (row) => row.categoryId,
-    targetCurrency
   );
 
   const rowCombos = new Map<

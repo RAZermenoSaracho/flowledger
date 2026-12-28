@@ -398,10 +398,14 @@ describe("period date overrides", () => {
     over: Partial<CardBillingAccount> = {}
   ) => buildCardBilling({ account: account(over), entries, now: at(now), page: 1, overrides: overrides(spec) });
 
-  const NEW_FIELDS = ["key", "endAdjusted", "dueAdjusted", "defaultEnd", "defaultDue"] as const;
+  const NEW_FIELDS = ["key", "endAdjusted", "dueAdjusted", "defaultEnd", "defaultDue", "statementAmount", "carriedForward", "currentPeriodAmount"] as const;
   const withoutNewFields = (billing: ReturnType<typeof build>) =>
     JSON.parse(
-      JSON.stringify(billing, (name, value) => ((NEW_FIELDS as readonly string[]).includes(name) ? undefined : value))
+      JSON.stringify(billing, function (this: object, name: string, value: unknown) {
+        // `current.closingDebt` is new; a period's `closingDebt` is part of the golden output.
+        if (name === "closingDebt" && "daysUntilDue" in this) return undefined;
+        return (NEW_FIELDS as readonly string[]).includes(name) ? undefined : value;
+      })
     );
 
   describe("without overrides", () => {
@@ -698,5 +702,142 @@ describe("due dates after the next closing", () => {
     const early = new Map([[key("2026-10"), { closingDate: ymd("2026-10-19"), dueDate: ymd("2026-11-10") }]]);
     const billing = run([...ledger, credit("2026-11-15", 1000)], "2026-11-27", early);
     expect(period(billing, "2026-10-19")).toMatchObject({ credits: "1000", onTimeRemaining: "1000", remaining: "0", status: "paid_late" });
+  });
+});
+
+describe("confirmed statement amount", () => {
+  const NOV = 2026 * 12 + 10;
+  const DEC = NOV + 1;
+  const NOW = "2026-12-05";
+  const base = [charge("2026-11-10", 15000), charge("2026-11-25", 3000)];
+  const paid = (amount: number) => credit("2026-11-30", amount);
+
+  function confirmed(
+    entries: CardEntry[],
+    amounts: Array<[number, Prisma.Decimal.Value]>,
+    now = NOW,
+    over: Partial<CardBillingAccount> = {}
+  ) {
+    const overrides = new Map(amounts.map(([index, value]) => [index, { statementAmount: D(value) }]));
+    return buildCardBilling({ account: account(over), entries, now: at(now), page: 1, overrides });
+  }
+
+  // entries, entered amount, remaining, current period, total debt, carried
+  it.each<[string, CardEntry[], number | null, string, string, string, string | null]>([
+    ["owner case", base, 10000, "10000", "8000", "18000", "5000"],
+    ["partial payment", [...base, paid(4000)], 10000, "6000", "8000", "14000", "5000"],
+    ["overpayment", [...base, paid(12000)], 10000, "0", "6000", "6000", "5000"],
+    ["bank higher than calculated", base, 17000, "17000", "1000", "18000", "-2000"],
+    ["bank higher than total debt", base, 20000, "20000", "-2000", "18000", "-5000"],
+    ["zero", base, 0, "0", "18000", "18000", "15000"],
+    ["last of repeated edits", base, 9000, "9000", "9000", "18000", "6000"],
+    ["reset", base, null, "15000", "3000", "18000", null],
+    ["backdated purchase", [...base, charge("2026-11-15", 500)], 10000, "10000", "8500", "18500", "5500"],
+    ["deleted purchase", [charge("2026-11-10", 13000), charge("2026-11-25", 3000)], 10000, "10000", "6000", "16000", "3000"]
+  ])("worked example: %s", (_name, entries, amount, remaining, currentPeriod, total, carried) => {
+    const billing = confirmed(entries, amount === null ? [] : [[NOV, amount]]);
+    expect(billing.metrics.debt).toBe(total);
+    expect(billing.current).toMatchObject({
+      remaining,
+      currentPeriodAmount: currentPeriod,
+      carriedForward: carried,
+      statementAmount: amount === null ? null : String(amount),
+      closingDebt: period(billing, "2026-11-20").closingDebt
+    });
+    expect(period(billing, "2026-11-20").carriedForward).toBe(carried);
+    expect(D(billing.current!.remaining).plus(billing.current!.currentPeriodAmount).toFixed()).toBe(D(billing.metrics.balance).negated().toFixed());
+  });
+
+  it("changes nothing but the obligation: metrics, closing debt, credits and interest stay calculated", () => {
+    const plain = build([...base, paid(4000)], NOW);
+    const billing = confirmed([...base, paid(4000)], [[NOV, 10000]]);
+    expect(billing.metrics).toEqual(plain.metrics);
+    const before = period(plain, "2026-11-20");
+    const after = period(billing, "2026-11-20");
+    expect(after).toMatchObject({
+      closingDebt: "15000",
+      credits: before.credits,
+      creditsBreakdown: before.creditsBreakdown,
+      confirmedInterest: before.confirmedInterest,
+      statementAmount: "10000",
+      remaining: "6000",
+      onTimeRemaining: "6000"
+    });
+    expect(after.estimate.avoidAmount).toBe("6000");
+    expect(confirmed([...base, paid(4000)], [])).toEqual(plain);
+  });
+
+  describe("two consecutive periods", () => {
+    const later = [charge("2026-12-25", 1000)];
+    const LATE_NOW = "2027-01-05";
+
+    it("follows each period's own amount when the first is paid", () => {
+      const entries = [...base, paid(10000), ...later];
+      const billing = confirmed(entries, [[NOV, 10000], [DEC, 7000]], LATE_NOW);
+      expect(billing.metrics.debt).toBe("9000");
+      expect(billing.current).toMatchObject({ closingDebt: "8000", remaining: "7000", currentPeriodAmount: "2000", carriedForward: "1000" });
+      expect(period(billing, "2026-11-20")).toMatchObject({ status: "paid", statementAmount: "10000", remaining: "0" });
+      const reset = confirmed(entries, [[NOV, 10000]], LATE_NOW);
+      expect(reset.current).toMatchObject({ remaining: "8000", currentPeriodAmount: "1000", statementAmount: null });
+    });
+
+    it("keeps the unpaid amount inside the next closing debt, as today", () => {
+      const billing = confirmed([...base, ...later], [[NOV, 10000]], LATE_NOW);
+      expect(period(billing, "2026-11-20")).toMatchObject({ status: "overdue", remaining: "10000" });
+      expect(period(billing, "2026-12-20").closingDebt).toBe("18000");
+      expect(billing.current).toMatchObject({ remaining: "18000", currentPeriodAmount: "1000" });
+    });
+  });
+
+  it("counts a payment in the overlap of two windows once per period", () => {
+    const entries = [charge("2026-11-10", 1000), charge("2026-12-01", 500), credit("2026-12-25", 600)];
+    const overrides = new Map([[NOV, { statementAmount: D(800), dueDate: { y: 2026, m: 12, d: 28 } }]]);
+    const billing = buildCardBilling({ account: account(), entries, now: at("2027-01-05"), page: 1, overrides });
+    expect(period(billing, "2026-11-20")).toMatchObject({ credits: "600", remaining: "200" });
+    expect(period(billing, "2026-12-20")).toMatchObject({ credits: "600", remaining: "900" });
+  });
+
+  it("reports paid_late and overdue against the confirmed amount", () => {
+    const late = [charge("2026-11-10", 15000), credit("2026-12-15", 10000)];
+    const due10th = (amount: number) => period(confirmed(late, [[NOV, amount]], "2026-12-18", { paymentDueValue: 10 }), "2026-11-20");
+    expect(due10th(10000).status).toBe("paid_late");
+    expect(due10th(12000)).toMatchObject({ status: "overdue", remaining: "2000" });
+  });
+
+  it("returns but does not apply an amount stored for a month that is open again", () => {
+    const moved = { statementClosingDay: 27 };
+    const reopened = confirmed(base, [[NOV, 10000]], "2026-11-23", moved);
+    const plain = build(base, "2026-11-23", moved);
+    expect(reopened.periods[0]).toEqual({ ...plain.periods[0], statementAmount: "10000" });
+    expect(reopened.current).toEqual(plain.current);
+    expect(reopened.periods.slice(1)).toEqual(plain.periods.slice(1));
+  });
+
+  it("keeps listing a month with a stored amount that precedes the first transaction", () => {
+    const billing = confirmed([], [[2026 * 12 + 5, 100]]);
+    expect(billing.periods.at(-1)).toMatchObject({ key: "2026-06", statementAmount: "100", remaining: "100" });
+    expect(billing.totalPeriods).toBe(7);
+  });
+
+  it("keeps the amount on its statement month when the closing day changes", () => {
+    const billing = confirmed(base, [[NOV, 10000]], NOW, { statementClosingDay: 27 });
+    expect(period(billing, "2026-11-27")).toMatchObject({ key: "2026-11", closingDebt: "18000", statementAmount: "10000", carriedForward: "8000" });
+  });
+
+  it("shows a negative current-period amount for a credit balance", () => {
+    const billing = confirmed([credit("2026-11-30", 500)], [[NOV, 0]]);
+    expect(billing.current).toMatchObject({ remaining: "0", currentPeriodAmount: "-500" });
+  });
+
+  it("stays exact in JPY and with 18 decimals", () => {
+    const jpy = confirmed(base, [[NOV, "10001"]], NOW, { currency: "JPY" });
+    expect(jpy.current).toMatchObject({ remaining: "10001", currentPeriodAmount: "7999", carriedForward: "4999" });
+    const entry: CardEntry = { date: at("2026-11-10"), delta: D("-1.000000000000000003"), role: "charge" };
+    const fine = confirmed([entry], [[NOV, "0.000000000000000001"]], NOW, { currency: "BTC" });
+    expect(fine.current).toMatchObject({
+      remaining: "0.000000000000000001",
+      currentPeriodAmount: "1.000000000000000002",
+      carriedForward: "1.000000000000000002"
+    });
   });
 });

@@ -14,7 +14,7 @@ vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
 const { getBinanceTickerFetchedAt } = await import("../../../currencies/providers/binance/binance.client.js");
-const { getAccountHoldings, valueHoldingsForAccounts } = await import("../holdings.read.service.js");
+const { getAccountHoldings } = await import("../holdings.read.service.js");
 
 const rateMock = vi.mocked(getExchangeRate);
 const priceMock = vi.mocked(getCryptoUsdtPrice);
@@ -154,28 +154,6 @@ describe("getAccountHoldings", () => {
   });
 });
 
-describe("valueHoldingsForAccounts", () => {
-  it("issues one scoped holding query for many accounts and values empty holding accounts", async () => {
-    prismaMock.holding.findMany.mockResolvedValue([row("BTC")] as never);
-    const result = await valueHoldingsForAccounts("user-1", [
-      { id: "acc-1", currency: "USD", type: "crypto" },
-      { id: "acc-2", currency: "USD", type: "investment" }
-    ]);
-
-    expect(prismaMock.holding.findMany).toHaveBeenCalledTimes(1);
-    expect(prismaMock.holding.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "user-1", accountId: { in: ["acc-1", "acc-2"] } } })
-    );
-    expect(result.get("acc-1")).toMatchObject({ value: "60000.00", holdingCount: 1 });
-    expect(result.get("acc-2")).toMatchObject({ value: "0.00", status: "empty", holdingCount: 0 });
-  });
-
-  it("does not query when there are no accounts", async () => {
-    expect((await valueHoldingsForAccounts("user-1", [])).size).toBe(0);
-    expect(prismaMock.holding.findMany).not.toHaveBeenCalled();
-  });
-});
-
 describe("stablecoin and cash", () => {
   it("counts USDT and fiat cash once each and invents no timestamp", async () => {
     seed([row("USDT", { quantity: dec("10") }), row("USD", { kind: "fiat", quantity: dec("20") })]);
@@ -186,13 +164,6 @@ describe("stablecoin and cash", () => {
     expect(result.holdings[1]!.valuation).toMatchObject({ source: "cash", valuedAt: null });
     expect(priceMock).toHaveBeenCalledTimes(1);
     expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
-  });
-
-  it("returns null for bank accounts even if a stored holding exists", async () => {
-    prismaMock.holding.findMany.mockResolvedValue([row("BTC")] as never);
-    const result = await valueHoldingsForAccounts("user-1", [{ id: "acc-1", currency: "USD", type: "checking" }]);
-    expect(result.get("acc-1")).toBeNull();
-    expect(prismaMock.holding.findMany).not.toHaveBeenCalled();
   });
 });
 

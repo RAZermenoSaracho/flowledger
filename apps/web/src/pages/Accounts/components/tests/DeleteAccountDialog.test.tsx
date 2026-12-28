@@ -17,6 +17,7 @@ describe("DeleteAccountDialog", () => {
     expect(screen.getByText(/3 transactions are kept/)).toBeInTheDocument();
     expect(screen.getByText(/1 holding is deleted/)).toBeInTheDocument();
     expect(screen.getByText(/Archiving instead/)).toBeInTheDocument();
+    expect(screen.getByText("Notification models that use it need a new choice.")).toBeInTheDocument();
   });
 
   it("enables delete only after the account name is typed", async () => {

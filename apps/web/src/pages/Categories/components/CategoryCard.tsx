@@ -1,12 +1,15 @@
-import type { Category, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
+import type { Category, CategoryBudget, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
 import { formatEnumLabel } from "../../../utils/enumLabels";
+import { BudgetProgress } from "./BudgetProgress";
 import { CategoryForm } from "./CategoryForm";
+import { ActionError } from "../../../components/ActionMenu";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
 
 /**
  * Category list card: color dot, name, Archived badge and type. Pass `actions` to start the edit
- * by clicking the card and to offer Archive-or-Restore / Delete; omit it for a read-only card. While `isEditing` the card
+ * by clicking the card and to offer Archive-or-Restore / Delete from its three-dot menu; omit it for a read-only card. While `isEditing` the card
  * is replaced in place by a `CategoryForm` (Save changes / Cancel) wired to `onSave` / `onCancelEdit`.
+ * `budget` shows this month's progress; `budgetCurrency` offers the budget field while editing an active category.
  */
 export function CategoryCard({
   category,
@@ -14,7 +17,10 @@ export function CategoryCard({
   isEditing,
   savePending,
   onSave,
-  onCancelEdit
+  onCancelEdit,
+  budget,
+  budgetCurrency,
+  error
 }: {
   category: Category;
   actions?: CategoryCardActions;
@@ -22,6 +28,10 @@ export function CategoryCard({
   savePending?: boolean;
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
+  budget?: CategoryBudget;
+  budgetCurrency?: string;
+  /** The server's refusal of the last card action. */
+  error?: string;
 }) {
   if (isEditing && onSave) {
     return (
@@ -30,8 +40,11 @@ export function CategoryCard({
           initialValues={{
             name: category.name,
             type: category.type,
-            color: category.color ?? "#176b52"
+            color: category.color ?? "#176b52",
+            monthlyBudget: budget ? budget.limit : ""
           }}
+          budgetCurrency={category.isArchived ? undefined : budgetCurrency}
+          currentBudgetCurrency={budget?.currency}
           submitLabel="Save changes"
           pending={savePending}
           onSubmit={onSave}
@@ -89,7 +102,11 @@ export function CategoryCard({
         </p>
       }
       actions={menu}
+      actionsDisplay="menu"
       actionsLabel={`Actions for ${category.name}`}
-    />
+    >
+      {budget ? <BudgetProgress label={`${category.name} budget`} figures={budget} /> : null}
+      <ActionError message={error} />
+    </RecordCard>
   );
 }

@@ -3,7 +3,6 @@ import {
   currencyFractionDigits,
   type AccountHoldings,
   type Holding,
-  type HoldingsValuation,
   type SecurityMarketQuote,
   type SecurityQuoteFailureReason
 } from "@flowledger/shared";
@@ -121,15 +120,6 @@ export async function valueAccountHoldings(
     })
   );
   return result;
-}
-
-/** Aggregates for the given accounts, keyed by account id, with `null` for non-holding account types. */
-export async function valueHoldingsForAccounts(
-  userId: string,
-  accounts: AccountForHoldings[]
-): Promise<Map<string, HoldingsValuation | null>> {
-  const valued = await valueAccountHoldings(userId, accounts);
-  return new Map(accounts.map((account) => [account.id, valued.get(account.id)?.valuation ?? null]));
 }
 
 /** Returns one account's holdings with valuations and aggregate; 404 when the account is not the user's. An account with no holdings gets an empty list and a zero empty aggregate. */

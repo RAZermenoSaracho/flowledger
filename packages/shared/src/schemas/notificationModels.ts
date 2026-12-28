@@ -42,10 +42,13 @@ const modelFields = {
   bindings: notificationBindingsSchema,
   settings: notificationSettingsSchema,
   isActive: z.boolean(),
-  visibility: writableNotificationModelVisibilitySchema
+  visibility: writableNotificationModelVisibilitySchema,
+  notifyOnSuccess: z.boolean(),
+  notifyOnFailure: z.boolean(),
+  notifyOnSkip: z.boolean()
 };
 
-/** POST /notification-models body; everything but `name` is optional and defaults to an empty, inactive, private model. */
+/** POST /notification-models body; everything but `name` is optional and defaults to an empty, inactive, private model that notifies failures only. */
 export const createNotificationModelSchema = z.object({
   name: modelFields.name,
   description: modelFields.description,
@@ -54,7 +57,10 @@ export const createNotificationModelSchema = z.object({
   bindings: modelFields.bindings.default({}),
   settings: modelFields.settings.default({}),
   isActive: modelFields.isActive.default(false),
-  visibility: modelFields.visibility.default("private")
+  visibility: modelFields.visibility.default("private"),
+  notifyOnSuccess: modelFields.notifyOnSuccess.default(false),
+  notifyOnFailure: modelFields.notifyOnFailure.default(true),
+  notifyOnSkip: modelFields.notifyOnSkip.default(false)
 });
 
 /** PUT /notification-models/:id body; every field optional. `visibility` accepts only `"private"` (unpublish). */

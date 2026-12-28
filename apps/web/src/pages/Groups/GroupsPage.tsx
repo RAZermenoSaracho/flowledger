@@ -7,6 +7,7 @@ import * as groupsClient from "../../services/groups.client";
 import { GroupCreateCard } from "./components/GroupCreateCard";
 import { GroupsListCard } from "./components/GroupsListCard";
 import { useGroupManagement } from "./hooks/useGroupManagement";
+import { useGroupRecordActions } from "./hooks/useGroupRecordActions";
 
 /** Groups overview at `/groups`: a card grid with search, inline create (which opens the new group), and the legacy `?groupId=` redirect to `/groups/:id`. */
 export function GroupsPage() {
@@ -34,6 +35,11 @@ export function GroupsPage() {
     onCreated: (groupId) => navigate(routes.group(groupId))
   });
 
+  const recordActions = useGroupRecordActions({
+    management,
+    currentUserId: auth.user?.id
+  });
+
   if (legacyGroupId) {
     return <Navigate replace to={routes.group(legacyGroupId)} />;
   }
@@ -56,9 +62,11 @@ export function GroupsPage() {
         onAddGroup={() => management.setIsCreateOpen(true)}
         visibleGroups={groupsQuery.data ?? []}
         currentUserId={auth.user?.id}
+        recordActions={recordActions}
         isLoading={groupsQuery.isLoading}
         error={groupsQuery.error ? "Could not load groups." : null}
       />
+      {recordActions.dialog}
     </div>
   );
 }

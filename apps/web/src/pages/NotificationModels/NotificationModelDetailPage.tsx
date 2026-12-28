@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
@@ -32,6 +33,7 @@ export function NotificationModelDetailPage() {
   const { id } = useParams();
   const isNew = !id;
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const location = useLocation();
   const recordPager = id ? notificationModelRecordPager(id) : undefined;
   const queryClient = useQueryClient();
@@ -50,7 +52,7 @@ export function NotificationModelDetailPage() {
     mutationFn: () => notificationModelsClient.deleteNotificationModel(id!),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notification-models"] });
-      navigate(routes.notificationModels, { state: discardState(location.pathname, recordBackState(location.state)) });
+      if (isMounted()) navigate(routes.notificationModels, { replace: true, state: discardState(location.pathname, recordBackState(location.state)) });
     },
     onError: (error) => setActionError(error.message)
   });

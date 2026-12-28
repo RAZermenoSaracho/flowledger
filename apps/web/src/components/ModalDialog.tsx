@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 /** The backdrop and the dialog's own padding both target the dialog; only the former is outside its box. */
@@ -13,7 +13,8 @@ function isOutside(event: MouseEvent<HTMLDialogElement>) {
  * Native `<dialog>` shell opened with `showModal()` on mount. Mount it only while open.
  * Escape calls `onCancel`; omit `onCancel` to make Escape inert (the dialog can then only be
  * closed by its own content). `onBackdropClick` fires for a click pressed and released outside the dialog box; without it
- * the backdrop is inert. `widthClass` overrides the default 28rem width.
+ * the backdrop is inert. `widthClass` overrides the default 28rem width. Unmounting gives focus back to the element
+ * that had it when the dialog was mounted, unless something else has taken it.
  */
 export function ModalDialog({
   titleId,
@@ -34,11 +35,20 @@ export function ModalDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedOutside = useRef(false);
+  // Read while rendering: `showModal` moves focus into the dialog.
+  const [opener] = useState(() => document.activeElement);
 
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    return () => {
+      const lost =
+        !document.activeElement || document.activeElement === document.body;
+      if (lost && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [opener]);
 
   return (
     <dialog

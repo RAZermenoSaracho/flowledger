@@ -61,6 +61,9 @@ export type NotificationModel = NotificationModelSummary & {
   bindings: Record<string, string>;
   settings: Record<string, string>;
   sourceVersionId: string | null;
+  notifyOnSuccess: boolean;
+  notifyOnFailure: boolean;
+  notifyOnSkip: boolean;
   update?: NotificationModelUpdateInfo;
   queued?: number;
   processing?: number;

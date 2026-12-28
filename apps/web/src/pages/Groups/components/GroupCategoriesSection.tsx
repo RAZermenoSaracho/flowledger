@@ -16,6 +16,7 @@ import {
   CATEGORY_DEFAULT_SEARCH_FIELD,
   CATEGORY_SORTABLE_FIELDS
 } from "../../Categories/utils/categorySearchFields";
+import { useCategoryRecordActions } from "../../Categories/hooks/useCategoryRecordActions";
 import type { useGroupCategoryManagement } from "../hooks/useGroupCategoryManagement";
 
 const initialGroupCategoryDomain = {
@@ -53,6 +54,12 @@ export function GroupCategoriesSection({
           sort: categoryQuery.sort
         })
       ).categories
+  });
+
+  const recordActions = useCategoryRecordActions({
+    archive: categoryManagement.archiveCategory,
+    restore: categoryManagement.restoreCategory,
+    remove: categoryManagement.deleteCategory
   });
 
   const categories = groupCategoriesQuery.data ?? [];
@@ -110,29 +117,22 @@ export function GroupCategoriesSection({
             onCancelEdit={categoryManagement.closeCategoryEditForm}
             actions={
               canManageActive
-                ? {
-                    onEdit: isEditingCard
+                ? recordActions.actionsFor(
+                    category,
+                    isEditingCard
                       ? undefined
-                      : () => categoryManagement.openCategoryEditForm(category),
-                    onArchive: () =>
-                      categoryManagement.archiveCategory.mutate(category.id),
-                    onRestore: () =>
-                      categoryManagement.restoreCategory.mutate(category.id),
-                    onDelete: () =>
-                      categoryManagement.confirmDeleteCategory(category),
-                    archivePending: categoryManagement.archiveCategory.isPending,
-                    restorePending:
-                      categoryManagement.restoreCategory.isPending,
-                    deletePending: categoryManagement.deleteCategory.isPending
-                  }
+                      : () => categoryManagement.openCategoryEditForm(category)
+                  )
                 : undefined
             }
+            error={recordActions.errorFor(category.id)}
           />
         )}
         isLoading={groupCategoriesQuery.isLoading}
         error={groupCategoriesQuery.error?.message}
         emptyText="No group categories found."
       />
+      {recordActions.dialog}
       {isCreateOpen ? (
         <ModalDialog
           titleId="new-group-category-title"
