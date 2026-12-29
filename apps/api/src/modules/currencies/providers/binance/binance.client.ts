@@ -1,9 +1,9 @@
+import { TICKER_TTL_MS } from "./utils/isTickerStale.js";
+
 type TickerCache = {
   pricesBySymbol: Map<string, number>;
   fetchedAt: number;
 };
-
-const TICKER_TTL_MS = 60 * 1000;
 
 let tickerCache: TickerCache | null = null;
 // After a failed refresh, the last known list is served without retrying until this time, so an outage costs one request per TTL.
@@ -47,7 +47,7 @@ export async function fetchBinanceTickerPrices(): Promise<Map<string, number>> {
     }
   }
 
-  tickerCache = { pricesBySymbol, fetchedAt: now };
+  tickerCache = { pricesBySymbol, fetchedAt: Date.now() };
   retryAfter = 0;
   return pricesBySymbol;
 }

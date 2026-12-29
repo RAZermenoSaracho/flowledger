@@ -625,6 +625,25 @@ describe("account header", () => {
       return () => calls;
     }
 
+    it("labels an outdated crypto price as stale", async () => {
+      const btc = makeHolding({
+        marketQuote: { ...quote, provider: "binance", stale: true, failureReason: "unavailable" },
+        valuation: {
+          source: "market",
+          unitPrice: "60000",
+          priceCurrency: "USDT",
+          valuedAt: quote.quotedAt,
+          value: "60000",
+          missingReason: null
+        }
+      });
+      mockApi(makeAccount(), [btc]);
+      mockRefresh([btc]);
+      await openHoldings(userEvent.setup());
+      expect(await screen.findByTitle("The price provider could not be reached")).toHaveTextContent("Stale");
+      expect(screen.queryByText(/delayed or end-of-day/)).not.toBeInTheDocument();
+    });
+
     it("searches, selects, and saves the listing without a manual price", async () => {
       mockApi(makeAccount(), []);
       server.use(
