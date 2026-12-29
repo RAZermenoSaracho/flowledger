@@ -1,4 +1,6 @@
 import {
+  ACCEPTS_CRYPTO_TYPE_MESSAGE,
+  allowedHoldingKinds,
   exceedsCurrencyPrecision,
   HOLDING_ACCOUNT_TYPES,
   refineCreditCardAccount,
@@ -27,27 +29,46 @@ const CYCLE_FIELDS = ["statementClosingDay", "paymentDueRule", "paymentDueValue"
 
 const mergedCardRulesSchema = z.object({}).passthrough().superRefine(refineCreditCardAccount);
 
-/** Rejects (400 on `type`) a type change that existing holdings would violate; reads through `tx` so the check and the write share one snapshot. */
-async function assertTypeAcceptsHoldings(
+/**
+ * The `acceptsCrypto` value this update writes, or nothing when it leaves it alone, after rejecting (400) a change of
+ * type or flag that holdings would violate. `row` and the holding counts are read through `tx`, so the check and the
+ * write share one snapshot.
+ */
+async function assetPatch(
   tx: Prisma.TransactionClient,
-  existing: { id: string; type: string },
+  row: { id: string; type: string; acceptsCrypto: boolean },
   userId: string,
-  type: string
-) {
-  let message: string | null = null;
-  if (
-    !(HOLDING_ACCOUNT_TYPES as readonly string[]).includes(type) &&
-    (await tx.holding.count({ where: { accountId: existing.id, userId } })) > 0
-  ) {
-    message = "Remove the account's holdings before changing it to a type that cannot hold them";
-  } else if (
-    type === "crypto" &&
-    existing.type !== "crypto" &&
-    (await tx.holding.count({ where: { accountId: existing.id, userId, kind: { not: "crypto" } } })) > 0
-  ) {
-    message = "Remove non-crypto holdings before changing the account type to Crypto";
+  body: UpdateAccountInput
+): Promise<{ acceptsCrypto?: boolean }> {
+  const type = body.type ?? row.type;
+  if (body.acceptsCrypto && type !== "investment") {
+    throw badRequest(ACCEPTS_CRYPTO_TYPE_MESSAGE, {
+      issues: { formErrors: [], fieldErrors: { acceptsCrypto: [ACCEPTS_CRYPTO_TYPE_MESSAGE] } }
+    });
   }
-  if (message) throw badRequest(message, { issues: { formErrors: [], fieldErrors: { type: [message] } } });
+  let acceptsCrypto = body.acceptsCrypto;
+  if (type !== "investment") acceptsCrypto = body.type === undefined ? acceptsCrypto : false;
+  else if (row.type === "crypto") acceptsCrypto ??= true;
+
+  const holdings = { accountId: row.id, userId };
+  const next = allowedHoldingKinds({ type, acceptsCrypto: acceptsCrypto ?? row.acceptsCrypto });
+  const lost = allowedHoldingKinds(row).filter((kind) => !next.includes(kind));
+  let message: string | null = null;
+  if (!(HOLDING_ACCOUNT_TYPES as readonly string[]).includes(type)) {
+    if (body.type !== undefined && (await tx.holding.count({ where: holdings })) > 0) {
+      message = "Remove the account's holdings before changing it to a type that cannot hold them";
+    }
+  } else if (lost.length > 0 && (await tx.holding.count({ where: { ...holdings, kind: { in: lost } } })) > 0) {
+    message =
+      type === "crypto"
+        ? "Remove the holdings a Crypto account cannot keep (stocks, ETFs and other assets) before changing the account type"
+        : "Remove the account's crypto holdings before it stops accepting crypto";
+  }
+  if (message) {
+    const field = type === "investment" ? "acceptsCrypto" : "type";
+    throw badRequest(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
+  }
+  return acceptsCrypto === undefined ? {} : { acceptsCrypto };
 }
 
 /** Rejects (400 on `currency`) a currency change that would change the meaning of a stored confirmed statement amount. */
@@ -104,10 +125,11 @@ function goalPatch(
 /**
  * Updates an account's editable fields, throwing a 404 if it isn't owned by `userId`, a 400 naming `currency` when the currency changes
  * while any transaction references the account or a confirmed statement amount is stored (unless the account also stops being a card), and a 400 naming the offending field when the merged stored + patched account breaks the credit-card rules.
- * Changing to a type that cannot hold holdings while holdings exist is a 400 naming `type`. Moving the type away from `credit_card` clears the six card fields
+ * Changing to a type that cannot hold holdings while holdings exist is a 400 naming `type`; a change of `type` or `acceptsCrypto`
+ * that would stop accepting a held kind is a 400 naming the field, and `acceptsCrypto` follows {@link assetPatch}. Moving the type away from `credit_card` clears the six card fields
  * and deletes the card's billing period overrides. A change of the card's cycle fields is a 400 naming the period when it would invalidate an existing period override;
  * that check and the write run in one Serializable transaction, and a serialization failure is a 409.
- * A type change runs its holdings check and the write in one Serializable transaction too, so it cannot interleave with a concurrent holdings edit (409 on a serialization failure).
+ * A type or `acceptsCrypto` change runs its holdings check and the write in one Serializable transaction too, so it cannot interleave with a concurrent holdings edit (409 on a serialization failure).
  * The savings goal follows {@link goalPatch}: 400 naming `goalAmount`/`goalDate` for a goal on a card, a date without an amount or excess precision.
  * A request with a goal field re-reads the row and writes in one Serializable transaction (409 on a serialization failure).
  */
@@ -137,15 +159,22 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   const changesCardCurrency = changesCurrency && existing.type === "credit_card" && !leavesCard;
   const cleared = leavesCard ? Object.fromEntries(CARD_FIELDS.map((field) => [field, null])) : {};
   const setsGoal = body.goalAmount !== undefined || body.goalDate !== undefined;
-  // A goal is checked against the row as the transaction sees it, so a concurrent change of type, currency or amount
-  // cannot slip between the check and the write.
+  const setsAssets = body.type !== undefined || body.acceptsCrypto !== undefined;
+  // Goal and asset rules are checked against the row as the transaction sees it, so a concurrent change of type,
+  // currency, amount or flag cannot slip between the check and the write.
   const write = async (tx: Prisma.TransactionClient) => {
-    const row = setsGoal ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
+    const row =
+      setsGoal || setsAssets ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
     return tx.account.update({
       where: { id: existing.id },
-      data: { ...cleared, ...body, ...goalPatch(row, body, currencyChanges) }
+      data: {
+        ...cleared,
+        ...body,
+        ...goalPatch(row, body, currencyChanges),
+        ...(setsAssets ? await assetPatch(tx, row, userId, body) : {})
+      }
     });
   };
   const patch = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
@@ -163,7 +192,6 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     return runSerializable(
         async (tx) => {
           if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);
-          if (body.type !== undefined) await assertTypeAcceptsHoldings(tx, existing, userId, body.type);
           const overrides = (await loadCardOverrides(userId, [existing.id], tx)).get(existing.id)!;
           const config = overrides.size > 0 ? toCycleConfig(merged as CardBillingAccount, overrides) : null;
           const problem = config
@@ -178,11 +206,10 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
       );
   }
 
-  if (leavesCard || body.type !== undefined || changesCardCurrency || setsGoal) {
+  if (leavesCard || setsAssets || changesCardCurrency || setsGoal) {
     return runSerializable(
       async (tx) => {
         if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);
-        if (body.type !== undefined) await assertTypeAcceptsHoldings(tx, existing, userId, body.type);
         if (leavesCard) await tx.creditCardPeriodOverride.deleteMany({ where: { accountId: existing.id, userId } });
         return write(tx);
       },

@@ -1,5 +1,5 @@
 import {
-  HOLDING_KINDS_BY_ACCOUNT_TYPE,
+  HOLDING_ACCOUNT_TYPES,
   type AccountType,
   type Holding,
   type HoldingKind,
@@ -24,18 +24,9 @@ const POSITIVE_DECIMAL = /^\d+(\.\d+)?$/;
 const SYMBOL = /^[A-Z0-9]{2,10}$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 
-/** Asset kinds a holdings account of `type` accepts, in selector order; empty for types without holdings. */
-export function allowedHoldingKinds(type: AccountType): readonly HoldingKind[] {
-  return (
-    (HOLDING_KINDS_BY_ACCOUNT_TYPE as Partial<Record<AccountType, readonly HoldingKind[]>>)[
-      type
-    ] ?? []
-  );
-}
-
 /** Whether `type` is an investment or crypto account, whose value comes from holdings rather than an initial balance. */
 export function isHoldingType(type: AccountType): boolean {
-  return allowedHoldingKinds(type).length > 0;
+  return (HOLDING_ACCOUNT_TYPES as readonly string[]).includes(type);
 }
 
 /** The price source a saved holding is shown with: automatic for crypto or a provider-linked listing without a manual price, otherwise manual. */
@@ -295,9 +286,9 @@ export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
   return errors;
 }
 
-/** Appends a new empty row to the draft: crypto in a crypto account, a stock in any other holdings account. */
-export function addHoldingRow(draft: AccountDraft): AccountDraft {
-  const kind = draft.type === "crypto" ? "crypto" : "stock";
+/** Appends a new empty row to the draft: a stock when the account's `kinds` include it, otherwise their first (crypto in a crypto account). */
+export function addHoldingRow(draft: AccountDraft, kinds: readonly HoldingKind[]): AccountDraft {
+  const kind = kinds.includes("stock") ? "stock" : kinds[0]!;
   return {
     ...draft,
     holdings: [...draft.holdings, newHoldingDraft(kind, draft.currency)]

@@ -142,6 +142,7 @@ A financial account owned by a user. Can be manual (user-created) or linked to a
 | `initialBalance` | Decimal(30,18) | Starting balance; locked currency once any transaction references the account |
 | `isArchived` | Boolean | Soft delete |
 | `archivedAt` | DateTime? | When archived |
+| `acceptsCrypto` | Boolean | Default `false`; whether an `investment` account may hold crypto, always `false` for other types |
 | `creditLimit` | Decimal(38,18)? | Credit cards only; card limit in the account currency |
 | `statementClosingDay` | Int? | Credit cards only; day of month (1-31) the statement closes, clamped to short months |
 | `paymentDueRule` | PaymentDueRule? | Credit cards only; how the due date derives from the closing date |
@@ -155,7 +156,7 @@ The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `b
 
 Relations: `transactions` (from account), `transferDestinationTransactions` (to account in transfers), `providerAccounts`, `holdings`
 
-Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept only crypto holdings; investment accounts accept all five kinds.
+Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept crypto and cash holdings; investment accounts accept every kind, crypto only with `acceptsCrypto`.
 
 ---
 
@@ -183,6 +184,19 @@ One position in an `investment` or `crypto` account. Quantities are manual; valu
 | `manualPriceCurrency` | String? | Currency of the manual price, stored as entered |
 | `manualPricedAt` | DateTime? | When the manual valuation was set (or the date the user entered); unchanged by quantity-only edits |
 | `createdAt` / `updatedAt` | DateTime | |
+
+### ManualPricePoint
+
+History of a holding's manual prices, written in the same transaction as the holding. Nothing reads it yet. It has no `userId`: any future read goes through the owned holding.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String | PK |
+| `holdingId` | String | FK → Holding (cascade), indexed |
+| `price` | Decimal(38,18) | Manual unit price |
+| `currency` | String | Currency of the price |
+| `pricedAt` | DateTime | Valuation date of the price |
+| `createdAt` | DateTime | |
 
 ### SecurityQuote
 
@@ -658,7 +672,7 @@ Index: `lastSeenAt`. Removed on graceful shutdown; stale rows are deleted after 
 
 ```
 User
- ├── Account (manual or linked to ProviderAccount) → Holding (investment/crypto only)
+ ├── Account (manual or linked to ProviderAccount) → Holding (investment/crypto only) → ManualPricePoint
  │                                                └── CreditCardPeriodOverride (credit cards only)
  ├── Transaction → SharedExpense → SharedExpenseParticipant → SettlementRequest
  ├── Category (personal)

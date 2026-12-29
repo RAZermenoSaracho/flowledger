@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { allowedHoldingKinds } from "../../constants/index.js";
 import { z } from "zod";
 import {
   accountDeleteQuerySchema,
@@ -427,5 +428,30 @@ describe("updateAccountSchema savings goal", () => {
 
   it("does not add a goal at account creation", () => {
     expect(accountSchema.parse({ name: "a", type: "savings", goalAmount: "5" })).not.toHaveProperty("goalAmount");
+  });
+});
+
+describe("accepted holding kinds", () => {
+  it.each([
+    ["investment", false, ["fiat", "stock", "etf", "other"]],
+    ["investment", true, ["crypto", "fiat", "stock", "etf", "other"]],
+    ["crypto", false, ["crypto", "fiat"]],
+    ["crypto", true, ["crypto", "fiat"]],
+    ["checking", true, []],
+    ["savings", false, []],
+    ["cash", false, []],
+    ["credit_card", false, []]
+  ] as const)("%s with acceptsCrypto=%s", (type, acceptsCrypto, kinds) => {
+    expect(allowedHoldingKinds({ type, acceptsCrypto })).toEqual(kinds);
+  });
+
+  it("accepts acceptsCrypto on create only for investment accounts, and defaults nothing", () => {
+    expect(accountSchema.safeParse({ name: "A", type: "investment", acceptsCrypto: true }).success).toBe(true);
+    expect(accountSchema.safeParse({ name: "A", type: "checking", acceptsCrypto: false }).success).toBe(true);
+    const refused = accountSchema.safeParse({ name: "A", type: "checking", acceptsCrypto: true });
+    expect(refused.error?.flatten().fieldErrors.acceptsCrypto).toHaveLength(1);
+    expect(accountSchema.parse({ name: "A", type: "investment" }).acceptsCrypto).toBeUndefined();
+    expect(updateAccountSchema.parse({})).toEqual({});
+    expect(updateAccountSchema.parse({ acceptsCrypto: false })).toEqual({ acceptsCrypto: false });
   });
 });

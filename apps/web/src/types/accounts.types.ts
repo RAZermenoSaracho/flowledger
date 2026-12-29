@@ -19,6 +19,8 @@ export type Account = {
   identifier?: string | null;
   currency: string;
   initialBalance: string;
+  /** Whether an investment account may hold crypto; false for every other type. */
+  acceptsCrypto?: boolean;
   creditLimit?: string | null;
   statementClosingDay?: number | null;
   paymentDueRule?: PaymentDueRule | null;
