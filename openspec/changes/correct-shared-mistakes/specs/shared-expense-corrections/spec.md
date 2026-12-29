@@ -22,6 +22,17 @@ The owner SHALL be able to set a manual participant's `paidAmount`, keeping the 
 - **WHEN** the owner sets a manual participant's paid amount of 1000 back to 0
 - **THEN** 1000 is owed again and the history shows the change
 
+### Requirement: A share keeps the original expense date
+Personal reports, budgets and reconciliation SHALL date a share by the original transaction's current date while it exists, and by the date stored when it was removed afterwards. A date SHALL never be fabricated: when unknown it SHALL be shown as unknown, and the amounts left out of dated figures SHALL be disclosed.
+
+#### Scenario: Record removed
+- **WHEN** a March expense's date was corrected to April and the transaction is then removed keeping the shares
+- **THEN** each accepted share counts in April in reports and budgets
+
+#### Scenario: Unknown date
+- **WHEN** a shared expense was detached before the date was stored
+- **THEN** dated figures are marked partial with the amount left out, and no date is shown for it
+
 ### Requirement: Excess money returns through the settlement flow
 The person owing money back SHALL be able to request settlement as any debtor does, and the person owed SHALL be able to record it as already returned or kept. Settlement money SHALL never count as income or expense, and a return SHALL take no expense offset category.
 

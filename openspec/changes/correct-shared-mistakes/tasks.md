@@ -30,9 +30,9 @@ Paths: `A` = `apps/api/src`, `W` = `apps/web/src`, `S` = `packages/shared/src`. 
 - [ ] 2.12 Manual `paidAmount` correction: `S/schemas/sharedExpenses.ts` (today it defaults to "0": make it optional, so an omitted value never zeroes a payment), `shared-expenses/utils/sharingInput.ts`, `apply.service.ts`, one input in `TransactionSharingTab.tsx`, integration case
 - [ ] 2.13 Responsive suite: long consequence list at 320 px; docs `shared-expenses.md`, `docs/api/`
 
-## 3. PR 3: delete cancels by default (do not start until the owner approves `originDate`)
+## 3. PR 3: delete cancels by default (column approved by the owner)
 
-- [ ] 3.0 `database/prisma/schema.prisma` + migration `SharedExpense.originDate`; snapshot it in `deleteTransactionInTx`; `shared-expenses/utils/sharedExpenseOrigin.ts` exposes it; `A/modules/reports` share helpers count detached accepted shares on it (test: keep mode leaves participants' month figures unchanged)
+- [ ] 3.0 `database/prisma/schema.prisma` + migration `SharedExpense.originDate` (no data statement); write it only in `deleteTransactionInTx`; `shared-expenses/utils/sharedExpenseOrigin.ts` returns the live date or the stored one; `A/modules/reports` share and budget helpers date detached shares by it and disclose amounts with no date (API + web notice); "Date unknown" on the shared expense. Tests: date corrected then removed, unknown date, reconciliation totals
 
 - [ ] 3.1 `A/tests/integration/sharedCorrections.delete.integration.test.ts`: the ten-person example deleted (owed 0, owed back 3400, net 0, group 0, account +2400, other accounts unchanged); keep mode; income-origin; stale hash
 - [ ] 3.2 `A/modules/transactions/services/delete.service.ts` + controller: `shares`, `confirm` (`deleteTransactionInTx` unchanged)

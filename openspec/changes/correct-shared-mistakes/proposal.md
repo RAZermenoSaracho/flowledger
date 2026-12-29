@@ -10,7 +10,7 @@ An owner cannot correct a wrong shared expense. Deleting the transaction leaves 
 - Cancelled shares stay visible with their original amount, corrections and payments.
 - A creditor can undo their own direct settlement alone; the other party is notified and the history is kept.
 - The owner can correct the paid amount of a manual participant, who has no settlement records, with the change kept in the history.
-- Two nullable columns: `SharedExpenseParticipant.corrections` (JSON) and `SharedExpense.originDate` (PR 3, **pending owner approval**), so a share keeps its month after "Only remove my record". No ledger, no artificial transactions, no backfill.
+- Two nullable columns: `SharedExpenseParticipant.corrections` (JSON) and `SharedExpense.originDate` (PR 3), so a share keeps its month after "Only remove my record". No ledger, no artificial transactions, no backfill.
 
 Requires #295 (`Transaction.isSettlement`: settlement money is never income or expense) and the #296 currency guard.
 

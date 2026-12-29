@@ -7,12 +7,12 @@
 - **Confirmation.** `confirm` = SHA-256 of the consequence list (rows, old and new share, paid, pending request ids, acceptance), computed inside the Serializable transaction that writes. No preview endpoints. DELETE takes `confirm` and `shares=cancel|keep` as query parameters; PATCH takes `confirm` in the body. `deleteTransactionInTx` (used by reversal approval) is unchanged.
 - **Income-origin shares** never go below `paidAmount` plus pending requests, so cancelling lowers them to that floor and no participant ever owes money back without consent.
 - **Manual participants** have no settlement rows, so the owner sets their `paidAmount` in the share edit (ignored for app users), recorded in `corrections`.
-- **Detached date (PR 3, pending owner approval).** Deleting a transaction snapshots `originDate`; the #295 share figures read it for detached expenses.
+- **Original date (PR 3).** While the transaction exists its date is read live, so corrections need no syncing; `originDate` is written only when the transaction is removed. Unknown dates stay null, are shown as unknown, and dated reports, budgets and reconciliation disclose the amounts left out.
 - **Release order.** #295, then #296, then this change. No step relies on the income-reimbursement matching that #295 removes.
 
 ## Known limits
 
-- Expenses detached before `originDate` exists keep a null date: their shares stay out of expense figures (no backfill).
+- Expenses detached before `originDate` exists keep a null date (no backfill): their shares are outside dated figures and disclosed as such.
 - A deleted transaction cannot be restored; the delete dialog says so. A mistaken delete is re-entered, and money already paid stays owed back beside the new share.
 - Accepting does not carry the amount seen (existing gap).
 
