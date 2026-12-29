@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { auditLayout } from "./audit";
-import { installApi, type Variant } from "./fixtures/api";
+import { API_ORIGIN, installApi, type Variant } from "./fixtures/api";
 import { routeInventory } from "./routeInventory";
 import { scenarios } from "./scenarios";
 import { viewports } from "./viewports";
@@ -36,6 +36,26 @@ async function audit(page: Page, opts: { url: string; auth: boolean; variant: Va
   ];
   expect(problems, `route=${opts.url} variant=${opts.variant} viewport=${viewport?.width}x${viewport?.height}\n  ${problems.join("\n  ")}`).toEqual([]);
 }
+
+test("Enter in the password field signs in with exactly one request", async ({ page }) => {
+  await installApi(page, { variant: "populated", authed: false });
+  let requests = 0;
+  await page.route(`${API_ORIGIN}/auth/login`, (route) => {
+    if (route.request().method() === "POST") requests += 1;
+    return route.fulfill({
+      status: 400,
+      headers: { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" },
+      json: { message: "Invalid credentials" }
+    });
+  });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("jane@example.com");
+  await page.getByLabel("Password").pressSequentially("password123");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("Invalid credentials")).toBeVisible();
+  expect(requests).toBe(1);
+});
 
 for (const viewport of viewports) {
   test.describe(`viewport ${viewport.name}`, () => {

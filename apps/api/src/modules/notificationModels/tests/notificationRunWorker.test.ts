@@ -8,11 +8,12 @@ const failLostRuns = vi.fn();
 const applyRetention = vi.fn();
 const runCreditCardReminders = vi.fn();
 const notifyRunOutcome = vi.fn();
+const failAbandonedRuns = vi.fn();
 vi.mock("../services/notify.service.js", () => ({ notifyRunOutcome }));
 vi.mock("../../notifications/services/creditCardReminders.service.js", () => ({ runCreditCardReminders }));
 vi.mock("../services/claim.service.js", () => ({ claimNextRun }));
 vi.mock("../services/processRun.service.js", () => ({ processRun }));
-vi.mock("../services/maintenance.service.js", () => ({ failLostRuns, applyRetention }));
+vi.mock("../services/maintenance.service.js", () => ({ failLostRuns, applyRetention, failAbandonedRuns }));
 
 const { NotificationRunWorker } = await import("../notificationRunWorker.js");
 
@@ -120,6 +121,44 @@ describe("NotificationRunWorker", () => {
     expect(JSON.stringify(log.mock.calls)).toContain("P2000");
     log.mockRestore();
     await w.stop();
+  });
+
+  it("on a later tick fails a run whose failure could not be saved, and never requeues it", async () => {
+    const w = new NotificationRunWorker();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    claimNextRun.mockResolvedValueOnce({ id: "r1" }).mockResolvedValue(null);
+    processRun.mockRejectedValue(new Error("database down"));
+    prismaMock.notificationRun.updateMany.mockRejectedValueOnce(new Error("database down"));
+    await w.tick();
+    await vi.waitFor(() => expect(notifyRunOutcome).toHaveBeenCalled());
+    failAbandonedRuns.mockClear();
+    await w.tick();
+    expect(failAbandonedRuns).toHaveBeenCalledWith(w.workerId, []);
+    expect(processRun).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notificationRun.updateMany).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+    await w.stop();
+  });
+
+  it("does not treat a run still executing as abandoned", async () => {
+    const w = new NotificationRunWorker();
+    claimNextRun.mockResolvedValueOnce({ id: "r1" }).mockResolvedValue(null);
+    processRun.mockReturnValue(new Promise(() => {}));
+    await w.tick();
+    await w.tick();
+    expect(failAbandonedRuns).toHaveBeenLastCalledWith(w.workerId, ["r1"]);
+  });
+
+  it("stop still removes the worker row when returning a run to the queue fails", async () => {
+    const w = new NotificationRunWorker();
+    claimNextRun.mockResolvedValueOnce({ id: "r1" }).mockResolvedValue(null);
+    processRun.mockImplementation(
+      (_run, { signal }: { signal: AbortSignal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(abortError())))
+    );
+    prismaMock.notificationRun.updateMany.mockRejectedValueOnce(new Error("database down"));
+    await w.tick();
+    await expect(w.stop()).resolves.toBeUndefined();
+    expect(prismaMock.notificationWorker.deleteMany).toHaveBeenCalledWith({ where: { id: w.workerId } });
   });
 
   it.each([

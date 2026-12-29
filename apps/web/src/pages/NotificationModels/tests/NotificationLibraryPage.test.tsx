@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { makeLibraryEntry, notificationModelHandlers, makeNotificationModel } from "../../../tests/mocks/handlers";
 import { server } from "../../../tests/mocks/server";
@@ -65,6 +65,40 @@ describe("NotificationLibraryPage", () => {
     expect(screen.getByText("Your model")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Installed — Open" })).toHaveAttribute("href", "/notification-models/copy-9");
     expect(screen.getAllByRole("button", { name: "Install" })).toHaveLength(1);
+  });
+
+  it("does not pull the user away when they left while installing", async () => {
+    server.use(
+      ...notificationModelHandlers(),
+      http.get(`${API}/notification-library`, () => HttpResponse.json({ data: [makeLibraryEntry()] }))
+    );
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API}/notification-library/lib-1/install`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ model: makeNotificationModel({ id: "copy-1" }) }, { status: 201 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Link to="/elsewhere">Leave the form</Link>
+        <Routes>
+          <Route path="/notification-library" element={<NotificationLibraryPage />} />
+          <Route path="/notification-models/:id" element={<p>Copy page</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </>,
+      { route: "/notification-library" }
+    );
+    await user.click(await screen.findByRole("button", { name: "Install" }));
+    await waitFor(() => expect(requests).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText("Elsewhere")).toBeInTheDocument();
   });
 
   it("shows an install error inline", async () => {
