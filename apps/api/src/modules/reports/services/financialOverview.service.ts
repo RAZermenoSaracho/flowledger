@@ -16,7 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
-import { shareFields, shareSelect } from "./shareOffsets.service.js";
+import { shareAmounts, shareSelect } from "./shareOffsets.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -214,29 +214,21 @@ async function computeSavingsRate(
     ? ["past_month_current_rates"]
     : [];
   const converter = createDisplayConverter(currency);
-  const shares = rows.map(({ sharedExpense, creditorSettlementRequest, type }) =>
-    shareFields(type, { sharedExpense, creditorSettlementRequest })
-  );
   const converted = await Promise.allSettled(
-    rows.map((row) => convert(converter, row.amount, row.executionCurrency))
-  );
-  const convertedShares = await Promise.allSettled(
-    rows.map((row, index) => convert(converter, shares[index]!.acceptedShares, row.executionCurrency))
+    rows.map(async ({ account, sharedExpense, creditorSettlementRequest, ...row }) => {
+      const amount = await convert(converter, row.amount, row.executionCurrency);
+      const shares = await shareAmounts(row.type, { sharedExpense, creditorSettlementRequest }, amount, converter);
+      return { ...row, accountType: account?.type ?? null, amount, ...shares };
+    })
   );
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
-  if (converted.some((result) => result.status === "rejected")) {
+  // A share or settled amount without a rate is not rejected above, only recorded by the converter.
+  if (converted.some((result) => result.status === "rejected") || converter.notes().partial) {
     return { value: { status: "unavailable_rate", month }, disclosures };
   }
 
   const cashflow = calculateMonthlyCashflow(
-    rows.map(({ account, sharedExpense: _shared, creditorSettlementRequest: _settlement, ...row }, index) => ({
-      ...row,
-      accountType: account?.type ?? null,
-      amount: (converted[index] as PromiseFulfilledResult<Prisma.Decimal>).value,
-      // Same currency as the row, so it converted if the row did.
-      acceptedShares: (convertedShares[index] as PromiseFulfilledResult<Prisma.Decimal>).value,
-      repaysShare: shares[index]!.repaysShare
-    })),
+    converted.map((result) => (result as Exclude<typeof result, PromiseRejectedResult>).value),
     {},
     timeZone
   ).find((row) => row.month === month);

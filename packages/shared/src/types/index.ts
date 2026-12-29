@@ -63,6 +63,8 @@ export type SummaryReport = {
   totalIncome: number;
   totalGrossIncome: number;
   totalNetIncome: number;
+  /** Gross income that is not net income. */
+  totalIncomeOffsets: number;
   totalExpenses: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;

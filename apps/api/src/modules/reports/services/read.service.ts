@@ -13,7 +13,7 @@ import {
   selectedCategoryIds,
   selectedGroupIds
 } from "../utils/reportFilters.js";
-import { getAcceptedShareRows, repaidShareWhere, shareFields, shareSelect } from "./shareOffsets.service.js";
+import { getAcceptedShareRows, getRepayments, repaidShareWhere, shareAmounts, shareSelect } from "./shareOffsets.service.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
@@ -158,9 +158,10 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const expenseReimbursementRows = [...offsetRows, ...shareRows];
 
   const converter = createDisplayConverter(targetCurrency);
+  const repayments = await getRepayments(baseWhere, converter);
   const [
     totalGrossIncome,
-    totalNetIncome,
+    ordinaryNetIncome,
     totalGrossExpenses,
     totalExpenseReimbursements
   ] = await Promise.all([
@@ -169,6 +170,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
     sumCurrencyRows(expenseRows, converter),
     sumCurrencyRows(expenseReimbursementRows, converter)
   ]);
+  const totalNetIncome = repayments.reduce((total, { excess }) => total.plus(excess), ordinaryNetIncome);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
   const creditCardCredits = await getCreditCardCredits(baseWhere, converter);
   const amountMode = filters.amountMode ?? "net";
@@ -181,6 +183,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       totalIncome: totalNetIncome.toNumber(),
       totalGrossIncome: totalGrossIncome.toNumber(),
       totalNetIncome: totalNetIncome.toNumber(),
+      totalIncomeOffsets: totalGrossIncome.minus(totalNetIncome).toNumber(),
       totalExpenses: totalNetExpenses.toNumber(),
       totalGrossExpenses: totalGrossExpenses.toNumber(),
       totalExpenseReimbursements: totalExpenseReimbursements.toNumber(),
@@ -232,10 +235,9 @@ export async function getCategoryTotals(
       where: {
         ...baseWhere,
         type: "income",
-        AND: [
-          nonCardIncomeWhere,
-          { OR: [{ expenseOffsetCategoryId: { not: null } }, { creditorSettlementRequest: { is: repaidShareWhere } }] }
-        ]
+        expenseOffsetCategoryId: { not: null },
+        creditorSettlementRequest: { isNot: repaidShareWhere },
+        AND: [nonCardIncomeWhere]
       },
       _sum: { amount: true }
     })
@@ -261,6 +263,9 @@ export async function getCategoryTotals(
     converter,
     gaps
   );
+  for (const { categoryId, excluded } of await getRepayments(baseWhere, converter)) {
+    incomeOffsetsByCategoryId.set(categoryId, excluded.plus(incomeOffsetsByCategoryId.get(categoryId) ?? 0));
+  }
 
   return { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
 }
@@ -400,14 +405,10 @@ export async function getMonthlyCashflowReport(
   const convertedTransactions = (
     await Promise.all(
       transactions.map(async ({ account, sharedExpense, creditorSettlementRequest, ...transaction }) => {
-        const { acceptedShares, repaysShare } = shareFields(transaction.type, { sharedExpense, creditorSettlementRequest });
-        const [{ value }, shares] = await Promise.all([
-          converter.convert(transaction.amount, transaction.executionCurrency),
-          converter.convert(acceptedShares, transaction.executionCurrency)
-        ]);
-        return value
-          ? [{ ...transaction, accountType: account?.type ?? null, amount: value, acceptedShares: shares.value ?? 0, repaysShare }]
-          : [];
+        const { value } = await converter.convert(transaction.amount, transaction.executionCurrency);
+        if (!value) return [];
+        const shares = await shareAmounts(transaction.type, { sharedExpense, creditorSettlementRequest }, value, converter);
+        return [{ ...transaction, accountType: account?.type ?? null, amount: value, ...shares }];
       })
     )
   ).flat();

@@ -5,6 +5,7 @@ export type Summary = {
   totalIncome: number;
   totalGrossIncome: number;
   totalNetIncome: number;
+  totalIncomeOffsets: number;
   totalExpenses: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;

@@ -299,22 +299,28 @@ export function TransactionDetailsFields({
             </EditableField>
           ) : null}
           {values.creditCardKind === "refund" ? (
-            <EditableField label="Refunded category" {...field("expenseOffsetCategoryId")}>
-              <select
-                className={editableControlClassName}
-                value={values.expenseOffsetCategoryId}
-                onChange={(event) => draft.setField("expenseOffsetCategoryId", event.target.value)}
-              >
-                <option value="">Select category</option>
-                {categories
-                  .filter((category) => category.type === "expense")
-                  .map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-              </select>
-            </EditableField>
+            <div>
+              <EditableField label="Refunded category" {...field("expenseOffsetCategoryId")}>
+                <select
+                  className={editableControlClassName}
+                  value={values.expenseOffsetCategoryId}
+                  onChange={(event) => draft.setField("expenseOffsetCategoryId", event.target.value)}
+                >
+                  <option value="">Select category</option>
+                  {categories
+                    .filter((category) => category.type === "expense")
+                    .map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                </select>
+              </EditableField>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                A share accepted by someone without an account is already deducted from your expense. Do not record their
+                repayment as a refund.
+              </p>
+            </div>
           ) : null}
           {isCardIncome ? null : (
             <div>

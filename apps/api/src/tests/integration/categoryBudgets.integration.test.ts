@@ -348,7 +348,11 @@ describe("category monthly budgets (real Postgres)", () => {
       expect(approved.status, JSON.stringify(approved.body)).toBe(200);
       return { requestId, payerCategory };
     };
-    return { a, b, c, food, salary, mxn, txId, edit, share, respond, figures, settle };
+    const summary = async (extra: object = {}) =>
+      (await request(app).get("/reports/summary").query({ ...monthRange("UTC"), timeZone: "UTC", ...extra }).set(a.auth)).body;
+    const cashflow = async (extra: object = {}) =>
+      (await request(app).get("/reports/monthly-cashflow").query({ ...monthRange("UTC"), timeZone: "UTC", ...extra }).set(a.auth)).body;
+    return { a, b, c, food, salary, mxn, txId, edit, share, respond, figures, settle, summary, cashflow };
   }
 
   it("deducts each share only once its participant accepts", async () => {
@@ -392,6 +396,9 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     // The share is still accepted and the kept income still does not deduct it a second time.
     await d.figures(1000);
+    // Raising it proposes it again: no longer deducted, and the kept settlement money still does not count.
+    expect((await d.edit([{ userId: d.b.user.id, share: "1100" }, { userId: d.c.user.id, share: "1000" }])).status).toBe(200);
+    await d.figures(2000);
   });
 
   it("stops deducting when sharing is removed, leaving the repayment an ordinary reimbursement", async () => {
@@ -439,5 +446,92 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(result.structuredContent).toMatchObject({ budgets: [{ spent: "2000" }] });
     await client.close();
     expect((await request(app).get("/reports/summary").set(d.b.auth)).body.summary).toMatchObject({ totalNetExpenses: 0, totalExpenseReimbursements: 0 });
+  });
+
+  it("keeps ordinary income and the part of an edited settlement income above the settled amount", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    const { requestId } = await d.settle(d.b, "1000", d.food);
+    await d.a.tx({ type: "income", amount: "500", accountId: d.mxn, categoryId: d.salary });
+    expect((await d.summary()).summary).toMatchObject({ totalGrossIncome: 1500, totalNetIncome: 500, totalIncomeOffsets: 1000, totalNetExpenses: 2000 });
+
+    const income = (await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).creditorTransactionId!;
+    const edited = await request(app).put(`/transactions/${income}`).set(d.a.auth).send({ amount: "5000", accountAmount: "5000" });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((await d.summary()).summary).toMatchObject({ totalGrossIncome: 5500, totalNetIncome: 4500, totalIncomeOffsets: 1000, totalNetExpenses: 2000 });
+    expect((await d.cashflow()).cashflow.at(-1)).toMatchObject({ netIncome: 4500, netExpenses: 2000 });
+    const rows = (await request(app).get("/reports/by-category").query({ ...monthRange("UTC"), timeZone: "UTC" }).set(d.a.auth)).body.incomeCategories;
+    expect(rows[0]).toMatchObject({ grossIncomeTotal: 5500, netIncomeTotal: 4500 });
+  });
+
+  it("deducts a share in its own currency after the expense's currency changes, and says partial without a rate", async () => {
+    const d = await dinner();
+    const usd = await d.a.account("USD");
+    const txId = await d.a.tx({ amount: "200", accountId: usd, categoryId: d.food });
+    const shared = await request(app).put(`/transactions/${txId}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Trip", participants: [{ manualName: "Cash friend", share: "50" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const changed = await request(app).put(`/transactions/${txId}`).set(d.a.auth)
+      .send({ executionCurrency: "MXN", amount: "3600", accountId: d.mxn, accountAmount: "3600" });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: txId } })).toMatchObject({ executionCurrency: "MXN" });
+
+    // 3000 dinner plus 3600 less USD 50 at 20.
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("5600");
+    expect((await d.summary({ currency: "MXN" })).summary.totalNetExpenses).toBe(5600);
+    expect((await d.cashflow({ currency: "MXN" })).cashflow.at(-1).netExpenses).toBe(5600);
+
+    rates.missing.add("USD");
+    try {
+      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: "6600", partial: true, note: PARTIAL });
+      for (const body of [await d.summary({ currency: "MXN" }), await d.cashflow({ currency: "MXN" })]) {
+        expect(body.partial).toBe(true);
+      }
+    } finally {
+      rates.missing.clear();
+    }
+  });
+
+  it("is unaffected by a withdrawn request, handles a batch approval and drops the deduction with a deleted expense", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    await d.respond(d.c, "accept");
+    const ask = async (who: typeof d.b) => {
+      const res = await request(app).post(`/debts/${(await d.share(who)).id}/settlement-request`).set(who.auth)
+        .send({ amount: "1000", accountId: await who.account("MXN"), categoryId: await who.category(`Paid ${Math.random()}`) });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return (await prisma.settlementRequest.findFirstOrThrow({ where: { debtorUserId: who.user.id, status: "pending" } })).id;
+    };
+    const withdrawn = await ask(d.b);
+    expect((await request(app).post(`/settlements/${withdrawn}/withdraw`).set(d.b.auth)).status).toBe(200);
+    await d.figures(1000);
+
+    const ids = [await ask(d.b), await ask(d.c)];
+    const batch = await request(app).post("/settlements/approve/batch").set(d.a.auth).send({
+      approvals: ids.map((requestId) => ({ settlementRequestId: requestId, accountId: d.mxn, categoryId: d.salary, expenseOffsetCategoryId: d.food }))
+    });
+    expect(batch.body.results?.map((r: { status: string }) => r.status), JSON.stringify(batch.body)).toEqual(["approved", "approved"]);
+    await d.figures(1000);
+
+    expect((await request(app).delete(`/transactions/${d.txId}`).set(d.a.auth)).status).toBe(204);
+    // No expense, so nothing is deducted and the two settlement incomes reimburse again.
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("-2000");
+    expect(await d.a.reportTotal(d.food)).toBe(-2000);
+  });
+
+  it("deducts only the filtered group's shares", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    const group = (await request(app).post("/groups").set(d.a.auth).send({ name: "Trip" })).body.group.id as string;
+    const category = await d.a.category("Group food");
+    await prisma.category.update({ where: { id: category }, data: { groupId: group } });
+    const txId = await d.a.tx({ amount: "300", accountId: d.mxn, categoryId: category, groupId: group });
+    const shared = await request(app).put(`/transactions/${txId}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Hotel", participants: [{ manualName: "Cash friend", share: "100" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+
+    expect((await d.summary({ groupId: group })).summary).toMatchObject({ totalGrossExpenses: 300, totalNetExpenses: 200 });
+    expect((await d.cashflow({ groupId: group })).cashflow.at(-1)).toMatchObject({ netExpenses: 200 });
+    expect((await d.summary()).summary.totalNetExpenses).toBe(2200);
   });
 });
