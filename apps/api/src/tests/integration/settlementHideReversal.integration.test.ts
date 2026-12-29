@@ -624,7 +624,7 @@ describe("settlement hide and reversal", () => {
       for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_settlement"]) {
         expect(writeTools.find((t) => t.name === name)!.annotations).toMatchObject({ destructiveHint: true });
       }
-      expect(writeTools.find((t) => t.name === "request_settlement_reversal")!.annotations?.destructiveHint).toBeFalsy();
+      expect(writeTools.find((t) => t.name === "request_settlement_reversal")!.annotations).toMatchObject({ destructiveHint: true });
       expect(writeTools.find((t) => t.name === "list_settlement_reversals")!.annotations).toMatchObject({ readOnlyHint: true });
 
       expect((await callTool(stranger.client, "request_settlement_reversal", { id: requestId, removeMyTransaction: false })).isError).toBe(true);

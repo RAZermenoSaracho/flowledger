@@ -89,10 +89,10 @@ describe("group tool registration", () => {
       "remove_group_member", "update_group_member_role", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
       "reject_settlement", "withdraw_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
     ]);
-    for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
+    for (const name of ["request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
       expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
     }
-    expect(tools.get("request_settlement_reversal")!.config.annotations?.destructiveHint).toBeUndefined();
+    expect(tools.get("request_settlement_reversal")!.config.description).toMatch(/at once/);
     expect(tools.get("list_settlement_reversals")!.config.annotations).toEqual({ readOnlyHint: true });
     expect(readOnly.has("list_settlement_reversals")).toBe(true);
     for (const name of ["request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) expect(readOnly.has(name)).toBe(false);

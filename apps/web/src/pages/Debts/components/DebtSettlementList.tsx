@@ -9,17 +9,13 @@ import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useHideSettlement } from "../hooks/useHideSettlement";
 import { RequestReversalDialog } from "./RequestReversalDialog";
 import {
+  canUndoAlone,
   hasDeletedLinkedTransaction,
   isAppliedSettlementRequest,
   isDirectSettlementRequest,
   isReturnSettlement,
   LINKED_TRANSACTION_DELETED_LABEL
 } from "../utils/debtDisplay";
-
-/** A direct settlement is its creditor's own word, so they take it back without approval. */
-function isOwnDirect(request: SettlementRequest, viewerUserId: string) {
-  return isDirectSettlementRequest(request) && request.creditorUserId === viewerUserId;
-}
 
 /** Resolved history for both parties, with private hiding and mutually approved reversal actions. */
 export function DebtSettlementList({
@@ -98,7 +94,7 @@ export function DebtSettlementList({
                   !isAppliedSettlementRequest(request)
                     ? " · Never applied (history only)"
                     : ""}
-                  {isReturnSettlement(debt, request) ? " · Money returned" : ""}
+                  {isReturnSettlement(debt, request) && !(isDirectSettlementRequest(request) && request.note) ? " · Money returned" : ""}
                   {isDirectSettlementRequest(request) && request.note ? ` · ${request.note}` : ""}
                   {isDirectSettlementRequest(request) && !request.note
                     ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
@@ -123,10 +119,10 @@ export function DebtSettlementList({
                 isAppliedSettlementRequest(request) ? (
                 <Button
                   variant="secondary"
-                  aria-label={`${isOwnDirect(request, viewerUserId) ? "Undo" : "Request reversal of"} settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
+                  aria-label={`${canUndoAlone(debt, request, viewerUserId) ? "Undo" : "Request reversal of"} settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
                   onClick={() => setReversing(request)}
                 >
-                  {isOwnDirect(request, viewerUserId) ? "Undo" : "Request reversal"}
+                  {canUndoAlone(debt, request, viewerUserId) ? "Undo" : "Request reversal"}
                 </Button>
               ) : null}
             </div>
@@ -162,6 +158,7 @@ export function DebtSettlementList({
         <RequestReversalDialog
           request={reversing}
           viewerUserId={viewerUserId}
+          undo={canUndoAlone(debt, reversing, viewerUserId)}
           onClose={() => setReversing(null)}
         />
       ) : null}

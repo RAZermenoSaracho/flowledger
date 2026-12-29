@@ -165,4 +165,19 @@ describe("DebtSettlementList", () => {
     expect(screen.getByText(/^Undone by/)).toBeInTheDocument();
     expect(screen.queryByText(/Approved by/)).not.toBeInTheDocument();
   });
+
+  it("asks for approval instead of undoing when money is owed back to the other person", async () => {
+    renderWithProviders(
+      <DebtSettlementList viewerUserId="creditor" debt={{ ...debt([settlement({ direct: true })]), shareAmount: "0" }} />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Request reversal of settlement/ }));
+    expect(within(screen.getByRole("dialog")).getByText(/Nothing changes until/)).toBeInTheDocument();
+  });
+
+  it("does not call kept money returned", () => {
+    const kept = settlement({ direct: true, debtorUserId: "creditor", creditorUserId: "debtor", note: "Kept by the person who was owed it; nothing was returned" });
+    renderWithProviders(<DebtSettlementList viewerUserId="debtor" debt={debt([kept])} />);
+    expect(screen.getByText(/Kept by the person/)).toBeInTheDocument();
+    expect(screen.queryByText(/Money returned/)).not.toBeInTheDocument();
+  });
 });

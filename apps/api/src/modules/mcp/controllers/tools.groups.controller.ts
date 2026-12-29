@@ -454,8 +454,9 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "request_settlement_reversal",
     {
-      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). The creditor of a direct settlement reverses it at once, without approval. Otherwise nothing changes until the other person approves; once reversed the debt is owed again and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
-      inputSchema: requestSettlementReversalToolSchema.shape
+      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). The creditor of a direct settlement reverses it at once, without approval: a destructive, immediate change (unless money is owed back to the other person, which needs their approval). Otherwise nothing changes until the other person approves; once reversed the debt balance is restored and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
+      inputSchema: requestSettlementReversalToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.request_settlement_reversal", args.id, async () => {
@@ -469,7 +470,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "approve_settlement_reversal",
     {
       description:
-        "Approve a pending settlement reversal request addressed to the user (counterparty only; any other id is not found, including the requester's own). Affects another user and the ledger: the settlement becomes reversed, the debt is owed again, and transactions are removed only when verified untouched and consented. removeMyTransaction chooses whether the user's own settlement transaction is also deleted; when true, ownTransactionUpdatedAt (the transaction's updatedAt the user was shown) is required. Confirm the choice with the user before calling.",
+        "Approve a pending settlement reversal request addressed to the user (counterparty only; any other id is not found, including the requester's own). Affects another user and the ledger: the settlement becomes reversed, the debt balance is restored, and transactions are removed only when verified untouched and consented. removeMyTransaction chooses whether the user's own settlement transaction is also deleted; when true, ownTransactionUpdatedAt (the transaction's updatedAt the user was shown) is required. Confirm the choice with the user before calling.",
       inputSchema: approveSettlementReversalToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },

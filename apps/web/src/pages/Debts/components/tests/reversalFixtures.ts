@@ -68,6 +68,8 @@ export function debt(requests: SettlementRequest[]): Debt {
   return {
     id: "debt",
     currency: "USD",
+    shareAmount: "40",
+    paidAmount: "40",
     creditorUserId: "creditor",
     debtorUserId: "debtor",
     sharedExpense: { ownerUserId: "creditor", transaction: { type: "expense" } },

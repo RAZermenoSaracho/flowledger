@@ -35,6 +35,14 @@ export function settlementSign(debt: DebtDirectionInput, request: { debtorUserId
   return getDebtDirection(debt)?.creditorUserId === request.debtorUserId ? -1 : 1;
 }
 
+/**
+ * Whether money is currently owed back to the debtor of `request`, so reversing that settlement alone would take from what
+ * they are owed rather than only restore what they owe.
+ */
+export function isOwedBackToDebtor(debt: DebtPositionInput, request: { debtorUserId: string }) {
+  return debt.paidAmount.minus(debt.shareAmount).times(settlementSign(debt, request)).gt(0);
+}
+
 /** Whether `userId` is the debtor or creditor on this debt. */
 export function isDebtRelevantToUser(debt: DebtDirectionInput, userId: string) {
   const direction = getDebtDirection(debt);

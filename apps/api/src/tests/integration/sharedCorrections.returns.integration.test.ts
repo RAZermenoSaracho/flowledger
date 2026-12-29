@@ -37,16 +37,16 @@ async function actor(): Promise<Actor> {
   return { ...user, accountId: account.body.account.id, expense: expense.body.category.id, income: income.body.category.id };
 }
 
-/** A pays 100, B accepts a share of 40. */
-async function scenario() {
+/** A pays (or, for income, receives) 100 and B accepts a share of 40. */
+async function scenario(type: "expense" | "income" = "expense") {
   const [a, b] = [await actor(), await actor()];
   const tx = await as(a, request(app).post("/transactions")).send({
     name: "Dinner",
     amount: "100",
-    type: "expense",
+    type,
     date: "2024-01-15",
     accountId: a.accountId,
-    categoryId: a.expense
+    categoryId: a[type]
   });
   expect(tx.status, JSON.stringify(tx.body)).toBe(201);
   const shared = await as(a, request(app).put(`/transactions/${tx.body.transaction.id}`)).send({
@@ -156,6 +156,7 @@ describe("undoing one's own direct settlement", () => {
     expect(await prisma.transaction.findMany({ orderBy: { id: "asc" } })).toEqual(before);
     const notice = await prisma.notification.findFirstOrThrow({ where: { userId: s.b.user.id, type: "settlement_reversal_approved" } });
     expect(notice.message).toContain("undid");
+    expect(notice.message).toContain("owed again");
     expect((await reverse(s.a, s.requestId)).status).toBe(409);
   });
 
@@ -165,5 +166,76 @@ describe("undoing one's own direct settlement", () => {
     expect(asked.body.reversal.status).toBe("requested");
     expect((await reverse(s.a, s.requestId)).status).toBe(409);
     expect(Number((await row(s)).paidAmount)).toBe(40);
+  });
+
+  it("needs the other person's approval when it would erase money owed back to them", async () => {
+    const s = await settled();
+    await lower(s, "0");
+    const asked = await reverse(s.a, s.requestId);
+    expect(asked.body.reversal.status).toBe("requested");
+    expect(Number((await row(s)).paidAmount)).toBe(40);
+    expect((await as(s.b, request(app).post(`/settlement-reversals/${asked.body.reversal.id}/approve`)).send({ removeMyTransaction: false })).status).toBe(200);
+    expect(Number((await row(s)).paidAmount)).toBe(0);
+    const notice = await prisma.notification.findFirstOrThrow({ where: { userId: s.a.user.id, type: "settlement_reversal_approved" } });
+    expect(notice.message).not.toContain("owed again");
+  });
+
+  it("also needs approval to take back a return once the share is raised again", async () => {
+    const s = await overpaid();
+    expect((await settle(s, s.b)).status).toBe(200);
+    const returned = await prisma.settlementRequest.findFirstOrThrow({ where: { sharedExpenseParticipantId: s.id, debtorUserId: s.a.user.id } });
+    await lower(s, "40");
+    expect((await reverse(s.b, returned.id)).body.reversal.status).toBe("requested");
+  });
+});
+
+describe("other shapes of money owed back", () => {
+  it("does not tell the person returning money that a settlement of theirs was approved", async () => {
+    const s = await overpaid();
+    expect((await settle(s, s.b)).status).toBe(200);
+    const notices = await prisma.notification.findMany({ where: { userId: s.a.user.id, senderUserId: s.b.user.id } });
+    const about = notices.filter((n) => n.message.includes("money back"));
+    expect(about.map((n) => n.type).sort()).toEqual(["settlement_approved", "settlement_payment_registration_needed"]);
+  });
+
+  it("returns an income share, where the participant was the one paid", async () => {
+    const s = await scenario("income");
+    expect((await settle(s, s.b)).status).toBe(200);
+    await lower(s, "10");
+    expect((await debts(s.b)).iOwe).toMatchObject([{ id: s.id, outstandingAmount: "30", creditorUserId: s.a.user.id }]);
+    const back = await requestFrom(s, s.b, "30");
+    expect(back.status, JSON.stringify(back.body)).toBe(201);
+    expect((await approveAs(s.a, back.body.settlementRequest.id)).status).toBe(200);
+    expect(Number((await row(s)).paidAmount)).toBe(10);
+  });
+
+  it("returns from an account in another currency, keeping the debt in its own", async () => {
+    const s = await overpaid();
+    const pesos = await as(s.a, request(app).post("/accounts")).send({ name: "Pesos", type: "cash", currency: "MXN", initialBalance: "1000" });
+    const accountId = pesos.body.account.id as string;
+    const back = await as(s.a, request(app).post(`/debts/${s.id}/settlement-request`)).send({ amount: "30", accountAmount: "540", accountId, categoryId: s.a.expense });
+    expect(back.status, JSON.stringify(back.body)).toBe(201);
+    expect((await approveAs(s.b, back.body.settlementRequest.id)).status).toBe(200);
+    expect(Number((await row(s)).paidAmount)).toBe(10);
+    const { accounts } = (await as(s.a, request(app).get("/accounts"))).body as { accounts: { id: string; currentBalance: string }[] };
+    expect(Number(accounts.find((account) => account.id === accountId)!.currentBalance)).toBe(460);
+  });
+
+  it("shows the excess of a manual participant as the owner's debt", async () => {
+    const a = await actor();
+    const tx = await as(a, request(app).post("/transactions")).send({ name: "Taxi", amount: "100", type: "expense", date: "2024-01-15", accountId: a.accountId, categoryId: a.expense });
+    await as(a, request(app).put(`/transactions/${tx.body.transaction.id}`)).send({ sharedExpense: { enabled: true, title: "Taxi", participants: [{ manualName: "Sam", share: "40" }] } });
+    const { id } = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { participantName: "Sam", sharedExpense: { ownerUserId: a.user.id } } });
+    expect((await as(a, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(200);
+    await prisma.sharedExpenseParticipant.update({ where: { id }, data: { shareAmount: "10" } });
+    expect((await debts(a)).iOwe).toMatchObject([{ id, outstandingAmount: "30" }]);
+    expect((await as(a, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(404);
+  });
+
+  it("counts money owed back against the person holding it in net worth", async () => {
+    const s = await overpaid();
+    const netWorth = async (who: Actor) => (await as(who, request(app).get("/reports/financial-overview"))).body.netWorth;
+    expect(await netWorth(s.a)).toMatchObject({ accounts: 940, iOwe: 30, owedToMe: 0, total: 910 });
+    expect(await netWorth(s.b)).toMatchObject({ accounts: 960, iOwe: 0, owedToMe: 30, total: 990 });
   });
 });

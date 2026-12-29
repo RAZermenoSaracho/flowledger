@@ -6,7 +6,7 @@ Paths: `A` = `apps/api/src`, `W` = `apps/web/src`, `S` = `packages/shared/src`. 
 - [x] 1.2 `A/modules/debts/utils/debtDirection.ts`: `debtPosition`, `settlementSign`
 - [x] 1.3 `A/modules/debts/utils/debtCalculations.ts`: absolute outstanding, pending total by position, `participantStatus` `paid` only when equal
 - [x] 1.4 `A/modules/debts/services/create.service.ts`: request by the position's debtor
-- [x] 1.5 `A/modules/debts/services/update.service.ts`: signed approval, direct settle by position (owner for manual rows), `keep` note, no offset category on a return
+- [x] 1.5 `A/modules/debts/services/update.service.ts`: signed approval, direct settle by position, `keep` note, no offset category on a return
 - [x] 1.6 `A/modules/debts/services/settlementPlan.service.ts`: balance checks and offset category by sign
 - [x] 1.7 `A/modules/debts/services/read.service.ts`: buckets, preview before/after
 - [x] 1.8 `A/modules/debts/services/reversal.service.ts`: signed arithmetic and floor; immediate undo of own direct settle; reversal texts
@@ -28,6 +28,8 @@ Paths: `A` = `apps/api/src`, `W` = `apps/web/src`, `S` = `packages/shared/src`. 
 - [ ] 2.10 `W/pages/Transactions/utils/{transactionDraft,transactionDraftReducers,transactionSave,transactionValidation}.ts`, `components/TransactionSharingTab.tsx`: omit cancelled rows, unlock paid rows
 - [ ] 2.11 `W/utils` and `W/pages/{Debts,SharedExpenses}` displays: "Cancelled", correction history; `A/modules/notifications` push target
 - [ ] 2.12 Manual `paidAmount` correction: `S/schemas/sharedExpenses.ts` (today it defaults to "0": make it optional, so an omitted value never zeroes a payment), `shared-expenses/utils/sharingInput.ts`, `apply.service.ts`, one input in `TransactionSharingTab.tsx`, integration case
+- [ ] 2.14 Manual rows with money owed back (creditor or debtor null): the owner records the return, keeps it or corrects the paid amount
+- [ ] 2.15 `A/modules/shared-expenses/utils/shareGuards.ts`: no transaction type change while a settlement that is not reversed exists, with a message saying what to do
 - [ ] 2.13 Responsive suite: long consequence list at 320 px; docs `shared-expenses.md`, `docs/api/`
 
 ## 3. PR 3: delete cancels by default (column approved by the owner)

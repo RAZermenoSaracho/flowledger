@@ -103,6 +103,12 @@ export function isReturnSettlement(debt: Debt, request: { debtorUserId: string }
   return request.debtorUserId === (type === "income" ? debt.userId : debt.sharedExpense.ownerUserId);
 }
 
+/** A direct settlement is its creditor's own word, taken back without approval unless money is now owed back to the other person. */
+export function canUndoAlone(debt: Debt, request: SettlementRequest, viewerUserId: string) {
+  const owedBack = compare(debt.paidAmount, debt.shareAmount, debt.currency) * (isReturnSettlement(debt, request) ? -1 : 1) > 0;
+  return isDirectSettlementRequest(request) && request.creditorUserId === viewerUserId && !owedBack;
+}
+
 /** Indicator text shown when a settlement's linked transaction was deleted. */
 export const LINKED_TRANSACTION_DELETED_LABEL = "Linked transaction deleted";
 

@@ -12,10 +12,13 @@ import { ReversalTransactionConsent } from "./ReversalTransactionConsent";
 export function RequestReversalDialog({
   request,
   viewerUserId,
+  undo,
   onClose
 }: {
   request: SettlementRequest;
   viewerUserId: string;
+  /** Applies at once, without the other person (see `canUndoAlone`). */
+  undo?: boolean;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -27,7 +30,6 @@ export function RequestReversalDialog({
     viewerUserId === request.debtorUserId
       ? request.debtorTransactionId
       : request.creditorTransactionId;
-  const undo = request.direct === true && viewerUserId === request.creditorUserId;
   const action = undo ? "Undo settlement" : "Request reversal";
   return (
     <ModalDialog titleId={titleId} title={action} onCancel={onClose}>

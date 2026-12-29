@@ -89,6 +89,7 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
       throw new HttpError(400, "Only money that is owed back can be kept");
     }
 
+    const returned = debt.paidAmount.gt(debt.shareAmount);
     const paidClaim = await tx.sharedExpenseParticipant.updateMany({
       where: { id: debt.id, paidAmount: debt.paidAmount },
       data: { paidAmount: debt.shareAmount, status: "paid" }
@@ -131,8 +132,10 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
           userId: direction.debtorUserId,
           senderUserId: userId,
           type: "settlement_approved",
-          title: "Settlement approved",
-          message: `Your settlement for ${debt.sharedExpense.title} was approved.`,
+          title: returned ? "Return confirmed" : "Settlement approved",
+          message: returned
+            ? `${SENDER_PLACEHOLDER} confirmed getting the money back for ${debt.sharedExpense.title}. You no longer owe it.`
+            : `Your settlement for ${debt.sharedExpense.title} was approved.`,
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,
@@ -144,7 +147,7 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
           senderUserId: userId,
           type: "settlement_payment_registration_needed",
           title: "Register settlement payment",
-          message: `Your settlement for ${debt.sharedExpense.title} was approved. No transaction was created automatically and your account balances did not change; record the payment as a transaction in your own ledger when you are ready.`,
+          message: `${returned ? `The money back for ${debt.sharedExpense.title} was confirmed.` : `Your settlement for ${debt.sharedExpense.title} was approved.`} No transaction was created automatically and your account balances did not change; record the payment as a transaction in your own ledger when you are ready.`,
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,

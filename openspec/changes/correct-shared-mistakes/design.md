@@ -1,6 +1,7 @@
 ## Decisions
 
 - **Signed position, contained.** `getDebtDirection` keeps returning the natural direction. A `debtPosition(debt)` helper returns debtor, creditor and the absolute outstanding (swapped when `paidAmount > shareAmount`); balances, requests and direct settle use it. A `settlementSign(request)` helper returns -1 when the request's debtor is the natural creditor; approval, preview and reversal apply `paidAmount += sign * amount`. No column marks a return.
+- **Undoing alone.** A direct settlement is undone without approval only while nothing is owed back to its debtor.
 - **Cancelled means `shareAmount = 0`.** Checked before `status` everywhere (`paid` is stored for 0/0). No enum change. A cancelled expense sets `SharedExpense.status = cancelled`.
 - **History.** `corrections`: appended `{ at, from, to, currency, accepted }`. The accepted ceiling is the largest `from` or `to` accepted in the current currency. It bounds raising without consent and approving a pending request after a lowering (`paid <= ceiling`), so a request made redundant by a direct settle still fails.
 - **Request schemas stay positive.** Cancelled rows are left out of drafts; omitting one is a no-op, naming its user again restores it up to the ceiling.
