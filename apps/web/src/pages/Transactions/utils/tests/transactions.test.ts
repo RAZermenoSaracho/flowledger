@@ -19,6 +19,7 @@ describe("parseTransactionAmount", () => {
 
   it("returns 0 for a non-numeric string", () => {
     expect(parseTransactionAmount("not a number")).toBe(0);
+    expect(parseTransactionAmount("")).toBe(0);
   });
 
   it("returns 0 for null/undefined/other types", () => {

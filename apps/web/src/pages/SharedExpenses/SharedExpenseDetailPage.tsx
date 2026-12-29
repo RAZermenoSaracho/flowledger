@@ -6,7 +6,8 @@ import { Card } from "../../components/Card";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { historyOwner, ownedState, recordBackState } from "../../utils/recordPager";
+import { historyOwner, ownedState } from "../../utils/recordPager";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import * as sharedExpensesClient from "../../services/sharedExpenses.client";
@@ -131,7 +132,7 @@ export function SharedExpenseDetailPage() {
           onCancel={() => setConfirmingDelete(false)}
           onConfirm={() =>
             deleteMutation.mutate(sharedExpense.id, {
-              onSuccess: () => navigate(listLink, { replace: true, state: recordBackState(location.state) }),
+              onSuccess: () => navigate(listLink, { replace: true, state: removedRecordBackState(sharedExpense.id, location.state) }),
               onSettled: () => setConfirmingDelete(false)
             })
           }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useKeepListFocus } from "../../hooks/useKeepListFocus";
 import type { ListViewProps } from "../../types/common.types";
 import { Card } from "../Card";
 import { EmptyState } from "../EmptyState";
@@ -18,7 +19,8 @@ function countText(shown: number, total: number | undefined) {
  * The pager carries the count; without one the header reads "shown of total" or "N records".
  * Loading shows only while there are no rows (a refetch keeps them), `error` renders as an alert
  * without hiding the header or toolbar, and `emptyText` shows through `EmptyState`. On narrow screens
- * the pager takes its own full-width row under the title and actions.
+ * the pager takes its own full-width row under the title and actions. A keyboard user whose focused
+ * row leaves the list keeps their place (see `useKeepListFocus`).
  */
 export function ListView<T>({
   title,
@@ -43,6 +45,7 @@ export function ListView<T>({
   const rows = groups ? visibleGroups.flatMap((group) => group.items) : (items ?? []);
   const windowIds = rows.map(rowKey);
   const loaded = !isLoading && !error;
+  const { listRef, fallbackRef, onFocus } = useKeepListFocus<HTMLDivElement>(windowIds, isLoading);
   const containerClass = layout === "grid" ? "grid gap-3 sm:grid-cols-2" : "grid gap-3";
 
   const renderRows = (list: T[]): ReactNode => (
@@ -50,7 +53,7 @@ export function ListView<T>({
       {list.map((item) => {
         const id = rowKey(item);
         return selection ? (
-          <div key={id} className="flex min-w-0 items-start gap-3">
+          <div key={id} data-list-row={id} className="flex min-w-0 items-start gap-3">
             <input
               type="checkbox"
               aria-label={itemLabel ? itemLabel(item) : `Select record ${windowIds.indexOf(id) + 1}`}
@@ -61,7 +64,7 @@ export function ListView<T>({
             <div className="min-w-0 flex-1">{renderItem(item)}</div>
           </div>
         ) : (
-          <div key={id} className="min-w-0">
+          <div key={id} data-list-row={id} className="min-w-0">
             {renderItem(item)}
           </div>
         );
@@ -103,7 +106,7 @@ export function ListView<T>({
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold">{title}</h2>
+          <h2 ref={fallbackRef} tabIndex={-1} className="truncate text-lg font-semibold">{title}</h2>
           {subtitle ? <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
           {!pager && loaded ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">{countText(rows.length, total)}</p>
@@ -120,7 +123,9 @@ export function ListView<T>({
       {selection ? (
         <ListViewSelectionBar selection={selection} windowIds={windowIds} bulkActions={bulkActions} />
       ) : null}
-      <div className="mt-3 min-w-0">{body}</div>
+      <div ref={listRef} onFocus={onFocus} className="mt-3 min-w-0">
+        {body}
+      </div>
     </Card>
   );
 }

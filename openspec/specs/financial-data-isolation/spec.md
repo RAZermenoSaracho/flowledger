@@ -93,21 +93,21 @@ Web user search SHALL match by username only (exact match first, then prefix), r
 - **WHEN** the caller and a match have a block in either direction
 - **THEN** the match is not returned
 
-### Requirement: Queries can't reach private fields through relations
-
-A user-supplied query SHALL NOT filter, sort, or group on another user's record or on any stored hash through a relation path. Shared-expense lists SHALL accept only the shared expense's own public fields, because participants can list them.
-
-#### Scenario: Hash through a relation
-- **WHEN** a query uses `owner.passwordHash`, `group.owner.passwordHash`, or a similar path, on any list
-- **THEN** the response is 400 and no query runs
-
-#### Scenario: Owner-only field as a participant
-- **WHEN** a participant filters shared expenses on `transaction.notes`
-- **THEN** the response is 400
-
 ### Requirement: Group membership failures look like a missing group
 Any request that names a group the caller is not a member of, including a `groupId` in a transaction body, SHALL receive the same `404` response as for a nonexistent group, on REST, `/v1` and MCP.
 
 #### Scenario: Transaction names a foreign group
 - **WHEN** a user creates a transaction with the `groupId` of a group they do not belong to
 - **THEN** the response is `404` and identical to the response for a random `groupId`
+
+### Requirement: List queries accept documented fields only
+
+A list query SHALL filter, sort and group only on the field paths documented for that list, matched exactly, and SHALL NOT choose what a result includes.
+
+#### Scenario: Undocumented field
+- **WHEN** a query names a field path that the list does not document
+- **THEN** the response is 400 and the list is not queried with it
+
+#### Scenario: Documented field
+- **WHEN** a query sorts or filters on a documented field
+- **THEN** the list answers it

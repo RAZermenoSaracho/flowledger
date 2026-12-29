@@ -11,22 +11,6 @@ export function googleStateCookieName() {
     : "flowledger_google_oauth_state";
 }
 
-/** Parses a raw `Cookie` header into a name-to-value map, URI-decoding values. */
-export function parseCookies(header: string | undefined) {
-  const cookies = new Map<string, string>();
-
-  for (const part of header?.split(";") ?? []) {
-    const separatorIndex = part.indexOf("=");
-    if (separatorIndex === -1) continue;
-
-    const name = part.slice(0, separatorIndex).trim();
-    const value = part.slice(separatorIndex + 1).trim();
-    if (name) cookies.set(name, decodeURIComponent(value));
-  }
-
-  return cookies;
-}
-
 /**
  * Builds the `Set-Cookie` header value for the OAuth state cookie. Never sets `Domain`.
  * On HTTPS it is `Secure; Path=/` (required by `__Host-`); over HTTP it stays scoped to the callback path.
