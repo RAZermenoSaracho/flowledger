@@ -1,7 +1,5 @@
 import { badRequest } from "../utils/httpError.js";
 
-const USER_RELATIONS = new Set(["user", "users", "owner"]);
-
 /** Collects every `field`/`fields` path in a DSQL query, skipping filter values, which are data. */
 export function queryFieldPaths(query: unknown): string[] {
   if (Array.isArray(query)) return query.flatMap(queryFieldPaths);
@@ -9,7 +7,7 @@ export function queryFieldPaths(query: unknown): string[] {
 
   return Object.entries(query).flatMap(([key, value]) => {
     if (key === "value") return [];
-    if (key === "field" && typeof value === "string") return [value];
+    if (key === "field") return [typeof value === "string" ? value : JSON.stringify(value)];
     if (key === "fields" && Array.isArray(value)) {
       return value.filter((field): field is string => typeof field === "string");
     }
@@ -18,23 +16,7 @@ export function queryFieldPaths(query: unknown): string[] {
 }
 
 /**
- * Rejects a query that reads another user's record or any stored hash through a relation path.
- * Filters and sorts reveal values even when the response omits them, because the rows that come back answer each guess.
- * @throws 400 for a blocked path.
- */
-export function assertSafeQueryFields(query: unknown) {
-  for (const path of queryFieldPaths(query)) {
-    const segments = path.split(".");
-    const blocked = segments.some(
-      (segment) => USER_RELATIONS.has(segment) || /hash$/i.test(segment)
-    );
-
-    if (blocked) throw badRequest(`Field ${path} can't be queried`);
-  }
-}
-
-/**
- * Rejects a query using any field outside `allowed`, for records that viewers other than the owner can list.
+ * Rejects a query naming any field path outside `allowed`, matched exactly.
  * @throws 400 for a field that isn't listed.
  */
 export function assertAllowedQueryFields(query: unknown, allowed: ReadonlySet<string>) {
