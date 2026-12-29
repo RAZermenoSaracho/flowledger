@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { auditLayout } from "./audit";
 import { API_ORIGIN, installApi, type Variant } from "./fixtures/api";
+import { TRANSACTIONS } from "./fixtures/data";
 import { routeInventory } from "./routeInventory";
 import { scenarios } from "./scenarios";
 import { viewports } from "./viewports";
@@ -55,6 +56,49 @@ test("Enter in the password field signs in with exactly one request", async ({ p
 
   await expect(page.getByText("Invalid credentials")).toBeVisible();
   expect(requests).toBe(1);
+});
+
+// Needs a real browser: a modal dialog makes the page inert and a disabled button drops focus, neither of which jsdom does.
+test("keyboard focus stays in the list after a card is deleted", async ({ page }) => {
+  await installApi(page, { variant: "populated", authed: true });
+  let transactions = TRANSACTIONS;
+  await page.route(`${API_ORIGIN}/transactions**`, (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const headers = { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true" };
+    if (request.method() === "DELETE") {
+      transactions = transactions.filter((transaction) => !pathname.endsWith(`/${transaction.id}`));
+      return route.fulfill({ headers, json: {} });
+    }
+    if (request.method() !== "GET" || pathname !== "/transactions") return route.fallback();
+    return route.fulfill({ headers, json: { data: transactions, meta: { total: transactions.length, limit: 80, offset: 0 } } });
+  });
+  await page.goto("/transactions");
+  const rows = page.locator("[data-list-row]");
+  await expect(rows).toHaveCount(TRANSACTIONS.length);
+  const ids = await rows.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-list-row")));
+  const row = (index: number) => page.locator(`[data-list-row="${ids[index]}"]`);
+  const askToDelete = async (index: number) => {
+    await row(index).getByRole("button", { name: /^Actions for/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Delete transaction" })).toBeFocused();
+  };
+
+  await askToDelete(1);
+  await page.keyboard.press("Escape");
+  await expect(row(1).getByRole("button", { name: /^Actions for/ })).toBeFocused();
+
+  await askToDelete(1);
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(ids.length - 1);
+  await expect(row(2).locator(":focus")).toHaveCount(1);
+
+  await askToDelete(ids.length - 1);
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(ids.length - 2);
+  await expect(row(ids.length - 2).locator(":focus")).toHaveCount(1);
 });
 
 for (const viewport of viewports) {
