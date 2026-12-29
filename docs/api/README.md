@@ -31,6 +31,21 @@ curl -G "$PUBLIC_API_URL/v1/transactions" \
 
 `GET /v1/transactions` returns at most 100 rows: with no pagination it returns page 1 of 50; a `pageSize` above 100 is reduced to 100; `pageSize < 1`, non-`offset` pagination or malformed JSON return `400`. `meta` reports the total and page count. On the internal `GET /transactions`, a request with no pagination returns at most 10,000 rows and `meta.truncated` is `true` when more matched (otherwise `false`).
 
+### Accepted fields
+
+`where` and `sort` accept only the field paths below, written exactly as listed. Any other path returns `400` (`Field <path> can't be queried`).
+
+| List | Fields |
+|---|---|
+| Transactions and their summary | `id`, `userId`, `name`, `notes`, `amount`, `accountAmount`, `destinationAmount`, `feeAmount`, `feeCurrency`, `executionCurrency`, `exchangeRate`, `amountInPreferredCurrency`, `type`, `date`, `categoryId`, `expenseOffsetCategoryId`, `groupId`, `accountId`, `transferToAccountId`, `creditCardKind`, `createdAt`, `updatedAt`, `account.type`; in `where` only: `classification`, `transactionFilterType` |
+| Imported transactions | `id`, `userId`, `status`, `provider`, `providerUserId`, `providerCredentialId`, `providerAccountId`, `providerTransactionId`, `providerAccountRefId`, `providerAccount.accountId`, `connectionId`, `transactionId`, `categoryId`, `description`, `amount`, `currency`, `transactionDate`, `refreshDate`, `errorMessage`, `createdAt`, `updatedAt`; in `where` only: `search` |
+| Accounts | `id`, `userId`, `name`, `identifier`, `currency`, `initialBalance`, `type`, `creditLimit`, `statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `billingTimeZone`, `annualInterestRate`, `goalAmount`, `goalDate`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt`; in `where` only: `source` |
+| Categories | `id`, `groupId`, `name`, `type`, `color`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt` |
+| Groups | `id`, `name`, `description`, `ownerUserId`, `isArchived`, `archivedAt`, `createdAt`, `updatedAt` |
+| Shared expenses | `id`, `title`, `totalAmount`, `status`, `createdAt`, `updatedAt` |
+| Notification models | `id`, `userId`, `name`, `description`, `code`, `isActive`, `visibility`, `sourceVersionId`, `notifyOnSuccess`, `notifyOnFailure`, `notifyOnSkip`, `createdAt`, `updatedAt` |
+| Notification model queue and logs | `id`, `modelId`, `userId`, `status`, `text`, `reason`, `transactionId`, `receivedAt`, `startedAt`, `finishedAt` |
+
 ## Breaking: decimal-string amounts
 
 Native amounts are decimal strings on the web API, `/v1` and MCP, in requests and responses. This replaces JSON numbers.

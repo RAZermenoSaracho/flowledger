@@ -33,6 +33,7 @@ describe("transaction draft helpers", () => {
     expect(draftFromTransaction(transaction)).toEqual({
       name: "Groceries",
       amount: "42.5",
+      amountInPreferredCurrency: "",
       accountAmount: "",
       destinationAmount: "",
       feeAmount: "",

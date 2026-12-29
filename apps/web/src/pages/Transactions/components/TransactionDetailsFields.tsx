@@ -7,7 +7,6 @@ import type { FormDraft } from "../../../types/common.types";
 import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { useRateSuggestion } from "../../../hooks/useRateSuggestion";
-import { formatMoney } from "../../../utils/currency";
 import {
   formatTransactionDate,
   formatInputTimeZone,
@@ -166,13 +165,21 @@ export function TransactionDetailsFields({
         />
       </EditableField>
       {transaction && preferredCurrency && preferredCurrency !== transaction.executionCurrency ? (
-        <EditableField
-          label="Amount in your currency"
-          readOnly
-          display={formatMoney(transaction.amountInPreferredCurrency, preferredCurrency)}
-        >
-          {null}
-        </EditableField>
+        <div>
+          <EditableField label={`Value in ${preferredCurrency}`} {...field("amountInPreferredCurrency")}>
+            <input
+              className={editableControlClassName}
+              type="number"
+              step="any"
+              placeholder="Price unavailable"
+              value={values.amountInPreferredCurrency}
+              onChange={(event) => draft.setField("amountInPreferredCurrency", event.target.value)}
+            />
+          </EditableField>
+          {transaction.amountInPreferredCurrency === null ? (
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">Price unavailable. You can enter the value by hand.</p>
+          ) : null}
+        </div>
       ) : null}
       <EditableField label={isTransfer ? "From account" : "Account"} {...field("accountId")}>
         <select

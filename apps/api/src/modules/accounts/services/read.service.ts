@@ -1,19 +1,16 @@
-import { localDateOf } from "@flowledger/shared";
+import { LIST_QUERY_FIELDS, localDateOf } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
 import { parseQueryParam } from "../../../utils/parseQueryParam.js";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { calculateAccountContributions, withAccountBalances } from "../../transactions/utils/transactionCalculations.js";
 import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { goalProgress } from "../utils/goalProgress.js";
 import { valueAccountHoldings } from "./holdings.read.service.js";
 import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
-
-const accountsSieve = createSieve(prisma.account);
 
 const accountInclude = {
   providerAccounts: {
@@ -36,26 +33,25 @@ const accountInclude = {
   }
 } as const;
 
+const accountsSieve = createSieve(prisma.account, {
+  fields: LIST_QUERY_FIELDS.accounts,
+  include: accountInclude
+});
+
 async function withPreferredCurrencyBalances<
   TAccount extends { currency: string; currentBalance: Prisma.Decimal }
 >(accounts: TAccount[], preferredCurrency: string | null) {
+  const converter = preferredCurrency ? createDisplayConverter(preferredCurrency) : null;
   return Promise.all(
     accounts.map(async (account) => {
-      if (!preferredCurrency || account.currency === preferredCurrency) {
-        return {
-          ...account,
-          currentBalanceInPreferredCurrency: account.currentBalance.toNumber()
-        };
-      }
-
-      const rate = await getExchangeRate(account.currency, preferredCurrency);
+      const { value, status, asOf } = converter
+        ? await converter.convert(account.currentBalance, account.currency)
+        : { value: account.currentBalance, status: undefined, asOf: undefined };
       return {
         ...account,
-        currentBalanceInPreferredCurrency: valueInCurrency(
-          account.currentBalance,
-          rate,
-          preferredCurrency
-        ).toNumber()
+        currentBalanceInPreferredCurrency: value?.toNumber() ?? null,
+        ...(status ? { rateStatus: status } : {}),
+        ...(asOf ? { rateAsOf: asOf } : {})
       };
     })
   );
@@ -146,8 +142,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
     }),
     accountsSieve.query<AccountListRecord>({
       where,
-      sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-      include: accountInclude
+      sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
     }),
     prisma.transaction.findMany({
       where: { userId },
@@ -187,10 +182,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
             current: new Prisma.Decimal(holdings.get(account.id)?.valuation.value ?? account.currentBalance),
             currency: account.currency,
             today,
-            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? ""),
-            stale: Boolean(
-              holdings.get(account.id)?.holdings.some((h) => h.valuation.source === "market" && h.marketQuote?.stale)
-            )
+            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? "")
           })
         : null,
     transactionCount: transactionCounts.get(account.id) ?? 0,

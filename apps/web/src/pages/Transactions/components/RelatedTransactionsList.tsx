@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { useKeepListFocus } from "../../../hooks/useKeepListFocus";
 import { routes } from "../../../constants/routes";
 import { recordLinkState } from "../../../utils/recordPager";
 import { useRelatedTransactions } from "../hooks/useRelatedTransactions";
@@ -63,6 +64,11 @@ export function RelatedTransactionsList({
   const sections = groups ?? [{ key: "", label: "", items: list.rows }];
   const displayedIds = sections.flatMap((section) => section.items).map((row) => row.id);
 
+  const { listRef, fallbackRef, onFocus } = useKeepListFocus<HTMLDivElement, HTMLDivElement>(
+    displayedIds,
+    list.isLoading
+  );
+
   return (
     <div className="grid gap-3">
       <SearchBar
@@ -79,69 +85,73 @@ export function RelatedTransactionsList({
           onQueryChange?.(query);
         }}
       />
-      {sections.map((section, index) => (
-        <RelatedList<Transaction>
-          key={section.key}
-          title={
-            section.label
-              ? `${section.label} (${section.items.length})`
-              : "Transactions"
-          }
-          rows={section.items}
-          rowKey={(row) => row.id}
-          isLoading={list.isLoading}
-          error={list.error}
-          emptyText={emptyText}
-          columns={[
-            {
-              key: "name",
-              header: "Name",
-              cell: (row) => (
-                <Link
-                  to={routes.transaction(row.id)}
-                  state={recordLinkState(location, displayedIds, row.id, {
-                    offset: list.pager.offset,
-                    total: list.pager.total,
-                    query: list.pagerQuery
-                  })}
-                  className="font-medium text-pine underline-offset-2 [overflow-wrap:anywhere] hover:underline dark:text-emerald-300"
-                >
-                  {row.name}
-                </Link>
-              )
-            },
-            {
-              key: "date",
-              header: "Date",
-              cell: (row) => formatTransactionDate(row)
-            },
-            ...(scope.field === "groupId"
-              ? [
-                  {
-                    key: "account",
-                    header: "Account",
-                    cell: (row: Transaction) =>
-                      row.account?.name ?? "No account"
-                  }
-                ]
-              : []),
-            {
-              key: "category",
-              header: "Category",
-              cell: (row) => row.category?.name ?? "Uncategorized"
-            },
-            {
-              key: "amount",
-              header: "Amount",
-              align: "right",
-              cell: (row) => <span className="whitespace-nowrap">{formatMoney(row.amount, row.executionCurrency)}</span>
-            }
-          ]}
-          headerActions={
-            index === 0 ? <ListViewPagination {...list.pager} /> : undefined
-          }
-        />
-      ))}
+      <div ref={listRef} onFocus={onFocus}>
+        <div ref={fallbackRef} tabIndex={-1} className="grid gap-3">
+          {sections.map((section, index) => (
+            <RelatedList<Transaction>
+              key={section.key}
+              title={
+                section.label
+                  ? `${section.label} (${section.items.length})`
+                  : "Transactions"
+              }
+              rows={section.items}
+              rowKey={(row) => row.id}
+              isLoading={list.isLoading}
+              error={list.error}
+              emptyText={emptyText}
+              columns={[
+                {
+                  key: "name",
+                  header: "Name",
+                  cell: (row) => (
+                    <Link
+                      to={routes.transaction(row.id)}
+                      state={recordLinkState(location, displayedIds, row.id, {
+                        offset: list.pager.offset,
+                        total: list.pager.total,
+                        query: list.pagerQuery
+                      })}
+                      className="font-medium text-pine underline-offset-2 [overflow-wrap:anywhere] hover:underline dark:text-emerald-300"
+                    >
+                      {row.name}
+                    </Link>
+                  )
+                },
+                {
+                  key: "date",
+                  header: "Date",
+                  cell: (row) => formatTransactionDate(row)
+                },
+                ...(scope.field === "groupId"
+                  ? [
+                      {
+                        key: "account",
+                        header: "Account",
+                        cell: (row: Transaction) =>
+                          row.account?.name ?? "No account"
+                      }
+                    ]
+                  : []),
+                {
+                  key: "category",
+                  header: "Category",
+                  cell: (row) => row.category?.name ?? "Uncategorized"
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  align: "right",
+                  cell: (row) => <span className="whitespace-nowrap">{formatMoney(row.amount, row.executionCurrency)}</span>
+                }
+              ]}
+              headerActions={
+                index === 0 ? <ListViewPagination {...list.pager} /> : undefined
+              }
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

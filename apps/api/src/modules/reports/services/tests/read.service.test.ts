@@ -13,18 +13,12 @@ interface GroupByMock {
 }
 const groupByMock = prismaMock.transaction.groupBy as unknown as GroupByMock;
 
-vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
-}));
-
-vi.mock("../../utils/reportCurrency.js", () => ({
-  convertAmount: vi.fn()
-}));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
-const { convertAmount } = await import("../../utils/reportCurrency.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
-const convertAmountMock = vi.mocked(convertAmount);
 
 const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
   await import("../read.service.js");
@@ -217,7 +211,6 @@ describe("getMonthlyCashflowReport — cap", () => {
 
   it("is not partial when exactly the cap matches", async () => {
     prismaMock.transaction.findMany.mockResolvedValue(rows(MAX_CASHFLOW_TRANSACTIONS) as never);
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
 
     const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
 
@@ -229,7 +222,6 @@ describe("getMonthlyCashflowReport — cap", () => {
     prismaMock.transaction.findMany.mockResolvedValue(
       rows(MAX_CASHFLOW_TRANSACTIONS + 1) as never
     );
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1));
 
     const result = await getMonthlyCashflowReport("user-1", { currency: "USD" });
 
@@ -250,11 +242,11 @@ describe("getMonthlyCashflowReport", () => {
         expenseOffsetCategoryId: null
       }
     ] as never);
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(1700));
+    getExchangeRateMock.mockResolvedValue(17);
 
     const result = await getMonthlyCashflowReport("user-1", { currency: "MXN" });
 
-    expect(convertAmountMock).toHaveBeenCalled();
+    expect(getExchangeRateMock).toHaveBeenCalledWith("USD", "MXN");
     expect(result.cashflow[0]).toMatchObject({ income: 1700 });
     expect(result.currency).toBe("MXN");
   });
@@ -270,7 +262,6 @@ describe("getMonthlyCashflowReport", () => {
         expenseOffsetCategoryId: null
       }
     ] as never);
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(100));
 
     const local = await getMonthlyCashflowReport("user-1", {
       currency: "USD",
@@ -293,7 +284,6 @@ describe("getMonthlyCashflowReport", () => {
         expenseOffsetCategoryId: null
       }
     ] as never);
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(100));
 
     prismaMock.user.findUnique.mockResolvedValue({ timeZone: "America/Mexico_City" } as never);
     const profile = await getMonthlyCashflowReport("user-1", { currency: "USD" });
@@ -327,7 +317,6 @@ describe("getMonthlyCashflowReport", () => {
         expenseOffsetCategoryId: "food"
       }
     ] as never);
-    convertAmountMock.mockResolvedValue(new Prisma.Decimal(100));
 
     const result = await getMonthlyCashflowReport("user-1", {
       currency: "USD",
@@ -473,8 +462,19 @@ describe("cashflow with card income", () => {
       { date: new Date("2026-03-06"), type: "income", amount: new Prisma.Decimal(500), executionCurrency: "USD", categoryId: null, expenseOffsetCategoryId: null, account: { type: "credit_card" } },
       { date: new Date("2026-03-07"), type: "expense", amount: new Prisma.Decimal(1000), executionCurrency: "USD", categoryId: "groceries", expenseOffsetCategoryId: null, account: { type: "credit_card" } }
     ] as never);
-    convertAmountMock.mockImplementation(async (a) => a as never);
     const { cashflow } = await getMonthlyCashflowReport("user-1", { currency: "USD" });
     expect(cashflow[0]).toMatchObject({ grossIncome: 0, netIncome: 0, grossExpenses: 1000, expenseReimbursements: 400, netExpenses: 600 });
+  });
+});
+
+describe("report totals with a missing rate", () => {
+  it("returns the other currencies and says which one is left out", async () => {
+    getExchangeRateMock.mockRejectedValue(new Error("no rate"));
+    groupByMock.mockResolvedValue([groupByRow(100), groupByRow(2, "XMR")]);
+
+    const result = await getSummaryReport("user-1", { currency: "USD" });
+
+    expect(result.summary.totalGrossExpenses).toBe(100);
+    expect(result).toMatchObject({ partial: true, excluded: ["XMR"], disclosures: ["rates_missing"] });
   });
 });

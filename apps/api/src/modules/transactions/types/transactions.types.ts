@@ -40,8 +40,8 @@ export interface TransactionRecord {
   name: string;
   amount: number;
   executionCurrency: string;
-  exchangeRate: number;
-  amountInPreferredCurrency: number;
+  exchangeRate: number | null;
+  amountInPreferredCurrency: number | null;
   type: "income" | "expense" | "transfer";
   date: Date;
   categoryId: string | null;
@@ -228,7 +228,7 @@ export type AppliedAmounts = {
   feeCurrency: string | null;
 };
 
-/** The ten financial fields snapshotted into a `TransactionCorrection`; decimals are exact strings, `date` an ISO instant. */
+/** The eleven financial fields snapshotted into a `TransactionCorrection`; decimals are exact strings, `date` an ISO instant. */
 export type TransactionFinancialSnapshot = {
   type: string | null;
   amount: string | null;
@@ -240,6 +240,7 @@ export type TransactionFinancialSnapshot = {
   feeAmount: string | null;
   feeCurrency: string | null;
   date: string | null;
+  amountInPreferredCurrency: string | null;
 };
 
 /** One validated row ready to write: its precomputed type, category, applied amounts and currency fields. */
@@ -248,5 +249,9 @@ export type ResolvedImport = {
   categoryId: string | null | undefined;
   type: "income" | "expense";
   appliedAmounts: AppliedAmounts;
-  currencyFields: { executionCurrency: string; exchangeRate: number; amountInPreferredCurrency: Prisma.Decimal };
+  currencyFields: {
+    executionCurrency: string;
+    exchangeRate: number | Prisma.Decimal | null;
+    amountInPreferredCurrency: Prisma.Decimal | null;
+  };
 };

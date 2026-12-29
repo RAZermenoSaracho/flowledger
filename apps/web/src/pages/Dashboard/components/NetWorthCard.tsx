@@ -2,6 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { FinancialOverview } from "@flowledger/shared";
 import { Card } from "../../../components/Card";
 import { formatMoney } from "../../../utils/currency";
+import { formatValuationTime } from "../../../utils/dateTime";
 import { DISCLOSURE_TEXT } from "../../../utils/financialDisclosures";
 
 function NetWorth({ data }: { data: FinancialOverview }) {
@@ -17,8 +18,11 @@ function NetWorth({ data }: { data: FinancialOverview }) {
       <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl">{formatMoney(netWorth.total, currency)}</p>
       {netWorth.partial ? (
         <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">
-          Partial: excluded for a missing price or exchange rate: {netWorth.excluded.join(", ")}
+          Partial total. Price unavailable: {netWorth.excluded.join(", ")}
         </p>
+      ) : null}
+      {netWorth.pricesAsOf ? (
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Prices as of {formatValuationTime(netWorth.pricesAsOf)}</p>
       ) : null}
       {netWorth.awaitingAcceptance > 0 ? (
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

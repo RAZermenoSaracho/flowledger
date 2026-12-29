@@ -255,6 +255,14 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "settlement requests: withdraw confirmation",
+    url: "/debts?tab=settlementRequests&settlementSub=byMe",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Withdraw request for/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
     name: "debts settled history: hide settlement confirmation",
     url: "/debts?tab=settled",
     open: async (page) => {
@@ -438,6 +446,17 @@ export const scenarios: Scenario[] = [
       const box = (await card.boundingBox())!;
       await card.click({ position: { x: 8, y: box.height - 8 } });
       await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+    }
+  },
+  {
+    name: "transactions: a very large amount leaves the title readable",
+    url: "/transactions",
+    open: async (page) => {
+      const title = page.locator("a[href='/transactions/tx-long']");
+      const amount = page.getByText("987,654,321.99");
+      expect((await title.boundingBox())!.width).toBeGreaterThan(140);
+      await amount.scrollIntoViewIfNeeded();
+      await expect(amount).toBeInViewport({ ratio: 1 });
     }
   },
   {

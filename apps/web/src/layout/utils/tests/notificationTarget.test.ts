@@ -78,6 +78,9 @@ describe("notificationTarget", () => {
       metadata: { participantId: "participant-1" }
     });
     expect(notificationTarget(rejected)).toBe("/debts?debtId=participant-1");
+
+    const withdrawn = makeNotification({ type: "settlement_withdrawn", metadata: { participantId: "participant-1" } });
+    expect(notificationTarget(withdrawn)).toBe("/debts?debtId=participant-1");
   });
 
   it("links settlement_payment_registration_needed to the debts page with debtId", () => {

@@ -12,10 +12,18 @@ const base = {
   destinationAmount: new Prisma.Decimal("1712.50"),
   feeAmount: null,
   feeCurrency: null,
-  date: new Date("2026-11-05T00:00:00.000Z")
+  date: new Date("2026-11-05T00:00:00.000Z"),
+  amountInPreferredCurrency: null
 };
 
 describe("financialSnapshot", () => {
+  it("counts a changed converted value as a financial edit", () => {
+    const changed = financialSnapshot({ ...base, amountInPreferredCurrency: new Prisma.Decimal("55.50") });
+
+    expect(changed.amountInPreferredCurrency).toBe("55.5");
+    expect(financialFieldsChanged(financialSnapshot(base), changed)).toBe(true);
+  });
+
   it("renders decimals as exact strings and the date as an ISO instant", () => {
     expect(financialSnapshot(base)).toEqual({
       type: "transfer",
@@ -27,7 +35,8 @@ describe("financialSnapshot", () => {
       destinationAmount: "1712.5",
       feeAmount: null,
       feeCurrency: null,
-      date: "2026-11-05T00:00:00.000Z"
+      date: "2026-11-05T00:00:00.000Z",
+      amountInPreferredCurrency: null
     });
   });
 

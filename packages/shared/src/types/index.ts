@@ -243,6 +243,7 @@ export interface PossibleDuplicate {
  * A holding's resolved valuation. Known valuations have a decimal-string `value` in the account currency and a null
  * `missingReason`; missing ones have `value: null` and a reason, never `"0"`. `unitPrice`/`priceCurrency` keep the
  * original quotation or manual entry currency. `valuedAt` is the last successful update (null for `cash` and missing).
+ * `outdatedRateAsOf` is present only when `value` was converted with a rate that is not current: when it was fetched.
  */
 export interface HoldingValuation {
   source: HoldingValuationSource | null;
@@ -251,6 +252,7 @@ export interface HoldingValuation {
   valuedAt: string | null;
   value: string | null;
   missingReason: HoldingMissingReason | null;
+  outdatedRateAsOf?: string;
 }
 
 /**
@@ -272,19 +274,23 @@ export interface Holding {
   exchange: string | null;
   /** The listing's currency; set together with `exchange`. */
   quoteCurrency: string | null;
-  /** The shared market quote of the listing, for provider-linked holdings (also when a manual price overrides it); otherwise null. */
+  /**
+   * The market quote behind the price: the listing's shared quote for provider-linked holdings (also when a manual price
+   * overrides it), the Binance price for a crypto holding valued from it; otherwise null.
+   */
   marketQuote: SecurityMarketQuote | null;
   valuation: HoldingValuation;
 }
 
 /**
- * The shared, cached quote of a stock/ETF listing. `quotedAt` is when the price applies according to the provider ("Last
+ * The shared, cached quote of a stock/ETF listing, or a crypto holding's Binance price (`quotedAt` and `checkedAt` are then
+ * the price list's fetch time, and `stale` means that list is older than twice its refresh interval). `quotedAt` is when the price applies according to the provider ("Last
  * updated"); `checkedAt` is FlowLedger's last successful provider response ("Last checked"). `price`/`currency` are the last
  * valid quote (null before any). `stale` is true when the latest attempt failed (`failureReason` says why) or when an open
  * market returned a quote older than twice the refresh interval; a stale quote still counts in totals.
  */
 export interface SecurityMarketQuote {
-  provider: "twelve_data";
+  provider: "twelve_data" | "binance";
   price: string | null;
   currency: string | null;
   quotedAt: string | null;
@@ -314,8 +320,7 @@ export interface SecuritySearchResponse {
 
 /**
  * Progress of an account's savings goal, in the account currency (exact decimal strings). `current` is the balance, or the
- * holdings value for investment and crypto accounts; `partial` means holdings are missing a value or there are none, and
- * `stale` that a market price has not refreshed.
+ * holdings value for investment and crypto accounts; `partial` means holdings are missing a value or there are none.
  */
 export interface SavingsGoalProgress {
   target: string;
@@ -329,13 +334,13 @@ export interface SavingsGoalProgress {
   reached: boolean;
   overdue: boolean;
   partial: boolean;
-  stale: boolean;
 }
 
 /**
  * Value of an investment or crypto account, in the account currency: the sum of its holdings and the account's only value
  * (the transaction-derived balance never counts). `value` is the known subtotal (missing holdings excluded, rounded once);
  * `status` is `partial` when any holding is missing and `empty` (value zero) when the account has no holdings.
+ * `outdatedAsOf` is the oldest time of an outdated quote or rate behind `value`; null when all of it is current.
  */
 export interface HoldingsValuation {
   currency: string;
@@ -343,6 +348,7 @@ export interface HoldingsValuation {
   status: "complete" | "partial" | "empty";
   missingCount: number;
   holdingCount: number;
+  outdatedAsOf: string | null;
 }
 
 /**
@@ -368,3 +374,15 @@ export interface AccountHoldings {
   holdings: Holding[];
   valuation: HoldingsValuation;
 }
+
+/** Why a converted amount is not current: the price is outdated, or there is none and the amount is left out. */
+export type RateStatus = "outdated" | "unavailable";
+
+/** What a converted total is missing or relies on: `excluded` lists the currencies with no rate, which make it `partial`. */
+export type RateNotes = {
+  partial: boolean;
+  excluded: string[];
+  disclosures: ("rates_missing" | "stale_prices")[];
+  /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
+  pricesAsOf?: string;
+};

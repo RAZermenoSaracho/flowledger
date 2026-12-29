@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
+import { useIsMounted } from "../../hooks/useIsMounted";
 import { useListView, useRememberListView } from "../../hooks/useListView";
 import * as groupsClient from "../../services/groups.client";
 import { GroupCreateCard } from "./components/GroupCreateCard";
@@ -13,6 +14,7 @@ import { useGroupRecordActions } from "./hooks/useGroupRecordActions";
 export function GroupsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const isMounted = useIsMounted();
   const [searchParams] = useSearchParams();
   const legacyGroupId = searchParams.get("groupId");
   const view = useListView("groups");
@@ -32,7 +34,9 @@ export function GroupsPage() {
 
   const management = useGroupManagement({
     selectedGroupId: null,
-    onCreated: (groupId) => navigate(routes.group(groupId))
+    onCreated: (groupId) => {
+      if (isMounted()) navigate(routes.group(groupId));
+    }
   });
 
   const recordActions = useGroupRecordActions({
