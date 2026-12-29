@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { ListView } from "../../components/ListView";
 import { RecordCard } from "../../components/RecordCard";
+import { removedRecordBackState } from "../useKeepListFocus";
 
 /** A list whose cards remove themselves, either at once or behind a confirmation shown outside the list. */
 function Harness({ ids = ["a", "b", "c"], confirm = false }: { ids?: string[]; confirm?: boolean }) {
@@ -99,10 +100,40 @@ describe("useKeepListFocus", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("leaves focus alone for a mouse user", async () => {
+  it("moves a mouse user's place too", async () => {
     const user = userEvent.setup();
     renderList();
     await user.click(screen.getByRole("button", { name: "Remove b" }));
+    expect(link("c")).toHaveFocus();
+  });
+
+  it("forgets the row once the user presses on something that takes no focus", () => {
+    renderList();
+    link("a").focus();
+    link("a").blur();
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "Things" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("focuses the record that took the place of one deleted on its own page", () => {
+    removedRecordBackState("b", { pager: { ids: ["a", "b", "c"] } });
+    renderList({ ids: ["a", "c"] });
+    expect(link("c")).toHaveFocus();
+  });
+
+  it("waits for a cached list to drop the deleted record", () => {
+    removedRecordBackState("a", { pager: { ids: ["a", "b"] } });
+    renderList({ ids: ["a", "b"] });
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(link("b")).toHaveFocus();
+  });
+
+  it("drops the deleted record once the user does something else", () => {
+    removedRecordBackState("b", { pager: { ids: ["a", "b", "c"] } });
+    fireEvent.keyDown(document, { key: "Tab" });
+    renderList({ ids: ["a", "c"] });
     expect(document.body).toHaveFocus();
   });
 });
