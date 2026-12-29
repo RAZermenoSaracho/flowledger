@@ -73,3 +73,11 @@ body {
 [data-card-target][data-focus-restored]::after {
   box-shadow: 0 0 0 2px theme("colors.pine");
 }
+
+.dark [data-focus-restored]:not([data-card-target]):focus {
+  outline-color: theme("colors.emerald.400");
+}
+
+.dark [data-card-target][data-focus-restored]::after {
+  box-shadow: 0 0 0 2px theme("colors.emerald.400");
+}
