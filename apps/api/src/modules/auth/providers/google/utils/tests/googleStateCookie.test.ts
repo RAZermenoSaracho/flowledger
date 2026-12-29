@@ -4,25 +4,12 @@ import {
   googleLinkPendingCookie,
   googleLinkPendingCookieName,
   googleStateCookie,
-  googleStateCookieName,
-  parseCookies
+  googleStateCookieName
 } from "../googleStateCookie.js";
 
 vi.mock("../../../../../../config/env.js", () => ({
   env: { NODE_ENV: "development" }
 }));
-
-describe("parseCookies", () => {
-  it("parses multiple cookies from a header", () => {
-    const cookies = parseCookies("a=1; b=2");
-    expect(cookies.get("a")).toBe("1");
-    expect(cookies.get("b")).toBe("2");
-  });
-
-  it("returns an empty map for undefined", () => {
-    expect(parseCookies(undefined).size).toBe(0);
-  });
-});
 
 describe("googleStateCookie", () => {
   describe("secure mode", () => {

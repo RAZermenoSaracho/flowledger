@@ -9,9 +9,9 @@ import { issueRefreshToken } from "../../../services/create.service.js";
 import type { GoogleLinkResult, GoogleProfile } from "../types/google.types.js";
 import {
   googleLinkPendingCookieName,
-  googleStateCookieName,
-  parseCookies
+  googleStateCookieName
 } from "../utils/googleStateCookie.js";
+import { readCookie } from "../../../utils/refreshTokenCookie.js";
 import {
   signGoogleLinkPending,
   signGoogleState,
@@ -181,7 +181,7 @@ export async function handleGoogleCallback(input: {
   error?: string;
 }) {
   const state = verifyGoogleState(input.state);
-  const cookieNonce = parseCookies(input.cookieHeader).get(googleStateCookieName());
+  const cookieNonce = readCookie(input.cookieHeader, googleStateCookieName());
 
   if (!cookieNonce || cookieNonce !== state.nonce) {
     throw new HttpError(400, "Invalid OAuth state");
@@ -234,7 +234,7 @@ export async function completeGoogleLink(
   userId: string,
   cookieHeader: string | undefined
 ): Promise<GoogleLinkResult> {
-  const token = parseCookies(cookieHeader).get(googleLinkPendingCookieName);
+  const token = readCookie(cookieHeader, googleLinkPendingCookieName);
 
   if (!token) {
     throw new HttpError(400, "Google could not be connected");

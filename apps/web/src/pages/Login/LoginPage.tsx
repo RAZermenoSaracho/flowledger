@@ -8,6 +8,7 @@ import { GoogleOAuthButton } from "../../components/GoogleOAuthButton";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import { safeRedirect } from "../../utils/safeRedirect";
+import { submitOnEnter } from "../../utils/submitOnEnter";
 
 /** Email/password and Google OAuth login form; a signed-in user goes straight to the same-origin `?redirect=` path, else the dashboard. */
 export function LoginPage() {
@@ -20,13 +21,18 @@ export function LoginPage() {
   const [keepLoggedIn, setKeepLoggedIn] = useState(true);
   const [error, setError] = useState<string | null>(oauthError);
 
+  const [isPending, setIsPending] = useState(false);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (isPending) return;
     setError(null);
+    setIsPending(true);
     try {
       await auth.login(email, password, keepLoggedIn);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Login failed");
+      setIsPending(false);
     }
   }
 
@@ -39,10 +45,13 @@ export function LoginPage() {
         <BrandLogo className="mb-6 h-12 w-auto" />
         <h1 className="text-2xl font-bold">Sign in</h1>
         <form className="mt-6 grid gap-4" onSubmit={submit}>
-          <TextInput label="Email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <TextInput label="Email" onKeyDown={submitOnEnter} type="email" name="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
           <TextInput
             label="Password"
+            onKeyDown={submitOnEnter}
             type="password"
+            name="password"
+            autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -57,7 +66,7 @@ export function LoginPage() {
             Keep me logged in on this device
           </label>
           {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-          <Button type="submit">Sign in</Button>
+          <Button type="submit" aria-disabled={isPending}>Sign in</Button>
         </form>
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
           <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />

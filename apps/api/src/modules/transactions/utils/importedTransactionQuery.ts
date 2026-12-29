@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { resolveDateBound } from "@flowledger/shared";
+import { LIST_QUERY_FIELDS, resolveDateBound } from "@flowledger/shared";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import type { DataSieveQuery, WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
@@ -34,6 +34,7 @@ export const importedTransactionInclude = {
 
 /** datasieve engine for resolving which imported-transaction ids match a `where` tree — see `resolveImportedTransactionIds`. */
 const importedTransactionsSieve = createSieve(prisma.providerImportedTransaction, {
+  fields: LIST_QUERY_FIELDS.importedTransactions,
   maxPageSize: MAX_TRANSACTION_PAGE_SIZE
 });
 

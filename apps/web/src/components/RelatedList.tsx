@@ -102,6 +102,7 @@ export function RelatedList<Row>({
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
+                data-list-row={rowKey(row)}
                 className={`block border-t border-slate-200 py-2 dark:border-slate-700 ${layout.row}`}
               >
                 {columns.map((column) => (
