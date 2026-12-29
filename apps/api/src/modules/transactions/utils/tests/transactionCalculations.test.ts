@@ -429,13 +429,13 @@ describe("calculateMonthlyCashflow with shared expenses", () => {
   it("deducts accepted shares and never counts the repayment as income or a second reimbursement", () => {
     const transactions = [
       row({ acceptedShares: 2000 }),
-      row({ type: "income", amount: 1000, categoryId: "salary", expenseOffsetCategoryId: "food", repaysShare: true, date: new Date("2026-02-01T12:00:00Z") }),
-      row({ type: "income", amount: 500, categoryId: "salary", repaysShare: true })
+      row({ type: "income", amount: 1000, categoryId: "salary", expenseOffsetCategoryId: "food", repaidAmount: 1000, date: new Date("2026-02-01T12:00:00Z") }),
+      row({ type: "income", amount: 500, categoryId: "salary", repaidAmount: 300 })
     ];
 
     const [january, february] = calculateMonthlyCashflow(transactions);
 
-    expect(january).toMatchObject({ grossExpenses: 3000, netExpenses: 1000, grossIncome: 500, netIncome: 0 });
+    expect(january).toMatchObject({ grossExpenses: 3000, netExpenses: 1000, grossIncome: 500, netIncome: 200 });
     expect(february).toMatchObject({ expenseReimbursements: 0, netExpenses: 0, grossIncome: 1000, netIncome: 0 });
     expect(calculateMonthlyCashflow(transactions, { categoryIds: ["food"] })[0]).toMatchObject({ netExpenses: 1000 });
   });

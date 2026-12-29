@@ -11,9 +11,13 @@ Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the 
 Net figures count the user's own responsibility. `reports/services/shareOffsets.service.ts` is the one place that decides it, for the summary, category report, cashflow, savings rate and category budgets:
 
 - Each **accepted** share of an expense the user owns is a reimbursement of that expense: same category (uncategorized included), currency and date as the expense, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares deduct nothing.
-- The income a settlement creates for such a share is a **share repayment**. It stays in gross income but is neither net income nor a second reimbursement, whatever offset category was chosen, including after a reversal that keeps it.
+- The income a settlement creates for a share is a **share repayment**. It stays in gross income but, up to the settled amount, is neither net income nor a second reimbursement, whatever offset category was chosen and whatever later happens to the share (a reversal that keeps it, or an edit that proposes it again).
 - Once the expense or the sharing is deleted nothing is deducted, so the settlement income is an ordinary record again.
 - Income recorded by hand with an offset category has no link to a share and still reimburses; do not record one for a share that is already deducted.
+
+Past months are recalculated too, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they paid you in April, filed under Food. Before: March Food 3,000, April Food -2,000. After: March Food 1,000, April Food 0.
+
+A share is deducted only while accepted, in its own currency (converted at current rates, as every report amount is). A settlement income edited above the settled amount counts the excess as ordinary income.
 
 Gross figures are unchanged. A participant's accepted share is not in their own reports until their settlement payment records it as their expense.
 
