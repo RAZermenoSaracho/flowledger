@@ -18,6 +18,8 @@ import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/shared
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { applySharedExpenseToTransaction } from "../../shared-expenses/services/apply.service.js";
 import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
+import { isSettlementLinked } from "./transactionWhere.service.js";
+import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
 
 /** Updates a transaction's fields (a bare `date` becomes 12:00 local in the effective time zone: `input.timeZone`, else the profile zone, else UTC), re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
 export async function updateTransaction(userId: string, id: string, input: UpdateTransactionInput) {
@@ -49,6 +51,15 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         }
       });
     }
+  }
+
+  const isSettlement = body.isSettlement ?? existing.isSettlement;
+  if (isSettlement !== existing.isSettlement && (await isSettlementLinked(userId, existing.id))) {
+    throw fieldError("isSettlement", "This record belongs to a settlement, so its mark cannot be changed");
+  }
+  const staysShared = sharedExpenseInput ? sharedExpenseInput.enabled : Boolean(existing.sharedExpense);
+  if (isSettlement && (staysShared || (body.type ?? existing.type) === "transfer")) {
+    throw fieldError("isSettlement", "Only an income or expense that is not shared can be a settlement");
   }
 
   const removesGroup = body.groupId === null && existing.groupId !== null;
@@ -238,6 +249,21 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     const typeChanged = updatedTransaction.type !== existing.type;
     if (sharedExpenseInput || (existing.sharedExpense && (typeChanged || body.amount !== undefined))) {
       await applySharedExpenseToTransaction(tx, userId, updatedTransaction, existing.type, sharedExpenseInput);
+    }
+
+    // Participants file their share under a category of the record's kind; one of the other kind is cleared.
+    const kind = (record: { type: string; expenseOffsetCategoryId: string | null }) =>
+      record.type === "income" && !record.expenseOffsetCategoryId ? "income" : "expense";
+    if (existing.sharedExpense && kind(updatedTransaction) !== kind(existing)) {
+      await tx.sharedExpenseParticipant.updateMany({
+        where: { sharedExpense: { transactionId: existing.id }, category: { type: { not: kind(updatedTransaction) } } },
+        data: { categoryId: null }
+      });
+    }
+
+    // Checked after the row is locked by the update above: a share may have been committed since `existing` was read.
+    if (isSettlement && !existing.isSettlement && (await tx.sharedExpense.count({ where: { transactionId: existing.id } })) > 0) {
+      throw fieldError("isSettlement", "Only an income or expense that is not shared can be a settlement");
     }
 
     return updatedTransaction;

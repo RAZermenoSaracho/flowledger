@@ -183,6 +183,7 @@ export async function approveSettlement(
         ...currencyFields.debtor,
         ...plan.debtorApplied,
         type: "expense",
+        isSettlement: true,
         date: approvedAt,
         accountId: request.debtorAccountId!,
         categoryId: request.debtorCategoryId!,
@@ -198,11 +199,11 @@ export async function approveSettlement(
         ...currencyFields.creditor,
         ...plan.creditorApplied,
         type: "income",
+        isSettlement: true,
         accountId: plan.accountId,
         categoryId: plan.categoryId,
         date: approvedAt,
         groupId: origin.groupId,
-        expenseOffsetCategoryId: plan.expenseOffsetCategoryId,
         notes: plan.notes || null
       }
     });

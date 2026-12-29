@@ -331,6 +331,17 @@ describe("group category budgets (real Postgres)", () => {
     expect(await spent(d.member, d.groupId)).toEqual(once);
   });
 
+  it("counts a member's charged amount for a foreign purchase and leaves out records marked as settlements", async () => {
+    const g = await setup();
+    await g.admin.setBudget(g.food, "5000");
+    await g.member.tx({ amount: "100", executionCurrency: "USD", accountAmount: "1700", categoryId: g.food, groupId: g.groupId });
+    await g.admin.tx({ type: "income", amount: "100", categoryId: g.salary, expenseOffsetCategoryId: g.food, groupId: g.groupId });
+    await g.admin.tx({ amount: "400", categoryId: g.food, groupId: g.groupId, isSettlement: true });
+    await g.admin.tx({ type: "income", amount: "300", categoryId: g.salary, expenseOffsetCategoryId: g.food, groupId: g.groupId, isSettlement: true });
+
+    expect(await spent(g.admin, g.groupId)).toEqual({ budget: "1600", all: "1600" });
+  });
+
   it("renders a report in the group currency only for exactly one selected group", async () => {
     const usd = await setup("USD");
     const other = await setup("USD");

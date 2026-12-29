@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../../../reports/services/read.service.js", () => ({ getCategoryTotals: vi.fn(), getGroupCategoryTotals: vi.fn() }));
@@ -20,6 +20,10 @@ const totals = (spent: Record<string, string>) => ({
 });
 
 describe("listCategoryBudgets", () => {
+  beforeEach(() => {
+    prismaMock.category.findMany.mockResolvedValue([]);
+  });
+
   it("scopes by user, rounds percent down and totals one shared currency", async () => {
     prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "300"), row("b", "100")] as never);
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "mxn" } as never);

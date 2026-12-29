@@ -11,6 +11,7 @@ import {
   holdingsChangeSetSchema,
   importedTransactionsQueryParamSchema,
   notificationIngestSchema,
+  categoryRecordsQuerySchema,
   reportFiltersSchema,
   securitySearchQuerySchema,
   transactionSchema,
@@ -50,6 +51,7 @@ import { securitySearchLimiter } from "../currencies/utils/currencyRateLimits.js
 import { getNotifications } from "../notifications/controllers/read.controller.js";
 import {
   getByCategory,
+  getCategoryRecordsHandler,
   getMonthlyCashflow,
   getSummary
 } from "../reports/controllers/read.controller.js";
@@ -173,6 +175,12 @@ v1Router.get(
   requireScope("read"),
   validate(reportFiltersSchema, "query"),
   asyncHandler(getByCategory)
+);
+v1Router.get(
+  "/reports/category-records",
+  requireScope("read"),
+  validate(categoryRecordsQuerySchema, "query"),
+  asyncHandler(getCategoryRecordsHandler)
 );
 v1Router.get(
   "/reports/monthly-cashflow",

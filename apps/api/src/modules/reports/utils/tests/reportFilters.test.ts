@@ -107,7 +107,7 @@ describe("selectedCategoryIds", () => {
 
 describe("baseReportWhere", () => {
   it("scopes by userId alone when no filters are set", () => {
-    expect(baseReportWhere("user-1", {})).toEqual({ userId: "user-1" });
+    expect(baseReportWhere("user-1", {})).toEqual({ userId: "user-1", isSettlement: false });
   });
 
   it("adds groupId/categoryId/date clauses when filters are set", () => {
@@ -119,6 +119,7 @@ describe("baseReportWhere", () => {
 
     expect(where).toEqual({
       userId: "user-1",
+      isSettlement: false,
       groupId: { in: ["g1"] },
       categoryId: { in: ["c1"] },
       date: { gte: new Date("2024-01-01") }
@@ -131,6 +132,7 @@ describe("offsetReportWhere", () => {
     const where = offsetReportWhere("user-1", {});
     expect(where).toEqual({
       userId: "user-1",
+      isSettlement: false,
       type: "income",
       expenseOffsetCategoryId: { not: null }
     });

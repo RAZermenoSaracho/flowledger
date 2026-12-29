@@ -50,10 +50,19 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** This month's net expense in Group categories; these have no personal limit. */
+  groupSpending?: GroupSpending[];
+};
+
+/** One Group category's line in the personal budget. */
+export type GroupSpending = Pick<CategoryBudget, "categoryId" | "name" | "color" | "currency" | "spent" | "partial" | "note"> & {
+  /** `null`, with an empty `groupName`, once the user left the Group. */
+  groupId: string | null;
+  groupName: string;
 };
 
 /** A group's spending in the group currency. */
-export type GroupSpending = { currency: string; spent: string; partial: boolean; note?: string };
+export type GroupSpendingTotal = { currency: string; spent: string; partial: boolean; note?: string };
 
 /** A group limit stored in another currency: not counted until it is set again. */
 export type PendingBudget = { categoryId: string; name: string; limit: string; currency: string };
@@ -63,8 +72,8 @@ export type GroupBudgetsResponse = Omit<CategoryBudgetsResponse, "currency"> & {
   currency: string | null;
   /** The zone the group's month follows, the same for every viewer. */
   timeZone: string;
-  unbudgeted: GroupSpending | null;
-  spending: GroupSpending | null;
+  unbudgeted: GroupSpendingTotal | null;
+  spending: GroupSpendingTotal | null;
   pending: PendingBudget[];
 };
 

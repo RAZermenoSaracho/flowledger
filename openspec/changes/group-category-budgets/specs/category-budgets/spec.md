@@ -29,7 +29,7 @@ The system SHALL let only a group admin set, change and clear one shared monthly
 - **THEN** no limit is included
 
 ### Requirement: Group budget progress
-For a group the system SHALL report each counted limit's spent, remaining and percentage for the current month of one group time zone (its earliest admin's profile zone, else UTC, whatever a viewer requests), naming the zone, and a total that is always the sum of those limits and their spending. Spent SHALL count every expense filed in the group, shared or not, once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending outside counted limits SHALL be reported separately. Missing and outdated rates SHALL be labelled. Personal budgets, balances and net worth SHALL NOT change.
+For a group the system SHALL report each counted limit's spent, remaining and percentage for the current month of one group time zone (its earliest admin's profile zone, else UTC, whatever a viewer requests), naming the zone, and a total that is always the sum of those limits and their spending. Spent SHALL count every expense filed in the group, shared or not, once at full amount, minus expense offsets, ignoring transfers, accepted shares and records marked as settlements. A foreign expense SHALL count the amount charged to the paying member's account when that account is in the group currency, else its original amount converted, once per currency. Spending outside counted limits SHALL be reported separately. Missing and outdated rates SHALL be labelled. Personal budgets, balances and net worth SHALL NOT change.
 
 #### Scenario: Aggregate
 - **WHEN** limits are 5000 and 3000 and spending is 4000 and 1000
@@ -38,6 +38,14 @@ For a group the system SHALL report each counted limit's spent, remaining and pe
 #### Scenario: Shared and settled expense
 - **WHEN** a member pays a 1000 expense shared with another who accepts and settles 500
 - **THEN** spent is 1000 before and after, whatever categories were chosen at settlement
+
+#### Scenario: Charged foreign purchase
+- **WHEN** a member pays a USD 100 expense from an MXN account that was charged 1700, in an MXN group
+- **THEN** spent is 1700
+
+#### Scenario: Marked settlement
+- **WHEN** a member marks a group record as a settlement
+- **THEN** it no longer counts
 
 #### Scenario: Over budget category under total
 - **WHEN** one category exceeds its limit and the total does not
@@ -57,7 +65,7 @@ For a group the system SHALL report each counted limit's spent, remaining and pe
 
 #### Scenario: Sharing removed after settling
 - **WHEN** the payer removes sharing from a settled expense
-- **THEN** neither settlement transaction is counted
+- **THEN** neither settlement transaction is counted, because both stay marked
 
 ### Requirement: Limits in a former currency are not counted
 When a limit's currency differs from the group currency the system SHALL keep its amount and currency, leave it out of the total, list it as pending and mark the total partial until an admin re-enters it or the currency is restored.

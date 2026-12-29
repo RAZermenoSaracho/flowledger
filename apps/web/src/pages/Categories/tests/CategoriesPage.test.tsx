@@ -53,6 +53,23 @@ beforeEach(() => {
 });
 
 describe("CategoriesPage", () => {
+  it("lists this month's Group category spending without a limit", async () => {
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({
+          month: "2026-12",
+          currency: "MXN",
+          budgets: [],
+          total: null,
+          groupSpending: [{ categoryId: "g-c", name: "Meals", groupId: "g1", groupName: "Flat", currency: "MXN", spent: "120", partial: false }]
+        })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+    expect(await screen.findByText("Flat · Meals")).toBeInTheDocument();
+    expect(screen.getByText(/120\.00/)).toBeInTheDocument();
+  });
+
   it("renders the category list", async () => {
     mockCategories([makeCategory()]);
     renderWithProviders(<CategoriesPage />);

@@ -1,9 +1,10 @@
-import { financialOverviewQuerySchema, reportFiltersSchema } from "@flowledger/shared";
+import { categoryRecordsQuerySchema, financialOverviewQuerySchema, reportFiltersSchema } from "@flowledger/shared";
 import { Router } from "express";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import {
   getByCategory,
+  getCategoryRecordsHandler,
   getFinancialOverviewHandler,
   getMonthlyCashflow,
   getSummary
@@ -22,6 +23,12 @@ reportsRouter.get(
   "/by-category",
   validate(reportFiltersSchema, "query"),
   asyncHandler(getByCategory)
+);
+
+reportsRouter.get(
+  "/category-records",
+  validate(categoryRecordsQuerySchema, "query"),
+  asyncHandler(getCategoryRecordsHandler)
 );
 
 reportsRouter.get(

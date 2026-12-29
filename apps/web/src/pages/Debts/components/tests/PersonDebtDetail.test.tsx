@@ -128,6 +128,14 @@ describe("PersonDebtDetail", () => {
     expect(screen.getByText("I Owe Them")).toBeInTheDocument();
   });
 
+  it("offers to record the money of a direct settlement as not counted", () => {
+    renderWithProviders(<PersonDebtDetail {...baseProps({ bulkSettleResult: { settledIds: ["d1"], failures: [] } })} />);
+    expect(screen.getByRole("link", { name: 'Add it as "Settlement, not counted"' })).toHaveAttribute(
+      "href",
+      "/transactions/new?type=income&settlement=1"
+    );
+  });
+
   it("shows the batch-settlement selected count and total", () => {
     const debt = makeDebt();
     renderWithProviders(

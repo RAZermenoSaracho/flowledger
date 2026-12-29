@@ -4,29 +4,32 @@ Located: `apps/api/src/modules/reports/services/read.service.ts`, `reports/utils
 
 ## Report currency
 
-Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, else the [group currency](sharing/README.md#group-currency) when exactly one of the caller's groups is selected and it has one, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`, `convertAmount()` in `reportCurrency.ts` for the cashflow report). Every report response includes the resolved `currency` alongside its figures.
+Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, else the [group currency](sharing/README.md#group-currency) when exactly one of the caller's groups is selected and it has one, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`; the cashflow report converts row by row). Every report response includes the resolved `currency` alongside its figures.
+
+A transaction applied to an account held in `targetCurrency` is not converted: the figure counts its stored applied amount (`accountAmount`; `destinationAmount` for a transfer into a card), which is what actually moved and includes any fee. `chargedAmount.service.ts` shares this rule with the summary, category, cashflow, card credits, budgets, savings rate and group summary. A row without an applied amount is converted as above. The transaction keeps its original amount and currency. Deleting an account unlinks its rows, so their history is converted at the current rate again. The [transaction list summary](transactions/README.md) is different: it still uses the value stored when the row was entered.
 
 ## Shared expenses
 
-Net figures count the user's own responsibility. `reports/services/shareOffsets.service.ts` is the one place that decides it, for the summary, category report, cashflow, savings rate and category budgets:
+Net figures count the user's own responsibility, the same way in the summary, category report, cashflow, savings rate and category budgets:
 
-- Each **accepted** share of an expense the user owns is a reimbursement of that expense: same category (uncategorized included), currency and date as the expense, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares deduct nothing.
-- The income a settlement creates for a share is a **share repayment**. It stays in gross income but, up to the settled amount, is neither net income nor a second reimbursement, whatever offset category was chosen and whatever later happens to the share (a reversal that keeps it, or an edit that proposes it again).
-- Once the expense or the sharing is deleted nothing is deducted, so the settlement income is an ordinary record again.
-- Income recorded by hand with an offset category has no link to a share and still reimburses; do not record one for a share that is already deducted.
+- Each **accepted** share of an expense the user owns is taken off that expense: same category, currency and date, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares change nothing.
+- The user's own accepted share of someone else's expense counts on the expense's date (Uncategorized until a category is chosen for it). Gross figures do not include it.
+- Shared income mirrors both rules on net income, except a **refund** (income with an expense-offset category): its share moves expense reimbursement from the owner to the participant and is nobody's income.
+- Shared card income is income for neither side. Card credits still include marked settlement records.
+- Once the expense or the sharing is removed, neither side of the share is counted any more.
 
-Past months are recalculated too, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they paid you in April, filed under Food. Before: March Food 3,000, April Food -2,000. After: March Food 1,000, April Food 0.
+Money paid between people is not income or expense: see [settlement records](#settlement-records). Past months are recalculated, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they pay you in April. March Food is 1,000, April Food 0, and your account balance still rises by 2,000 in April.
 
-A share is deducted only while accepted, in its own currency (converted at current rates, as every report amount is). A settlement income edited above the settled amount counts the excess as ordinary income.
+## Settlement records
 
-Gross figures are unchanged. A participant's accepted share is not in their own reports until their settlement payment records it as their expense.
+A transaction with `isSettlement` ("Settlement, not counted") counts in no income or expense figure, gross or net. It stays in lists, account balances and card billing: cash movements never change. Approving a settlement marks both records it creates, and the mark is locked while a settlement names the record. Otherwise its owner can set or clear it on an income or expense that is not shared, for example a payment recorded by hand after settling directly. A marked record cannot be shared. The mark stays when the expense it paid is unshared or deleted.
 
 ## Summary
 
 - `totalGrossIncome` — sum of all income transactions
-- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`) and [share repayments](#shared-expenses)
+- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`) and others' [shares](#shared-expenses) of shared income
 - `totalGrossExpenses` — sum of all expense transactions
-- `totalExpenseReimbursements` — income transactions that have `expenseOffsetCategoryId` (share repayments excepted) plus [accepted shares](#shared-expenses)
+- `totalExpenseReimbursements` — income transactions that have `expenseOffsetCategoryId`, plus others' accepted shares minus your own ([shared expenses](#shared-expenses))
 - `totalNetExpenses` = `totalGrossExpenses - totalExpenseReimbursements`
 - `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`). It is a flow over the filtered period, not money held: it ignores accounts and initial balances. Kept for API compatibility; no web page shows it
 - `reportIncome` / `reportExpenses` — `filters.amountMode` (`"net"`, the default, or `"gross"`) selects between the net and gross totals above
@@ -42,11 +45,15 @@ The web Dashboard shows income and net expenses from the summary report for the 
 
 Groups transactions by `(categoryId, type, executionCurrency)`, then collapses to `targetCurrency`. Separately aggregates:
 - Expense reimbursements per expense category (offset income and [accepted shares](#shared-expenses))
-- Income offset amounts per income category (offset income and share repayments)
+- Income offset amounts per income category (offset income and [shares](#shared-expenses) of shared income)
 
 Category budgets read the same per-category totals (`getCategoryTotals()`), so they cannot disagree with this report; see [monthly budgets](transactions/categories.md#monthly-budgets).
 
 Net expense = gross expense - reimbursements. Net income = gross income - income offsets. `filters.amountMode` selects which figure each row displays and which rows are included (`prepareCategoryChartRows()` in `categoryChartRows.ts` — e.g. in `"gross"` mode a category with only reimbursements and no gross expense is dropped). Rows are chart-ready: sorted by displayed total descending, with a display color/label attached.
+
+## Category records
+
+`GET /reports/category-records` (also `/v1` and MCP `get_report` type `category_records`) lists what an expense category's net figure is made of, for the category report's "Show records" and the budgets'. Four lines, each with its records: your expenses, refunds, others' accepted shares, and shares you accepted. Their signed subtotals add up to the total, which equals the report's and the budget's net figure. Each subtotal sums its records per currency and converts each sum once, so records converted one by one can differ from it by rounding. `limit` (default 20) caps the records returned per line, never a subtotal or `count`. Rows link to your own transaction or to a shared expense you can already open; nobody else's category or account appears. Omitting `categoryId` explains Uncategorized.
 
 ## Monthly cashflow
 
@@ -54,7 +61,7 @@ Net expense = gross expense - reimbursements. Net income = gross income - income
 
 Groups by `YYYY-MM` in `filters.timeZone` (default: the profile zone, else UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
 - `grossIncome` — sum of income
-- `incomeOffsets` — income with `expenseOffsetCategoryId`, and [share repayments](#shared-expenses)
+- `incomeOffsets` — income with `expenseOffsetCategoryId`, and [shares](#shared-expenses) of shared income
 - `netIncome` = `grossIncome - incomeOffsets`
 - `grossExpenses` — sum of expenses
 - `expenseReimbursements` — income with matching `expenseOffsetCategoryId`, and accepted shares of the month's expenses (filtered by `filters.categoryIds`)

@@ -8,6 +8,8 @@ import type {
 import { formatMoney } from "../../../utils/currency";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { BudgetProgress } from "./BudgetProgress";
+import { ShowRecords } from "../../../components/ShowRecords";
+import { monthDays } from "../../../utils/dateTime";
 import { CategoryForm } from "./CategoryForm";
 import { ActionError } from "../../../components/ActionMenu";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
@@ -29,6 +31,7 @@ export function CategoryCard({
   budget,
   budgetCurrency,
   pendingBudget,
+  budgetMonth,
   error
 }: {
   category: Category;
@@ -40,6 +43,8 @@ export function CategoryCard({
   budget?: CategoryBudget;
   budgetCurrency?: string;
   pendingBudget?: PendingBudget;
+  /** The budget's `YYYY-MM` month, so its spent figure can show the records behind it. */
+  budgetMonth?: string;
   /** The server's refusal of the last card action. */
   error?: string;
 }) {
@@ -120,6 +125,11 @@ export function CategoryCard({
         <p className="mt-2 break-words text-sm text-amber-700 dark:text-amber-400">
           Limit {formatMoney(pendingBudget.limit, pendingBudget.currency)} is not counted until it is set again in the group currency.
         </p>
+      ) : null}
+      {budget && budgetMonth ? (
+        <div className="relative z-10 mt-2">
+          <ShowRecords label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
+        </div>
       ) : null}
       <ActionError message={error} />
     </RecordCard>

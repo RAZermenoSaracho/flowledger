@@ -22,6 +22,12 @@ describe("assertShareableTransaction", () => {
   });
 });
 
+describe("assertShareableTransaction with a settlement record", () => {
+  it("refuses to share a record marked as a settlement", () => {
+    expect(() => assertShareableTransaction({ type: "expense", isSettlement: true })).toThrow("A settlement payment cannot be shared");
+  });
+});
+
 describe("validateSharedExpenseParticipants", () => {
   it("does not throw when shares sum to exactly the total amount", () => {
     expect(() =>

@@ -64,6 +64,7 @@ export function buildCreateBody(draft: TransactionDraft): Record<string, unknown
     ...appliedFields(draft),
     date: transactionDateRequestValue(draft.date)
   };
+  if (draft.isSettlement && draft.type !== "transfer") body.isSettlement = true;
   if (draft.isShared && draft.type !== "transfer") {
     body.sharedExpense = {
       title: draft.sharedTitle || draft.name,
@@ -132,6 +133,7 @@ export function buildUpdateBody(
   }
   // Only a typed value is sent: resending the shown one would pin an automatic value.
   if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
+  if (changedKeys.includes("isSettlement")) body.isSettlement = draft.isSettlement;
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;

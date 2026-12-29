@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { monthDays } from "../../utils/dateTime";
+import { ShowRecords } from "../../components/ShowRecords";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -13,6 +15,7 @@ import {
   createConditionWithValue,
   createEmptyGroup
 } from "../../utils/searchDomain";
+import { formatMoney } from "../../utils/currency";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
 import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
@@ -188,6 +191,29 @@ export function CategoriesPage() {
           )}
         </Card>
       ) : null}
+      {budgetsQuery.data?.groupSpending?.length ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Group categories this month</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Your net expense; no personal limit.</p>
+          <ul className="mt-2 grid gap-2 text-sm">
+            {budgetsQuery.data.groupSpending.map((line) => (
+              <li key={line.categoryId} className="flex flex-wrap justify-between gap-x-4">
+                <span className="min-w-0 break-words">
+                  {line.groupName ? `${line.groupName} · ${line.name}` : line.name}
+                </span>
+                <span className="break-all font-semibold">{formatMoney(line.spent, line.currency)}</span>
+                {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
+                <div className="w-full">
+                  <ShowRecords
+                    label={line.groupName ? `${line.groupName} · ${line.name}` : line.name}
+                    query={{ categoryId: line.categoryId, currency: line.currency, ...monthDays(budgetsQuery.data!.month) }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <ListView
         title="Categories"
         actions={
@@ -216,6 +242,7 @@ export function CategoriesPage() {
           <CategoryCard
             category={category}
             budget={budgetById.get(category.id)}
+            budgetMonth={budgetsQuery.data?.month}
             budgetCurrency={category.groupId ? undefined : budgetsQuery.data?.currency}
             isEditing={editingCategoryId === category.id}
             savePending={updateCategory.isPending}

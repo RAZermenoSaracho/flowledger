@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Monthly savings rate
-The savings rate SHALL be (net income - net expenses) / net income x 100 for the last complete calendar month in the user's local time zone, shown as a percentage with the month named and labeled as based on recorded transactions. Net income SHALL be FlowLedger's existing report value, which excludes reimbursement offsets. Transfers SHALL be excluded, card purchases SHALL count on their purchase date, a shared expense SHALL count less its accepted shares, in the expense's month, and a settlement of such a share SHALL change neither net expenses nor net income. Pending imported transactions SHALL NOT count until reviewed.
+The savings rate SHALL be (net income - net expenses) / net income x 100 for the last complete calendar month in the user's local time zone, shown as a percentage with the month named and labeled as based on recorded transactions. Net income SHALL be FlowLedger's existing report value, which excludes reimbursement offsets. Transfers SHALL be excluded, card purchases SHALL count on their purchase date, a shared expense SHALL count less its accepted shares and the user's own accepted shares of others' expenses SHALL count, in the expense's month, and records marked as settlements SHALL NOT count. Pending imported transactions SHALL NOT count until reviewed.
 
 #### Scenario: Positive rate
 - **WHEN** last month has net income 1000 and net expenses 750

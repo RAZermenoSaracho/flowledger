@@ -91,6 +91,20 @@ describe("CategoryBreakdown", () => {
     expect(screen.getByText(/Gross \$400\.00 \| Offset -\$100\.00 \| Net \$300\.00/)).toBeInTheDocument();
   });
 
+  it("labels a negative reimbursement as the user's own shares", () => {
+    renderWithProviders(
+      <CategoryBreakdown
+        title="Expenses"
+        rows={[makeRow({ grossExpenseTotal: 0, reimbursementTotal: -100, netExpenseTotal: 100, displayTotal: 100 })]}
+        emptyText="No expense categories yet."
+        type="expense"
+        currency="USD"
+      />
+    );
+
+    expect(screen.getByText(/Gross \$0\.00 \| Shared with you \$100\.00 \| Net \$100\.00/)).toBeInTheDocument();
+  });
+
   it("shows gross/offset/net breakdown for an income row with an offset", () => {
     renderWithProviders(
       <CategoryBreakdown

@@ -114,6 +114,8 @@ export function ReportsPage() {
           emptyText="No expense categories yet."
           type="expense"
           currency={currency}
+          // The breakdown explains net figures, so gross mode offers none.
+          recordsQuery={reportAmountMode === "net" ? reportQuery : undefined}
         />
         <CategoryBreakdown
           title="Income by category"

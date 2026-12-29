@@ -47,6 +47,7 @@ describe("transaction draft helpers", () => {
       expenseOffsetCategoryId: "",
       creditCardKind: "",
       groupId: "",
+      isSettlement: false,
       notes: "",
       isShared: false,
       sharedTitle: "",

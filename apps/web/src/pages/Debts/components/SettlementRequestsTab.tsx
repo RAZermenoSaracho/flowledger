@@ -40,7 +40,6 @@ export function SettlementRequestsTab({
   approvalDraftFor,
   onApprovalDraftChange,
   incomeCategoryOptionsFor,
-  expenseOffsetCategoryOptionsFor,
   onApproveSettlement,
   onRejectSettlement,
   onSubmitBatchApproval,
@@ -68,7 +67,6 @@ export function SettlementRequestsTab({
     value: string
   ) => void;
   incomeCategoryOptionsFor: (request: SettlementRequest) => Category[];
-  expenseOffsetCategoryOptionsFor: (request: SettlementRequest) => Category[];
   onApproveSettlement: (event: FormEvent, request: SettlementRequest) => void;
   onRejectSettlement: (settlementId: string) => void;
   onSubmitBatchApproval: (requests: SettlementRequest[]) => Promise<void>;
@@ -233,9 +231,6 @@ export function SettlementRequestsTab({
                 request={request}
                 accounts={accounts}
                 incomeCategories={incomeCategoryOptionsFor(request)}
-                expenseOffsetCategories={expenseOffsetCategoryOptionsFor(
-                  request
-                )}
                 draft={approvalDraftFor(request)}
                 isActing={isActing}
                 error={

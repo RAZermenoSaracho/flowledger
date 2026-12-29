@@ -27,9 +27,9 @@ A limit keeps its amount and currency. While they differ from the group currency
 A new `getGroupCategoryTotals(groupId, filters, converter, gaps)` beside `getCategoryTotals`, using the same `collapseCurrencySums` and `dateRangeWhere`, with two queries by category and currency:
 - expenses: `{ groupId, type: "expense" }`;
 - offsets: `{ groupId, type: "income", expenseOffsetCategoryId: { not: null } }`;
-- both scoped to the caller's membership and `NOT: settlementTransactionWhere`: a settlement request on either side, or a `settlement_payment` relation, which outlives the request when sharing is removed.
+- both scoped to the caller's membership and `isSettlement: false` (approval marks both records; #295), and summed with `chargedSums` so a foreign purchase counts its charged amount.
 
-So the payer's expense counts once at full amount whatever the acceptance, payment or reversal state, and neither settlement transaction counts whichever categories were chosen. Other offsets (a shop refund) subtract; transfers never count; former members' transactions count; no category falls into unbudgeted. A separate function is chosen over a scope option on `getCategoryTotals`: #295's share rows and `creditorSettlementRequest` filters must not apply and would overwrite the group's own.
+So the payer's expense counts once at full amount whatever the acceptance, payment or reversal state, and neither settlement transaction counts whichever categories were chosen. Other offsets (a shop refund) subtract; transfers never count; former members' transactions count; no category falls into unbudgeted. A separate function is chosen over a scope option on `getCategoryTotals`: #295's share rows must not apply and would overwrite the group's own.
 
 This differs on purpose from a member's group-filtered report, which after #295 is net of accepted shares.
 
@@ -65,5 +65,4 @@ Transaction responses include the group without `currency`, since a former membe
 
 - A category with one purchase reveals its amount. Accepted by the owner.
 - After a direct settle no transaction is created. If the debtor records their share by hand under the group it counts again, unless the creditor records an offsetting income.
-- A settlement transaction counts again only if sharing is removed (dropping the request) and its counterpart is also deleted (dropping the relation). Closing it needs a new transaction column.
 - Current exchange rates move foreign-currency figures.

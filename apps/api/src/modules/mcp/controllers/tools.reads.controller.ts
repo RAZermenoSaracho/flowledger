@@ -1,3 +1,4 @@
+import { getCategoryRecords } from "../../reports/services/categoryRecords.service.js";
 import {
   GROUP_TOTALS_NOTICE,
   categoryBudgetsQuerySchema,
@@ -51,7 +52,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow` or `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
@@ -59,6 +60,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
       runRead(async () => {
         const { type, ...filters } = args;
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
+        if (type === "category_records") return { ...(await getCategoryRecords(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };
         const cashflow = await getMonthlyCashflowReport(userId, filters);
         return cashflow.partial && !cashflow.excluded.length

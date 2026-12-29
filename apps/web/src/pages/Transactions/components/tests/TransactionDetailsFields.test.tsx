@@ -513,3 +513,30 @@ describe("TransactionDetailsFields", () => {
     });
   });
 });
+
+describe("TransactionDetailsFields settlement mark", () => {
+  it("lets the owner set the mark on an unshared record", async () => {
+    renderWithProviders(<Harness initial={newTransactionDraft("USD", "2026-01-01T10:00")} />);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Settlement, not counted" }));
+
+    expect(screen.getByTestId("values")).toHaveTextContent('"isSettlement":true');
+  });
+
+  it("disables a mark set by a settlement and links to it", () => {
+    const transaction = { id: "t1", settlementMarkLocked: true } as Transaction;
+    renderWithProviders(
+      <Harness initial={{ ...newTransactionDraft("USD", "2026-01-01T10:00"), isSettlement: true }} isNew={false} transaction={transaction} />
+    );
+
+    expect(screen.getByRole("checkbox", { name: "Settlement, not counted" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "View the settlement" })).toBeInTheDocument();
+  });
+
+  it("does not let a marked record become a transfer, and says why", () => {
+    mockCurrencies();
+    renderWithProviders(<Harness initial={initial({ isSettlement: true })} />);
+    expect(screen.getByRole("option", { name: "Transfer" })).toBeDisabled();
+    expect(screen.getByText(/Unmark it to make it a transfer\./)).toBeInTheDocument();
+  });
+});

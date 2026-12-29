@@ -64,6 +64,44 @@ function spendingOutside(currency: string, countedIds: Set<string>, totals: Tota
   return { currency, spent: spent.toFixed(), partial, ...joinNotes(partial && PARTIAL_NOTE, touches(totals.outdated) && OUTDATED_NOTE) };
 }
 
+/**
+ * One net-expense line per Group category the month's totals touch, unrated amounts included. A Group the user left
+ * keeps its amounts but none of its current names.
+ */
+async function groupSpending(userId: string, currency: string, totals: Totals) {
+  // Row keys are `expense:<id>`, reimbursement keys the bare id; a category with no rate appears only in `unconverted`.
+  const ids = [...totals.rowTotals.keys(), ...totals.reimbursementsByCategoryId.keys(), ...totals.unconverted]
+    .filter((key): key is string => Boolean(key) && !key!.startsWith("income:"))
+    .map((key) => key.replace("expense:", ""));
+  const categories = await prisma.category.findMany({
+    where: { id: { in: [...new Set(ids)] }, type: "expense", groupId: { not: null } },
+    select: {
+      id: true,
+      name: true,
+      color: true,
+      group: { select: { id: true, name: true, members: { where: { userId }, select: { id: true } } } }
+    },
+    orderBy: [{ group: { name: "asc" } }, { name: "asc" }]
+  });
+  return categories.map((category) => {
+    const key = `expense:${category.id}`;
+    const partial = totals.unconverted.has(key) || totals.unconverted.has(category.id);
+    const note = [partial && PARTIAL_NOTE, (totals.outdated.has(key) || totals.outdated.has(category.id)) && OUTDATED_NOTE]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      categoryId: category.id,
+      ...(category.group!.members.length
+        ? { name: category.name, color: category.color, groupId: category.group!.id, groupName: category.group!.name }
+        : { name: "Former group", color: null, groupId: null, groupName: "" }),
+      currency,
+      spent: (totals.rowTotals.get(key) ?? new Prisma.Decimal(0)).minus(totals.reimbursementsByCategoryId.get(category.id) ?? 0).toFixed(),
+      partial,
+      ...(note ? { note } : {})
+    };
+  });
+}
+
 /** The local month of `timeZone` as report filters. */
 function currentMonth(timeZone: string) {
   const today = localDateOf(new Date(), timeZone);
@@ -140,7 +178,8 @@ async function listGroupBudgets(userId: string, groupId: string) {
 /**
  * The caller's category budgets with the current local month's progress, or with `groupId` that group's shared budgets
  * (see {@link listGroupBudgets}; `requestedTimeZone` is ignored for a group). Personal `spent` comes from the category report's own calculation, so the two cannot
- * differ. Archived and non-expense categories are left out. `partial` marks a figure that omits an amount with no
+ * differ. Archived, group and non-expense categories are left out; `groupSpending` lists, without limits, the user's own
+ * net expense of the month in Group categories (their expenses and accepted shares), in `currency`. `partial` marks a figure that omits an amount with no
  * exchange rate, `note` also says when an outdated price was used; the personal `total` is null unless every budget
  * shares one currency, and `currency` is the one a newly entered limit would be stored in.
  */
@@ -164,7 +203,8 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
   });
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferredCurrency: true } });
-  const currencies = [...new Set(rows.map((row) => row.monthlyBudgetCurrency!))];
+  const preferred = (user.preferredCurrency || "USD").toUpperCase();
+  const currencies = [...new Set([...rows.map((row) => row.monthlyBudgetCurrency!), preferred])];
   const totalsByCurrency = new Map(
     await Promise.all(
       currencies.map(async (currency) => {
@@ -188,7 +228,8 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
       ...budget
     };
   });
-  const total = currencies.length === 1 ? { currency: currencies[0]!, ...totalFigures(valued) } : null;
+  const limitCurrencies = [...new Set(budgets.map((budget) => budget.currency))];
+  const total = limitCurrencies.length === 1 ? { currency: limitCurrencies[0]!, ...totalFigures(valued) } : null;
 
-  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total };
+  return { month, currency: preferred, budgets, total, groupSpending: await groupSpending(userId, preferred, totalsByCurrency.get(preferred)!) };
 }
