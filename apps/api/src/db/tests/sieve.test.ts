@@ -12,7 +12,7 @@ function lastFindManyArgs() {
 }
 
 describe("createSieve — pagination", () => {
-  const sieve = createSieve(prismaMock.account, { maxPageSize: 50 });
+  const sieve = createSieve(prismaMock.account, { fields: ["id", "name"], maxPageSize: 50 });
 
   it("rejects invalid page or page size with a 400", async () => {
     for (const pagination of [
@@ -117,7 +117,7 @@ describe("createSieve — pagination", () => {
 });
 
 describe("createSieve — operator validation", () => {
-  const sieve = createSieve(prismaMock.account);
+  const sieve = createSieve(prismaMock.account, { fields: ["userId", "name", "a", "b", "c"] });
 
   async function rejection(query: unknown) {
     const error = await sieve.query(query).catch((e: unknown) => e);

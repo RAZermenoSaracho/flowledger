@@ -94,6 +94,8 @@ export function CategoriesPage() {
         monthlyBudget: category.monthlyBudget,
         monthlyBudgetCurrency: category.monthlyBudgetCurrency
       }),
+    // A refused limit usually means the preferred currency changed, so the form's label has to be read again.
+    onError: () => void refreshBudgets(),
     onSuccess: async () => {
       await refreshBudgets();
       setEditingCategoryId(null);

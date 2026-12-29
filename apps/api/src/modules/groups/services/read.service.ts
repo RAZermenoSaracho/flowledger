@@ -1,3 +1,4 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { prisma } from "../../../db/prisma.js";
@@ -8,7 +9,10 @@ import type { GroupListRecord, GroupsQueryInput } from "../types/groups.types.js
 import { publicizeUsers } from "../../users/utils/publicUser.js";
 import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
 
-const groupsSieve = createSieve(prisma.group);
+const groupsSieve = createSieve(prisma.group, {
+  fields: LIST_QUERY_FIELDS.groups,
+  include: groupListInclude()
+});
 
 /** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws a 404 (same as a missing group) if given but the user isn't a member. */
 export async function getGroupMembership(
@@ -104,8 +108,7 @@ export async function listGroups(userId: string, rawQuery: string | undefined) {
 
   const result = await groupsSieve.query<GroupListRecord>({
     where,
-    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-    include: groupListInclude()
+    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
   });
   return publicizeUsers(result.data);
 }

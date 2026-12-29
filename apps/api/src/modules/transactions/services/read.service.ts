@@ -1,6 +1,7 @@
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { notFound } from "../../../utils/httpError.js";
@@ -16,10 +17,6 @@ import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletio
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
 import { buildTransactionsWhere } from "./transactionWhere.service.js";
-
-const transactionsSieve = createSieve(prisma.transaction, {
-  maxPageSize: MAX_TRANSACTION_PAGE_SIZE
-});
 
 const transactionInclude = {
   account: true,
@@ -37,6 +34,14 @@ function withoutGroupCurrency(row: TransactionRecord & { group?: { currency?: st
   return { ...row, group };
 }
 
+const transactionsSieve = createSieve(prisma.transaction, {
+  fields: LIST_QUERY_FIELDS.transactions,
+  include: transactionInclude,
+  maxPageSize: MAX_TRANSACTION_PAGE_SIZE
+});
+// Totals group and sum the rows, so they take no include.
+const totalsSieve = createSieve(prisma.transaction, { fields: LIST_QUERY_FIELDS.transactions });
+
 /** Lists `userId`'s transactions matching the DSQL expression in `rawQuery` (the decoded `query` request param). `meta.truncated` is true when a request without pagination matched more rows than `MAX_TRANSACTION_PAGE_SIZE`. */
 export async function listTransactions(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
@@ -48,8 +53,7 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
     where,
     // Records saved without a value sort last in both directions.
     sort: input.sort?.map((entry) => (entry.field === "amountInPreferredCurrency" ? { ...entry, nulls: "last" as const } : entry)),
-    pagination: boundedPagination(input.pagination),
-    include: transactionInclude
+    pagination: boundedPagination(input.pagination)
   });
 
   return {
@@ -71,7 +75,7 @@ export async function getTransactionsSummary(
   const where = await buildTransactionsWhere(userId, input);
 
   const totalsQuery = (queryWhere: WhereInput<TransactionRecord>) =>
-    transactionsSieve.query<TransactionRecord>({
+    totalsSieve.query<TransactionRecord>({
       where: queryWhere,
       groupBy: { fields: ["type"] },
       aggregations: [{ fn: "sum", field: "amountInPreferredCurrency", alias: "total" }]
@@ -91,7 +95,7 @@ export async function getTransactionsSummary(
         }
       ]
     }),
-    transactionsSieve.query<TransactionRecord>({
+    totalsSieve.query<TransactionRecord>({
       where: {
         and: [
           where,

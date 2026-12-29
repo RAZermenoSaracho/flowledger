@@ -368,4 +368,26 @@ describe("CategoriesPage", () => {
 
     await waitFor(() => expect(body).toMatchObject({ name: "Groceries", monthlyBudget: "750" }));
   });
+
+  it("relabels the budget field after a save is refused", async () => {
+    mockCategories([makeCategory()]);
+    let currency = "MXN";
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency, budgets: [], total: null })
+      ),
+      http.put(`${API_URL}/categories/cat-1`, () => {
+        currency = "USD";
+        return HttpResponse.json({ message: "The budget currency is now USD" }, { status: 409 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
+    await user.type(await screen.findByLabelText("Monthly budget (MXN)"), "750");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByLabelText("Monthly budget (USD)")).toHaveValue("750");
+  });
 });

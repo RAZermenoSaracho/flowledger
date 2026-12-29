@@ -235,6 +235,19 @@ describe("group category budgets (real Postgres)", () => {
     expect((await asked(g.admin, "UTC")).body).toEqual(mine);
   });
 
+  it("moves to the next admin's zone when the admin who gave it leaves", async () => {
+    const g = await setup();
+    await prisma.user.update({ where: { id: g.admin.user.id }, data: { timeZone: "Pacific/Kiritimati" } });
+    await prisma.user.update({ where: { id: g.member.user.id }, data: { timeZone: "Pacific/Pago_Pago" } });
+    const promoted = await request(app).patch(`/groups/${g.groupId}/members/${g.member.user.id}`).set(g.admin.auth).send({ role: "admin" });
+    expect(promoted.status, JSON.stringify(promoted.body)).toBe(200);
+    expect((await g.member.budgets(g.groupId)).body.timeZone).toBe("Pacific/Kiritimati");
+
+    expect((await request(app).delete(`/groups/${g.groupId}/members/${g.admin.user.id}`).set(g.admin.auth)).status).toBe(204);
+
+    expect((await g.member.budgets(g.groupId)).body.timeZone).toBe("Pacific/Pago_Pago");
+  });
+
   it("labels a figure partial when a rate is missing", async () => {
     const g = await setup();
     await g.admin.setBudget(g.food, "5000");
