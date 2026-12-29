@@ -2,9 +2,9 @@ import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
-vi.mock("../../../reports/services/read.service.js", () => ({ getCategoryTotals: vi.fn() }));
+vi.mock("../../../reports/services/read.service.js", () => ({ getCategoryTotals: vi.fn(), getGroupCategoryTotals: vi.fn() }));
 
-const { getCategoryTotals } = await import("../../../reports/services/read.service.js");
+const { getCategoryTotals, getGroupCategoryTotals } = await import("../../../reports/services/read.service.js");
 const { listCategoryBudgets } = await import("../budget.read.service.js");
 
 const row = (categoryId: string, limit: string, currency = "MXN") => ({
@@ -63,5 +63,50 @@ describe("listCategoryBudgets", () => {
     const note = "Includes amounts converted with an outdated price.";
     expect(result.budgets.map((b) => ("note" in b ? b.note : null))).toEqual([note, null]);
     expect(result.total).toMatchObject({ partial: false, note });
+  });
+});
+
+describe("listCategoryBudgets for a group", () => {
+  const limit = (categoryId: string, amount: string, currency = "MXN") => ({
+    categoryId,
+    amount: new Prisma.Decimal(amount),
+    currency,
+    category: { name: categoryId, color: null }
+  });
+  const member = (currency: string | null) => {
+    prismaMock.groupMember.findFirst.mockResolvedValue({} as never);
+    prismaMock.group.findUniqueOrThrow.mockResolvedValue({ currency } as never);
+  };
+
+  it("sums the limits, keeps other spending apart and leaves a limit in another currency uncounted", async () => {
+    member("MXN");
+    prismaMock.groupCategoryBudget.findMany.mockResolvedValue([limit("a", "5000"), limit("b", "3000"), limit("old", "9", "USD")] as never);
+    vi.mocked(getGroupCategoryTotals).mockResolvedValue(totals({ a: "4000", b: "1000", old: "20", uncategorized: "5" }) as never);
+
+    const result = await listCategoryBudgets("user-1", "UTC", "g");
+
+    expect(result.total).toMatchObject({ limit: "8000", spent: "5000", remaining: "3000", partial: true });
+    expect(result.total!.percent.toString()).toBe("62.5");
+    expect(result).toMatchObject({
+      unbudgeted: { spent: "25", partial: false },
+      pending: [{ categoryId: "old", name: "old", limit: "9", currency: "USD" }]
+    });
+    expect(result.budgets.map((b) => b.categoryId)).toEqual(["a", "b"]);
+  });
+
+  it("asks for nothing but the currency while it is unset", async () => {
+    member(null);
+
+    const result = await listCategoryBudgets("user-1", "UTC", "g");
+
+    expect(result).toMatchObject({ currency: null, budgets: [], total: null, unbudgeted: null, pending: [] });
+    expect(getGroupCategoryTotals).not.toHaveBeenCalled();
+  });
+
+  it("is not found for a non-member", async () => {
+    prismaMock.groupMember.findFirst.mockResolvedValue(null);
+
+    await expect(listCategoryBudgets("user-1", "UTC", "g")).rejects.toMatchObject({ statusCode: 404 });
+    expect(prismaMock.groupCategoryBudget.findMany).not.toHaveBeenCalled();
   });
 });

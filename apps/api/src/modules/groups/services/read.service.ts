@@ -149,7 +149,7 @@ export async function getGroupById(userId: string, groupId: string) {
 
   if (!group) throw notFound("Group");
 
-  const currency = viewer.preferredCurrency ?? "USD";
+  const currency = group.currency ?? viewer.preferredCurrency ?? "USD";
   const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
   const converter = createDisplayConverter(currency);
   for (const row of transactionTotals) {

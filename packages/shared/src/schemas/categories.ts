@@ -38,7 +38,11 @@ export const updateCategorySchema = categorySchema
   );
 
 /** Query of `GET /categories/budgets` and input of the MCP `list_budgets` tool. */
-export const categoryBudgetsQuerySchema = z.object({ timeZone: timeZoneSchema.optional() });
+export const categoryBudgetsQuerySchema = z.object({
+  timeZone: timeZoneSchema.optional(),
+  /** A group's shared budgets instead of the caller's personal ones. */
+  groupId: z.string().min(1).optional()
+});
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CategoriesQueryParam = z.infer<typeof categoriesQueryParamSchema>;

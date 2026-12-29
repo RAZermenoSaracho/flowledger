@@ -1,4 +1,5 @@
 import {
+  GROUP_TOTALS_NOTICE,
   categoryBudgetsQuerySchema,
   exchangeRateToolSchema,
   getCreditCardToolSchema,
@@ -73,11 +74,11 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "list_budgets",
     {
       description:
-        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. Amounts are decimal strings. `partial` means an amount had no exchange rate and is missing from the figure, and `note` says so (it also says when an outdated price was used); `total` is null when budgets use different currencies.",
+        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. Amounts are decimal strings. `partial` means an amount had no exchange rate and is missing from the figure, and `note` says so (it also says when an outdated price was used); `total` is null when budgets use different currencies. With `groupId` (members only) it returns that group's shared budgets: every member's spending filed in the group, once in full, minus expense offsets and without settlement transactions, in the group currency; `unbudgeted` is the spending outside counted limits and `pending` lists limits in another currency, which are not counted until set again. No transaction details are returned. " + GROUP_TOTALS_NOTICE,
       inputSchema: categoryBudgetsQuerySchema.shape,
       annotations: READ_ONLY
     },
-    ({ timeZone }) => runRead(async () => serialize(await listCategoryBudgets(userId, timeZone)))
+    ({ timeZone, groupId }) => runRead(async () => serialize(await listCategoryBudgets(userId, timeZone, groupId)))
   );
 
   server.registerTool(

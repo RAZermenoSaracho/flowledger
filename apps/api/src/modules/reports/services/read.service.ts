@@ -8,6 +8,7 @@ import type { CurrencyGroupedSum } from "../types/reports.types.js";
 import {
   baseReportWhere,
   cashflowReportWhere,
+  dateRangeWhere,
   nonCardIncomeWhere,
   offsetReportWhere,
   selectedCategoryIds,
@@ -21,9 +22,18 @@ async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Pr
   return { ...filters, timeZone: await resolveEffectiveTimeZone(userId, filters.timeZone) };
 }
 
-/** Resolves the currency a report renders in: the user's explicit filter choice, or their profile's preferred currency. */
+/** Resolves the currency a report renders in: the explicit filter choice, else the currency of the one selected group the caller belongs to, else their preferred currency. */
 async function resolveReportCurrency(userId: string, filters: ReportFilters) {
   if (filters.currency) return filters.currency;
+
+  const groupIds = selectedGroupIds(filters);
+  if (groupIds.length === 1) {
+    const group = await prisma.group.findFirst({
+      where: { id: groupIds[0]!, members: { some: { userId } } },
+      select: { currency: true }
+    });
+    if (group?.currency) return group.currency;
+  }
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -263,6 +273,38 @@ export async function getCategoryTotals(
   );
 
   return { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
+}
+
+/**
+ * Every member's spending in a group, per expense category, for the group budget. Unlike {@link getCategoryTotals} it is
+ * not one person's responsibility: each expense filed in the group counts once in full, minus expense offsets, and both
+ * transactions created by approving a settlement are left out. `gaps` as in {@link getCategoryTotals}.
+ */
+export async function getGroupCategoryTotals(
+  groupId: string,
+  filters: ReportFilters,
+  converter: DisplayConverter,
+  gaps?: { unconverted: Set<string | null>; outdated: Set<string | null> }
+) {
+  const date = dateRangeWhere(filters);
+  const where = { groupId, ...(date ? { date } : {}) };
+  const [rows, offsetRows] = await Promise.all([
+    prisma.transaction.groupBy({
+      by: ["categoryId", "executionCurrency"],
+      where: { ...where, type: "expense", debtorSettlementRequest: { is: null } },
+      _sum: { amount: true }
+    }),
+    prisma.transaction.groupBy({
+      by: ["expenseOffsetCategoryId", "executionCurrency"],
+      where: { ...where, type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } },
+      _sum: { amount: true }
+    })
+  ]);
+
+  const rowTotals = await collapseCurrencySums(rows, (row) => `expense:${row.categoryId ?? "uncategorized"}`, converter, gaps);
+  const reimbursementsByCategoryId = await collapseCurrencySums(offsetRows, (row) => row.expenseOffsetCategoryId, converter, gaps);
+
+  return { rowTotals, reimbursementsByCategoryId };
 }
 
 /** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */

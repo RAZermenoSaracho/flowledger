@@ -396,9 +396,18 @@ model Category {
   transactions                 Transaction[]                 @relation("TransactionCategory")
   expenseOffsetTransactions    Transaction[]                 @relation("TransactionExpenseOffsetCategory")
   providerImportedTransactions ProviderImportedTransaction[]
+  groupBudget                  GroupCategoryBudget?
 
   @@index([groupId])
   @@index([groupId, isArchived])
+}
+
+/// The shared monthly limit of a group category, kept apart from `Category` so no category include carries it.
+model GroupCategoryBudget {
+  categoryId String   @id
+  amount     Decimal  @db.Decimal(38, 18)
+  currency   String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 }
 
 model CategoryUser {
@@ -502,6 +511,8 @@ model Group {
   ownerUserId  String
   isArchived   Boolean       @default(false)
   archivedAt   DateTime?
+  /// Currency of group budgets and group figures; null until an admin chooses one.
+  currency     String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   owner        User          @relation("OwnedGroups", fields: [ownerUserId], references: [id], onDelete: Cascade)

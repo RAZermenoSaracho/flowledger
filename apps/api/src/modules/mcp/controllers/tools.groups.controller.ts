@@ -209,7 +209,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "update_group",
     {
       description:
-        "Rename or re-describe a group by id. Group admins only. Affects every member of the group, who see the new name.",
+        "Rename or re-describe a group by id, or set its currency (used for group budgets and group reports; no amount is converted, and budget limits stored in another currency stop counting until set again). Group admins only. Affects every member of the group.",
       inputSchema: updateGroupToolSchema.shape,
       annotations: { idempotentHint: true }
     },

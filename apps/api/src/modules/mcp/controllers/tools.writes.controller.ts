@@ -138,7 +138,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "update_category",
     {
       description:
-        "Update the name, type or color of one of the user's categories by id, or set its monthly budget (`monthlyBudget`, a decimal string in the preferred currency; null clears it; active personal expense categories only).",
+        "Update the name, type or color of one of the user's categories by id, or set its monthly budget (`monthlyBudget`, a decimal string; null clears it; active expense categories only). A personal limit is in the preferred currency; a group category limit is shared, in the group currency, and set by group admins only.",
       inputSchema: updateCategoryToolSchema.shape,
       annotations: { idempotentHint: true }
     },

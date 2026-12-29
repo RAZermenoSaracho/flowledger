@@ -20,7 +20,7 @@ vi.mock("../../../currencies/services/read.service.js", async () =>
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
 
-const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
+const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getGroupCategoryTotals, getMonthlyCashflowReport, getSummaryReport } =
   await import("../read.service.js");
 
 function groupByRow(
@@ -30,6 +30,51 @@ function groupByRow(
 ) {
   return { _sum: { amount: new Prisma.Decimal(amount) }, executionCurrency, ...extra };
 }
+
+describe("report currency with a group filter", () => {
+  const report = async (filters: object, groupCurrency: string | null = "EUR") => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "mxn" } as never);
+    prismaMock.group.findFirst.mockResolvedValue({ currency: groupCurrency } as never);
+    groupByMock.mockResolvedValue([]);
+    return (await getSummaryReport("user-1", filters)).currency;
+  };
+
+  it("uses the currency of the one selected group the caller belongs to", async () => {
+    expect(await report({ groupIds: ["g"] })).toBe("EUR");
+    expect(prismaMock.group.findFirst).toHaveBeenCalledWith({
+      where: { id: "g", members: { some: { userId: "user-1" } } },
+      select: { currency: true }
+    });
+  });
+
+  it("keeps the preference for several groups, no group or a group without a currency", async () => {
+    expect(await report({ groupIds: ["g", "h"] })).toBe("MXN");
+    expect(await report({})).toBe("MXN");
+    expect(await report({ groupId: "g" }, null)).toBe("MXN");
+    expect(await report({ groupId: "g", currency: "USD" })).toBe("USD");
+  });
+});
+
+describe("getGroupCategoryTotals", () => {
+  it("reads every member's rows of the group and leaves both settlement transactions out", async () => {
+    groupByMock
+      .mockResolvedValueOnce([groupByRow(3000, "MXN", { categoryId: "food" })])
+      .mockResolvedValueOnce([groupByRow(100, "MXN", { expenseOffsetCategoryId: "food" })]);
+    const converter = { convert: async (value: Prisma.Decimal) => ({ value }) } as never;
+
+    const result = await getGroupCategoryTotals("g", {}, converter);
+
+    const calls = (prismaMock.transaction.groupBy as unknown as { mock: { calls: [{ where: object }][] } }).mock.calls;
+    const wheres = calls.map(([args]) => args.where);
+    expect(wheres).toEqual([
+      { groupId: "g", type: "expense", debtorSettlementRequest: { is: null } },
+      { groupId: "g", type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } }
+    ]);
+    expect(result.rowTotals.get("expense:food")?.toFixed()).toBe("3000");
+    expect(result.reimbursementsByCategoryId.get("food")?.toFixed()).toBe("100");
+    expect(prismaMock.sharedExpenseParticipant.findMany).not.toHaveBeenCalled();
+  });
+});
 
 describe("getSummaryReport", () => {
   it("uses the user's preferred currency when no explicit filter currency is set", async () => {
