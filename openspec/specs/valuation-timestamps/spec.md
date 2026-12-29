@@ -34,10 +34,12 @@ There SHALL be no expiration timer or freshness setting that invalidates a value
 - the most recent provider attempt failed;
 - the provider reported the market open while returning a quote older than twice the configured refresh interval.
 
+**Exception, for Binance crypto prices (`crypto-holding-prices`):** a price SHALL be flagged stale once its price list is older than twice the list's refresh interval (two minutes).
+
 A stale quote SHALL still count in totals. Elapsed time since the last check never marks it stale on its own.
 
 #### Scenario: Very old valuation
-- **WHEN** a manual or crypto valuation was last updated a year ago
+- **WHEN** a manual valuation was last updated a year ago
 - **THEN** it counts like any other known valuation, and the only sign of its age is its last-updated time
 
 #### Scenario: Failed stock refresh
