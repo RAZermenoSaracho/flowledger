@@ -62,7 +62,7 @@ For `crypto` holdings, a manual price SHALL always take precedence over the mark
 
 ### Requirement: Last known price, unavailable and unsupported
 
-**Last known price:** If refreshing the price feed fails, the last successfully fetched prices held by the running server SHALL remain in use as the last known prices, with their original timestamp. They SHALL stay in use until a newer fetch replaces them. The time elapsed since that fetch SHALL NEVER invalidate them.
+**Last known price:** If refreshing the price feed fails, the last successfully fetched prices held by the running server SHALL remain in use as the last known prices, with their original timestamp. They SHALL stay in use until a newer fetch replaces them. The time elapsed since that fetch SHALL NEVER invalidate them. A holding valued from the price feed SHALL report `marketQuote` (`provider: binance`, price, fetch time, `stale`), and SHALL be flagged stale when that price list is older than two minutes.
 
 **No usable price:** If no price data exists in the running server, or the code has no USDT quotation, the holding SHALL fall back to a manual price when one exists. Otherwise it SHALL be missing, with reason `price_unavailable` or `unsupported`. A missing holding SHALL never be valued at zero.
 
@@ -70,7 +70,7 @@ For `crypto` holdings, a manual price SHALL always take precedence over the mark
 
 #### Scenario: Provider outage after an earlier fetch
 - **WHEN** Binance is unreachable and the server last fetched prices successfully 20 minutes ago
-- **THEN** the holding uses that price, shows that fetch time as its last update, and shows no warning or other flag
+- **THEN** the holding uses that price, shows that fetch time as its last update, and is flagged stale
 
 #### Scenario: Outage with no prior data
 - **WHEN** Binance is unreachable and the server has no earlier price data
@@ -84,6 +84,10 @@ For `crypto` holdings, a manual price SHALL always take precedence over the mark
 - **WHEN** a user holds a token code that Binance doesn't quote against USDT
 - **THEN** the holding is missing with reason `unsupported`, and the UI invites the user to set a manual price
 
+#### Scenario: Fresh price
+- **WHEN** the price list was fetched within the last two minutes
+- **THEN** the holding is not flagged stale
+
 ### Requirement: USDT-as-USD disclosure
 
 Wherever a market-priced crypto holding contributes to a displayed value, its source label SHALL state that it is a Binance USDT quotation, and that the conversion treats USDT as USD.
@@ -91,3 +95,15 @@ Wherever a market-priced crypto holding contributes to a displayed value, its so
 #### Scenario: Source label
 - **WHEN** a market-priced holding is shown
 - **THEN** its source states that it is a Binance USDT quotation, converted as USDT = USD
+
+### Requirement: Fiat codes never use a Binance price
+
+A code that is USD or listed by the fiat rate source SHALL be converted with that source and listed once, as fiat, even when Binance also has a pair for it. When the fiat list cannot be refreshed, the last known list SHALL decide, and if none was ever loaded, a built-in copy of the fiat source's codes. Fiat source requests SHALL time out, and a failed list refresh SHALL NOT be retried immediately.
+
+#### Scenario: Fiat code that Binance also lists
+- **WHEN** a GBP amount is converted to USD
+- **THEN** the fiat source's rate is used and the currency list shows GBP once, as fiat
+
+#### Scenario: Fiat list unavailable
+- **WHEN** the fiat source is unreachable and EUR is converted
+- **THEN** the conversion fails instead of using a Binance price, and BTC to USDT still converts
