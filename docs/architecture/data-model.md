@@ -257,7 +257,7 @@ A financial transaction. The core financial record.
 | `accountId` | String? | FK → Account (source account) |
 | `transferToAccountId` | String? | FK → Account (destination, transfers only) |
 | `notes` | String? | User notes |
-| `creditCardKind` | CreditCardKind? | Only on credit-card transactions: `payment`, `refund`, `cashback`, or `interest`; validated server-side |
+| `creditCardKind` | CreditCardKind? | `payment`, `refund`, `cashback`, or `interest`; set on credit-card transactions and validated server-side. Income keeps it after its card is deleted |
 | `fromDeletedCard` | Boolean | Default `false`; card income whose card was deleted, so it is not earned income. Set by account deletion only |
 
 Key constraints:

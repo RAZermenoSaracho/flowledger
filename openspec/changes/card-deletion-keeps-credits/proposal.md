@@ -4,7 +4,7 @@ Deleting a credit card unlinks its transactions, and every income total then cou
 
 ## What Changes
 
-- Deleting a card stays possible. Its income rows are marked `fromDeletedCard`, without changing `updatedAt`.
+- Deleting a card stays possible. Its income rows are marked `fromDeletedCard`; settlement rows keep their `updatedAt`.
 - Income totals exclude unlinked income that has the mark or a kind.
 - Editing such a row keeps the kind while it has no account.
 - Rows unlinked earlier without a kind cannot be recognised and are not touched.

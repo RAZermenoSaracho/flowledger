@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE } from "@flowledger/shared";
 import { conflict, notFound } from "../../../utils/httpError.js";
 import { runGuardedDelete } from "../../groups/services/references.service.js";
@@ -27,19 +28,26 @@ export async function deleteAccount(userId: string, id: string, confirm = false)
     }
 
     // Once unlinked, the row itself must say it was a card credit. A former card's left-over kinds would say so wrongly.
-    // `updatedAt` is kept: a pending settlement reversal reads a changed one as a user edit.
-    // ponytail: one update per income row; batch in SQL if an account ever holds thousands.
     const isCard = existing.type === "credit_card";
-    const income = await tx.transaction.findMany({
-      where: { userId, accountId: existing.id, type: "income", ...(isCard ? {} : { creditCardKind: { not: null } }) },
+    const income: Prisma.TransactionWhereInput = {
+      userId,
+      accountId: existing.id,
+      type: "income",
+      ...(isCard ? {} : { creditCardKind: { not: null } })
+    };
+    const data = isCard ? { fromDeletedCard: true } : { creditCardKind: null };
+    // A pending settlement reversal reads a changed `updatedAt` as a user edit, so settlement rows keep theirs (one by one).
+    const settlementRows = await tx.transaction.findMany({
+      where: { ...income, OR: [{ debtorSettlementRequest: { isNot: null } }, { creditorSettlementRequest: { isNot: null } }] },
       select: { id: true, updatedAt: true }
     });
-    for (const { id, updatedAt } of income) {
-      await tx.transaction.update({
-        where: { id },
-        data: { ...(isCard ? { fromDeletedCard: true } : { creditCardKind: null }), updatedAt }
-      });
+    for (const { id, updatedAt } of settlementRows) {
+      await tx.transaction.update({ where: { id }, data: { ...data, updatedAt } });
     }
+    await tx.transaction.updateMany({
+      where: { ...income, debtorSettlementRequest: { is: null }, creditorSettlementRequest: { is: null } },
+      data
+    });
 
     await tx.account.delete({ where: { id: existing.id } });
   });

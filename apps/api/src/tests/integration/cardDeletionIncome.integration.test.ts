@@ -68,7 +68,7 @@ describe("income of a deleted credit card (real Postgres)", () => {
     expect(await figures(send, checking)).toEqual(before);
     expect(await netExpenses()).toBe(expensesBefore);
     const unlinked = (await send("get", `/transactions/${plain.id}`)).transaction;
-    expect(unlinked).toMatchObject({ fromDeletedCard: true, updatedAt: plain.updatedAt });
+    expect(unlinked).toMatchObject({ fromDeletedCard: true });
 
     // The web sends an explicit null kind for a row with no card.
     const { transaction } = await send("put", `/transactions/${plain.id}`, { name: "Renamed", creditCardKind: null });

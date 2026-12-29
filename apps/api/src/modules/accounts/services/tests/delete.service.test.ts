@@ -63,7 +63,7 @@ describe("deleteAccount", () => {
   it.each([
     ["credit_card", {}, { fromDeletedCard: true }],
     ["checking", { creditCardKind: { not: null } }, { creditCardKind: null }]
-  ])("marks the income of a deleted %s account without touching updatedAt", async (type, matched, data) => {
+  ])("marks the income of a deleted %s account, keeping updatedAt on settlement rows", async (type, matched, data) => {
     const updatedAt = new Date("2026-01-02T00:00:00Z");
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type } as never);
     prismaMock.account.delete.mockResolvedValue({} as never);
@@ -72,11 +72,16 @@ describe("deleteAccount", () => {
 
     await deleteAccount("user-1", "acc-1", true);
 
+    const income = { userId: "user-1", accountId: "acc-1", type: "income", ...matched };
     expect(prismaMock.transaction.findMany).toHaveBeenCalledWith({
-      where: { userId: "user-1", accountId: "acc-1", type: "income", ...matched },
+      where: { ...income, OR: [{ debtorSettlementRequest: { isNot: null } }, { creditorSettlementRequest: { isNot: null } }] },
       select: { id: true, updatedAt: true }
     });
     expect(prismaMock.transaction.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { ...data, updatedAt } });
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: { ...income, debtorSettlementRequest: { is: null }, creditorSettlementRequest: { is: null } },
+      data
+    });
   });
 
   it("throws a 404 when the account isn't owned by the user, even when confirmed", async () => {
