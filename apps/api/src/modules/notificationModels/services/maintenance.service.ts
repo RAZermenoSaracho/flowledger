@@ -31,6 +31,20 @@ export async function failLostRuns(now = new Date()) {
 }
 
 /**
+ * Fails, as `internal_error`, this worker's `processing` runs that it is no longer executing: saving their outcome failed, and
+ * recovery skips a live worker. Never requeues. Call only while no claim of this worker is in progress. Returns the number of runs failed.
+ */
+export async function failAbandonedRuns(workerId: string, inFlightIds: string[]) {
+  const abandoned = await prisma.notificationRun.updateManyAndReturn({
+    where: { status: "processing", workerId, id: { notIn: inFlightIds } },
+    data: { status: "failed", reason: "internal_error", finishedAt: new Date() },
+    select: { id: true }
+  });
+  await notifyRunOutcome(abandoned.map((run) => run.id));
+  return abandoned.length;
+}
+
+/**
  * Nulls `text` on terminal runs finished over 7 days ago and deletes terminal runs finished over
  * 30 days ago. Never touches `queued` or `processing` runs.
  */
