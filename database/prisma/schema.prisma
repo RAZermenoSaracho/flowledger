@@ -45,6 +45,7 @@ enum SettlementStatus {
   approved
   rejected
   reversed
+  withdrawn
 }
 
 enum SettlementReversalStatus {
@@ -103,6 +104,7 @@ enum NotificationType {
   notification_run_completed
   notification_run_failed
   notification_run_skipped
+  settlement_withdrawn
 }
 
 enum PaymentDueRule {
@@ -278,6 +280,9 @@ model Account {
   paymentDueValue                 Int?
   billingTimeZone                 String?
   annualInterestRate              Decimal?                   @db.Decimal(38, 18)
+  /// Savings goal in the account currency; null when the account has none. Never set on a credit card.
+  goalAmount                      Decimal?                   @db.Decimal(38, 18)
+  goalDate                        DateTime?                  @db.Date
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   user                            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -300,6 +305,7 @@ model CreditCardPeriodOverride {
   monthIndex  Int
   closingDate DateTime? @db.Date
   dueDate     DateTime? @db.Date
+  statementAmount Decimal? @db.Decimal(38, 18)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -396,12 +402,15 @@ model Category {
 }
 
 model CategoryUser {
-  id         String   @id @default(cuid())
-  categoryId String
-  userId     String
-  createdAt  DateTime @default(now())
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                    String   @id @default(cuid())
+  categoryId            String
+  userId                String
+  /// This user's standing monthly limit for the category, in `monthlyBudgetCurrency`; null when unset.
+  monthlyBudget         Decimal? @db.Decimal(38, 18)
+  monthlyBudgetCurrency String?
+  createdAt             DateTime @default(now())
+  category              Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([categoryId, userId])
   @@index([userId])
@@ -417,8 +426,9 @@ model Transaction {
   feeAmount                   Decimal?                     @db.Decimal(38, 18)
   feeCurrency                 String?
   executionCurrency           String                       @default("USD")
-  exchangeRate                Decimal                      @default(1) @db.Decimal(38, 18)
-  amountInPreferredCurrency   Decimal                      @db.Decimal(38, 18)
+  /// `null` with `amountInPreferredCurrency` when no price was available at save time.
+  exchangeRate                Decimal?                     @db.Decimal(38, 18)
+  amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
   type                        TransactionType
   date                        DateTime
   categoryId                  String?

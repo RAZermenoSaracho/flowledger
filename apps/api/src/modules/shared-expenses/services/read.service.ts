@@ -1,7 +1,7 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
-import { assertAllowedQueryFields } from "../../../db/sieveFieldGuard.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { parseQueryParam } from "../../../utils/parseQueryParam.js";
 import type {
@@ -14,9 +14,14 @@ import { redactGroupForNonMembers } from "../utils/groupVisibility.js";
 import { withVisibleTransaction } from "../utils/transactionVisibility.js";
 import { assertNoBlockedInvitees } from "../../users/services/read.service.js";
 
-const sharedExpensesSieve = createSieve(prisma.sharedExpense);
-// Participants can list these rows, so a filter on `transaction.*` would reveal the owner's private fields.
-const QUERYABLE_FIELDS = new Set(["id", "title", "totalAmount", "status", "createdAt", "updatedAt"]);
+const sharedExpensesSieve = createSieve(prisma.sharedExpense, {
+  fields: LIST_QUERY_FIELDS.sharedExpenses,
+  include: {
+    transaction: true,
+    participants: { include: { user: { select: publicUserSelect } } },
+    owner: { select: publicUserSelect }
+  }
+});
 
 /** Fetches a transaction owned by `userId`, or `null` if no `transactionId` was given; throws if `transactionId` was given but doesn't resolve. */
 export async function getOwnedTransaction(userId: string, transactionId?: string) {
@@ -116,7 +121,6 @@ export async function listSharedExpenses(
   rawQuery: string | undefined
 ) {
   const input = parseQueryParam<SharedExpensesQueryInput>(rawQuery, "shared-expenses");
-  assertAllowedQueryFields({ where: input.where, sort: input.sort }, QUERYABLE_FIELDS);
   const visibleIds = await getVisibleSharedExpenseIds(userId);
   const scopeCondition = { field: "id", op: "in" as const, value: visibleIds };
   const where = input.where
@@ -127,12 +131,7 @@ export async function listSharedExpenses(
     SharedExpenseListRecord & { transaction?: Record<string, unknown> | null }
   >({
     where,
-    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-    include: {
-      transaction: true,
-      participants: { include: { user: { select: publicUserSelect } } },
-      owner: { select: publicUserSelect }
-    }
+    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
   });
   return redactGroupForNonMembers(
     userId,

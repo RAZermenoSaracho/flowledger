@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../tests/mocks/server";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
@@ -532,6 +532,39 @@ describe("AccountDetailPage", () => {
       expect(screen.getByLabelText("Initial balance")).toHaveValue(500);
     });
 
+    it("does not pull the user back when they left while the new account was saving", async () => {
+      mockAccounts([]);
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API_URL}/accounts`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ account: makeAccount({ id: "new-1" }) }, { status: 201 });
+      })
+    );
+      const user = userEvent.setup();
+      renderWithProviders(
+        <>
+          <Link to="/accounts">Leave the form</Link>
+          <Routes>
+            <Route path="/accounts" element={<p>Accounts list</p>} />
+            <Route path="/accounts/new" element={<AccountDetailPage />} />
+            <Route path="/accounts/:id" element={<p>Opened</p>} />
+          </Routes>
+        </>,
+        { route: "/accounts/new", withAuth: true }
+      );
+      await user.type(await screen.findByLabelText("Name"), "Broker");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(screen.getByText("Accounts list")).toBeInTheDocument();
+      expect(screen.queryByText("Opened")).not.toBeInTheDocument();
+    });
+
     it("is hidden on create for a holding type and the request sends 0", async () => {
       mockAccounts([]);
       const bodies: unknown[] = [];
@@ -742,5 +775,40 @@ describe("AccountDetailPage", () => {
       expect(await screen.findByText("Accounts list")).toBeInTheDocument();
       expect(posted).toBe(false);
     });
+  });
+});
+
+describe("AccountDetailPage savings goal", () => {
+  it("sends only the goal fields that changed, and null when cleared", async () => {
+    mockAccounts([makeAccount({ type: "savings", goalAmount: "1000", goalDate: "2028-03-15T00:00:00.000Z" })]);
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ account: makeAccount() });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const amount = await screen.findByLabelText("Target amount");
+    expect(amount).toHaveValue("1000");
+    expect(screen.getByLabelText("Target date (optional)")).toHaveValue("2028-03-15");
+    await user.clear(amount);
+    await user.clear(screen.getByLabelText("Target date (optional)"));
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(bodies).toEqual([{ goalAmount: null, goalDate: null }]));
+  });
+
+  it("refuses a date without an amount before sending", async () => {
+    mockAccounts([makeAccount({ type: "savings" })]);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(await screen.findByLabelText("Target date (optional)"), "2028-03-15");
+    await user.click(screen.getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Set a target amount, or clear the date")).toBeInTheDocument();
   });
 });

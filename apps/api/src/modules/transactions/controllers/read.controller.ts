@@ -1,12 +1,14 @@
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
 import {
-  getImportedTransactionsPendingCount,
   getTransactionById,
   getTransactionsSummary,
-  listImportedTransactions,
   listTransactions
 } from "../services/read.service.js";
+import {
+  getImportedTransactionsPendingCount,
+  listImportedTransactions
+} from "../services/importedTransactionRead.service.js";
 
 /** Lists provider-imported transactions matching the DSQL expression in the `query` query param, alongside total and pending counts. */
 export async function getImportedTransactions(req: Request, res: Response) {

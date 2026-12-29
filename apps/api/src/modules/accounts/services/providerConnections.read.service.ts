@@ -84,7 +84,11 @@ export async function getConnectionStatus(userId: string, connectionId: string) 
   };
 }
 
-const providerAccountsSieve = createSieve(prisma.providerAccount);
+// Built by the server only; callers send no query for this list.
+const providerAccountsSieve = createSieve(prisma.providerAccount, {
+  fields: ["id", "userId", "accountId", "createdAt"],
+  include: { account: true, connection: true }
+});
 
 /** Lists a user's provider accounts (most recent 50), optionally restricted to unlinked ones via `filters.status === "unlinked"`. */
 export async function listProviderAccounts(
@@ -101,8 +105,7 @@ export async function listProviderAccounts(
       ]
     },
     sort: [{ field: "createdAt", direction: "desc" }],
-    pagination: { kind: "offset", page: 1, pageSize: 50 },
-    include: { account: true, connection: true }
+    pagination: { kind: "offset", page: 1, pageSize: 50 }
   });
 
   return result.data.map(providerAccountSummary);

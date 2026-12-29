@@ -1,6 +1,6 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
-import { getExchangeRate } from "../../currencies/services/read.service.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
@@ -9,7 +9,10 @@ import type { GroupListRecord, GroupsQueryInput } from "../types/groups.types.js
 import { publicizeUsers } from "../../users/utils/publicUser.js";
 import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
 
-const groupsSieve = createSieve(prisma.group);
+const groupsSieve = createSieve(prisma.group, {
+  fields: LIST_QUERY_FIELDS.groups,
+  include: groupListInclude()
+});
 
 /** Looks up `userId`'s membership row for `groupId`, or `null` if `groupId` is not given; throws a 404 (same as a missing group) if given but the user isn't a member. */
 export async function getGroupMembership(
@@ -105,8 +108,7 @@ export async function listGroups(userId: string, rawQuery: string | undefined) {
 
   const result = await groupsSieve.query<GroupListRecord>({
     where,
-    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-    include: groupListInclude()
+    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
   });
   return publicizeUsers(result.data);
 }
@@ -152,10 +154,11 @@ export async function getGroupById(userId: string, groupId: string) {
 
   const currency = viewer.preferredCurrency ?? "USD";
   const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
+  const converter = createDisplayConverter(currency);
   for (const row of transactionTotals) {
     if (row.type !== "income" && row.type !== "expense") continue;
-    const rate = await getExchangeRate(row.executionCurrency, currency);
-    totals[row.type] = totals[row.type].plus(valueInCurrency(row._sum.amount ?? 0, rate, currency));
+    const { value } = await converter.convert(row._sum.amount ?? new Prisma.Decimal(0), row.executionCurrency);
+    if (value) totals[row.type] = totals[row.type].plus(value);
   }
   const summary = { totalIncome: totals.income.toNumber(), totalExpenses: totals.expense.toNumber() };
 
@@ -164,7 +167,8 @@ export async function getGroupById(userId: string, groupId: string) {
     summary: {
       ...summary,
       currency,
-      balance: totals.income.minus(totals.expense).toNumber()
+      balance: totals.income.minus(totals.expense).toNumber(),
+      ...converter.notes()
     }
   };
 }

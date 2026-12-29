@@ -22,7 +22,7 @@ export const routeInventory: InventoryEntry[] = [
   { pattern: "/transactions/:id/edit", auth: true, urls: [{ url: "/transactions/tx-long/edit" }] },
   { pattern: "/accounts", auth: true, urls: [{ url: "/accounts", variants: [...both] }] },
   { pattern: "/accounts/new", auth: true, urls: [{ url: "/accounts/new" }] },
-  { pattern: "/accounts/:id", auth: true, urls: [{ url: "/accounts/acc-checking" }, { url: "/accounts/acc-card" }, { url: "/accounts/acc-invest" }] },
+  { pattern: "/accounts/:id", auth: true, urls: [{ url: "/accounts/acc-checking" }, { url: "/accounts/acc-card" }, { url: "/accounts/acc-card?tab=credit-card" }, { url: "/accounts/acc-invest" }] },
   { pattern: "/notification-models", auth: true, urls: [{ url: "/notification-models", variants: [...both] }, { url: "/notification-models?tab=public" }] },
   { pattern: "/notification-library", auth: true, urls: [{ url: "/notification-library" }] },
   { pattern: "/notification-models/new", auth: true, urls: [{ url: "/notification-models/new" }] },

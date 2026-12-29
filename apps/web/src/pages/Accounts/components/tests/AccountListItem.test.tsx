@@ -68,6 +68,15 @@ describe("AccountListItem", () => {
     expect(screen.getByText("€450.00")).toBeInTheDocument();
   });
 
+  it("says when the converted value is unavailable or uses a price that is not current", () => {
+    const base = { name: "Coins", currency: "XMR", currentBalance: "2", source: "manual", id: "a1", type: "cash" };
+    renderItem({ ...base, currentBalanceInPreferredCurrency: null, rateStatus: "unavailable" } as never, "USD");
+    renderItem({ ...base, currentBalanceInPreferredCurrency: 30, rateStatus: "outdated", rateAsOf: "2026-12-20T10:05:00" } as never, "USD");
+
+    expect(screen.getByText("Price unavailable (USD)")).toBeInTheDocument();
+    expect(screen.getByText(/30\.00 \(not current, price from 2026\/12\/20 10:05\)/)).toBeInTheDocument();
+  });
+
   it("omits the preferred-currency balance when it matches the account currency", () => {
     renderItem(makeAccount({ currentBalanceInPreferredCurrency: 450 }), "USD");
     expect(screen.queryByText("$450.00")).not.toBeInTheDocument();
@@ -80,7 +89,8 @@ describe("AccountListItem holdings value", () => {
     value: "1600",
     status: "complete" as const,
     missingCount: 0,
-    holdingCount: 2
+    holdingCount: 2,
+    outdatedAsOf: null
   };
 
   it("shows only the total value, not the ledger balance, for a holdings account", () => {
@@ -95,6 +105,15 @@ describe("AccountListItem holdings value", () => {
     expect(screen.getByText(/Total value/)).toHaveTextContent("Total value $1,600.00");
     expect(screen.queryByText(/FlowLedger balance/)).not.toBeInTheDocument();
     expect(screen.queryByText(/450/)).not.toBeInTheDocument();
+  });
+
+  it("says when the total is not current, and only then", () => {
+    const { unmount } = renderItem(makeAccount({ holdingsValuation: valuation }));
+    expect(screen.queryByText(/not current/)).not.toBeInTheDocument();
+    unmount();
+    renderItem(makeAccount({ holdingsValuation: { ...valuation, outdatedAsOf: "2026-11-16T07:00:00Z" } }));
+    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
+    expect(screen.getByText(/Prices as of 2026\/11\//)).toBeInTheDocument();
   });
 
   it("labels a partial value and an empty account", () => {
@@ -116,5 +135,21 @@ describe("AccountListItem holdings value", () => {
     renderItem(makeAccount({ holdingsValuation: null }));
     expect(screen.getByText(/FlowLedger balance/)).toBeInTheDocument();
     expect(screen.queryByText(/Total value/)).not.toBeInTheDocument();
+  });
+
+  it("shows savings goal progress only when the account has a goal", () => {
+    const { unmount } = renderItem(makeAccount({ goal: null }));
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    unmount();
+
+    renderItem(
+      makeAccount({
+        goal: {
+          target: "1000", targetDate: null, current: "500", remaining: "500", percent: 50,
+          requiredPerMonth: null, reached: false, overdue: false, partial: false
+        }
+      })
+    );
+    expect(screen.getByRole("progressbar").parentElement).toHaveTextContent("Goal: $500.00 of $1,000.00 (50%)");
   });
 });

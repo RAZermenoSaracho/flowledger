@@ -23,7 +23,7 @@ export const sessionPresenceCookieName = isProduction
 const trimHeaderSpace = (text: string) => text.replace(/^[ \t]+|[ \t]+$/g, "");
 
 /** URI-decoded value of the cookie named exactly `name` in a raw `Cookie` header; a malformed value counts as absent. Other cookies are never decoded. */
-function readCookie(header: string | undefined, name: string) {
+export function readCookie(header: string | undefined, name: string) {
   let found: string | undefined;
 
   for (const part of header?.split(";") ?? []) {

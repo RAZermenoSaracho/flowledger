@@ -172,6 +172,24 @@ const expectPagerMatchesMenu = async (page: Page) => {
 /** Interactive states audited in addition to the plain routes of `routeInventory`. */
 export const scenarios: Scenario[] = [
   {
+    name: "categories: edit form with a monthly budget",
+    url: "/categories",
+    open: async (page) => {
+      const card = page.locator("div.relative.rounded-md").filter({ hasText: "Food and groceries" }).first();
+      await card.getByRole("progressbar").waitFor();
+      await card.getByRole("button", { name: /^Food and groceries/ }).click();
+      await page.getByLabel("Monthly budget (MXN)").waitFor();
+    }
+  },
+  {
+    name: "credit card: statement amount editor open",
+    url: "/accounts/acc-card?tab=credit-card",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Edit bank amount for period/ }).first().click();
+      await page.getByRole("textbox", { name: /^Bank amount to avoid interest/ }).waitFor();
+    }
+  },
+  {
     name: "transaction opened from the list: record header with pager",
     url: "/transactions",
     open: async (page) => {
@@ -233,6 +251,14 @@ export const scenarios: Scenario[] = [
     url: "/debts?tab=settled",
     open: async (page) => {
       await page.getByRole("button", { name: /^Request reversal of settlement/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    }
+  },
+  {
+    name: "settlement requests: withdraw confirmation",
+    url: "/debts?tab=settlementRequests&settlementSub=byMe",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Withdraw request for/ }).first().click();
       await page.getByRole("dialog").waitFor();
     }
   },
@@ -420,6 +446,17 @@ export const scenarios: Scenario[] = [
       const box = (await card.boundingBox())!;
       await card.click({ position: { x: 8, y: box.height - 8 } });
       await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
+    }
+  },
+  {
+    name: "transactions: a very large amount leaves the title readable",
+    url: "/transactions",
+    open: async (page) => {
+      const title = page.locator("a[href='/transactions/tx-long']");
+      const amount = page.getByText("987,654,321.99");
+      expect((await title.boundingBox())!.width).toBeGreaterThan(140);
+      await amount.scrollIntoViewIfNeeded();
+      await expect(amount).toBeInViewport({ ratio: 1 });
     }
   },
   {

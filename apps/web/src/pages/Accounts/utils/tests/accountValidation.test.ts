@@ -14,6 +14,8 @@ const valid: AccountDraft = {
   paymentDueValue: "",
   billingTimeZone: "",
   annualInterestRate: "",
+  goalAmount: "",
+  goalDate: "",
   holdings: []
 };
 

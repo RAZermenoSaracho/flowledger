@@ -11,7 +11,9 @@ import {
   listGroups
 } from "../read.service.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({ getExchangeRate: vi.fn() }));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 
 /**
  * `transaction.groupBy` is Prisma's most heavily overloaded generic method —
@@ -196,7 +198,10 @@ describe("getGroupById", () => {
       totalIncome: 1600,
       totalExpenses: 400,
       currency: "USD",
-      balance: 1200
+      balance: 1200,
+      partial: false,
+      excluded: [],
+      disclosures: []
     });
   });
 });

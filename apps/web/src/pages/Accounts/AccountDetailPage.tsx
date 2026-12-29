@@ -26,6 +26,7 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
+import { AccountGoalSection } from "./components/AccountGoalSection";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -88,8 +89,9 @@ export function AccountDetailPage() {
     isNew && !auth.isInitializing
       ? {
           currency: auth.user?.preferredCurrency || "USD",
-          onCreated: (created) =>
-            navigate(routes.account(created.id), { replace: true })
+          onCreated: (created) => {
+            if (isMounted()) navigate(routes.account(created.id), { replace: true });
+          }
         }
       : undefined,
     holdingsBinding
@@ -252,6 +254,8 @@ export function AccountDetailPage() {
           </div>
 
           <AccountTypeSections type={values.type} draft={draft} />
+
+          {account ? <AccountGoalSection account={account} draft={draft} /> : null}
 
           {account ? (
             <div className="mt-4">

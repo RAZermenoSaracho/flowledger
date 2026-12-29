@@ -50,6 +50,7 @@ const READ_TOOLS = [
   "get_transaction_summary",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -105,6 +106,7 @@ const WRITE_TOOLS = [
   "install_notification_model",
   "list_accounts",
   "list_blocked_users",
+  "list_budgets",
   "list_categories",
   "list_currencies",
   "list_debts",
@@ -141,6 +143,7 @@ const WRITE_TOOLS = [
   "unignore_imported_transactions",
   "update_account",
   "update_category",
+  "update_credit_card_period",
   "update_group",
   "update_group_member_role",
   "update_holdings",
@@ -150,7 +153,8 @@ const WRITE_TOOLS = [
   "update_preferences",
   "update_shared_expense",
   "update_transaction",
-  "validate_notification_code"
+  "validate_notification_code",
+  "withdraw_settlement"
 ];
 
 const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01-01" };
@@ -158,11 +162,11 @@ const validBody = { name: "Coffee", amount: "3", type: "expense", date: "2024-01
 beforeEach(() => vi.clearAllMocks());
 
 describe("registerTools", () => {
-  it("registers exactly the twenty-eight read tools for a read credential", () => {
+  it("registers exactly the twenty-nine read tools for a read credential", () => {
     expect([...register(["read"]).keys()].sort()).toEqual(READ_TOOLS);
   });
 
-  it("registers exactly the seventy-three tools for a write credential, with the annotations from the spec", () => {
+  it("registers exactly the eighty tools for a write credential, with the annotations from the spec", () => {
     const tools = register(["read", "write"]);
     expect([...tools.keys()].sort()).toEqual(WRITE_TOOLS);
     expect(tools.get("list_accounts")!.config.annotations).toEqual({ readOnlyHint: true });
@@ -175,7 +179,7 @@ describe("registerTools", () => {
     vi.mocked(listAccounts).mockResolvedValue([] as never);
     vi.mocked(listCategories).mockResolvedValue([] as never);
     vi.mocked(listTransactions).mockResolvedValue({ data: [], meta: {} } as never);
-    vi.mocked(getTransactionsSummary).mockResolvedValue({ income: 1, expenses: 2, balance: -1 });
+    vi.mocked(getTransactionsSummary).mockResolvedValue({ income: 1, expenses: 2, balance: -1, partial: false, excluded: [], disclosures: [] });
 
     await tools.get("list_accounts")!.handler({});
     await tools.get("list_categories")!.handler({});
@@ -187,7 +191,7 @@ describe("registerTools", () => {
     expect(listTransactions).toHaveBeenCalledWith("u1", expect.stringContaining('"pageSize":5'));
     expect(getTransactionsSummary).toHaveBeenCalledWith("u1", expect.stringContaining('"income"'));
     expect(search.isError).toBeUndefined();
-    expect(summary.content[0]!.text).toBe('{"income":1,"expenses":2,"balance":-1}');
+    expect(summary.content[0]!.text).toBe('{"income":1,"expenses":2,"balance":-1,"partial":false,"excluded":[],"disclosures":[]}');
   });
 
   it("maps service errors to isError results", async () => {
