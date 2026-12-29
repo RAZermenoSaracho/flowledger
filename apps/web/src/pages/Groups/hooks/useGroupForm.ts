@@ -15,7 +15,7 @@ export function useGroupForm(group: Group | null) {
 
   const initial = useMemo<GroupDraft | null>(
     () =>
-      group && { name: group.name, description: group.description ?? "" },
+      group && { name: group.name, description: group.description ?? "", currency: group.currency ?? "" },
     [group]
   );
 
@@ -26,8 +26,10 @@ export function useGroupForm(group: Group | null) {
       if (!group) return;
       await groupsClient.updateGroup(group.id, {
         name: values.name.trim(),
-        description: values.description.trim() || null
+        description: values.description.trim() || null,
+        ...(values.currency ? { currency: values.currency } : {})
       });
+      await queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
     }
   });

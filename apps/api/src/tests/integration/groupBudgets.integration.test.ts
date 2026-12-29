@@ -93,6 +93,7 @@ describe("group category budgets (real Postgres)", () => {
       currency: "MXN",
       total: { limit: "8000", spent: "5000", remaining: "3000", percent: 62.5, partial: false },
       unbudgeted: { spent: "250", partial: false },
+      spending: { spent: "5250", partial: false },
       pending: []
     });
     const personal = await request(app).get("/categories/budgets").query({ timeZone: "UTC" }).set(g.member.auth);

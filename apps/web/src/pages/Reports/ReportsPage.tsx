@@ -22,9 +22,17 @@ export function ReportsPage() {
   const [reportAmountMode, setReportAmountMode] =
     useState<ReportAmountMode>("net");
   const [filters, setFilters] = useState<ReportFilters>(emptyReportFilters);
-  const [currency, setCurrency] = useState(
-    auth.user?.preferredCurrency || "USD"
-  );
+  const [pickedCurrency, setCurrency] = useState<string | null>(null);
+  const groupsQuery = useQuery({
+    queryKey: ["groups"],
+    queryFn: async () => (await listGroups()).groups
+  });
+  // The API's default, applied here because this page always names a currency.
+  const groupCurrency =
+    filters.groupIds.length === 1
+      ? groupsQuery.data?.find((group) => group.id === filters.groupIds[0])?.currency
+      : undefined;
+  const currency = pickedCurrency ?? groupCurrency ?? (auth.user?.preferredCurrency || "USD");
   const reportQuery = {
     ...filters,
     dateFrom: filters.dateFrom && filterBoundInstant(filters.dateFrom, "lower"),
@@ -35,10 +43,6 @@ export function ReportsPage() {
   const allCategoriesQuery = useQuery({
     queryKey: ["categories", "all"],
     queryFn: async () => (await listCategories({ scope: "all" })).categories
-  });
-  const groupsQuery = useQuery({
-    queryKey: ["groups"],
-    queryFn: async () => (await listGroups()).groups
   });
   const summaryQuery = useQuery({
     queryKey: ["summary", reportQuery],

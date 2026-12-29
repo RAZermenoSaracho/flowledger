@@ -13,6 +13,7 @@ export function useGroupCategoryManagement({
   refreshSelectedGroup: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
+  const refreshBudgets = () => queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null
   );
@@ -31,9 +32,11 @@ export function useGroupCategoryManagement({
       categoriesClient.updateCategory(category.id, {
         name: category.name,
         type: category.type,
-        color: category.color
+        color: category.color,
+        monthlyBudget: category.monthlyBudget
       }),
     onSuccess: async () => {
+      await refreshBudgets();
       closeCategoryEditForm();
       await refreshSelectedGroup();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
@@ -45,6 +48,7 @@ export function useGroupCategoryManagement({
     mutationFn: (categoryId: string) =>
       categoriesClient.archiveCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await refreshSelectedGroup();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -55,6 +59,7 @@ export function useGroupCategoryManagement({
     mutationFn: (categoryId: string) =>
       categoriesClient.restoreCategory(categoryId),
     onSuccess: async () => {
+      await refreshBudgets();
       await refreshSelectedGroup();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
     }
@@ -65,6 +70,7 @@ export function useGroupCategoryManagement({
       categoriesClient.deleteCategory(categoryId),
     onError: () => void queryClient.invalidateQueries({ queryKey: ["categories"] }),
     onSuccess: async () => {
+      await refreshBudgets();
       await refreshSelectedGroup();
       await queryClient.invalidateQueries({ queryKey: ["categories"] });
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });

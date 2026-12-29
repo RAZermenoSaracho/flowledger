@@ -52,8 +52,8 @@ function totalFigures(valued: ReturnType<typeof categoryFigures>[], pending = fa
   return { ...total, partial: true, note: [total.note, PENDING_NOTE].filter(Boolean).join(" ") };
 }
 
-/** Spending of the categories without a counted limit, including spending with no category. */
-function unbudgetedFigures(currency: string, countedIds: Set<string>, totals: Totals) {
+/** Spending of every category not in `countedIds`, including spending with no category. */
+function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
   const idOfKey = (key: string) => key.slice("expense:".length);
   let spent = zero;
   for (const [key, value] of totals.rowTotals) if (!countedIds.has(idOfKey(key!))) spent = spent.plus(value);
@@ -73,7 +73,7 @@ function unbudgetedFigures(currency: string, countedIds: Set<string>, totals: To
 async function listGroupBudgets(userId: string, groupId: string, month: string, filters: ReportFilters) {
   await getGroupMembership(userId, groupId);
   const { currency } = await prisma.group.findUniqueOrThrow({ where: { id: groupId }, select: { currency: true } });
-  if (!currency) return { month, currency: null, budgets: [], total: null, unbudgeted: null, pending: [] };
+  if (!currency) return { month, currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [] };
 
   const rows = await prisma.groupCategoryBudget.findMany({
     where: { category: { groupId, type: "expense", isArchived: false } },
@@ -101,7 +101,8 @@ async function listGroupBudgets(userId: string, groupId: string, month: string, 
     currency,
     budgets,
     total: budgets.length ? { currency, ...totalFigures(valued, pending.length > 0) } : null,
-    unbudgeted: unbudgetedFigures(currency, new Set(counted.map((row) => row.categoryId)), totals),
+    unbudgeted: spendingOutside(currency, new Set(counted.map((row) => row.categoryId)), totals),
+    spending: spendingOutside(currency, new Set(), totals),
     pending
   };
 }

@@ -59,7 +59,10 @@ function LocationProbe() {
   return <p data-testid="location">{useLocation().pathname}</p>;
 }
 
-function mock(group: Group | null) {
+function mock(
+  group: Group | null,
+  budgets: object = { month: "2026-12", currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [] }
+) {
   server.use(
     http.post(`${API_URL}/auth/refresh`, () =>
       HttpResponse.json({ token: "tok", user: authedUser })
@@ -74,7 +77,8 @@ function mock(group: Group | null) {
     ),
     http.get(`${API_URL}/categories`, () =>
       HttpResponse.json({ categories: [] })
-    )
+    ),
+    http.get(`${API_URL}/categories/budgets`, () => HttpResponse.json(budgets))
   );
 }
 
@@ -236,6 +240,27 @@ describe("GroupDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(body).toMatchObject({ name: "Flat" }));
+  });
+
+  it("says which limits stop counting before an admin saves another currency", async () => {
+    const limit = { categoryId: "c", name: "Food", currency: "MXN", limit: "5000", spent: "0", remaining: "5000", percent: 0, partial: false };
+    mock(makeGroup("admin", { currency: "MXN" }), {
+      month: "2026-12",
+      currency: "MXN",
+      budgets: [limit],
+      total: null,
+      unbudgeted: null,
+      spending: null,
+      pending: []
+    });
+    server.use(http.get(`${API_URL}/currencies`, () => HttpResponse.json({ fiat: [{ code: "USD", name: "US Dollar" }, { code: "MXN", name: "Peso" }], crypto: [] })));
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+    await user.click(await screen.findByRole("option", { name: /USD/ }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("1 budget limit in MXN will not count until set again in USD");
   });
 
   it("keeps an unsaved name when a member is added", async () => {

@@ -54,7 +54,14 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["DELETE", /^\/categories\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE } })],
   ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
-  ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
+  ["GET", /^\/categories\/budgets$/, (c) => c.params.get("groupId") ? J({
+    month: "2026-11", currency: "MXN",
+    budgets: [{ categoryId: "gcat-1", name: "Hotels", color: null, currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included." }],
+    total: { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Incomplete: limits in another currency are not counted until they are set again." },
+    unbudgeted: { currency: "MXN", spent: "987654321.99", partial: false },
+    spending: { currency: "MXN", spent: "1975308643.98", partial: false },
+    pending: [{ categoryId: "gcat-2", name: UNBROKEN, limit: "987654321.99", currency: "USD" }]
+  }) : J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
     categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included."
   }], total: none(c) ? null : { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", partial: true, note: "Partial figure: amounts without an exchange rate are not included." } })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],

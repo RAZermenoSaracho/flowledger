@@ -29,7 +29,6 @@ export type BudgetFigures = {
   limit: string;
   spent: string;
   remaining: string;
-  /** Not given for the all-budgets total. */
   percent?: number;
   partial: boolean;
   /** The API's sentence for a partial figure. */
@@ -49,6 +48,20 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+};
+
+/** A group's spending in the group currency. */
+export type GroupSpending = { currency: string; spent: string; partial: boolean; note?: string };
+
+/** A group limit stored in another currency: not counted until it is set again. */
+export type PendingBudget = { categoryId: string; name: string; limit: string; currency: string };
+
+/** Response of `GET /categories/budgets?groupId=`: `currency` and the spending figures are null until the group has a currency. */
+export type GroupBudgetsResponse = Omit<CategoryBudgetsResponse, "currency"> & {
+  currency: string | null;
+  unbudgeted: GroupSpending | null;
+  spending: GroupSpending | null;
+  pending: PendingBudget[];
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

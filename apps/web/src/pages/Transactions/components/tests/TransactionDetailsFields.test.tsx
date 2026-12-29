@@ -1,3 +1,4 @@
+import { GROUP_TOTALS_NOTICE } from "@flowledger/shared";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -190,7 +191,10 @@ describe("TransactionDetailsFields", () => {
       screen.queryByRole("option", { name: "Pay" })
     ).not.toBeInTheDocument();
 
+    expect(screen.queryByText(GROUP_TOTALS_NOTICE)).not.toBeInTheDocument();
+
     await user.selectOptions(screen.getByLabelText("Group"), "g1");
+    expect(screen.getByText(GROUP_TOTALS_NOTICE)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Rent" })).toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: "Food" })

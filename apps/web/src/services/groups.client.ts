@@ -35,7 +35,7 @@ export function createGroup(body: {
 /** Updates a group's fields. */
 export function updateGroup(
   groupId: string,
-  body: { name: string; description?: string | null }
+  body: { name: string; description?: string | null; currency?: string }
 ) {
   return apiRequest<{ group: Group }>(`/groups/${groupId}`, {
     method: "PUT",

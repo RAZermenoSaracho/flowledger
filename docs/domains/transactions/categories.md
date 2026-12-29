@@ -15,7 +15,7 @@ In reports, expense offset amounts are subtracted from the expense category's ne
 
 ## Monthly budgets
 
-A user can set one standing monthly limit on their own active personal expense category (`monthlyBudget` on the category update; `null` clears it). The limit must be greater than zero and is stored on the user's `CategoryUser` row with the currency it was entered in (the preferred currency then, `USD` fallback), so changing the preference never reinterprets it. Group, income and archived categories are rejected with `400`.
+A user can set one standing monthly limit on their own active personal expense category (`monthlyBudget` on the category update; `null` clears it). The limit must be greater than zero and is stored on the user's `CategoryUser` row with the currency it was entered in (the preferred currency then, `USD` fallback), so changing the preference never reinterprets it. Income and archived categories are rejected with `400`; group categories follow [group budgets](#group-budgets).
 
 `GET /categories/budgets` reports the current local month (request `timeZone`, else profile zone, else UTC):
 
@@ -26,3 +26,15 @@ A user can set one standing monthly limit on their own active personal expense c
 - Archived categories and categories changed to income are left out; the stored limit returns if reverted. Deleting the category deletes the limit.
 
 There are no alerts, per-month amounts, rollover or past-month view.
+
+## Group budgets
+
+A group admin sets one shared monthly limit on an active expense category of an active group through the same category update; every member reads them with `GET /categories/budgets?groupId=` (`/v1` too, MCP `list_budgets`). The group budget is always the sum of the limits. Limits live in `GroupCategoryBudget`, apart from `Category`, so no category include returns them to anyone outside the group.
+
+A group figure uses the same month and currency conversion as personal reports, but counts every expense filed in the group once in full, minus expense offsets and without the two transactions a settlement approval creates, so it differs from a member's own report, which is net of accepted shares and covers only that member's records.
+
+- A limit is stored in the [group currency](../sharing/README.md#group-currency) and refused while the group has none.
+- After a currency change a limit keeps its amount and currency, is listed under `pending`, is not counted and makes `total` partial, until an admin saves it again or the currency is restored. Nothing is converted.
+- `unbudgeted` is the spending outside counted limits (including no category) and `spending` all of it. `total` is `null` when no limit counts.
+- The response holds category names, limits, the month and sums only: no member, description, date, id or transaction currency. The web says that filed expenses count toward totals all members see.
+- After a direct settlement no transaction is created; a debtor who records their share by hand in the group is counted again unless the creditor records an offsetting income.

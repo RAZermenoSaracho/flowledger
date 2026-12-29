@@ -2,4 +2,5 @@
 export type GroupDraft = {
   name: string;
   description: string;
+  currency: string;
 };

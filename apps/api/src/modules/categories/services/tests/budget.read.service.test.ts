@@ -89,6 +89,7 @@ describe("listCategoryBudgets for a group", () => {
     expect(result.total!.percent.toString()).toBe("62.5");
     expect(result).toMatchObject({
       unbudgeted: { spent: "25", partial: false },
+      spending: { spent: "5025", partial: false },
       pending: [{ categoryId: "old", name: "old", limit: "9", currency: "USD" }]
     });
     expect(result.budgets.map((b) => b.categoryId)).toEqual(["a", "b"]);
@@ -99,7 +100,7 @@ describe("listCategoryBudgets for a group", () => {
 
     const result = await listCategoryBudgets("user-1", "UTC", "g");
 
-    expect(result).toMatchObject({ currency: null, budgets: [], total: null, unbudgeted: null, pending: [] });
+    expect(result).toMatchObject({ currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [] });
     expect(getGroupCategoryTotals).not.toHaveBeenCalled();
   });
 

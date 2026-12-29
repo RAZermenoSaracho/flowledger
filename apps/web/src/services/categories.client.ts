@@ -1,6 +1,6 @@
 import type { SortDirection, WhereNode } from "../utils/searchDomain";
 import { apiRequest } from "./api.client";
-import type { Category, CategoryBudgetsResponse } from "../types/categories.types";
+import type { Category, CategoryBudgetsResponse, GroupBudgetsResponse } from "../types/categories.types";
 import { activeTimeZone } from "../utils/dateTime";
 import type { CategoryType } from "@flowledger/shared";
 
@@ -29,6 +29,13 @@ export function listCategories(params: ListCategoriesParams = {}) {
 export function listCategoryBudgets() {
   return apiRequest<CategoryBudgetsResponse>("/categories/budgets", {
     query: { timeZone: activeTimeZone() }
+  });
+}
+
+/** Fetches a group's shared budgets with this month's progress, in the active time zone. */
+export function listGroupBudgets(groupId: string) {
+  return apiRequest<GroupBudgetsResponse>("/categories/budgets", {
+    query: { groupId, timeZone: activeTimeZone() }
   });
 }
 

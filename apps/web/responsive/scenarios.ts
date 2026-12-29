@@ -182,6 +182,24 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group categories: budget summary, over budget, partial and a limit in another currency",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("progressbar", { name: "Group budget used" }).waitFor();
+      await page.getByText(/is not counted until it is set again/).waitFor();
+    }
+  },
+  {
+    name: "group general: currency change warning",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("combobox", { name: "Currency" }).click();
+      await page.getByRole("option", { name: /USD/ }).click();
+      await page.getByRole("status").filter({ hasText: "will not count" }).waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {

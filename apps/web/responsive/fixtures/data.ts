@@ -89,8 +89,9 @@ export const GROUPS: Group[] = [
       { id: "gm-2", groupId: "grp-1", userId: ANA.id, role: "member", user: ANA, createdAt: T0, updatedAt: T0 },
       { id: "gm-3", groupId: "grp-1", userId: LONGNAME.id, role: "member", user: LONGNAME, createdAt: T0, updatedAt: T0 }
     ],
-    categories: [{ id: "gcat-1", groupId: "grp-1", name: "Hotels", type: "expense", color: null, isArchived: false, createdAt: T0, updatedAt: T0 }],
-    summary: { totalIncome: 1000, totalExpenses: 987654321.5, balance: -987653321.5 },
+    categories: [{ id: "gcat-1", groupId: "grp-1", name: "Hotels", type: "expense", color: null, isArchived: false, createdAt: T0, updatedAt: T0 }, { id: "gcat-2", groupId: "grp-1", name: UNBROKEN, type: "expense", color: null, isArchived: false, createdAt: T0, updatedAt: T0 }],
+    currency: "MXN",
+    summary: { totalIncome: 1000, totalExpenses: 987654321.5, balance: -987653321.5, currency: "MXN" },
     createdAt: T0, updatedAt: T0
   },
   { id: "grp-2", name: "Flat", description: null, ownerUserId: ANA.id, isArchived: true, archivedAt: T1, members: [], categories: [], createdAt: T0, updatedAt: T1 }

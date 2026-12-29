@@ -35,7 +35,8 @@ This differs on purpose from a member's group-filtered report, which after #295 
 ### Read
 `GET /categories/budgets?groupId=&timeZone=` (same controller on `/v1`; MCP `list_budgets`). After `getGroupMembership`, the response is the personal shape with `currency` = group currency or `null`, plus:
 - `total.percent` (both scopes, moved into `figures`); `total` is `null` when no limit counts;
-- `unbudgeted: { currency, spent, partial, note? } | null`: group spending outside counted limits, `null` only without a group currency. Total group spending is `total.spent + unbudgeted.spent`;
+- `unbudgeted: { currency, spent, partial, note? } | null`: group spending outside counted limits, `null` only without a group currency.;
+- `spending: { currency, spent, partial, note? } | null`: all group spending, so the web adds no amounts itself.
 - `pending: [{ categoryId, name, limit, currency }]`.
 
 ### Privacy

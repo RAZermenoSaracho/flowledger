@@ -1,4 +1,11 @@
-import type { Category, CategoryBudget, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
+import type {
+  Category,
+  CategoryBudget,
+  CategoryCardActions,
+  CategoryFormValues,
+  PendingBudget
+} from "../../../types/categories.types";
+import { formatMoney } from "../../../utils/currency";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { BudgetProgress } from "./BudgetProgress";
 import { CategoryForm } from "./CategoryForm";
@@ -10,6 +17,7 @@ import { RecordCard, type RecordCardAction } from "../../../components/RecordCar
  * by clicking the card and to offer Archive-or-Restore / Delete from its three-dot menu; omit it for a read-only card. While `isEditing` the card
  * is replaced in place by a `CategoryForm` (Save changes / Cancel) wired to `onSave` / `onCancelEdit`.
  * `budget` shows this month's progress; `budgetCurrency` offers the budget field while editing an active category.
+ * `pendingBudget` is a group limit in another currency, shown as not counted and offered for saving again.
  */
 export function CategoryCard({
   category,
@@ -20,6 +28,7 @@ export function CategoryCard({
   onCancelEdit,
   budget,
   budgetCurrency,
+  pendingBudget,
   error
 }: {
   category: Category;
@@ -30,6 +39,7 @@ export function CategoryCard({
   onCancelEdit?: () => void;
   budget?: CategoryBudget;
   budgetCurrency?: string;
+  pendingBudget?: PendingBudget;
   /** The server's refusal of the last card action. */
   error?: string;
 }) {
@@ -41,10 +51,10 @@ export function CategoryCard({
             name: category.name,
             type: category.type,
             color: category.color ?? "#176b52",
-            monthlyBudget: budget ? budget.limit : ""
+            monthlyBudget: budget?.limit ?? pendingBudget?.limit ?? ""
           }}
           budgetCurrency={category.isArchived ? undefined : budgetCurrency}
-          currentBudgetCurrency={budget?.currency}
+          currentBudgetCurrency={budget?.currency ?? pendingBudget?.currency}
           submitLabel="Save changes"
           pending={savePending}
           onSubmit={onSave}
@@ -106,6 +116,11 @@ export function CategoryCard({
       actionsLabel={`Actions for ${category.name}`}
     >
       {budget ? <BudgetProgress label={`${category.name} budget`} figures={budget} /> : null}
+      {pendingBudget ? (
+        <p className="mt-2 break-words text-sm text-amber-700 dark:text-amber-400">
+          Limit {formatMoney(pendingBudget.limit, pendingBudget.currency)} is not counted until it is set again in the group currency.
+        </p>
+      ) : null}
       <ActionError message={error} />
     </RecordCard>
   );

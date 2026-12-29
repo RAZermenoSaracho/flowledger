@@ -1,4 +1,4 @@
-import { TRANSACTION_TYPES } from "@flowledger/shared";
+import { GROUP_TOTALS_NOTICE, TRANSACTION_TYPES } from "@flowledger/shared";
 import { CurrencySelect } from "../../../components/CurrencySelect";
 import { EditableField, editableControlClassName } from "../../../components/EditableField";
 import type { Account } from "../../../types/accounts.types";
@@ -339,6 +339,9 @@ export function TransactionDetailsFields({
                 <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
                   Archived group: category can&apos;t be changed
                 </p>
+              ) : null}
+              {values.groupId && values.type === "expense" ? (
+                <p className="px-2 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
               ) : null}
             </div>
           )}
