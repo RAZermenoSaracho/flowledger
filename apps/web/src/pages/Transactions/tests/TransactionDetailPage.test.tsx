@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../hooks/useAuth";
 import { server } from "../../../tests/mocks/server";
@@ -188,6 +188,7 @@ function renderPage(entry = "/transactions/tx-1", state?: unknown) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[{ pathname: entry.split("?")[0], search: entry.includes("?") ? `?${entry.split("?")[1]}` : "", state }]}>
         <AuthProvider>
+          <Link to="/transactions">Leave the form</Link>
           <Routes>
             <Route
               path="/transactions"
@@ -1253,6 +1254,28 @@ describe("TransactionDetailPage (new draft)", () => {
     await user.type(screen.getByLabelText("Share"), "5");
     expect(saveButton()).toBeEnabled();
     expect(post.calls).toBe(0);
+  });
+
+  it("does not pull the user back when they left while the new transaction was saving", async () => {
+    mockBaseline();
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API_URL}/transactions`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ transaction: makeTransaction() }, { status: 200 });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage("/transactions/new?description=Dinner&amount=10");
+    await screen.findByLabelText("Name");
+    await user.click(saveButton());
+    await waitFor(() => expect(requests).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText("Transactions list")).toBeInTheDocument();
   });
 
   it("preserves the origin after creating a transaction", async () => {

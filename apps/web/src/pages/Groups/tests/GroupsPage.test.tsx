@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
@@ -165,6 +165,42 @@ describe("GroupsPage", () => {
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent("/groups/group-9")
     );
+  });
+});
+
+describe("GroupsPage late create", () => {
+  it("does not pull the user back when they left while the new group was saving", async () => {
+    mockBaseline({ groups: [], authed: true });
+    let requests = 0;
+    let release = () => {};
+    server.use(
+      http.post(`${API_URL}/groups`, async () => {
+        requests += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ group: makeGroup({ id: "group-9", name: "Trip" }) }, { status: 200 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Link to="/elsewhere">Leave the form</Link>
+        <Routes>
+          <Route path="/groups" element={<GroupsPage />} />
+          <Route path="/groups/:id" element={<p>Opened</p>} />
+          <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+        </Routes>
+      </>,
+      { withAuth: true, route: "/groups" }
+    );
+    await waitFor(() => expect(screen.getByText("No groups found.")).toBeInTheDocument());
+    await user.click(screen.getAllByRole("button", { name: "Add group" })[0]!);
+    await user.type(screen.getByLabelText("Name"), "Trip");
+    await user.click(screen.getByRole("button", { name: "Save group" }));
+    await waitFor(() => expect(requests).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText("Elsewhere")).toBeInTheDocument();
   });
 });
 
