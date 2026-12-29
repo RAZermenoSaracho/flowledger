@@ -182,22 +182,6 @@ export const scenarios: Scenario[] = [
     }
   },
   {
-    name: "investment account: Accepts crypto checkbox",
-    url: "/accounts/acc-invest",
-    open: async (page) => {
-      await page.getByRole("checkbox", { name: "Accepts crypto" }).check();
-    }
-  },
-  {
-    name: "crypto account: new holding with the Crypto or Cash selector",
-    url: "/accounts/acc-wallet",
-    open: async (page) => {
-      await page.getByRole("tab", { name: "Holdings" }).click();
-      await page.getByRole("button", { name: "Add holding" }).click();
-      await page.getByLabel("New holding 1 type").selectOption("fiat");
-    }
-  },
-  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {
@@ -487,6 +471,22 @@ export const scenarios: Scenario[] = [
         await expectSingleRowSearchBar(page);
         await page.setViewportSize({ width, height });
       }
+    }
+  },
+  {
+    name: "investment account: Accepts crypto checkbox",
+    url: "/accounts/acc-invest",
+    open: async (page) => {
+      await page.getByRole("checkbox", { name: "Accepts crypto" }).check();
+    }
+  },
+  {
+    name: "crypto account: new holding with the Crypto or Cash selector",
+    url: "/accounts/acc-wallet",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Holdings" }).click();
+      await page.getByRole("button", { name: "Add holding" }).click();
+      await page.getByLabel("New holding 1 type").selectOption("fiat");
     }
   },
   {
