@@ -9,7 +9,7 @@ import { RecordPager } from "../../components/FormView/RecordPager";
 import { routes } from "../../constants/routes";
 import * as notificationModelsClient from "../../services/notificationModels.client";
 import type { FormViewTab } from "../../types/common.types";
-import { recordBackState } from "../../utils/recordPager";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import { ModelCodeTab } from "./components/ModelCodeTab";
 import { ModelFormTab } from "./components/ModelFormTab";
 import { ModelPlaygroundTab } from "./components/ModelPlaygroundTab";
@@ -51,7 +51,7 @@ export function NotificationModelDetailPage() {
     mutationFn: () => notificationModelsClient.deleteNotificationModel(id!),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["notification-models"] });
-      if (isMounted()) navigate(routes.notificationModels, { replace: true, state: recordBackState(location.state) });
+      if (isMounted()) navigate(routes.notificationModels, { replace: true, state: removedRecordBackState(id!, location.state) });
     },
     onError: (error) => setActionError(error.message)
   });
