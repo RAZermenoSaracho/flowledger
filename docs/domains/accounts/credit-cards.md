@@ -49,7 +49,7 @@ currentPeriodAmount = -balance - remaining(latest closed)  (signed, never clampe
 
 Card income and transfers into cards are excluded from income totals (`nonCardIncomeWhere` in `reports/utils/reportFilters.ts`) in the summary, category, cashflow, financial-overview savings-rate and `/transactions/summary` reports, so a card payment is not income. `offsetReportWhere` is unchanged, so a classified card refund still lowers Net Expenses. The report summary adds `creditCardCredits` (card repayments and card income with a per-kind breakdown), identical in Gross and Net modes. Users without cards see unchanged totals. Net worth treats card debt as a liability; the credit limit is never wealth.
 
-The group page summary (REST, `/v1` and MCP group detail) follows the same rule: card income tagged to a group is not group income, and a refund or other offset income filed there reduces the group's expenses.
+The group page summary (REST, `/v1` and MCP group detail) follows the same rule: card income tagged to a group is not group income. Every reimbursement filed there (income with `expenseOffsetCategoryId`, on a card or any other account) reduces the group's net expenses and is not group income.
 
 ## Deleting a card
 

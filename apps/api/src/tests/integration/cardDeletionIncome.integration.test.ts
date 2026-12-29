@@ -58,6 +58,20 @@ describe("income of a deleted credit card (real Postgres)", () => {
     await send("post", "/transactions", { type: "expense", name: "Rent", date: lastMonth, amount: "250", accountId: checking });
     const food = (await send("post", "/categories", { name: "Food", type: "expense" })).category.id as string;
     await income({ name: "Refund", amount: "20", accountId: card, creditCardKind: "refund", expenseOffsetCategoryId: food });
+    // A card row that a settlement recorded: a pending reversal relies on its `updatedAt`.
+    const settled = await income({ name: "Settled", amount: "15", accountId: card });
+    const { prisma } = await import("../../db/prisma.js");
+    const { userId } = settled;
+    const shared = await prisma.sharedExpense.create({
+      data: { ownerUserId: userId, title: "Dinner", totalAmount: "15", participants: { create: { participantName: "Friend", shareAmount: "15" } } },
+      include: { participants: true }
+    });
+    await prisma.settlementRequest.create({
+      data: { sharedExpenseParticipantId: shared.participants[0]!.id, debtorUserId: userId, creditorUserId: userId, amount: "15", status: "approved", creditorTransactionId: settled.id }
+    });
+    const settledRow = () => prisma.transaction.findUniqueOrThrow({ where: { id: settled.id }, select: { updatedAt: true, fromDeletedCard: true } });
+    const { updatedAt } = await settledRow();
+
     const before = await figures(send, checking);
     expect(before.summary).toBe(2000);
     expect(before.savings).toMatchObject({ status: "ok", rate: 75 });
@@ -69,6 +83,7 @@ describe("income of a deleted credit card (real Postgres)", () => {
     expect(await netExpenses()).toBe(expensesBefore);
     const unlinked = (await send("get", `/transactions/${plain.id}`)).transaction;
     expect(unlinked).toMatchObject({ fromDeletedCard: true });
+    expect(await settledRow()).toEqual({ updatedAt, fromDeletedCard: true });
 
     // The web sends an explicit null kind for a row with no card.
     const { transaction } = await send("put", `/transactions/${plain.id}`, { name: "Renamed", creditCardKind: null });
