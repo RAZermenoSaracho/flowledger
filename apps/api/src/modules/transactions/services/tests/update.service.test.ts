@@ -16,7 +16,8 @@ vi.mock("../../../shared-expenses/services/apply.service.js", () => ({
   applySharedExpenseToTransaction: vi.fn()
 }));
 
-vi.mock("../../utils/transactionCurrency.js", () => ({
+vi.mock("../../utils/transactionCurrency.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveTransactionCurrencyFields: vi.fn()
 }));
 
@@ -298,7 +299,7 @@ describe("updateTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "MXN",
       exchangeRate: 17,
-      amountInPreferredCurrency: new Prisma.Decimal("1700")
+      amountInPreferredCurrency: new Prisma.Decimal("1700"), valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>

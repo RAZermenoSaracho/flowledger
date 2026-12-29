@@ -190,6 +190,7 @@ export const LIST_QUERY_FIELDS = {
     "executionCurrency",
     "exchangeRate",
     "amountInPreferredCurrency",
+    "valueCurrency",
     "type",
     "date",
     "categoryId",

@@ -21,6 +21,8 @@ export type Transaction = {
   /** `null` with `amountInPreferredCurrency` when the transaction was saved without a price. */
   exchangeRate: number | null;
   amountInPreferredCurrency: number | null;
+  /** Currency of `amountInPreferredCurrency`; `null` with a value means unknown. */
+  valueCurrency: string | null;
   type: TransactionType;
   date: string;
   categoryId?: string | null;
@@ -130,6 +132,10 @@ export type ProviderImportedTransaction = {
 
 /** Income/expenses/balance summary shape. */
 export type TransactionsSummary = {
+  /** The currency of the totals. */
+  currency: string;
+  /** Some values were converted at current rates. */
+  estimated: boolean;
   income: number;
   expenses: number;
   balance: number;

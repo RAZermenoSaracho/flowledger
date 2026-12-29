@@ -122,7 +122,9 @@ Incompatible stored holdings in crypto accounts remain readable and valued; upda
 
 ## Outdated and missing exchange rates
 
-These rules hold for the internal routes, `/v1` and MCP. Saving a transaction never fails for a missing price: `exchangeRate` and `amountInPreferredCurrency` are both `null` when there is no current one, and `POST`/`PUT /transactions` accept an optional decimal-string `amountInPreferredCurrency` to set the value by hand (the rate is derived from it; `400` with that field when it has too many decimals, has another sign than `amount`, differs from it in the same currency or gives a rate out of range). `GET /transactions/summary` and MCP `get_transaction_summary` add `partial`, `excluded` and `disclosures` for records left out because they have no value.
+These rules hold for the internal routes, `/v1` and MCP. Saving a transaction never fails for a missing price: `exchangeRate` and `amountInPreferredCurrency` are both `null` when there is no current one, and `POST`/`PUT /transactions` accept an optional decimal-string `amountInPreferredCurrency` to set the value by hand (the rate is derived from it; `400` with that field when it has too many decimals, has another sign than `amount`, differs from it in the same currency or gives a rate out of range). `GET /transactions/summary` and MCP `get_transaction_summary` add `partial`, `excluded` and `disclosures` for records left out because they have no value or no rate.
+
+`valueCurrency` is the currency of `amountInPreferredCurrency`; `null` with a value means it is unknown. `POST`/`PUT /transactions` accept it with a hand-entered value (default: the preferred currency, except that an update repeating the stored number keeps its currency; ignored without a value). The summary returns `currency` (the preferred one, else USD) and `estimated` (values in another or unknown currency were converted at current rates); an outdated rate adds `stale_prices` to `disclosures` and `pricesAsOf`. Filtering and sorting by `amountInPreferredCurrency` compare in that currency; cursor pagination is not supported with that sort.
 
 Reads do not fail for a missing rate:
 
