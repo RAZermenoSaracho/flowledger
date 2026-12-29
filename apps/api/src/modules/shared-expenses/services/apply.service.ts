@@ -15,6 +15,7 @@ import {
   validateSharedExpenseParticipants
 } from "../utils/assertions.js";
 import {
+  assertCurrencyMovable,
   assertNotSettled,
   assertRemovable,
   assertShareEditable,
@@ -51,8 +52,8 @@ export const sharedExpenseResponseInclude = {
  *
  * `previousType` is the transaction type before the surrounding update. `input` undefined means "no structural
  * change" (the transaction's type or amount changed): direction flips still re-propose, and a transfer removes sharing.
- * With `currencyChanged`, every restated row takes the new currency and an answered one is proposed again; a row with a
- * payment or settlement request cannot move (400 on `executionCurrency`).
+ * With `currencyChanged`, every restated row takes the new currency, an app user's is proposed (again) and notified, and
+ * a row with a payment or a pending, approved or reversed settlement request cannot move (400 on `executionCurrency`).
  * @returns the shared expense with `transaction` and `participants`, or `null` when none remains.
  */
 export async function applySharedExpenseToTransaction(
@@ -242,12 +243,7 @@ export async function applySharedExpenseToTransaction(
     const { row } = entry;
     const field = `sharedExpense.participants.${entry.index}.share`;
     assertShareEditable(row, entry.share, field);
-    if (currencyChanged && hasSettlementActivity(row)) {
-      throw fieldError(
-        "executionCurrency",
-        `${row.participantName}'s share has payments or settlement requests in ${row.currency}, so the currency cannot change.`
-      );
-    }
+    if (currencyChanged) assertCurrencyMovable(row);
     const amountChanged = !entry.share.eq(row.shareAmount);
     const raised = entry.share.gt(row.shareAmount);
     let acceptance = row.acceptance;
@@ -281,13 +277,14 @@ export async function applySharedExpenseToTransaction(
       });
       if (updated.count !== 1) throw changedWhileEditing();
     }
-    if (row.userId && acceptance === "proposed" && row.acceptance !== "proposed") {
+    // A new currency changes what an unanswered invitee would accept, so they hear it too.
+    if (row.userId && acceptance === "proposed" && (row.acceptance !== "proposed" || currencyChanged)) {
       notifications.push({
         userId: row.userId,
         senderUserId: ownerUserId,
         type: "shared_expense_updated",
         title: "Shared expense updated",
-        message: `${updatedMessage("changed the proposal for")} Your share is now ${moneyText(entry.share, transaction.executionCurrency)}; accept it again.`,
+        message: `${updatedMessage("changed the proposal for")} Your share is now ${moneyText(entry.share, transaction.executionCurrency)}; ${row.acceptance === "proposed" ? "accept or reject it" : "accept it again"}.`,
         metadata: base(existing.id, row.id)
       });
     }

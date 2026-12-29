@@ -59,7 +59,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   if (currencyChanged && existing.sharedExpense?.participants.length && !restatesSharing && body.type !== "transfer") {
     throw fieldError(
       "executionCurrency",
-      "Cannot change the currency of a shared transaction without restating the participant shares"
+      "To change the currency of a shared transaction, enter the shares again in the new currency or turn sharing off"
     );
   }
 

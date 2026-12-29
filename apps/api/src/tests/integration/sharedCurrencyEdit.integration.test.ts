@@ -8,7 +8,7 @@ import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js"
 let app: Express;
 let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 
-const REFUSED = "Cannot change the currency of a shared transaction without restating the participant shares";
+const REFUSED = "To change the currency of a shared transaction, enter the shares again in the new currency or turn sharing off";
 
 beforeAll(async () => {
   await startTestDatabase();
@@ -76,6 +76,50 @@ describe("currency of a shared transaction", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await s.share()).toMatchObject({ currency: "MXN", acceptance: "proposed" });
     expect((await s.share()).shareAmount.toFixed()).toBe("50");
+  });
+
+  it.each(["unanswered", "rejected"])("notifies an %s invitee of the new currency", async (state) => {
+    const s = await shared();
+    if (state === "rejected") {
+      expect((await request(app).post(`/shared-expenses/${(await s.share()).sharedExpenseId}/reject`).set(s.friendAuth)).status).toBe(200);
+    }
+    expect((await s.restate("900")).status).toBe(200);
+    expect(await s.share()).toMatchObject({ currency: "MXN", acceptance: "proposed" });
+    const notices = await prisma.notification.findMany({ where: { userId: s.friend.user.id, type: "shared_expense_updated" } });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.message).toMatch(/900[.,0]* ?MXN|MXN ?900|MX\$ ?900/);
+  });
+
+  it("refuses restated shares after a reversed settlement", async () => {
+    const s = await shared();
+    await s.accept();
+    expect((await request(app).post(`/debts/${(await s.share()).id}/settle`).set(s.auth)).status).toBe(200);
+    const settlement = await prisma.settlementRequest.findFirstOrThrow({ where: { sharedExpenseParticipantId: (await s.share()).id } });
+    expect((await request(app).post(`/settlements/${settlement.id}/reversal`).set(s.auth).send({ removeMyTransaction: false })).status).toBe(201);
+    const reversal = await prisma.settlementReversal.findFirstOrThrow({ where: { settlementRequestId: settlement.id } });
+    expect((await request(app).post(`/settlement-reversals/${reversal.id}/approve`).set(s.friendAuth).send({ removeMyTransaction: false })).status).toBe(200);
+
+    const res = await s.restate("50");
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(res.body.issues.fieldErrors.executionCurrency[0]).toContain("Turn sharing off");
+    expect(await s.share()).toMatchObject({ currency: "USD" });
+  });
+
+  it("never leaves an acceptance of the old amount when it races the currency edit", async () => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const s = await shared();
+      const expenseId = (await s.share()).sharedExpenseId;
+      const [edited, accepted] = await Promise.all([
+        s.restate("900"),
+        request(app).post(`/shared-expenses/${expenseId}/accept`).set(s.friendAuth)
+      ]);
+      expect([200, 409]).toContain(edited.status);
+      expect(accepted.status).toBeLessThan(500);
+      const share = await s.share();
+      // Either the edit lost and nothing moved, or the share moved and was accepted only after it did.
+      expect(share.currency).toBe(await s.currency());
+      if (edited.status === 409) expect(share.currency).toBe("USD");
+    }
   });
 
   it("refuses restated shares that have a pending request or a payment", async () => {

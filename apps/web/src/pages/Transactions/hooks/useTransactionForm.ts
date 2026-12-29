@@ -6,6 +6,7 @@ import { useIsMounted } from "../../../hooks/useIsMounted";
 import type { Account } from "../../../types/accounts.types";
 import type { Transaction } from "../../../types/transactions.types";
 import type { TransactionDraft } from "../types/transactions.types";
+import { resetSharesOnCurrencyChange } from "../utils/transactionDraftReducers";
 import { saveTransactionDraft } from "../utils/transactionSave";
 import { validateTransactionDraft } from "../utils/transactionValidation";
 
@@ -41,7 +42,7 @@ export function useTransactionForm({
   const location = useLocation();
   const isMounted = useIsMounted();
 
-  return useFormDraft<TransactionDraft>({
+  const form = useFormDraft<TransactionDraft>({
     initial,
     validate: (values) => validateTransactionDraft(values, accounts, original?.amountInPreferredCurrency),
     save: async (values, changedKeys) => {
@@ -52,4 +53,19 @@ export function useTransactionForm({
       if (!original && isMounted()) navigate(routes.transaction(saved.id), { replace: true, state: location.state });
     }
   });
+
+  const update = (fn: (draft: TransactionDraft) => TransactionDraft) =>
+    form.update((current) => resetSharesOnCurrencyChange(current, fn(current), initial));
+
+  return {
+    ...form,
+    update,
+    revertField: (key: keyof TransactionDraft) => {
+      if (key === "executionCurrency" && initial) {
+        update((current) => ({ ...current, executionCurrency: initial.executionCurrency }));
+      } else {
+        form.revertField(key);
+      }
+    }
+  };
 }

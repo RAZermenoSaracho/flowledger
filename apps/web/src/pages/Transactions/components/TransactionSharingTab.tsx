@@ -123,6 +123,12 @@ export function TransactionSharingTab({
       ) : null}
       {values.isShared ? (
         <>
+          {values.shareReset ? (
+            <p role="status" className={mutedClassName}>
+              The currency changed, so shares are now in {currency}. Equal shares were recalculated from the total; other
+              amounts must be entered again.
+            </p>
+          ) : null}
           <EditableField label="Shared transaction title">
             <input
               className={editableControlClassName}

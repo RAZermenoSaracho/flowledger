@@ -105,7 +105,7 @@ export function buildSharedExpenseUpdate(draft: TransactionDraft): Record<string
 /**
  * Body of `PUT /transactions/:id`: only the changed core fields. `date` is sent only when changed
  * (keeping the stored seconds), and a type change also sends the fields the type couples to, and emptying a stored fee sends `feeAmount: null, feeCurrency: null` to clear it. Any
- * sharing change sends the whole sharing state as `sharedExpense`, applied atomically with the rest.
+ * sharing change, or a new currency on a shared draft, sends the whole sharing state as `sharedExpense`, applied atomically with the rest.
  */
 export function buildUpdateBody(
   draft: TransactionDraft,
@@ -136,7 +136,8 @@ export function buildUpdateBody(
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;
   }
-  if (changedKeys.some((key) => SHARING_KEYS.includes(key))) {
+  // A new currency restates the shares even when the numbers typed are the old ones.
+  if (changedKeys.some((key) => SHARING_KEYS.includes(key)) || (keys.has("executionCurrency") && draft.isShared)) {
     body.sharedExpense = buildSharedExpenseUpdate(draft);
   }
   return body;
