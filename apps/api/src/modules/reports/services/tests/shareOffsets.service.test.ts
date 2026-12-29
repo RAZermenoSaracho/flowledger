@@ -39,7 +39,7 @@ describe("getAcceptedShareRows", () => {
       acceptance: "accepted",
       userId: "u",
       categoryId: undefined,
-      sharedExpense: { ownerUserId: { not: "u" }, transaction: { is: { isSettlement: false } } }
+      sharedExpense: { ownerUserId: { not: "u" }, transaction: { is: expect.objectContaining({ isSettlement: false }) } }
     });
   });
 });

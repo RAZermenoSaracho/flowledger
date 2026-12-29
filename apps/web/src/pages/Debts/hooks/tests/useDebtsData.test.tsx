@@ -55,8 +55,6 @@ describe("useDebtsData", () => {
       expect(result.current.workflow.incomeCategoryOptionsFor(request).map((c) => c.id))
         .toEqual(["inc"])
     );
-    expect(result.current.workflow.expenseOffsetCategoryOptionsFor(request).map((c) => c.id))
-      .toEqual(["exp"]);
     await waitFor(() =>
       expect(result.current.accounts).toEqual([{ id: "acc-1", name: "Checking" }])
     );

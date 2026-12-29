@@ -607,4 +607,83 @@ describe("category monthly budgets (real Postgres)", () => {
     expect((await d.cashflow({ groupId: group })).cashflow.at(-1)).toMatchObject({ netExpenses: 200 });
     expect((await d.summary()).summary.totalNetExpenses).toBe(2200);
   });
+
+  // A shared income, plain (salary split) or a refund offsetting the shared expense's category, accepted by `b`.
+  async function sharedIncome(refund: boolean) {
+    const d = await dinner();
+    await d.edit([{ manualName: "Nobody", share: "1" }]);
+    await d.a.account("MXN");
+    expect((await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false }, amount: "4000", accountAmount: "4000" })).status).toBe(200);
+    const income = await d.a.tx({ type: "income", amount: "1000", accountId: d.mxn, categoryId: d.salary, ...(refund ? { expenseOffsetCategoryId: d.food } : {}) });
+    const shared = await request(app).put(`/transactions/${income}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Split", participants: [{ userId: d.b.user.id, share: "500" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: income } } });
+    expect((await request(app).post(`/shared-expenses/${row.sharedExpenseId}/accept`).set(d.b.auth)).status).toBe(200);
+    return d;
+  }
+
+  it("splits shared plain income between the two incomes", async () => {
+    const d = await sharedIncome(false);
+    expect(await net(d.a)).toEqual([4000, 500]);
+    expect(await net(d.b)).toEqual([0, 500]);
+    expect((await d.cashflow()).cashflow.at(-1)).toMatchObject({ netExpenses: 4000, netIncome: 500 });
+  });
+
+  it("splits a shared refund as a smaller expense on both sides, never as income", async () => {
+    const d = await sharedIncome(true);
+    expect(await net(d.a)).toEqual([3500, 0]);
+    expect(await net(d.b)).toEqual([-500, 0]);
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("3500");
+    expect(await d.a.reportTotal(d.food)).toBe(3500);
+    expect((await d.cashflow()).cashflow.at(-1)).toMatchObject({ netExpenses: 3500, netIncome: 0 });
+  });
+
+  it("keeps a settlement received on a card in card credits, not in income", async () => {
+    const d = await dinner();
+    const card = (await request(app).post("/accounts").set(d.a.auth).send({ name: "Visa", type: "credit_card", currency: "MXN" })).body.account.id as string;
+    await d.a.tx({ type: "income", amount: "700", accountId: card, creditCardKind: "payment", isSettlement: true });
+    expect((await d.summary()).summary).toMatchObject({ totalGrossIncome: 0, creditCardCredits: { payments: "700", total: "700" } });
+  });
+
+  it("gives a participant no income from shared card income", async () => {
+    const d = await dinner();
+    const card = (await request(app).post("/accounts").set(d.a.auth).send({ name: "Visa", type: "credit_card", currency: "MXN" })).body.account.id as string;
+    const income = await d.a.tx({ type: "income", amount: "900", accountId: card, creditCardKind: "cashback" });
+    const shared = await request(app).put(`/transactions/${income}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Cashback", participants: [{ userId: d.b.user.id, share: "300" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: income } } });
+    expect((await request(app).post(`/shared-expenses/${row.sharedExpenseId}/accept`).set(d.b.auth)).status).toBe(200);
+    expect(await net(d.b)).toEqual([0, 0]);
+  });
+
+  it("leaves marked records out of a Group's totals and of the savings rate", async () => {
+    const d = await dinner();
+    const group = (await request(app).post("/groups").set(d.a.auth).send({ name: "Trip" })).body.group.id as string;
+    const category = (await request(app).post(`/groups/${group}/categories`).set(d.a.auth).send({ name: "Hotel", type: "expense" })).body.category.id as string;
+    await d.a.tx({ amount: "300", accountId: d.mxn, categoryId: category, groupId: group });
+    await d.a.tx({ amount: "50", accountId: d.mxn, categoryId: category, groupId: group, isSettlement: true });
+    expect((await request(app).get(`/groups/${group}`).set(d.a.auth)).body.group.summary).toMatchObject({ totalExpenses: 300 });
+
+    const lastMonth = monthEdge("UTC", -86_400_000);
+    await d.a.tx({ type: "income", amount: "1000", accountId: d.mxn, categoryId: d.salary, date: lastMonth });
+    await d.a.tx({ type: "income", amount: "5000", accountId: d.mxn, categoryId: d.salary, date: lastMonth, isSettlement: true });
+    await d.a.tx({ amount: "400", accountId: d.mxn, categoryId: d.food, date: lastMonth });
+    const overview = (await request(app).get("/reports/financial-overview").query({ timeZone: "UTC" }).set(d.a.auth)).body;
+    expect(overview.savingsRate, JSON.stringify(overview)).toMatchObject({ netIncome: 1000, netExpenses: 400 });
+  });
+
+  it("never leaves a record both shared and marked when both are requested at once", async () => {
+    const d = await dinner();
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const id = await d.a.tx({ amount: "10", accountId: d.mxn, categoryId: d.food });
+      await Promise.all([
+        request(app).put(`/transactions/${id}`).set(d.a.auth).send({ isSettlement: true }),
+        request(app).post("/shared-expenses").set(d.a.auth).send({ title: "Race", transactionId: id, participants: [{ participantName: "x", shareAmount: "1" }] })
+      ]);
+      const row = await prisma.transaction.findUniqueOrThrow({ where: { id }, include: { sharedExpense: true } });
+      expect(row.isSettlement && Boolean(row.sharedExpense)).toBe(false);
+    }
+  });
 });

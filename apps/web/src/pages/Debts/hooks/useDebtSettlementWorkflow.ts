@@ -69,8 +69,7 @@ export function useDebtSettlementWorkflow({
         ? { accountAmount: draft.accountAmount.trim() }
         : {}),
       accountId: draft.accountId,
-      categoryId: draft.categoryId,
-      expenseOffsetCategoryId: draft.expenseOffsetCategoryId || null
+      categoryId: draft.categoryId
     };
   }
 
@@ -231,41 +230,16 @@ export function useDebtSettlementWorkflow({
       : privateIncomeCategories;
   }
 
-  function expenseOffsetCategoryOptionsFor(request: SettlementRequest) {
-    const originalGroupId = originGroupIdOf(request);
-    const originalGroup = originalGroupId
-      ? groupById.get(originalGroupId)
-      : undefined;
-    return originalGroup
-      ? originalGroup.categories.filter(
-          (category) => category.type === "expense"
-        )
-      : privateExpenseCategories;
-  }
-
   function defaultApprovalDraftFor(
     request?: SettlementRequest
   ): SettlementApprovalDraft {
     const incomeCategories = request
       ? incomeCategoryOptionsFor(request)
       : privateIncomeCategories;
-    const expenseOffsetCategories = request
-      ? expenseOffsetCategoryOptionsFor(request)
-      : privateExpenseCategories;
-    const originalCategoryId = request?.sharedExpenseParticipant
-      ? (sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense)
-          .categoryId ?? "")
-      : "";
-
     return {
       accountAmount: "",
       accountId: accounts[0]?.id ?? "",
-      categoryId: incomeCategories[0]?.id ?? "",
-      expenseOffsetCategoryId: expenseOffsetCategories.some(
-        (category) => category.id === originalCategoryId
-      )
-        ? originalCategoryId
-        : ""
+      categoryId: incomeCategories[0]?.id ?? ""
     };
   }
 
@@ -427,7 +401,6 @@ export function useDebtSettlementWorkflow({
     updateDraft,
     categoryOptionsFor,
     incomeCategoryOptionsFor,
-    expenseOffsetCategoryOptionsFor,
     approvalDraftFor,
     updateApprovalDraft,
     submitSettlement,

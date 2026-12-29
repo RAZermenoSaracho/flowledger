@@ -212,11 +212,11 @@ export function calculateMonthlyCashflow(
       transaction.expenseOffsetCategoryId &&
       matchesOffsetCategory
     ) {
-      row.expenseReimbursements = row.expenseReimbursements.plus(amount);
+      // Shares of a refund give part of the reimbursement to the participants; it was never income.
+      row.expenseReimbursements = row.expenseReimbursements.plus(amount).minus(transaction.acceptedShares ?? 0);
     }
     if (transaction.type === "income" && matchesCategory && !isCardIncome) {
-      if (transaction.expenseOffsetCategoryId) row.incomeOffsets = row.incomeOffsets.plus(amount);
-      row.incomeOffsets = row.incomeOffsets.plus(transaction.acceptedShares ?? 0);
+      row.incomeOffsets = row.incomeOffsets.plus(transaction.expenseOffsetCategoryId ? amount : (transaction.acceptedShares ?? 0));
     }
     if (transaction.type === "expense" && matchesCategory) {
       row.expenses = row.expenses.plus(amount);

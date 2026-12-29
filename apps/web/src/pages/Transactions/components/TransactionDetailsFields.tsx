@@ -130,7 +130,7 @@ export function TransactionDetailsFields({
           }
         >
           {TRANSACTION_TYPES.map((type) => (
-            <option key={type} value={type}>
+            <option key={type} value={type} disabled={type === "transfer" && values.isSettlement}>
               {formatEnumLabel(type)}
             </option>
           ))}
@@ -389,6 +389,7 @@ export function TransactionDetailsFields({
           <p id="settlement-mark-hint" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Money moving between people: it changes account balances but no income or expense total.
             {values.isShared ? " A shared record cannot be a settlement." : ""}
+            {values.isSettlement && !transaction?.settlementMarkLocked ? " Unmark it to make it a transfer." : ""}
             {transaction?.settlementMarkLocked ? (
               <>
                 {" "}

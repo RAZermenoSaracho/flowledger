@@ -251,6 +251,11 @@ export async function updateTransaction(userId: string, id: string, input: Updat
       await applySharedExpenseToTransaction(tx, userId, updatedTransaction, existing.type, sharedExpenseInput);
     }
 
+    // Checked after the row is locked by the update above: a share may have been committed since `existing` was read.
+    if (isSettlement && !existing.isSettlement && (await tx.sharedExpense.count({ where: { transactionId: existing.id } })) > 0) {
+      throw fieldError("isSettlement", "Only an income or expense that is not shared can be a settlement");
+    }
+
     return updatedTransaction;
   });
 }

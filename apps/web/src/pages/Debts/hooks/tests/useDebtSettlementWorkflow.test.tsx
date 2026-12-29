@@ -195,29 +195,12 @@ describe("useDebtSettlementWorkflow — drafts", () => {
 });
 
 describe("useDebtSettlementWorkflow — approval drafts", () => {
-  it("approvalDraftFor defaults to the first account/income category, no expense offset by default", () => {
+  it("approvalDraftFor defaults to the first account/income category", () => {
     const { result } = renderWorkflow();
     const draft = result.current.approvalDraftFor(makeRequest());
 
     expect(draft.accountId).toBe("acc-1");
     expect(draft.categoryId).toBe("cat-private-income");
-    expect(draft.expenseOffsetCategoryId).toBe("");
-  });
-
-  it("approvalDraftFor pre-selects the expense-offset category when the original category is a valid expense option", () => {
-    const request = makeRequest({
-      sharedExpenseParticipant: makeDebt({
-        sharedExpense: {
-          ...makeDebt().sharedExpense,
-          transaction: { categoryId: "cat-private-expense" } as Debt["sharedExpense"]["transaction"]
-        }
-      })
-    });
-    const { result } = renderWorkflow();
-
-    expect(result.current.approvalDraftFor(request).expenseOffsetCategoryId).toBe(
-      "cat-private-expense"
-    );
   });
 
   it("updateApprovalDraft merges a field into the current approval draft", () => {

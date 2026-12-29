@@ -528,4 +528,11 @@ describe("TransactionDetailsFields settlement mark", () => {
     expect(screen.getByRole("checkbox", { name: "Settlement, not counted" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "View the settlement" })).toBeInTheDocument();
   });
+
+  it("does not let a marked record become a transfer, and says why", () => {
+    mockCurrencies();
+    renderWithProviders(<Harness initial={initial({ isSettlement: true })} />);
+    expect(screen.getByRole("option", { name: "Transfer" })).toBeDisabled();
+    expect(screen.getByText(/Unmark it to make it a transfer\./)).toBeInTheDocument();
+  });
 });

@@ -26,8 +26,17 @@ export async function shareAmounts(relations: Partial<ShareRelations>, converter
 }
 
 /**
+ * A share of a refund (income with an expense-offset category) is not income: it moves expense reimbursement from the
+ * owner to the participant, so it becomes a negated expense share.
+ */
+function asOffset<T extends { type: string; categoryId: string | null; shareAmount: Prisma.Decimal }>(share: T, refund: boolean) {
+  return refund ? { ...share, type: "expense" as const, shareAmount: share.shareAmount.negated() } : share;
+}
+
+/**
  * The user's own accepted shares of other people's records, filtered like their transactions: `where.categoryId`
- * matches the category they chose for the share; date and Group match the shared record.
+ * matches the category they chose for the share; date and Group match the shared record. Shared card income is left
+ * out, as it is for its owner.
  */
 async function getOwnShares(where: Prisma.TransactionWhereInput) {
   const { userId, categoryId, ...record } = where;
@@ -36,16 +45,24 @@ async function getOwnShares(where: Prisma.TransactionWhereInput) {
       ...acceptedShare,
       userId: userId as string,
       categoryId: categoryId as Prisma.SharedExpenseParticipantWhereInput["categoryId"],
-      sharedExpense: { ownerUserId: { not: userId as string }, transaction: { is: record } }
+      sharedExpense: {
+        ownerUserId: { not: userId as string },
+        transaction: {
+          is: { ...record, AND: [{ OR: [{ type: "expense" }, nonCardIncomeWhere, { expenseOffsetCategoryId: { not: null } }] }] }
+        }
+      }
     },
     select: {
       shareAmount: true,
       currency: true,
       categoryId: true,
-      sharedExpense: { select: { transaction: { select: { type: true, date: true } } } }
+      sharedExpense: { select: { transaction: { select: { type: true, date: true, expenseOffsetCategoryId: true } } } }
     }
   });
-  return shares.map(({ sharedExpense, ...share }) => ({ ...share, ...sharedExpense.transaction! }));
+  return shares.map(({ sharedExpense, ...share }) => {
+    const { type, date, expenseOffsetCategoryId } = sharedExpense.transaction!;
+    return asOffset({ ...share, type, date }, Boolean(expenseOffsetCategoryId));
+  });
 }
 
 /**
@@ -55,19 +72,35 @@ async function getOwnShares(where: Prisma.TransactionWhereInput) {
  * and lands on the record's date, whenever it is accepted or paid.
  */
 export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput) {
+  // A refund's share belongs to its expense-offset category, every other share to the record's own category.
+  const { categoryId, ...record } = where;
   const others = await prisma.sharedExpenseParticipant.findMany({
     where: {
       ...acceptedShare,
-      sharedExpense: { transaction: { is: { ...where, AND: [{ OR: [{ type: "expense" }, nonCardIncomeWhere] }] } } }
+      sharedExpense: {
+        transaction: {
+          is: {
+            ...record,
+            OR: [
+              { type: "expense", categoryId },
+              { type: "income", expenseOffsetCategoryId: null, categoryId, AND: [nonCardIncomeWhere] },
+              { type: "income", expenseOffsetCategoryId: categoryId ?? { not: null } }
+            ]
+          }
+        }
+      }
     },
     select: {
       shareAmount: true,
       currency: true,
-      sharedExpense: { select: { transaction: { select: { type: true, categoryId: true } } } }
+      sharedExpense: { select: { transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true } } } }
     }
   });
   const shares = [
-    ...others.map(({ sharedExpense, ...share }) => ({ ...share, ...sharedExpense.transaction! })),
+    ...others.map(({ sharedExpense, ...share }) => {
+      const { type, categoryId, expenseOffsetCategoryId } = sharedExpense.transaction!;
+      return asOffset({ ...share, type, categoryId: expenseOffsetCategoryId ?? categoryId }, Boolean(expenseOffsetCategoryId));
+    }),
     ...(await getOwnShares(where)).map((share) => ({ ...share, shareAmount: share.shareAmount.negated() }))
   ];
 

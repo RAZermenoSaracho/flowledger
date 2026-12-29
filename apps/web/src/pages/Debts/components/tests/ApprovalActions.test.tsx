@@ -58,8 +58,7 @@ function baseProps(overrides: Partial<Parameters<typeof ApprovalActions>[0]> = {
     request: makeRequest(),
     accounts: [makeAccount()],
     incomeCategories: [makeCategory()],
-    expenseOffsetCategories: [makeCategory({ id: "cat-expense", type: "expense" })],
-    draft: { accountAmount: "", accountId: "", categoryId: "", expenseOffsetCategoryId: "" },
+    draft: { accountAmount: "", accountId: "", categoryId: "" },
     isActing: false,
     onDraftChange: vi.fn(),
     onApprove: vi.fn(),
@@ -92,7 +91,7 @@ function previewBody(overrides: Record<string, unknown> = {}) {
     }
   };
 }
-const filledDraft = { accountAmount: "", accountId: "acc-1", categoryId: "cat-1", expenseOffsetCategoryId: "" };
+const filledDraft = { accountAmount: "", accountId: "acc-1", categoryId: "cat-1" };
 
 describe("ApprovalActions", () => {
   it("states that approval automatically creates two real transactions", () => {
@@ -133,24 +132,9 @@ describe("ApprovalActions", () => {
     expect(screen.getByRole("option", { name: "Checking" })).toBeInTheDocument();
   });
 
-  it("enables the offset category select only for an expense-originated request", () => {
+  it("offers no offset category: the server settles against the original record", () => {
     renderWithProviders(<ApprovalActions {...baseProps()} />);
-    expect(screen.getByLabelText("Offset category")).not.toBeDisabled();
-  });
-
-  it("disables the offset category select for a non-expense-originated request", () => {
-    renderWithProviders(
-      <ApprovalActions
-        {...baseProps({
-          request: makeRequest({
-            sharedExpenseParticipant: {
-              sharedExpense: { transaction: { type: "income" } }
-            } as unknown as Debt
-          })
-        })}
-      />
-    );
-    expect(screen.getByLabelText("Offset category")).toBeDisabled();
+    expect(screen.queryByLabelText("Offset category")).not.toBeInTheDocument();
   });
 
   it("calls onDraftChange when a field changes", async () => {

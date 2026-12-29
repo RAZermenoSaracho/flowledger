@@ -172,7 +172,9 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   ]);
   const totalNetIncome = ordinaryNetIncome.minus(incomeShares);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
-  const creditCardCredits = await getCreditCardCredits(baseWhere, converter);
+  // Card credits describe what reduced the card's debt, settlement money included.
+  const { isSettlement: _marked, ...cardWhere } = baseWhere;
+  const creditCardCredits = await getCreditCardCredits(cardWhere, converter);
   const amountMode = filters.amountMode ?? "net";
   const reportIncome = amountMode === "gross" ? totalGrossIncome : totalNetIncome;
   const reportExpenses =
