@@ -16,7 +16,7 @@ describe("card credits in group totals (real Postgres)", () => {
   }, 180_000);
   afterAll(stopTestDatabase);
 
-  it("does not count card income as group income, before or after the card is deleted", async () => {
+  it("takes card refunds off group expense and counts no card credit as income, before and after card deletion", async () => {
     const auth = await createAuthedUser(app);
     const headers = { Authorization: `Bearer ${auth.token}` };
     const send = async (method: "get" | "post" | "delete", url: string, body?: object) => {
@@ -28,16 +28,20 @@ describe("card credits in group totals (real Postgres)", () => {
     const checking = await account({ name: "Checking", type: "checking" });
     const card = await account({ name: "Card", type: "credit_card", creditLimit: "5000" });
     const group = (await send("post", "/groups", { name: "Trip" })).group.id as string;
-    const date = new Date().toISOString();
-    const add = (body: object) => send("post", "/transactions", { date, groupId: group, ...body });
-    await add({ type: "income", name: "Pot", amount: "1000", accountId: checking });
-    await add({ type: "expense", name: "Hotel", amount: "800", accountId: card });
+    const food = (await send("post", `/groups/${group}/categories`, { name: "Food", type: "expense" })).category.id as string;
+    const add = (body: object) => send("post", "/transactions", { date: new Date().toISOString(), groupId: group, ...body });
+    await add({ type: "expense", name: "Hotel", amount: "1000", accountId: card, categoryId: food });
     await add({ type: "income", name: "Payment", amount: "500", accountId: card, creditCardKind: "payment" });
+    await add({ type: "income", name: "Refund", amount: "200", accountId: card, creditCardKind: "refund", expenseOffsetCategoryId: food });
     const summary = async () => (await send("get", `/groups/${group}`)).group.summary;
-    const expected = { totalIncome: 1000, totalExpenses: 800, balance: 200 };
+    const expected = { totalIncome: 0, totalExpenses: 800, balance: -800 };
     expect(await summary()).toMatchObject(expected);
 
     await send("delete", `/accounts/${card}?confirm=true`);
     expect(await summary()).toMatchObject(expected);
+
+    // A reimbursement outside a card reduces expense the same way.
+    await add({ type: "income", name: "Paid back", amount: "100", accountId: checking, expenseOffsetCategoryId: food });
+    expect(await summary()).toMatchObject({ totalIncome: 0, totalExpenses: 700 });
   });
 });

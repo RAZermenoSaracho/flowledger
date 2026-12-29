@@ -4,7 +4,8 @@ The group summary counted card payments, refunds and cashback tagged to a group 
 
 ## What Changes
 
-- The group summary excludes card credits from income, with the filter personal reports use. Expenses are unchanged.
+- The group summary excludes card credits from income, with the filter personal reports use.
+- Offset income filed in the group (card refunds, reimbursements) reduces group expenses instead of counting as income.
 
 ## Capabilities
 

@@ -140,12 +140,16 @@ export async function getGroupById(userId: string, groupId: string) {
       }
     }),
     prisma.transaction.groupBy({
-      by: ["type", "executionCurrency"],
+      by: ["type", "executionCurrency", "expenseOffsetCategoryId"],
       where: {
         userId,
         groupId,
-        // Card credits are not income, the rule personal reports use.
-        OR: [{ type: "expense" }, { type: "income", AND: [nonCardIncomeWhere] }]
+        // The rule personal reports use: refunds and other offset income reduce expense; card credits are not income.
+        OR: [
+          { type: "expense" },
+          { type: "income", expenseOffsetCategoryId: { not: null } },
+          { type: "income", AND: [nonCardIncomeWhere] }
+        ]
       },
       _sum: { amount: true }
     }),
@@ -160,7 +164,9 @@ export async function getGroupById(userId: string, groupId: string) {
   for (const row of transactionTotals) {
     if (row.type !== "income" && row.type !== "expense") continue;
     const { value } = await converter.convert(row._sum.amount ?? new Prisma.Decimal(0), row.executionCurrency);
-    if (value) totals[row.type] = totals[row.type].plus(value);
+    if (!value) continue;
+    if (row.expenseOffsetCategoryId) totals.expense = totals.expense.minus(value);
+    else totals[row.type] = totals[row.type].plus(value);
   }
   const summary = { totalIncome: totals.income.toNumber(), totalExpenses: totals.expense.toNumber() };
 
