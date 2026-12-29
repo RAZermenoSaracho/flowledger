@@ -132,6 +132,10 @@ export type ProviderImportedTransaction = {
 
 /** Income/expenses/balance summary shape. */
 export type TransactionsSummary = {
+  /** The currency of the totals. */
+  currency: string;
+  /** Some values were converted at current rates. */
+  estimated: boolean;
   income: number;
   expenses: number;
   balance: number;

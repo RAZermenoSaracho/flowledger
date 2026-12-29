@@ -603,7 +603,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
     await user.click(saveButton());
 
     await waitFor(() => expect(put.calls).toBe(1));
-    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
+    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5", valueCurrency: "USD" });
   });
 
   it("says that a stored value has an unknown currency instead of assuming the preferred one", async () => {

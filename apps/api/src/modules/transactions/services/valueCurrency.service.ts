@@ -2,10 +2,12 @@ import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
 import type { Sieve } from "../../../db/sieve.types.js";
+import { boundPaginatedQuery } from "../../../db/sieve.js";
 import { badRequest } from "../../../utils/httpError.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { getDisplayRate } from "../../currencies/services/read.service.js";
 import type { TransactionRecord, TransactionsQueryInput } from "../types/transactions.types.js";
+import { MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
 
 /** The currency values are compared and totalled in: the user's preferred one, else USD. */
 export async function valueTargetCurrency(userId: string) {
@@ -26,10 +28,9 @@ export async function valueCondition(
 
   const [target, held] = await Promise.all([
     valueTargetCurrency(userId),
-    prisma.transaction.findMany({
-      where: { userId, amountInPreferredCurrency: { not: null } },
-      select: { valueCurrency: true, executionCurrency: true },
-      distinct: ["valueCurrency", "executionCurrency"]
+    prisma.transaction.groupBy({
+      by: ["valueCurrency", "executionCurrency"],
+      where: { userId, amountInPreferredCurrency: { not: null } }
     })
   ]);
   const branches = new Map<string, { currency: string; known: boolean }>();
@@ -48,6 +49,8 @@ export async function valueCondition(
     or.push({
       and: known
         ? [
+            // Without this an unknown-currency row makes the branch NULL, and a `not` around the filter drops it.
+            { field: "valueCurrency", op: "isNotNull" },
             { field: "valueCurrency", op: "=", value: currency },
             { field: "amountInPreferredCurrency", op: node.op, value }
           ]
@@ -59,63 +62,88 @@ export async function valueCondition(
           ]
     } as WhereInput<TransactionRecord>);
   }
-  return or.length ? { or } : { field: "id", op: "in", value: [] };
+  if (!or.length) return { field: "id", op: "in", value: [] };
+  // Stays NULL for records without a value, so a `not` around the filter still leaves them out.
+  or.push({
+    and: [
+      { field: "amountInPreferredCurrency", op: "isNull" },
+      { field: "amountInPreferredCurrency", op: node.op, value: node.value }
+    ]
+  } as WhereInput<TransactionRecord>);
+  return { or };
 }
 
+type SortKey = { field: string; direction?: "asc" | "desc" };
+type ValueRow = {
+  id: string;
+  amount: Prisma.Decimal;
+  executionCurrency: string;
+  amountInPreferredCurrency: Prisma.Decimal | null;
+  valueCurrency: string | null;
+};
+
+const VALUE_FIELD = "amountInPreferredCurrency";
+
 /**
- * A transaction page sorted by value across currencies, which the database cannot do: every match is converted to
- * {@link valueTargetCurrency} and sorted here, then only the page is loaded. Records without a value or a rate sort last.
+ * A transaction page whose sort includes the value, which the database cannot order across currencies. The database orders by the
+ * other keys; rows that tie on the keys before the value are then reordered by their value in {@link valueTargetCurrency}, records
+ * without a value or a rate last. Sort and pagination are validated and capped like any other list.
  * ponytail: loads every matching row; store a converted column if that ever gets slow.
  */
 export async function listByValue(
   userId: string,
-  query: {
-    where: WhereInput<TransactionRecord>;
-    direction?: "asc" | "desc";
-    pagination: TransactionsQueryInput["pagination"];
-  },
-  pages: Sieve,
-  rows: Sieve
+  query: { where: WhereInput<TransactionRecord>; sort?: unknown; pagination: TransactionsQueryInput["pagination"] },
+  list: Sieve
 ) {
-  const pagination = query.pagination!;
+  const { sort, pagination } = boundPaginatedQuery(
+    { sort: query.sort, pagination: query.pagination },
+    MAX_TRANSACTION_PAGE_SIZE
+  ) as { sort: SortKey[]; pagination: NonNullable<TransactionsQueryInput["pagination"]> };
   if (pagination.kind === "cursor") throw badRequest("Cursor pagination isn't supported when sorting by value");
   const offset = pagination.kind === "offset" ? (pagination.page - 1) * pagination.pageSize : pagination.offset;
   const size = pagination.kind === "offset" ? pagination.pageSize : pagination.limit;
 
+  const at = sort.findIndex((key) => key.field === VALUE_FIELD);
+  const before = sort.slice(0, at).map((key) => key.field.split("."));
   const converter = createDisplayConverter(await valueTargetCurrency(userId));
-  const matches = (await rows.query<TransactionRecord>({ where: query.where })).data as unknown as {
-    id: string;
-    amount: Prisma.Decimal;
-    executionCurrency: string;
-    amountInPreferredCurrency: Prisma.Decimal | null;
-    valueCurrency: string | null;
-  }[];
-  const keyed: { id: string; value: Prisma.Decimal | null }[] = [];
-  for (const row of matches) {
+  const matches = await list.query<TransactionRecord>({
+    where: query.where,
+    sort: sort.filter((key) => key.field !== VALUE_FIELD)
+  });
+
+  let group = 0;
+  let previous: string | undefined;
+  const keyed: { row: unknown; group: number; value: Prisma.Decimal | null }[] = [];
+  for (const row of matches.data as unknown as ValueRow[]) {
+    const tie = JSON.stringify(
+      before.map((path) => path.reduce<unknown>((node, part) => (node as Record<string, unknown> | null)?.[part], row))
+    );
+    if (previous !== undefined && tie !== previous) group += 1;
+    previous = tie;
     const stored = row.amountInPreferredCurrency;
     const value =
       stored === null
         ? null
         : (await converter.convert(new Prisma.Decimal(row.valueCurrency ? stored : row.amount), row.valueCurrency ?? row.executionCurrency)).value;
-    keyed.push({ id: row.id, value });
+    keyed.push({ row, group, value });
   }
-  const sign = query.direction === "desc" ? -1 : 1;
+  const sign = sort[at]!.direction === "desc" ? -1 : 1;
+  // A stable sort: rows with the same value keep the database's order by the later keys.
   keyed.sort((a, b) => {
+    if (a.group !== b.group) return a.group - b.group;
     if (a.value === null || b.value === null) return Number(a.value === null) - Number(b.value === null);
-    return sign * (a.value.comparedTo(b.value) || a.id.localeCompare(b.id));
+    return sign * a.value.comparedTo(b.value);
   });
 
-  const ids = keyed.slice(offset, offset + size).map((row) => row.id);
-  const page = await pages.query<TransactionRecord>({ where: { and: [query.where, { field: "id", op: "in", value: ids }] } });
-  const byId = new Map(page.data.map((row) => [(row as { id: string }).id, row]));
+  const page = pagination.kind === "offset" ? pagination : null;
   return {
-    data: ids.flatMap((id) => byId.get(id) ?? []),
+    data: keyed.slice(offset, offset + size).map((entry) => entry.row as TransactionRecord),
     meta: {
-      ...page.meta,
+      ...matches.meta,
       total: keyed.length,
-      page: pagination.kind === "offset" ? pagination.page : null,
-      pageSize: pagination.kind === "offset" ? pagination.pageSize : null,
-      pageCount: pagination.kind === "offset" ? Math.ceil(keyed.length / size) : null
+      page: page?.page ?? null,
+      pageSize: page?.pageSize ?? null,
+      pageCount: page ? Math.ceil(keyed.length / size) : null
     }
   };
 }

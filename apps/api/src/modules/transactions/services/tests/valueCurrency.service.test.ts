@@ -14,7 +14,7 @@ describe("valueCondition", () => {
 
   it("matches nothing when no held currency has a rate", async () => {
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
-    prismaMock.transaction.findMany.mockResolvedValue([{ valueCurrency: "GBP", executionCurrency: "USD" }] as never);
+    (prismaMock.transaction.groupBy as unknown as { mockResolvedValue: (rows: unknown) => void }).mockResolvedValue([{ valueCurrency: "GBP", executionCurrency: "USD" }] as never);
     vi.mocked(getDisplayRate).mockResolvedValue(null);
 
     expect(await valueCondition("u1", { field: "amountInPreferredCurrency", op: ">", value: 1 })).toEqual({

@@ -5,10 +5,11 @@ import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Needs Docker (see docs/development/testing.md). One unit of each currency in MXN; GBP has no rate.
+const rates = vi.hoisted(() => ({ staleSince: null as Date | null }));
 vi.mock("../../modules/currencies/services/read.service.js", async (importOriginal) => {
   const perMxn: Record<string, number> = { MXN: 1, USD: 18.5, EUR: 20 };
   const getDisplayRate = async (from: string, to: string) =>
-    perMxn[from] && perMxn[to] ? { rate: perMxn[from] / perMxn[to], stale: false, asOf: null } : null;
+    perMxn[from] && perMxn[to] ? { rate: perMxn[from] / perMxn[to], stale: rates.staleSince !== null, asOf: rates.staleSince } : null;
   return { ...(await importOriginal<object>()), getDisplayRate };
 });
 
@@ -32,6 +33,8 @@ async function actor() {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body.transaction;
   };
+  const listStatus = async (query: object) =>
+    (await request(app).get("/transactions").set(auth).query({ query: JSON.stringify(query) })).status;
   const list = async (query: object) => {
     const res = await request(app).get("/transactions").set(auth).query({ query: JSON.stringify(query) });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -40,7 +43,7 @@ async function actor() {
   const summary = async () => (await request(app).get("/transactions/summary").set(auth)).body;
   /** A row saved before the value's currency was recorded. */
   const forgetCurrency = (id: string) => prisma.transaction.update({ where: { id }, data: { valueCurrency: null } });
-  return { prefer, create, update, list, summary, forgetCurrency };
+  return { prefer, create, update, list, listStatus, summary, forgetCurrency };
 }
 
 beforeAll(async () => {
@@ -124,5 +127,61 @@ describe("currency of a transaction's stored value", () => {
     expect(sorted.ids[0]).toBe(usd);
     expect([mxn, unknown]).toContain(sorted.ids[1]);
     expect(sorted.meta).toMatchObject({ total: 3, pageCount: 2 });
+  });
+
+  it("says when a total uses an outdated rate", async () => {
+    const { prefer, create, summary } = await actor();
+    await prefer("MXN");
+    await create("10", "USD");
+    await prefer("EUR");
+    rates.staleSince = new Date("2026-12-01T00:00:00.000Z");
+
+    expect(await summary()).toMatchObject({ disclosures: ["stale_prices"], pricesAsOf: "2026-12-01T00:00:00.000Z" });
+    rates.staleSince = null;
+  });
+
+  it("validates a sort by value and keeps it working as a later sort key", async () => {
+    const { prefer, create, list, listStatus } = await actor();
+    await prefer("MXN");
+    const usd = await create("10", "USD"); // 185 MXN
+    const mxn = await create("100", "MXN");
+    const unpriced = await create("1", "GBP");
+    const income = await create("1", "MXN", { type: "income" });
+    const value = { field: "amountInPreferredCurrency", direction: "asc" };
+    const page = { kind: "offset", page: 1, pageSize: 10 };
+
+    expect(await listStatus({ sort: [value], pagination: { ...page, pageSize: 0 } })).toBe(400);
+    expect(await listStatus({ sort: [{ ...value, direction: "up" }] })).toBe(400);
+    expect((await list({ sort: [value], pagination: { ...page, pageSize: 1e9 } })).meta.pageSize).toBe(10_000);
+    // Income first by type; within the expenses the value decides, with the record without one last.
+    expect((await list({ sort: [{ field: "type", direction: "asc" }, value] })).ids).toEqual([income, mxn, usd, unpriced]);
+  });
+
+  it("keeps unknown-currency records under a negated value filter", async () => {
+    const { prefer, create, list, forgetCurrency } = await actor();
+    await prefer("MXN");
+    const large = await create("500", "MXN");
+    const unknown = await create("10", "MXN");
+    await forgetCurrency(unknown);
+    const small = await create("20", "MXN");
+    await create("1", "GBP"); // no value: matches neither the filter nor its negation
+
+    const { ids } = await list({ where: { not: { field: "amountInPreferredCurrency", op: ">", value: 100 } } });
+
+    expect(ids.sort()).toEqual([unknown, small].sort());
+    expect(ids).not.toContain(large);
+  });
+
+  it("keeps the currency of a value sent back unchanged", async () => {
+    const { prefer, create, update, forgetCurrency } = await actor();
+    await prefer("MXN");
+    const known = await create("10", "USD");
+    const unknown = await create("10", "USD");
+    await forgetCurrency(unknown);
+    await prefer("EUR");
+
+    expect(await update(known, { amountInPreferredCurrency: "185", name: "n" })).toMatchObject({ valueCurrency: "MXN" });
+    expect(await update(unknown, { amountInPreferredCurrency: "185", amount: "10" })).toMatchObject({ valueCurrency: null });
+    expect(await update(known, { amountInPreferredCurrency: "185", amount: "12" })).toMatchObject({ valueCurrency: "MXN" });
   });
 });

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDisplayRate } from "../../../currencies/services/read.service.js";
-import { resolveTransactionCurrencyFields } from "../transactionCurrency.js";
+import { resolveTransactionCurrencyFields, revalueForAmount } from "../transactionCurrency.js";
 
 vi.mock("../../../currencies/services/read.service.js", () => ({
   getDisplayRate: vi.fn()
@@ -123,5 +123,18 @@ describe("resolveTransactionCurrencyFields", () => {
 
     expect((await entered("-2", "-300")).exchangeRate).toEqual(new Prisma.Decimal("150"));
     expect((await entered("-2", "0")).amountInPreferredCurrency).toEqual(new Prisma.Decimal("0"));
+  });
+});
+
+describe("revalueForAmount", () => {
+  it("does not round a value of unknown currency to the preferred currency's digits", () => {
+    const fields = revalueForAmount(
+      { executionCurrency: "USD", exchangeRate: new Prisma.Decimal("18.53"), valueCurrency: null, amountInPreferredCurrency: new Prisma.Decimal("185.3") },
+      "11",
+      "JPY"
+    );
+
+    expect(fields.amountInPreferredCurrency?.toString()).toBe("203.83");
+    expect(fields.valueCurrency).toBeNull();
   });
 });

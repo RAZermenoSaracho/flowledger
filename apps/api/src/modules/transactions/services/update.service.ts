@@ -169,19 +169,29 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     | undefined;
   const currencyChanged =
     body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
-  if (currencyChanged || body.amountInPreferredCurrency !== undefined || body.amount !== undefined) {
+  // A client sending the stored number back without naming a currency has not restated it: its currency (or lack of one) stays.
+  const echoed =
+    body.amountInPreferredCurrency !== undefined &&
+    body.valueCurrency === undefined &&
+    (existing.amountInPreferredCurrency?.equals(body.amountInPreferredCurrency) ?? false);
+  const typedValue =
+    echoed && !currencyChanged && (body.amount === undefined || existing.amount.equals(body.amount))
+      ? undefined
+      : body.amountInPreferredCurrency;
+  if (currencyChanged || typedValue !== undefined || body.amount !== undefined) {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { preferredCurrency: true }
     });
-    if (currencyChanged || body.amountInPreferredCurrency !== undefined) {
+    if (currencyChanged || typedValue !== undefined) {
       currencyFields = await resolveTransactionCurrencyFields({
         executionCurrency: body.executionCurrency ?? existing.executionCurrency,
         amount: body.amount ?? existing.amount,
         preferredCurrency: user.preferredCurrency,
-        amountInPreferredCurrency: body.amountInPreferredCurrency,
-        valueCurrency: body.valueCurrency
+        amountInPreferredCurrency: typedValue,
+        valueCurrency: echoed ? (existing.valueCurrency ?? undefined) : body.valueCurrency
       });
+      if (echoed) currencyFields = { ...currencyFields, valueCurrency: existing.valueCurrency };
     } else if (!existing.amount.equals(body.amount!)) {
       currencyFields = revalueForAmount(existing, body.amount!, user.preferredCurrency);
     }

@@ -45,10 +45,11 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
   // No fallback for sort: an omission reaches datasieve as an omission, and the
   // frontend supplies its own default (e.g. date desc) when building the request.
   const pagination = boundedPagination(input.pagination);
+  const query = { where, sort: input.sort, pagination };
   const result =
-    input.sort?.[0]?.field === "amountInPreferredCurrency"
-      ? await listByValue(userId, { where, direction: input.sort[0].direction, pagination }, transactionsSieve, totalsSieve)
-      : await transactionsSieve.query<TransactionRecord>({ where, sort: input.sort, pagination });
+    Array.isArray(input.sort) && input.sort.some((key) => key?.field === "amountInPreferredCurrency")
+      ? await listByValue(userId, query, transactionsSieve)
+      : await transactionsSieve.query<TransactionRecord>(query);
 
   return {
     ...result,
@@ -63,7 +64,8 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
  * Income/expense/balance totals of `userId`'s transactions matching the DSQL expression in `rawQuery`, in `currency` (the preferred
  * one, USD without it). Values are summed per currency and converted once at the current rate; a value of unknown currency is
  * replaced by the original amount. `estimated` says a conversion was needed. Records without a value or a rate are left out, which
- * `partial`, `excluded` (their currencies) and `disclosures` say.
+ * `partial`, `excluded` (their currencies) and `disclosures` say; `disclosures` also says when a rate is outdated, and `pricesAsOf`
+ * when the oldest one used was fetched.
  */
 export async function getTransactionsSummary(
   userId: string,
@@ -138,10 +140,11 @@ export async function getTransactionsSummary(
   const income = await totalOf(incomeResult.data as unknown as Row[], "income");
   const expenses = await totalOf(result.data as unknown as Row[], "expense");
 
+  const notes = converter.notes();
   const excluded = [
     ...new Set([
       ...(unpricedResult.data as unknown as { executionCurrency: string }[]).map((row) => row.executionCurrency),
-      ...converter.notes().excluded
+      ...notes.excluded
     ])
   ].sort();
 
@@ -153,7 +156,11 @@ export async function getTransactionsSummary(
     estimated,
     partial: excluded.length > 0,
     excluded,
-    disclosures: excluded.length ? (["rates_missing"] as const) : []
+    ...(notes.pricesAsOf ? { pricesAsOf: notes.pricesAsOf } : {}),
+    disclosures: [
+      ...(excluded.length ? (["rates_missing"] as const) : []),
+      ...notes.disclosures.filter((disclosure) => disclosure === "stale_prices")
+    ]
   };
 }
 

@@ -110,7 +110,8 @@ export function buildSharedExpenseUpdate(draft: TransactionDraft): Record<string
 export function buildUpdateBody(
   draft: TransactionDraft,
   changedKeys: string[],
-  original: Pick<Transaction, "date" | "feeAmount" | "valueCurrency">
+  original: Pick<Transaction, "date" | "feeAmount" | "valueCurrency">,
+  preferredCurrency?: string | null
 ): Record<string, unknown> {
   const fields = coreFields(draft);
   const keys = new Set(changedKeys);
@@ -133,8 +134,9 @@ export function buildUpdateBody(
   // Only a typed value is sent: resending the shown one would pin an automatic value.
   if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) {
     body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
-    // The field is labelled with the stored currency, so the typed value is in it, whatever the preference is now.
-    if (original.valueCurrency && !keys.has("executionCurrency")) body.valueCurrency = original.valueCurrency;
+    // The currency the field's label (or its unknown-currency notice) names, even when the transaction's currency changes too.
+    const labelled = original.valueCurrency ?? preferredCurrency;
+    if (labelled) body.valueCurrency = labelled;
   }
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
@@ -166,15 +168,17 @@ export function draftFieldForServerField(field: string): string {
 export async function saveTransactionDraft({
   draft,
   changedKeys,
-  original
+  original,
+  preferredCurrency
 }: {
   draft: TransactionDraft;
   changedKeys: string[];
   original: Transaction | null;
+  preferredCurrency?: string | null;
 }): Promise<Transaction> {
   try {
     const response = original
-      ? await updateTransaction(original.id, buildUpdateBody(draft, changedKeys, original))
+      ? await updateTransaction(original.id, buildUpdateBody(draft, changedKeys, original, preferredCurrency))
       : await createTransaction(buildCreateBody(draft));
     return response.transaction;
   } catch (error) {

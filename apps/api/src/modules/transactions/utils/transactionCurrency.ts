@@ -66,7 +66,12 @@ export async function resolveTransactionCurrencyFields(input: {
  * currency is the transaction's own, the value is the new amount itself. No rate of another currency is ever applied.
  */
 export function revalueForAmount(
-  existing: { executionCurrency: string; exchangeRate: Prisma.Decimal | null; valueCurrency: string | null },
+  existing: {
+    executionCurrency: string;
+    exchangeRate: Prisma.Decimal | null;
+    valueCurrency: string | null;
+    amountInPreferredCurrency: Prisma.Decimal | null;
+  },
   amount: Prisma.Decimal.Value,
   preferredCurrency: string | null
 ) {
@@ -75,9 +80,14 @@ export function revalueForAmount(
     return { exchangeRate: new Prisma.Decimal(1), amountInPreferredCurrency: new Prisma.Decimal(amount), valueCurrency: preferred };
   }
   if (existing.exchangeRate === null) return { amountInPreferredCurrency: null, valueCurrency: null };
-  const digitsOf = existing.valueCurrency ?? preferred ?? existing.executionCurrency;
+  // An unknown currency has no minor units of its own: keep the stored value's precision, at least two decimals.
+  const value = existing.valueCurrency
+    ? valueInCurrency(amount, existing.exchangeRate, existing.valueCurrency)
+    : new Prisma.Decimal(amount)
+        .times(existing.exchangeRate)
+        .toDecimalPlaces(Math.max(2, existing.amountInPreferredCurrency?.decimalPlaces() ?? 0));
   return {
-    amountInPreferredCurrency: valueInCurrency(amount, existing.exchangeRate, digitsOf),
+    amountInPreferredCurrency: value,
     valueCurrency: existing.valueCurrency
   };
 }
