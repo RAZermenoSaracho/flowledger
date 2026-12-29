@@ -63,6 +63,8 @@ Read before changing: `database/prisma/schema.prisma`, `apps/api/src/server.ts`,
 - Money uses `Decimal` end to end and is serialized once at the API edge; never use floating-point arithmetic for balances, splits or conversions.
 - Multi-record financial changes (transactions, settlements, reversals, imports, shared expenses) are atomic: one database transaction, invariants enforced in code and, where possible, by constraints. Operations that can be retried or double-submitted must be idempotent (no duplicate settlement processing).
 - A figure that is partial, estimated or stale (missing rates, unsynced accounts, outdated quotes) is labelled as such in the UI, API and MCP output; never present it as complete.
+- New and changed work keeps every amount shown [auditable by hand](docs/architecture/overview.md#key-decisions): a total and the records behind it come from the same calculation, with no parallel ledger, artificial transactions, hidden adjustments or black-box calculations.
+- Explain amounts by reusing transactions, filters, record navigation and existing relationships; a group total never reveals another member's private transactions.
 - Business logic, filtering, sorting and aggregation live in backend services, never in controllers or the frontend.
 
 ## Security and authorization
