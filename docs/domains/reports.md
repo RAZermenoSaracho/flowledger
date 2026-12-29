@@ -4,7 +4,9 @@ Located: `apps/api/src/modules/reports/services/read.service.ts`, `reports/utils
 
 ## Report currency
 
-Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`, `convertAmount()` in `reportCurrency.ts` for the cashflow report). Every report response includes the resolved `currency` alongside its figures.
+Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`; the cashflow report converts row by row). Every report response includes the resolved `currency` alongside its figures.
+
+A transaction applied to an account held in `targetCurrency` is not converted: the figure counts its stored applied amount (`accountAmount`; `destinationAmount` for a transfer into a card), which is what actually moved and includes any fee. `chargedAmount.service.ts` shares this rule with the summary, category, cashflow, card credits, budgets, savings rate and group summary. A row without an applied amount is converted as above. The transaction keeps its original amount and currency. Deleting an account unlinks its rows, so their history is converted at the current rate again. The [transaction list summary](transactions/README.md) is different: it still uses the value stored when the row was entered.
 
 ## Summary
 
