@@ -16,9 +16,10 @@ const row = {
   applied: false,
   rate: "18.5",
   rateAsOf: null,
+  outdated: false,
   transactionId: "t1"
 };
-const empty = { subtotal: "0", count: 0, rows: [] };
+const empty = { subtotal: "0", partial: false, count: 0, rows: [] };
 
 describe("ShowRecords", () => {
   it("loads on demand and shows each line's records, rate and how many of them", async () => {
@@ -29,14 +30,16 @@ describe("ShowRecords", () => {
         return HttpResponse.json({
           currency: "MXN",
           total: "185",
-          partial: false,
+          partial: true,
+          excluded: ["USD"],
           lines: [
-            { key: "expenses", subtotal: "185", count: 2, rows: [row] },
+            { key: "expenses", subtotal: "185", partial: false, count: 2, rows: [row] },
             { key: "refunds", ...empty },
             { key: "othersShares", ...empty },
             {
               key: "ownShares",
-              subtotal: "0",
+              subtotal: null,
+              partial: true,
               count: 1,
               rows: [{ ...row, id: "s1", name: "Trip", counted: null, rate: null, transactionId: undefined, sharedExpenseId: "se-1" }]
             }
@@ -44,7 +47,7 @@ describe("ShowRecords", () => {
         });
       })
     );
-    renderWithProviders(<ShowRecords label="Food" query={{ categoryId: "c1", currency: "MXN" }} />);
+    renderWithProviders(<ShowRecords label="Food" query={{ categoryId: "c1", currency: "MXN" }} scope="category-budgets" />);
     expect(limits).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Show records for Food" }));
@@ -53,6 +56,8 @@ describe("ShowRecords", () => {
     expect(screen.getByText("Rate 18.5, date unknown")).toBeInTheDocument();
     expect(screen.getByText("No exchange rate: not included")).toBeInTheDocument();
     expect(screen.getByText(/^1 of 2/)).toBeInTheDocument();
+    expect(screen.getByText("Unknown", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText(/Partial total. Price unavailable: USD/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(limits).toEqual(["20", "40"]);

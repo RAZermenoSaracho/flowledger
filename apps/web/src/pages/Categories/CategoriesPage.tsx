@@ -202,6 +202,7 @@ export function CategoriesPage() {
                 {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
                 <div className="w-full">
                   <ShowRecords
+                    scope="category-budgets"
                     label={line.groupName ? `${line.groupName} · ${line.name}` : line.name}
                     query={{ categoryId: line.categoryId, currency: line.currency, ...monthDays(budgetsQuery.data!.month) }}
                   />

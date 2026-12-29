@@ -60,5 +60,5 @@ Every personal budget line and every expense category of the net category report
 
 #### Scenario: Missing rate
 - **WHEN** a record has no exchange rate
-- **THEN** it is listed with its counted amount marked unknown and the total is marked partial
+- **THEN** it is listed with its counted amount marked unknown, and its line and the total are marked partial, showing the known part or unknown, never zero
 

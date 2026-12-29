@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { routes } from "../constants/routes";
 import { getCategoryRecords, type ReportQuery } from "../services/reports.client";
@@ -7,6 +7,7 @@ import type { CategoryRecord, CategoryRecords } from "../types/reports.types";
 import { formatMoney } from "../utils/currency";
 import { formatTransactionDate } from "../utils/dateTime";
 import { Button } from "./Button";
+import { RateNotice } from "./RateNotice";
 import { RelatedList } from "./RelatedList";
 
 const PAGE = 20;
@@ -24,18 +25,38 @@ function conversionNote(row: CategoryRecord, currency: string) {
   if (row.applied) return "Amount applied to your account";
   if (row.currency === currency) return null;
   if (!row.rate) return "Rate unknown";
-  return `Rate ${row.rate}, ${row.rateAsOf ? `as of ${new Date(row.rateAsOf).toLocaleDateString()}` : "date unknown"}`;
+  const asOf = row.rateAsOf ? `as of ${new Date(row.rateAsOf).toLocaleDateString()}` : "date unknown";
+  return `${row.outdated ? "Outdated rate" : "Rate"} ${row.rate}, ${asOf}`;
+}
+
+/** A figure that is never shown as zero for amounts that have no rate. */
+function figure(value: string | null, partial: boolean, currency: string) {
+  if (value === null) return "Unknown";
+  return `${formatMoney(value, currency)}${partial ? " (incomplete)" : ""}`;
 }
 
 /**
  * "Show records" under a category's net expense: loads, on demand, the four lines that add up to it, each expanding to
  * its own records. Subtotals always cover every record; rows load a page at a time.
  */
-export function ShowRecords({ label, query }: { label: string; query: ReportQuery & { categoryId?: string } }) {
+export function ShowRecords({
+  label,
+  query,
+  scope
+}: {
+  label: string;
+  query: ReportQuery & { categoryId?: string };
+  /** The query key of the page's own total, so the total and its records are always refreshed together. */
+  scope: "category-budgets" | "category-report";
+}) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
+  const [limits, setLimits] = useState<Partial<Record<CategoryRecords["lines"][number]["key"], number>>>({});
+  const limit = Math.max(PAGE, ...Object.values(limits));
+  // The page's own queries only: the records are fetched by this action anyway.
+  const refreshTotal = () => queryClient.invalidateQueries({ queryKey: [scope], predicate: (q) => q.queryKey[1] !== "records" });
   const records = useQuery({
-    queryKey: ["category-records", query, limit],
+    queryKey: [scope, "records", query, limit],
     queryFn: () => getCategoryRecords({ ...query, limit }),
     enabled: open,
     placeholderData: keepPreviousData
@@ -49,7 +70,10 @@ export function ShowRecords({ label, query }: { label: string; query: ReportQuer
         variant="secondary"
         aria-expanded={open}
         aria-label={`${open ? "Hide" : "Show"} records for ${label}`}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) void refreshTotal();
+        }}
       >
         {open ? "Hide records" : "Show records"}
       </Button>
@@ -63,16 +87,18 @@ export function ShowRecords({ label, query }: { label: string; query: ReportQuer
         </p>
       ) : (
         <div className="mt-2 grid min-w-0 gap-2 text-sm">
-          {data.lines.map((line) => (
+          {data.lines.map((line) => {
+            const rows = line.rows.slice(0, limits[line.key] ?? PAGE);
+            return (
             <details key={line.key} className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700">
               <summary className="cursor-pointer break-words">
-                {LINE_LABELS[line.key]}: <strong>{formatMoney(line.subtotal, data.currency)}</strong>
+                {LINE_LABELS[line.key]}: <strong>{figure(line.subtotal, line.partial, data.currency)}</strong>
               </summary>
               <div className="mt-2 min-w-0 break-words">
                 <RelatedList
                   title={LINE_LABELS[line.key]}
                   tableFrom="xl"
-                  rows={line.rows}
+                  rows={rows}
                   rowKey={(row) => row.id}
                   emptyText="No records."
                   columns={[
@@ -105,13 +131,20 @@ export function ShowRecords({ label, query }: { label: string; query: ReportQuer
                   footer={
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span>
-                        {line.rows.length} of {line.count}
-                        {line.rows.some((row) => row.currency !== data.currency)
+                        {rows.length} of {line.count}
+                        {rows.some((row) => row.currency !== data.currency)
                           ? ". The subtotal is converted once per currency; rows may differ from it by rounding."
                           : ""}
                       </span>
-                      {line.rows.length < line.count ? (
-                        <Button type="button" variant="secondary" onClick={() => setLimit(limit + PAGE)}>
+                      {rows.length < line.count ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            setLimits({ ...limits, [line.key]: (limits[line.key] ?? PAGE) + PAGE });
+                            void refreshTotal();
+                          }}
+                        >
                           Show more
                         </Button>
                       ) : null}
@@ -120,9 +153,10 @@ export function ShowRecords({ label, query }: { label: string; query: ReportQuer
                 />
               </div>
             </details>
-          ))}
-          <p className="break-words font-semibold">Total: {formatMoney(data.total, data.currency)}</p>
-          {data.partial ? <p>Partial figure: amounts without an exchange rate are not included.</p> : null}
+            );
+          })}
+          <p className="break-words font-semibold">Total: {figure(data.total, data.partial, data.currency)}</p>
+          <RateNotice notes={[data]} />
         </div>
       )}
     </div>
