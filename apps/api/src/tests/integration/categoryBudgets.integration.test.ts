@@ -210,7 +210,7 @@ describe("category monthly budgets (real Postgres)", () => {
       expect(await a.budgetOf(food)).toMatchObject({ spent: "100", partial: true, note: PARTIAL });
       expect(await a.budgetOf(fun)).toMatchObject({ spent: "30", partial: false });
       expect(await a.budgetOf(fun)).not.toHaveProperty("note");
-      expect((await a.budgets()).total).toEqual({ currency: "MXN", limit: "1500", spent: "130", remaining: "1370", partial: true, note: PARTIAL });
+      expect((await a.budgets()).total).toEqual({ currency: "MXN", limit: "1500", spent: "130", remaining: "1370", percent: 8.66, partial: true, note: PARTIAL });
     } finally {
       rates.missing.clear();
     }

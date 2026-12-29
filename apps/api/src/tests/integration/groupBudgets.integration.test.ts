@@ -43,7 +43,7 @@ async function actor(name: string) {
 }
 
 /** A group of `admin` and `member` with two budgetable expense categories, one unbudgeted and one income category. */
-async function setup(currency: string | undefined = "MXN") {
+async function setup(currency: string | null = "MXN") {
   const admin = await actor("Admin Person");
   const member = await actor("Member Person");
   const created = await request(app).post("/groups").set(admin.auth).send({ name: "Home", ...(currency ? { currency } : {}) });
@@ -155,7 +155,7 @@ describe("group category budgets (real Postgres)", () => {
   });
 
   it("lets only admins set a limit or the currency, and hides the group from outsiders and ex-members", async () => {
-    const g = await setup(undefined);
+    const g = await setup(null);
     const outsider = await actor("Outside Person");
 
     expect((await g.admin.setBudget(g.food, "10")).status).toBe(400);
