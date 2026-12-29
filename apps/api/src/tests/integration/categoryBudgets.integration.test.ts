@@ -145,7 +145,7 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(await a.budgetOf(food)).toMatchObject({ spent: "250", remaining: "-50", percent: 125 });
   });
 
-  it("counts a shared expense in full for the payer and nothing for a participant without their own record, as the report does", async () => {
+  it("deducts an accepted share from the payer and counts nothing for a participant without their own record, as the report does", async () => {
     const a = await actor();
     const b = await actor();
     const foodA = await a.category("Food");
@@ -161,7 +161,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await b.setBudget(foodB, "1000");
 
     expect(Number((await a.budgetOf(foodA))!.spent)).toBe(await a.reportTotal(foodA));
-    expect((await a.budgetOf(foodA))!.spent).toBe("900");
+    expect((await a.budgetOf(foodA))!.spent).toBe("600");
     expect(Number((await b.budgetOf(foodB))!.spent)).toBe(await b.reportTotal(foodB));
     expect((await b.budgetOf(foodB))!.spent).toBe("0");
   });
@@ -303,5 +303,141 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(result.structuredContent).toEqual(internal);
     await client.close();
     expect((await a.budgetOf(food))!.limit).toBe("10");
+  });
+
+  // MXN 3000 paid by `a`, MXN 1000 each owed by `b` and `c`.
+  async function dinner(date = new Date().toISOString()) {
+    const [a, b, c] = [await actor(), await actor(), await actor()];
+    const food = await a.category("Food");
+    const salary = await a.category("Salary", "income");
+    const mxn = await a.account("MXN");
+    const txId = await a.tx({ amount: "3000", accountId: mxn, categoryId: food, date });
+    await a.setBudget(food, "5000");
+    const edit = (participants: { userId?: string; manualName?: string; share: string }[], extra: object = {}) =>
+      request(app).put(`/transactions/${txId}`).set(a.auth).send({ ...extra, sharedExpense: { enabled: true, title: "Dinner", participants } });
+    expect((await edit([{ userId: b.user.id, share: "1000" }, { userId: c.user.id, share: "1000" }])).status).toBe(200);
+
+    const share = (who: typeof b) =>
+      prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: who.user.id, sharedExpense: { transactionId: txId } } });
+    const respond = async (who: typeof b, action: "accept" | "reject") => {
+      const res = await request(app).post(`/shared-expenses/${(await share(who)).sharedExpenseId}/${action}`).set(who.auth);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    // Budget, category report (both modes) and summary for the current month, which must agree.
+    const figures = async (expected: number, gross = 3000) => {
+      const query = { ...monthRange("UTC"), timeZone: "UTC", currency: "MXN" };
+      const get = async (path: string, extra: object = {}) =>
+        (await request(app).get(`/reports/${path}`).query({ ...query, ...extra }).set(a.auth)).body;
+      expect(Number((await a.budgetOf(food))?.spent)).toBe(expected);
+      expect(await a.reportTotal(food)).toBe(expected);
+      const grossRows = (await get("by-category", { amountMode: "gross" })).expenseCategories;
+      expect(grossRows[0]?.grossExpenseTotal ?? 0).toBe(gross);
+      expect((await get("summary")).summary).toMatchObject({ totalGrossExpenses: gross, totalNetExpenses: expected, totalNetIncome: 0 });
+      const month = (await get("monthly-cashflow")).cashflow.at(-1);
+      expect(month?.netExpenses ?? 0).toBe(expected);
+      expect(month?.netIncome ?? 0).toBe(0);
+    };
+    const settle = async (who: typeof b, amount: string, offsetCategoryId?: string) => {
+      const payerCategory = await who.category("Paid");
+      const requested = await request(app).post(`/debts/${(await share(who)).id}/settlement-request`).set(who.auth)
+        .send({ amount, accountId: await who.account("MXN"), categoryId: payerCategory });
+      expect(requested.status, JSON.stringify(requested.body)).toBe(201);
+      const requestId = (await prisma.settlementRequest.findFirstOrThrow({ where: { debtorUserId: who.user.id, status: "pending" } })).id;
+      const approved = await request(app).post(`/settlements/${requestId}/approve`).set(a.auth)
+        .send({ accountId: mxn, categoryId: salary, ...(offsetCategoryId ? { expenseOffsetCategoryId: offsetCategoryId } : {}) });
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+      return { requestId, payerCategory };
+    };
+    return { a, b, c, food, salary, mxn, txId, edit, share, respond, figures, settle };
+  }
+
+  it("deducts each share only once its participant accepts", async () => {
+    const d = await dinner();
+    await d.figures(3000);
+    await d.respond(d.b, "accept");
+    await d.figures(2000);
+    await d.respond(d.c, "reject");
+    await d.figures(2000);
+    // Edits: lowering an accepted share keeps it accepted; raising proposes it again.
+    await d.edit([{ userId: d.b.user.id, share: "400" }, { userId: d.c.user.id, share: "1000" }]);
+    await d.figures(2600);
+    await d.edit([{ userId: d.b.user.id, share: "1200" }, { userId: d.c.user.id, share: "900" }]);
+    await d.figures(3000);
+    await d.respond(d.b, "accept");
+    await d.respond(d.c, "accept");
+    await d.figures(900);
+    // A refund recorded by hand still counts on top of the shares.
+    await d.a.tx({ type: "income", amount: "100", accountId: d.mxn, categoryId: d.salary, expenseOffsetCategoryId: d.food });
+    await d.figures(800);
+  });
+
+  it("does not count a settled share again, with or without an offset category, after a direct settle or a reversal", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    await d.respond(d.c, "accept");
+    const paid = await d.settle(d.b, "1000", d.food);
+    await d.figures(1000);
+    await d.settle(d.c, "400");
+    await d.figures(1000);
+    const direct = await request(app).post(`/debts/${(await d.share(d.c)).id}/settle`).set(d.a.auth);
+    expect(direct.status, JSON.stringify(direct.body)).toBe(200);
+    await d.figures(1000);
+    // The participant's own payment is their expense, in their category, as before.
+    expect(await d.b.reportTotal(paid.payerCategory)).toBe(1000);
+
+    const requested = await request(app).post(`/settlements/${paid.requestId}/reversal`).set(d.a.auth).send({ removeMyTransaction: false });
+    expect(requested.status, JSON.stringify(requested.body)).toBe(201);
+    const reversal = await prisma.settlementReversal.findFirstOrThrow({ where: { settlementRequestId: paid.requestId } });
+    const approved = await request(app).post(`/settlement-reversals/${reversal.id}/approve`).set(d.b.auth).send({ removeMyTransaction: false });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    // The share is still accepted and the kept income still does not deduct it a second time.
+    await d.figures(1000);
+  });
+
+  it("stops deducting when sharing is removed, leaving the repayment an ordinary reimbursement", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    await d.settle(d.b, "1000", d.food);
+    await d.figures(2000);
+    expect((await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false } })).status).toBe(200);
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("2000");
+    expect(await d.a.reportTotal(d.food)).toBe(2000);
+  });
+
+  it("deducts a manual participant's share at once, in the month and currency of the expense", async () => {
+    const d = await dinner();
+    await d.edit([{ manualName: "Cash friend", share: "1000" }]);
+    await d.figures(2000);
+
+    const lastMonth = monthEdge("UTC", -1);
+    await d.edit([{ manualName: "Cash friend", share: "1000" }], { date: lastMonth });
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("0");
+
+    const usd = await d.a.tx({ amount: "10", accountId: await d.a.account("USD"), categoryId: d.food });
+    const shared = await request(app).put(`/transactions/${usd}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Taxi", participants: [{ manualName: "Cash friend", share: "4" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    expect((await d.a.budgetOf(d.food))!.spent).toBe("120");
+    expect(await d.a.reportTotal(d.food)).toBe(120);
+    rates.missing.add("USD");
+    try {
+      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: "0", partial: true });
+    } finally {
+      rates.missing.clear();
+    }
+  });
+
+  it("serves the net figure on /v1 and MCP and never shows one user's shares to another", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    const key = (await request(app).post("/users/me/api-keys").set(d.a.auth).send({ name: "k", allowWrite: false, lifetime: "1m" })).body.key as string;
+    const readAuth = { Authorization: `Bearer ${key}` };
+    expect((await request(app).get("/v1/categories/budgets").query({ timeZone: "UTC" }).set(readAuth)).body.budgets[0].spent).toBe("2000");
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${loopbackOrigin(server)}/mcp`), { requestInit: { headers: readAuth } }));
+    const result = await client.callTool({ name: "list_budgets", arguments: { timeZone: "UTC" } });
+    expect(result.structuredContent).toMatchObject({ budgets: [{ spent: "2000" }] });
+    await client.close();
+    expect((await request(app).get("/reports/summary").set(d.b.auth)).body.summary).toMatchObject({ totalNetExpenses: 0, totalExpenseReimbursements: 0 });
   });
 });

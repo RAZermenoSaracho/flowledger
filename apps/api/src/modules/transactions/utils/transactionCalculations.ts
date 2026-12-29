@@ -20,6 +20,10 @@ type CashflowTransaction = {
   categoryId?: string | null;
   expenseOffsetCategoryId?: string | null;
   accountType?: string | null;
+  /** On an expense: what other participants accepted of it, reimbursed in the expense's own month and category. */
+  acceptedShares?: AmountValue;
+  /** On an income: repays a share already counted as reimbursed, so it is neither net income nor a second reimbursement. */
+  repaysShare?: boolean;
 };
 
 export const REPORT_TRANSACTION_TYPES = ["income", "expense"] as const;
@@ -205,13 +209,14 @@ export function calculateMonthlyCashflow(
     if (
       transaction.type === "income" &&
       transaction.expenseOffsetCategoryId &&
-      matchesOffsetCategory
+      matchesOffsetCategory &&
+      !transaction.repaysShare
     ) {
       row.expenseReimbursements = row.expenseReimbursements.plus(amount);
     }
     if (
       transaction.type === "income" &&
-      transaction.expenseOffsetCategoryId &&
+      (transaction.expenseOffsetCategoryId || transaction.repaysShare) &&
       matchesCategory &&
       !isCardIncome
     ) {
@@ -220,6 +225,7 @@ export function calculateMonthlyCashflow(
     if (transaction.type === "expense" && matchesCategory) {
       row.expenses = row.expenses.plus(amount);
       row.grossExpenses = row.grossExpenses.plus(amount);
+      row.expenseReimbursements = row.expenseReimbursements.plus(transaction.acceptedShares ?? 0);
     }
 
     row.netExpenses = row.grossExpenses.minus(row.expenseReimbursements);

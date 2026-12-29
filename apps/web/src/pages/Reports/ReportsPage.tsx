@@ -99,6 +99,7 @@ export function ReportsPage() {
         totalGrossIncome={summary?.totalGrossIncome ?? 0}
         totalGrossExpenses={summary?.totalGrossExpenses ?? 0}
         totalExpenseReimbursements={summary?.totalExpenseReimbursements ?? 0}
+        totalIncomeOffsets={(summary?.totalGrossIncome ?? 0) - (summary?.totalNetIncome ?? 0)}
         creditCardCredits={summary?.creditCardCredits}
       />
 

@@ -6,12 +6,23 @@ Located: `apps/api/src/modules/reports/services/read.service.ts`, `reports/utils
 
 Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the caller's explicit `filters.currency`, or else the user's `preferredCurrency` (falling back to `"USD"`). Transactions are stored (and, for the summary/category reports, grouped by Prisma `groupBy`) per their own `executionCurrency`; each currency's subtotal is then converted to `targetCurrency` at the live exchange rate and summed (`collapseCurrencySums()` / `sumCurrencyRows()` in `read.service.ts`, `convertAmount()` in `reportCurrency.ts` for the cashflow report). Every report response includes the resolved `currency` alongside its figures.
 
+## Shared expenses
+
+Net figures count the user's own responsibility. `reports/services/shareOffsets.service.ts` is the one place that decides it, for the summary, category report, cashflow, savings rate and category budgets:
+
+- Each **accepted** share of an expense the user owns is a reimbursement of that expense: same category (uncategorized included), currency and date as the expense, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares deduct nothing.
+- The income a settlement creates for such a share is a **share repayment**. It stays in gross income but is neither net income nor a second reimbursement, whatever offset category was chosen, including after a reversal that keeps it.
+- Once the expense or the sharing is deleted nothing is deducted, so the settlement income is an ordinary record again.
+- Income recorded by hand with an offset category has no link to a share and still reimburses; do not record one for a share that is already deducted.
+
+Gross figures are unchanged. A participant's accepted share is not in their own reports until their settlement payment records it as their expense.
+
 ## Summary
 
 - `totalGrossIncome` — sum of all income transactions
-- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`)
+- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`) and [share repayments](#shared-expenses)
 - `totalGrossExpenses` — sum of all expense transactions
-- `totalExpenseReimbursements` — sum of income transactions that have `expenseOffsetCategoryId`
+- `totalExpenseReimbursements` — income transactions that have `expenseOffsetCategoryId` (share repayments excepted) plus [accepted shares](#shared-expenses)
 - `totalNetExpenses` = `totalGrossExpenses - totalExpenseReimbursements`
 - `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`). It is a flow over the filtered period, not money held: it ignores accounts and initial balances. Kept for API compatibility; no web page shows it
 - `reportIncome` / `reportExpenses` — `filters.amountMode` (`"net"`, the default, or `"gross"`) selects between the net and gross totals above
@@ -26,8 +37,8 @@ The web Dashboard shows income and net expenses from the summary report for the 
 ## Category report
 
 Groups transactions by `(categoryId, type, executionCurrency)`, then collapses to `targetCurrency`. Separately aggregates:
-- Expense reimbursements per expense category (from income transactions with `expenseOffsetCategoryId`)
-- Income offset amounts per income category (from income transactions with `expenseOffsetCategoryId`)
+- Expense reimbursements per expense category (offset income and [accepted shares](#shared-expenses))
+- Income offset amounts per income category (offset income and share repayments)
 
 Category budgets read the same per-category totals (`getCategoryTotals()`), so they cannot disagree with this report; see [monthly budgets](transactions/categories.md#monthly-budgets).
 
@@ -39,10 +50,10 @@ Net expense = gross expense - reimbursements. Net income = gross income - income
 
 Groups by `YYYY-MM` in `filters.timeZone` (default: the profile zone, else UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
 - `grossIncome` — sum of income
-- `incomeOffsets` — income with `expenseOffsetCategoryId`
+- `incomeOffsets` — income with `expenseOffsetCategoryId`, and [share repayments](#shared-expenses)
 - `netIncome` = `grossIncome - incomeOffsets`
 - `grossExpenses` — sum of expenses
-- `expenseReimbursements` — income with matching `expenseOffsetCategoryId` (filtered by `filters.categoryIds`)
+- `expenseReimbursements` — income with matching `expenseOffsetCategoryId`, and accepted shares of the month's expenses (filtered by `filters.categoryIds`)
 - `netExpenses` = `grossExpenses - expenseReimbursements`
 - `income` = `grossIncome` (alias)
 - `expenses` = `grossExpenses` (alias)

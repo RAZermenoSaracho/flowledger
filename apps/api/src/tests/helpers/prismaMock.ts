@@ -20,6 +20,9 @@ export const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
 beforeEach(() => {
   mockReset(prismaMock);
 
+  // Every category and summary total also reads accepted shares; a test with none needs no setup.
+  prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([]);
+
   // datasieve's Prisma adapter (used by every module's `createSieve()`-based
   // read.service.ts) drives both non-paginated and offset-paginated queries
   // through `prisma.$transaction([count(), findMany()])`; other services use
