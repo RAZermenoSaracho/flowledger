@@ -85,6 +85,10 @@ export function CategoryBreakdown({
         </span>
       </div>
 
+      {type === "expense" && !recordsQuery && rows.length > 0 ? (
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Show records is available in Net mode.</p>
+      ) : null}
+
       {rows.length > 0 ? (
         <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(12rem,0.8fr)] md:items-center">
           <div className="h-64 min-w-0 overflow-hidden sm:h-72">
@@ -142,7 +146,7 @@ export function CategoryBreakdown({
                 ) : null}
                 {type === "expense" && recordsQuery ? (
                   <div className="col-span-3 min-w-0 pl-5">
-                    <ShowRecords label={row.displayName} query={{ ...recordsQuery, categoryId: row.categoryId ?? undefined, currency }} />
+                    <ShowRecords scope="category-report" label={row.displayName} query={{ ...recordsQuery, categoryId: row.categoryId ?? undefined, currency }} />
                   </div>
                 ) : null}
                 {type === "income" && row.incomeOffsetTotal > 0 ? (

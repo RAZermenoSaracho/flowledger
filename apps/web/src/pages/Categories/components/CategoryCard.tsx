@@ -128,7 +128,7 @@ export function CategoryCard({
       ) : null}
       {budget && budgetMonth ? (
         <div className="relative z-10 mt-2">
-          <ShowRecords label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
+          <ShowRecords scope="category-budgets" label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
         </div>
       ) : null}
       <ActionError message={error} />

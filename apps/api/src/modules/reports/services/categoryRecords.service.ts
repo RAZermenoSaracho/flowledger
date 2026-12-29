@@ -34,13 +34,21 @@ type Entry = {
 
 /**
  * One line of the breakdown. The subtotal sums the rows per currency and converts each sum once, as the report does, so
- * rows converted one by one may differ from it by rounding.
+ * rows converted one by one may differ from it by rounding. A sum with no rate is never counted as zero: the line is
+ * `partial`, and its `subtotal` is `null` when nothing in it could be converted.
  */
 async function line(key: "expenses" | "refunds" | "othersShares" | "ownShares", entries: Entry[], converter: DisplayConverter, limit: number) {
   const sums = new Map<string, Prisma.Decimal>();
   for (const { from, counted } of entries) sums.set(from, (sums.get(from) ?? new Prisma.Decimal(0)).plus(counted));
-  let subtotal = new Prisma.Decimal(0);
-  for (const [from, sum] of sums) subtotal = subtotal.plus((await converter.convert(sum, from)).value ?? 0);
+  let known = new Prisma.Decimal(0);
+  let missing = 0;
+  for (const [from, sum] of sums) {
+    const { value } = await converter.convert(sum, from);
+    if (value) known = known.plus(value);
+    else missing += 1;
+  }
+  const partial = missing > 0;
+  const subtotal = partial && missing === sums.size ? null : known;
 
   const rows = await Promise.all(
     [...entries]
@@ -55,11 +63,12 @@ async function line(key: "expenses" | "refunds" | "othersShares" | "ownShares", 
           // The exact amount the account was charged replaces a market rate.
           applied: from !== entry.currency && from === converter.currency,
           rate: converted.rate === undefined ? null : new Prisma.Decimal(converted.rate).toFixed(),
-          rateAsOf: converted.asOf ?? null
+          rateAsOf: converted.asOf ?? null,
+          outdated: converted.status === "outdated"
         };
       })
   );
-  return { key, subtotal, count: entries.length, rows };
+  return { key, subtotal, partial, count: entries.length, rows };
 }
 
 /**
@@ -110,13 +119,15 @@ export async function getCategoryRecords(userId: string, requested: CategoryReco
     await line("othersShares", fromShares(false), converter, limit),
     await line("ownShares", fromShares(true), converter, limit)
   ];
-  const total = lines.reduce((sum, { subtotal }) => sum.plus(subtotal), new Prisma.Decimal(0));
+  const total = lines.reduce((sum, { subtotal }) => sum.plus(subtotal ?? 0), new Prisma.Decimal(0));
+  // With nothing converted at all there is no known part to show.
+  const unknown = lines.some((item) => item.partial) && lines.every((item) => item.subtotal === null || item.count === 0);
 
   return {
     categoryId,
     currency: converter.currency,
-    total: total.toFixed(),
-    lines: lines.map((item) => ({ ...item, subtotal: item.subtotal.toFixed() })),
+    total: unknown ? null : total.toFixed(),
+    lines: lines.map((item) => ({ ...item, subtotal: item.subtotal?.toFixed() ?? null })),
     ...converter.notes()
   };
 }

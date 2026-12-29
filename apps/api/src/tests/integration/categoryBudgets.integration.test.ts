@@ -639,6 +639,34 @@ describe("category monthly budgets (real Postgres)", () => {
     expect((await d.cashflow()).cashflow.at(-1)).toMatchObject({ netExpenses: 3500, netIncome: 0 });
   });
 
+  it("lists a shared refund's accepted share among the records on both sides", async () => {
+    const d = await sharedIncome(true);
+    const records = async (who: typeof d.a, categoryId?: string) =>
+      (await request(app).get("/reports/category-records").query({ ...monthRange("UTC"), timeZone: "UTC", currency: "MXN", categoryId }).set(who.auth)).body;
+
+    // The payer keeps 500 of the 1000 refund: the participant's half is added back.
+    const mine = await records(d.a, d.food);
+    expect(mine.total).toBe("3500");
+    expect(mine.lines.map((line: { subtotal: string }) => line.subtotal)).toEqual(["4000", "-1000", "500", "0"]);
+    const theirs = await records(d.b);
+    expect(theirs.lines[3]).toMatchObject({ key: "ownShares", subtotal: "-500", count: 1 });
+  });
+
+  it("cuts the records at the month boundary of the requested time zone", async () => {
+    const a = await actor();
+    const zone = "Pacific/Kiritimati";
+    const food = await a.category("Food");
+    const mxn = await a.account("MXN");
+    await a.tx({ amount: "1", accountId: mxn, categoryId: food, date: monthEdge(zone, -1) });
+    await a.tx({ amount: "10", accountId: mxn, categoryId: food, date: monthEdge(zone) });
+
+    const res = await request(app).get("/reports/category-records")
+      .query({ ...monthRange(zone), timeZone: zone, currency: "MXN", categoryId: food }).set(a.auth);
+
+    expect(res.body.total).toBe("10");
+    expect(res.body.lines[0].count).toBe(1);
+  });
+
   it("keeps a settlement received on a card in card credits, not in income", async () => {
     const d = await dinner();
     const card = (await request(app).post("/accounts").set(d.a.auth).send({ name: "Visa", type: "credit_card", currency: "MXN" })).body.account.id as string;
