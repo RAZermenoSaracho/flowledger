@@ -8,6 +8,7 @@ import { parseQueryParam } from "../../../utils/parseQueryParam.js";
 import type { GroupListRecord, GroupsQueryInput } from "../types/groups.types.js";
 import { publicizeUsers } from "../../users/utils/publicUser.js";
 import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
+import { nonCardIncomeWhere } from "../../reports/utils/reportFilters.js";
 
 const groupsSieve = createSieve(prisma.group, {
   fields: LIST_QUERY_FIELDS.groups,
@@ -143,7 +144,8 @@ export async function getGroupById(userId: string, groupId: string) {
       where: {
         userId,
         groupId,
-        type: { in: ["income", "expense"] }
+        // Card credits are not income, the rule personal reports use.
+        OR: [{ type: "expense" }, { type: "income", AND: [nonCardIncomeWhere] }]
       },
       _sum: { amount: true }
     }),
