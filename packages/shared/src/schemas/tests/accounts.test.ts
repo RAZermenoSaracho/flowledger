@@ -319,6 +319,18 @@ describe("holdingUpsertSchema", () => {
 });
 
 describe("holdingsChangeSetSchema", () => {
+  it("rejects a holding updated twice in one change set, naming the second id", () => {
+    const result = holdingsChangeSetSchema.safeParse({
+      upsert: [
+        { id: "h1", manualUnitPrice: null },
+        { id: "h1", manualPricedAt: "2026-01-01T00:00:00Z" }
+      ]
+    });
+    expect(result.error?.issues).toMatchObject([
+      { path: ["upsert", 1, "id"], message: "Each holding can be updated only once per change set" }
+    ]);
+  });
+
   it("defaults the missing side to an empty list and rejects an empty change set", () => {
     const parsed = holdingsChangeSetSchema.safeParse({ remove: ["h1"] });
     expect(parsed.success && parsed.data).toEqual({ upsert: [], remove: ["h1"] });

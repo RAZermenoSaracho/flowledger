@@ -14,10 +14,10 @@ Start after PR 269 (#150) is merged into `razs_ai`.
 ## 3. Web
 
 - [x] 3.1 `investment` section with the checkbox, sent by `useAccountForm`; pickers, new-row default and incompatible note follow the shared function; component tests
-- [ ] 3.2 Responsive suite covers an investment account with the checkbox and a crypto account with the selector at 320 px, 375 px and desktop
+- [x] 3.2 Responsive suite covers an investment account with the checkbox and a crypto account with the selector at 320 px, 375 px and desktop
 
 ## 4. Docs and verification
 
 - [x] 4.1 `docs/domains/accounts/holdings.md`, `docs/architecture/data-model.md`, `docs/api/rest-v1.md`, `docs/api/mcp.md`
 - [x] 4.2 Regression test that holdings values and net worth are identical before and after the migration on a fixture
-- [ ] 4.3 Tests, typecheck, lint, docs:check, `openspec validate --all --strict`; code review and security review (user data)
+- [x] 4.3 Tests, typecheck, lint, docs:check, `openspec validate --all --strict`; code review and security review (user data)

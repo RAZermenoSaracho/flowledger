@@ -324,7 +324,21 @@ export const holdingsChangeSetSchema = z
     upsert: z.array(holdingUpsertSchema).max(200).default([]),
     remove: z.array(z.string().min(1)).max(200).default([])
   })
-  .refine((body) => body.upsert.length + body.remove.length > 0, "The change set is empty");
+  .refine((body) => body.upsert.length + body.remove.length > 0, "The change set is empty")
+  .superRefine((body, ctx) => {
+    const seen = new Set<string>();
+    body.upsert.forEach(({ id }, index) => {
+      if (!id) return;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["upsert", index, "id"],
+          message: "Each holding can be updated only once per change set"
+        });
+      }
+      seen.add(id);
+    });
+  });
 
 export type HoldingUpsertInput = z.infer<typeof holdingUpsertSchema>;
 export type HoldingsChangeSetInput = z.infer<typeof holdingsChangeSetSchema>;

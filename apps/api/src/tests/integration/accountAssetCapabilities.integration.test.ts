@@ -67,6 +67,9 @@ describe("account asset rules", () => {
     const account = await create("investment");
     expect(account.acceptsCrypto).toBe(false);
 
+    const refused = await mcp.callTool({ name: "update_holdings", arguments: { id: account.id, upsert: [btc] } });
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.content)).toContain("does not accept crypto");
     for (const response of [
       await patch(account.id, [btc]),
       await request(app).patch(`/v1/accounts/${account.id}/holdings`).set(keyAuth).send({ upsert: [btc] })
@@ -74,8 +77,6 @@ describe("account asset rules", () => {
       expect(response.status).toBe(400);
       expect(response.body.issues.fieldErrors.kind).toHaveLength(1);
     }
-    const refused = await mcp.callTool({ name: "update_holdings", arguments: { accountId: account.id, upsert: [btc] } });
-    expect(refused.isError).toBe(true);
     expect((await stored(account.id)).holdings).toEqual([]);
 
     await mcp.callTool({ name: "update_account", arguments: { id: account.id, acceptsCrypto: true } });
@@ -125,12 +126,16 @@ describe("account asset rules", () => {
   it("keeps every manual price, and nothing for quantity edits, clearing or a rejected change set", async () => {
     const account = await create("investment");
     const gold = { kind: "other", name: "Gold", quantity: "1", manualUnitPrice: "100", manualPriceCurrency: "USD" };
-    await patch(account.id, [gold]);
-    const id = (await stored(account.id)).holdings[0]!.id;
+    const cash = { kind: "fiat", code: "USD", quantity: "1" };
+    await patch(account.id, [gold, cash]);
+    const id = (await stored(account.id)).holdings.find((holding) => holding.kind === "other")!.id;
     await patch(account.id, [{ id, manualUnitPrice: "120", manualPriceCurrency: "USD" }]);
     await patch(account.id, [{ id, quantity: "2" }]);
-    expect((await patch(account.id, [{ id, manualUnitPrice: "130", manualPriceCurrency: "USD" }, btc])).status).toBe(400);
+    // The duplicate cash is found only after the price and its history point were written, so both must roll back.
+    expect((await patch(account.id, [{ id, manualUnitPrice: "130", manualPriceCurrency: "USD" }, cash])).status).toBe(409);
     expect((await points(account.id)).map((point) => point.price.toString())).toEqual(["100", "120"]);
+
+    expect((await stored(account.id)).holdings.find((holding) => holding.id === id)!.manualUnitPrice!.toString()).toBe("120");
 
     await patch(account.id, [], [id]);
     expect(await points(account.id)).toEqual([]);
