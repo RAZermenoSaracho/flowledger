@@ -13,6 +13,7 @@ export function ReportSummaryCards({
   totalGrossIncome,
   totalGrossExpenses,
   totalExpenseReimbursements,
+  totalIncomeOffsets,
   creditCardCredits
 }: {
   currency: string;
@@ -23,6 +24,7 @@ export function ReportSummaryCards({
   totalGrossIncome: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;
+  totalIncomeOffsets: number;
   creditCardCredits?: CreditCardCredits;
 }) {
   return (
@@ -32,10 +34,10 @@ export function ReportSummaryCards({
         <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-pine dark:text-emerald-300">
           {formatMoney(totalIncome, currency)}
         </p>
-        {totalExpenseReimbursements > 0 ? (
+        {totalIncomeOffsets > 0 ? (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Gross {formatMoney(totalGrossIncome, currency)} | Offset{" "}
-            {formatMoney(-totalExpenseReimbursements, currency)}
+            {formatMoney(-totalIncomeOffsets, currency)}
           </p>
         ) : null}
       </Card>

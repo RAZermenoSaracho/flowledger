@@ -16,6 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
+import { shareFields, shareSelect } from "./shareOffsets.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -199,7 +200,8 @@ async function computeSavingsRate(
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
-        account: { select: { type: true } }
+        account: { select: { type: true } },
+        ...shareSelect
       }
     })
   ).filter((row) => monthOf(row.date, timeZone) === month);
@@ -212,8 +214,14 @@ async function computeSavingsRate(
     ? ["past_month_current_rates"]
     : [];
   const converter = createDisplayConverter(currency);
+  const shares = rows.map(({ sharedExpense, creditorSettlementRequest, type }) =>
+    shareFields(type, { sharedExpense, creditorSettlementRequest })
+  );
   const converted = await Promise.allSettled(
     rows.map((row) => convert(converter, row.amount, row.executionCurrency))
+  );
+  const convertedShares = await Promise.allSettled(
+    rows.map((row, index) => convert(converter, shares[index]!.acceptedShares, row.executionCurrency))
   );
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
   if (converted.some((result) => result.status === "rejected")) {
@@ -221,10 +229,13 @@ async function computeSavingsRate(
   }
 
   const cashflow = calculateMonthlyCashflow(
-    rows.map(({ account, ...row }, index) => ({
+    rows.map(({ account, sharedExpense: _shared, creditorSettlementRequest: _settlement, ...row }, index) => ({
       ...row,
       accountType: account?.type ?? null,
-      amount: (converted[index] as PromiseFulfilledResult<Prisma.Decimal>).value
+      amount: (converted[index] as PromiseFulfilledResult<Prisma.Decimal>).value,
+      // Same currency as the row, so it converted if the row did.
+      acceptedShares: (convertedShares[index] as PromiseFulfilledResult<Prisma.Decimal>).value,
+      repaysShare: shares[index]!.repaysShare
     })),
     {},
     timeZone
