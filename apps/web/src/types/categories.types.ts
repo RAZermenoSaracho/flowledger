@@ -49,6 +49,14 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** This month's net expense in Group categories; these have no personal limit. */
+  groupSpending?: GroupSpending[];
+};
+
+/** One Group category's line in the personal budget. */
+export type GroupSpending = Pick<CategoryBudget, "categoryId" | "name" | "color" | "currency" | "spent" | "partial" | "note"> & {
+  groupId: string;
+  groupName: string;
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

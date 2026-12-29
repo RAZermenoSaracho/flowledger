@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ListView } from "../../../components/ListView";
 import {
   RecordCard,
@@ -7,6 +8,7 @@ import { routes } from "../../../constants/routes";
 import type { Debt } from "../../../types/debts.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatPublicUser } from "../../../utils/publicUser";
+import { ShareCategoryField } from "../../../components/ShareCategoryField";
 import { useShareResponse } from "../hooks/useShareResponse";
 import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import { invitationSummary, participantName } from "../utils/debtDisplay";
@@ -33,6 +35,7 @@ function InvitationRow({
     : "the owner";
   const isMine = debt.userId === viewerUserId;
   const share = formatMoney(debt.shareAmount, debt.currency);
+  const [categoryId, setCategoryId] = useState("");
 
   const actions: RecordCardAction[] | undefined = isMine
     ? [
@@ -44,7 +47,8 @@ function InvitationRow({
             respond({
               kind: "accept",
               sharedExpenseId: sharedExpense.id,
-              participantId: debt.id
+              participantId: debt.id,
+              ...(categoryId ? { categoryId } : {})
             }),
           disabled
         },
@@ -95,6 +99,16 @@ function InvitationRow({
         </p>
       }
     >
+      {isMine && (
+        <div className="relative z-10 mt-3 max-w-xs">
+          <ShareCategoryField
+            type={sharedExpenseOrigin(sharedExpense).type ?? "expense"}
+            value={categoryId}
+            disabled={disabled}
+            onChange={setCategoryId}
+          />
+        </div>
+      )}
       {!isMine && (
         <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
           Waiting for their answer.
@@ -138,7 +152,7 @@ function RejectedRow({
 /**
  * Debts tab listing shares not yet answered, in "Awaiting your response" and "Rejected" groups:
  * a participant accepts, rejects or "rejects and blocks" the owner (only the participant is offered
- * actions); an owner sees their own proposals as waiting, plus the shares that were rejected.
+ * actions and may pick their own category for the share, Uncategorized by default); an owner sees their own proposals as waiting, plus the shares that were rejected.
  * Each row opens the Shared Expense view. `highlightedSharedExpenseId` (from a notification)
  * marks one row, or says the invitation was not found once `isLoading` is false and no row matches.
  */

@@ -20,11 +20,45 @@ function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean,
   };
 }
 
+type MonthTotals = Awaited<ReturnType<typeof getCategoryTotals>> & { unconverted: Set<string | null>; outdated: Set<string | null> };
+
+/** One net-expense line per Group category the month's totals touch. */
+async function groupSpending(currency: string, totals: MonthTotals) {
+  const ids = [
+    ...[...totals.rowTotals.keys()].flatMap((key) => (key.startsWith("expense:") ? [key.slice("expense:".length)] : [])),
+    ...totals.reimbursementsByCategoryId.keys()
+  ].filter((id): id is string => Boolean(id));
+  const categories = await prisma.category.findMany({
+    where: { id: { in: [...new Set(ids)] }, type: "expense", groupId: { not: null } },
+    select: { id: true, name: true, color: true, group: { select: { id: true, name: true } } },
+    orderBy: [{ group: { name: "asc" } }, { name: "asc" }]
+  });
+  return categories.map((category) => {
+    const key = `expense:${category.id}`;
+    const partial = totals.unconverted.has(key) || totals.unconverted.has(category.id);
+    const note = [partial && PARTIAL_NOTE, (totals.outdated.has(key) || totals.outdated.has(category.id)) && OUTDATED_NOTE]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      categoryId: category.id,
+      name: category.name,
+      color: category.color,
+      groupId: category.group!.id,
+      groupName: category.group!.name,
+      currency,
+      spent: (totals.rowTotals.get(key) ?? new Prisma.Decimal(0)).minus(totals.reimbursementsByCategoryId.get(category.id) ?? 0).toFixed(),
+      partial,
+      ...(note ? { note } : {})
+    };
+  });
+}
+
 /**
  * The caller's category budgets with the current local month's progress. `spent` comes from the category report's own
  * calculation, so the two cannot differ. Archived, group and non-expense categories are left out. `partial` marks a
  * figure that omits an amount with no exchange rate, `note` also says when an outdated price was used; `total` is null unless every budget shares one currency.
- * `currency` is the one a newly entered limit would be stored in.
+ * `currency` is the one a newly entered limit would be stored in. `groupSpending` lists, without limits, the user's
+ * own net expense of the month in Group categories (their expenses and accepted shares), in that currency.
  */
 export async function listCategoryBudgets(userId: string, requestedTimeZone?: string) {
   const timeZone = await resolveEffectiveTimeZone(userId, requestedTimeZone);
@@ -49,7 +83,8 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
   });
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferredCurrency: true } });
-  const currencies = [...new Set(rows.map((row) => row.monthlyBudgetCurrency!))];
+  const preferred = (user.preferredCurrency || "USD").toUpperCase();
+  const currencies = [...new Set([...rows.map((row) => row.monthlyBudgetCurrency!), preferred])];
   const totalsByCurrency = new Map(
     await Promise.all(
       currencies.map(async (currency) => {
@@ -87,13 +122,14 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
   const budgets = valued.map(({ outdated: _outdated, ...budget }) => budget);
   const sum = (pick: (budget: (typeof budgets)[number]) => string) =>
     budgets.reduce((acc, budget) => acc.plus(pick(budget)), zero);
+  const limitCurrencies = [...new Set(budgets.map((budget) => budget.currency))];
   const total =
-    currencies.length === 1
+    limitCurrencies.length === 1
       ? {
-          currency: currencies[0]!,
+          currency: limitCurrencies[0]!,
           ...figures(sum((b) => b.limit), sum((b) => b.spent), budgets.some((b) => b.partial), valued.some((b) => b.outdated))
         }
       : null;
 
-  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total };
+  return { month, currency: preferred, budgets, total, groupSpending: await groupSpending(preferred, totalsByCurrency.get(preferred)!) };
 }

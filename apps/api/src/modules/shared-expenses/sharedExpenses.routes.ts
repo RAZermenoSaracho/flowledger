@@ -1,4 +1,5 @@
 import {
+  acceptSharedExpenseSchema,
   respondSharedExpenseSchema,
   sharedExpenseParamsSchema,
   sharedExpensesQueryParamSchema,
@@ -41,5 +42,5 @@ sharedExpensesRouter.delete(
   validate(sharedExpenseParamsSchema, "params"),
   asyncHandler(deleteSharedExpenseController)
 );
-sharedExpensesRouter.post("/:id/accept", validate(respondSharedExpenseSchema), asyncHandler(postAcceptSharedExpense));
+sharedExpensesRouter.post("/:id/accept", validate(acceptSharedExpenseSchema), asyncHandler(postAcceptSharedExpense));
 sharedExpensesRouter.post("/:id/reject", validate(respondSharedExpenseSchema), asyncHandler(postRejectSharedExpense));

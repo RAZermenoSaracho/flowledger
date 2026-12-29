@@ -35,6 +35,12 @@ export const updateSharedExpenseSchema = z.object({
 /** Body of `POST /shared-expenses/:id/accept|reject`: `participantId` targets one allocation; omitted, every proposed allocation of the caller on that expense. */
 export const respondSharedExpenseSchema = z.object({ participantId: z.string().min(1).optional() }).strict().default({});
 
+/** Body of `POST /shared-expenses/:id/accept`: {@link respondSharedExpenseSchema} plus the caller's own category for the accepted share (of the record's type); omitted or null, it is uncategorized. On an accepted share it only changes the category. */
+export const acceptSharedExpenseSchema = z
+  .object({ participantId: z.string().min(1).optional(), categoryId: z.string().min(1).nullable().optional() })
+  .strict()
+  .default({});
+
 // GET /shared-expenses accepts a single JSON-encoded `query` param (DSQL
 // where/sort), same shape and rationale as transactions'/accounts' query
 // param — see apps/api's shared-expenses read.service.ts.

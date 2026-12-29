@@ -77,6 +77,7 @@ export function SharedExpenseDetailPage() {
       content: (
         <SharedExpenseParticipantsTab
           sharedExpense={sharedExpense}
+          currentUserId={auth.user?.id}
           onManage={
             isOwner && transactionRoute
               ? () => navigate(`${transactionRoute}?tab=sharing`, { state })

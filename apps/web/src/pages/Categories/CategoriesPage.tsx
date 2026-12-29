@@ -13,6 +13,7 @@ import {
   createConditionWithValue,
   createEmptyGroup
 } from "../../utils/searchDomain";
+import { formatMoney } from "../../utils/currency";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
 import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
@@ -183,6 +184,23 @@ export function CategoriesPage() {
               Your budgets use different currencies, so there is no total.
             </p>
           )}
+        </Card>
+      ) : null}
+      {budgetsQuery.data?.groupSpending?.length ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Group categories this month</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Your net expense; no personal limit.</p>
+          <ul className="mt-2 grid gap-2 text-sm">
+            {budgetsQuery.data.groupSpending.map((line) => (
+              <li key={line.categoryId} className="flex flex-wrap justify-between gap-x-4">
+                <span className="min-w-0 break-words">
+                  {line.groupName} · {line.name}
+                </span>
+                <span className="break-all font-semibold">{formatMoney(line.spent, line.currency)}</span>
+                {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
+              </li>
+            ))}
+          </ul>
         </Card>
       ) : null}
       <ListView

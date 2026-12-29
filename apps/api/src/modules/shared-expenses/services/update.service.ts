@@ -1,10 +1,12 @@
+import type { Prisma } from "@prisma/client";
 import type { UpdateSharedExpenseInput } from "@flowledger/shared";
 import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
-import { SHARED_EXPENSE_RETRY_MESSAGE } from "../utils/sharedExpenseOrigin.js";
+import { SHARED_EXPENSE_RETRY_MESSAGE, sharedExpenseOrigin } from "../utils/sharedExpenseOrigin.js";
+import { assertSettlementCategory } from "../../debts/services/settlementValidation.service.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { fieldError } from "../utils/shareGuards.js";
 import { legacyParticipantsToSharing } from "../utils/sharingInput.js";
@@ -61,17 +63,42 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
 }
 
 /**
+ * Refuses a category the participant cannot file the share under: it must be active, of the shared record's type, and
+ * either personal or of an active Group they belong to (any of theirs, not only the record's).
+ */
+async function assertShareCategory(tx: Prisma.TransactionClient, userId: string, sharedExpenseId: string, categoryId: string) {
+  const sharedExpense = await tx.sharedExpense.findUniqueOrThrow({
+    where: { id: sharedExpenseId },
+    include: { transaction: true }
+  });
+  const category = await tx.category.findFirst({
+    where: {
+      id: categoryId,
+      type: sharedExpenseOrigin(sharedExpense).type === "income" ? "income" : "expense",
+      isArchived: false,
+      users: { some: { userId } },
+      OR: [{ groupId: null }, { group: { isArchived: false, members: { some: { userId } } } }]
+    },
+    select: { id: true }
+  });
+  if (!category) throw fieldError("categoryId", "Category does not exist or is archived");
+}
+
+/**
  * The participant `userId` accepts or rejects their own `proposed` allocations of a shared expense. With
  * `participantId` only that allocation is answered (it must be the caller's, else 404; not `proposed`, else 400);
  * without it every `proposed` allocation of the caller on that expense is answered (none, 400). Scoped by
  * `sharedExpenseId` and `userId`, so the owner and other users get 404. Notifies the owner once per allocation.
+ * `categoryId` files the accepted share under the caller's own category (see {@link assertShareCategory}); omitted or
+ * null, it is uncategorized. On a share already accepted, sending it (null to clear) changes only the category.
  * @returns the shared expense as the participant sees it.
  */
 export async function respondToSharedExpense(
   userId: string,
   sharedExpenseId: string,
   decision: "accepted" | "rejected",
-  participantId?: string
+  participantId?: string,
+  categoryId?: string | null
 ) {
   await prisma.$transaction(async (tx) => {
     const rows = await tx.sharedExpenseParticipant.findMany({
@@ -83,17 +110,30 @@ export async function respondToSharedExpense(
       orderBy: { createdAt: "asc" }
     });
     if (rows.length === 0) throw notFound("Shared expense");
-    const targets = participantId ? rows : rows.filter((row) => row.acceptance === "proposed");
-    if (targets.length === 0) throw new HttpError(400, `This share is already ${rows[0]!.acceptance}`);
+    let targets = participantId ? rows : rows.filter((row) => row.acceptance === "proposed");
+    if (categoryId) await assertShareCategory(tx, userId, sharedExpenseId, categoryId);
+
+    const refiles = decision === "accepted" && categoryId !== undefined && !targets.some((row) => row.acceptance === "proposed");
+    const accepted = rows.filter((row) => row.acceptance === "accepted");
+    if (refiles && accepted.length > 0) {
+      await tx.sharedExpenseParticipant.updateMany({
+        where: { id: { in: accepted.map((row) => row.id) }, userId, acceptance: "accepted" },
+        data: { categoryId }
+      });
+      targets = [];
+    } else if (targets.length === 0) {
+      throw new HttpError(400, `This share is already ${rows[0]!.acceptance}`);
+    }
 
     for (const row of targets) {
       const changed = await tx.sharedExpenseParticipant.updateMany({
         where: { id: row.id, userId, acceptance: "proposed" },
-        data: { acceptance: decision }
+        data: { acceptance: decision, ...(decision === "accepted" ? { categoryId: categoryId ?? null } : {}) }
       });
       if (changed.count === 0) throw new HttpError(400, `This share is already ${row.acceptance}`);
     }
 
+    if (targets.length === 0) return;
     await createDedupedNotifications(
       tx,
       targets.map((row) => ({

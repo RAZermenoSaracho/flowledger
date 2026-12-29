@@ -3,6 +3,7 @@ import {
   batchSettlementApprovalSchema,
   batchSettlementRequestSchema,
   directSettlementSchema,
+  acceptSharedExpenseSchema,
   respondSharedExpenseSchema,
   apiUserSearchQuerySchema,
   blockUserSchema,
@@ -261,5 +262,5 @@ v1GroupsRouter.delete(
 v1GroupsRouter.get("/users/blocks", requireScope("read"), asyncHandler(getBlocks));
 v1GroupsRouter.post("/users/blocks", auditV1Write("user.block"), requireScope("write"), validate(blockUserSchema), asyncHandler(postBlock));
 v1GroupsRouter.delete("/users/blocks/:userId", auditV1Write("user.unblock"), requireScope("write"), validate(blockedUserParamsSchema, "params"), asyncHandler(deleteBlock));
-v1GroupsRouter.post("/shared-expenses/:id/accept", auditV1Write("sharedExpense.accept"), requireScope("write"), validate(respondSharedExpenseSchema), asyncHandler(postAcceptSharedExpense));
+v1GroupsRouter.post("/shared-expenses/:id/accept", auditV1Write("sharedExpense.accept"), requireScope("write"), validate(acceptSharedExpenseSchema), asyncHandler(postAcceptSharedExpense));
 v1GroupsRouter.post("/shared-expenses/:id/reject", auditV1Write("sharedExpense.reject"), requireScope("write"), validate(respondSharedExpenseSchema), asyncHandler(postRejectSharedExpense));

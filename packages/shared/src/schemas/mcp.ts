@@ -107,10 +107,13 @@ export const deleteSettlementToolSchema = z.object({ id: z.string().min(1) }).st
 /** Input of the MCP `delete_shared_expense` tool: the shared expense `id` only. */
 export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1) }).strict();
 
-/** Input of the MCP `accept_shared_expense`/`reject_shared_expense` tools: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
+/** Input of the MCP `reject_shared_expense` tool: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
 export const respondSharedExpenseToolSchema = z
   .object({ id: z.string().min(1), participantId: z.string().min(1).optional() })
   .strict();
+
+/** Input of the MCP `accept_shared_expense` tool: the reject input plus the caller's own `categoryId` for the share (null clears it). */
+export const acceptSharedExpenseToolSchema = respondSharedExpenseToolSchema.extend({ categoryId: z.string().min(1).nullable().optional() });
 
 /** Input of the MCP `update_group` tool: the optional group fields plus the target `id` (the at-least-one-field rule is enforced by `updateGroupSchema` on the remainder). */
 export const updateGroupToolSchema = groupSchema.partial().extend({ id: z.string().min(1) });
