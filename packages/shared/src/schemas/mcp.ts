@@ -8,7 +8,7 @@ import {
   updateAccountSchema
 } from "./accounts.js";
 import { categorySchema, monthlyBudgetSchema } from "./categories.js";
-import { optionalDateStringSchema, timeZoneSchema } from "./common.js";
+import { currencyCodeSchema, optionalDateStringSchema, timeZoneSchema } from "./common.js";
 import { currencyRateQuerySchema } from "./currencies.js";
 import {
   approveSettlementReversalFieldsSchema,
@@ -56,7 +56,11 @@ export const updateAccountToolSchema = updateAccountSchema.extend({ id: z.string
 /** Input of the MCP `update_category` tool: the optional category fields plus the target `id` (the at-least-one-field rule is enforced by `updateCategorySchema` on the remainder). */
 export const updateCategoryToolSchema = categorySchema
   .partial()
-  .extend({ id: z.string().min(1), monthlyBudget: monthlyBudgetSchema.nullable().optional() });
+  .extend({
+    id: z.string().min(1),
+    monthlyBudget: monthlyBudgetSchema.nullable().optional(),
+    monthlyBudgetCurrency: currencyCodeSchema.optional()
+  });
 
 /** Input of the MCP `get_report` tool: which report to run plus the shared report filters. */
 export const getReportToolSchema = reportFiltersSchema.extend({

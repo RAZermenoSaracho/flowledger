@@ -217,7 +217,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         transferToAccount: true,
         category: true,
         expenseOffsetCategory: true,
-        group: true
+        group: { omit: { currency: true } }
       }
     });
 

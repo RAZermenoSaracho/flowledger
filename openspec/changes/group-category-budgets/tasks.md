@@ -16,9 +16,9 @@
 
 - [x] 3.1 General tab currency field with the change warning; Categories tab summary, progress, pending limits, unset prompt and budget field
 - [x] 3.2 Visibility notice on transaction forms and budget card; Reports page and Group summary currency defaults; component tests
-- [ ] 3.3 Responsive fixtures (long name, large amount, over budget, partial, pending) at 320, 375 and desktop, light and dark
+- [x] 3.3 Responsive fixtures (long name, large amount, over budget, partial, pending) at 320, 375 and desktop, light and dark (both screens viewed in headless Chrome on a local build; layout audit passed 12/12)
 
 ## 4. Docs and verify
 
 - [x] 4.1 Update categories, reports, sharing, data-model, `rest-v1.md`, `mcp.md`
-- [ ] 4.2 Touched tests, groups, categories and reports integration suites, typecheck, lint, `docs:check`, `openspec validate --all --strict`
+- [x] 4.2 Touched tests, groups, categories and reports integration suites, typecheck, lint, `docs:check`, `openspec validate --all --strict`

@@ -31,7 +31,9 @@ There are no alerts, per-month amounts, rollover or past-month view.
 
 A group admin sets one shared monthly limit on an active expense category of an active group through the same category update; every member reads them with `GET /categories/budgets?groupId=` (`/v1` too, MCP `list_budgets`). The group budget is always the sum of the limits. Limits live in `GroupCategoryBudget`, apart from `Category`, so no category include returns them to anyone outside the group.
 
-A group figure uses the same month and currency conversion as personal reports, but counts every expense filed in the group once in full, minus expense offsets and without the two transactions a settlement approval creates, so it differs from a member's own report, which is net of accepted shares and covers only that member's records.
+The month follows one time zone for every viewer and surface: the profile zone of the group's earliest admin who has one (its creator while still an admin), else UTC; a `timeZone` parameter is ignored and the response and card name the zone. Both transactions of a settlement are recognised by their request or, once sharing is removed, by their `settlement_payment` relation. A group limit is sent with `monthlyBudgetCurrency`, the currency it was typed in, and refused with `409` if the group currency has changed.
+
+A group figure uses the same currency conversion as personal reports, but counts every expense filed in the group once in full, minus expense offsets and without the two transactions a settlement approval creates, so it differs from a member's own report, which is net of accepted shares and covers only that member's records.
 
 - A limit is stored in the [group currency](../sharing/README.md#group-currency) and refused while the group has none.
 - After a currency change a limit keeps its amount and currency, is listed under `pending`, is not counted and makes `total` partial, until an admin saves it again or the currency is restored. Nothing is converted.

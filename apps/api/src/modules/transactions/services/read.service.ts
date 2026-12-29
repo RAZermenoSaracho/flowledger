@@ -132,7 +132,7 @@ export async function getTransactionById(userId: string, id: string) {
       transferToAccount: true,
       category: true,
       expenseOffsetCategory: true,
-      group: true,
+      group: { omit: { currency: true } },
       providerImportedTransaction: { select: { transactionDate: true } },
       sharedExpense: { include: { participants: { include: { user: { select: publicUserSelect } } } } }
     }

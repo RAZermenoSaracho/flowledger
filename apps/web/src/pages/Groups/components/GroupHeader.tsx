@@ -37,7 +37,8 @@ export function GroupHeader({
     queryFn: () => categoriesClient.listGroupBudgets(group.id),
     enabled: changesCurrency
   });
-  const affected = changesCurrency ? (budgetsQuery.data?.budgets.length ?? 0) : 0;
+  // Unknown while loading or after a failure, and then the warning is shown without a count.
+  const affected = budgetsQuery.data?.budgets.length;
 
   return (
     <div className="grid gap-4">
@@ -86,9 +87,10 @@ export function GroupHeader({
           <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
             Used for group budgets and group reports. No amount is ever converted or changed.
           </p>
-          {affected > 0 ? (
+          {changesCurrency && affected !== 0 ? (
             <p role="status" className="px-2 text-sm text-amber-700 dark:text-amber-400">
-              {affected} budget {affected === 1 ? "limit" : "limits"} in {group.currency} will not count until set again in {currency}.
+              {affected === undefined ? "Any budget limits" : `${affected} budget ${affected === 1 ? "limit" : "limits"}`} in{" "}
+              {group.currency} will not count until set again in {currency}.
               Transactions are not changed.
             </p>
           ) : null}

@@ -69,7 +69,8 @@ describe("updateCategory monthly budget", () => {
 describe("updateCategory group budget", () => {
   const stored = (over: object = {}, group: object = {}) => {
     getEditableCategoryMock.mockResolvedValue({ id: "cat-1", groupId: "g" } as never);
-    prismaMock.category.findUniqueOrThrow.mockResolvedValue({
+    prismaMock.groupMember.findFirst.mockResolvedValue({ role: "admin" } as never);
+    prismaMock.category.findFirstOrThrow.mockResolvedValue({
       type: "expense",
       isArchived: false,
       group: { currency: "MXN", isArchived: false, ...group },
@@ -80,7 +81,7 @@ describe("updateCategory group budget", () => {
   it("stores the shared limit in the group currency, never on a member row", async () => {
     stored();
 
-    await updateCategory("user-1", "cat-1", { monthlyBudget: "500" });
+    await updateCategory("user-1", "cat-1", { monthlyBudget: "500", monthlyBudgetCurrency: "MXN" });
 
     expect(prismaMock.groupCategoryBudget.upsert).toHaveBeenCalledWith({
       where: { categoryId: "cat-1" },
@@ -88,6 +89,24 @@ describe("updateCategory group budget", () => {
       update: { amount: "500", currency: "MXN" }
     });
     expect(prismaMock.category.update).toHaveBeenCalledWith({ where: { id: "cat-1" }, data: {} });
+  });
+
+  it.each([
+    ["a currency the group no longer has", "USD", 409],
+    ["no currency", undefined, 400]
+  ])("refuses a limit sent with %s", async (_label, monthlyBudgetCurrency, statusCode) => {
+    stored();
+
+    await expect(updateCategory("user-1", "cat-1", { monthlyBudget: "5", monthlyBudgetCurrency })).rejects.toMatchObject({ statusCode });
+    expect(prismaMock.groupCategoryBudget.upsert).not.toHaveBeenCalled();
+  });
+
+  it("checks the admin role inside the transaction", async () => {
+    stored();
+    prismaMock.groupMember.findFirst.mockResolvedValue(null);
+
+    await expect(updateCategory("user-1", "cat-1", { monthlyBudget: null })).rejects.toMatchObject({ statusCode: 404 });
+    expect(prismaMock.groupCategoryBudget.deleteMany).not.toHaveBeenCalled();
   });
 
   it("clears the limit, even without a group currency", async () => {
@@ -107,7 +126,8 @@ describe("updateCategory group budget", () => {
   ])("rejects %s without writing", async (_label, category, group, monthlyBudget) => {
     stored(category, group);
 
-    await expect(updateCategory("user-1", "cat-1", { monthlyBudget })).rejects.toMatchObject({ statusCode: 400 });
+    const monthlyBudgetCurrency = (group as { currency?: string | null }).currency ?? "MXN";
+    await expect(updateCategory("user-1", "cat-1", { monthlyBudget, monthlyBudgetCurrency })).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.groupCategoryBudget.upsert).not.toHaveBeenCalled();
     expect(prismaMock.category.update).not.toHaveBeenCalled();
   });

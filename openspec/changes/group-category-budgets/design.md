@@ -15,7 +15,7 @@
 - Existing and new groups start unset. Nothing is derived from anyone's preference. Until it is set, limits are refused (`400`, naming the setting) and the budget view asks an admin to set it.
 
 ### Writes
-For a group category, `updateCategory` (admin-only through `getEditableCategory`) upserts or deletes the `GroupCategoryBudget` row with `currency = group.currency`, checked by `exceedsCurrencyPrecision`, in one `runSerializable` transaction. An archived category or group and a non-expense category are rejected with `400`.
+For a group category, `updateCategory` (admin-only through `getEditableCategory`) upserts or deletes the `GroupCategoryBudget` row with `currency = group.currency`, checked by `exceedsCurrencyPrecision`, in one `runSerializable` transaction that also re-checks the admin role. The write carries `monthlyBudgetCurrency`; a mismatch is `409`, so a form left open across a currency change cannot save in the new one. An archived category or group and a non-expense category are rejected with `400`.
 
 ### Currency change
 A limit keeps its amount and currency. While they differ from the group currency it is **not counted**: the read lists it under `pending` with its original amount, marks `total` partial with a `note`, and an admin re-enters it in the new currency. Changing the currency back counts it again. Rejected: converting the limit, which moves it daily and fails without a rate.
@@ -25,8 +25,9 @@ A limit keeps its amount and currency. While they differ from the group currency
 
 ### Group spending
 A new `getGroupCategoryTotals(groupId, filters, converter, gaps)` beside `getCategoryTotals`, using the same `collapseCurrencySums` and `dateRangeWhere`, with two queries by category and currency:
-- expenses: `{ groupId, type: "expense", debtorSettlementRequest: { is: null } }`;
-- offsets: `{ groupId, type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } }`.
+- expenses: `{ groupId, type: "expense" }`;
+- offsets: `{ groupId, type: "income", expenseOffsetCategoryId: { not: null } }`;
+- both scoped to the caller's membership and `NOT: settlementTransactionWhere`: a settlement request on either side, or a `settlement_payment` relation, which outlives the request when sharing is removed.
 
 So the payer's expense counts once at full amount whatever the acceptance, payment or reversal state, and neither settlement transaction counts whichever categories were chosen. Other offsets (a shop refund) subtract; transfers never count; former members' transactions count; no category falls into unbudgeted. A separate function is chosen over a scope option on `getCategoryTotals`: #295's share rows and `creditorSettlementRequest` filters must not apply and would overwrite the group's own.
 
@@ -51,14 +52,18 @@ Notice, one shared sentence ("Expenses filed in a group category count toward gr
 - No group, several groups, transaction lists, debts and settlements are unchanged. Report figures stay viewer-scoped.
 
 ### Time zone and month
-As the reports: request `timeZone`, else the viewer's profile zone, else UTC.
+One zone for the group, for every viewer and surface: the profile zone of its earliest admin who has one (the creator while still an admin), else UTC. No new setting. A requested `timeZone` is ignored for a group; the response and card name the zone. A change of that admin's profile zone, or of who is admin, moves the month boundary.
 
 ### Web
 `GroupHeader` gains a currency field (`CurrencySelect`) on the existing draft. `GroupCategoriesSection` adds the summary card (`BudgetProgress`, spending outside limits, notice, unset-currency prompt) and passes budgets to `CategoryCard`; `useGroupCategoryManagement.updateCategory` sends `monthlyBudget` and invalidates `category-budgets`.
+
+## Former members
+
+Transaction responses include the group without `currency`, since a former member still reads their own records.
 
 ## Risks
 
 - A category with one purchase reveals its amount. Accepted by the owner.
 - After a direct settle no transaction is created. If the debtor records their share by hand under the group it counts again, unless the creditor records an offsetting income.
-- A form left open across a currency change saves in the new currency, as personal budgets do across a preference change.
+- A settlement transaction counts again only if sharing is removed (dropping the request) and its counterpart is also deleted (dropping the relation). Closing it needs a new transaction column.
 - Current exchange rates move foreign-currency figures.

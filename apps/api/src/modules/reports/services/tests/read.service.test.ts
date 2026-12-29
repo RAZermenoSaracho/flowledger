@@ -62,13 +62,26 @@ describe("getGroupCategoryTotals", () => {
       .mockResolvedValueOnce([groupByRow(100, "MXN", { expenseOffsetCategoryId: "food" })]);
     const converter = { convert: async (value: Prisma.Decimal) => ({ value }) } as never;
 
-    const result = await getGroupCategoryTotals("g", {}, converter);
+    const result = await getGroupCategoryTotals("user-1", "g", {}, converter);
+    // The relation outlives the settlement request, which is deleted with the shared expense.
+    const scope = {
+      groupId: "g",
+      group: { members: { some: { userId: "user-1" } } },
+      NOT: {
+        OR: [
+          { debtorSettlementRequest: { isNot: null } },
+          { creditorSettlementRequest: { isNot: null } },
+          { relations: { some: { relationType: "settlement_payment" } } },
+          { relatedBy: { some: { relationType: "settlement_payment" } } }
+        ]
+      }
+    };
 
     const calls = (prismaMock.transaction.groupBy as unknown as { mock: { calls: [{ where: object }][] } }).mock.calls;
     const wheres = calls.map(([args]) => args.where);
     expect(wheres).toEqual([
-      { groupId: "g", type: "expense", debtorSettlementRequest: { is: null } },
-      { groupId: "g", type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } }
+      { ...scope, type: "expense" },
+      { ...scope, type: "income", expenseOffsetCategoryId: { not: null } }
     ]);
     expect(result.rowTotals.get("expense:food")?.toFixed()).toBe("3000");
     expect(result.reimbursementsByCategoryId.get("food")?.toFixed()).toBe("100");

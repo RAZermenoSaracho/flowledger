@@ -16,11 +16,12 @@ import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 // related-transaction row of type settlement_payment" needs a to-many
 // relation filtered by a nested condition, which DSQL has no quantifier
 // for (see @razsdev/datasieve-prisma's README "known limitations"). This
-// stays a narrow, unexported raw-Prisma precompute confined to this
+// stays a narrow raw-Prisma precompute confined to this
 // service — its result (a plain transaction-id list) is folded back into
 // the DSQL `where` tree as an ordinary `id in/notIn` condition, so the
 // actual query execution still flows entirely through datasieve.
-const settlementTransactionWhere: Prisma.TransactionWhereInput = {
+/** Either side of a settlement, also once its request is gone (sharing removed) and only the relation is left. */
+export const settlementTransactionWhere: Prisma.TransactionWhereInput = {
   OR: [
     { debtorSettlementRequest: { isNot: null } },
     { creditorSettlementRequest: { isNot: null } },

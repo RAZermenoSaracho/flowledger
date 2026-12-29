@@ -263,6 +263,21 @@ describe("GroupDetailPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("1 budget limit in MXN will not count until set again in USD");
   });
 
+  it("still warns about another currency when the limits cannot be loaded", async () => {
+    mock(makeGroup("admin", { currency: "MXN" }));
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () => new HttpResponse(null, { status: 500 })),
+      http.get(`${API_URL}/currencies`, () => HttpResponse.json({ fiat: [{ code: "USD", name: "US Dollar" }], crypto: [] }))
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+    await user.click(await screen.findByRole("option", { name: /USD/ }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Any budget limits in MXN will not count until set again in USD");
+  });
+
   it("keeps an unsaved name when a member is added", async () => {
     mock(makeGroup());
     server.use(

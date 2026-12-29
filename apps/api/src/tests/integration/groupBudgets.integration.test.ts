@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { localDateOf, startOfLocalDay } from "@flowledger/shared";
 import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -9,13 +10,15 @@ import { loopbackOrigin } from "../helpers/loopback.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Needs Docker (see docs/development/testing.md). One USD is 20 MXN.
+const rates = vi.hoisted(() => ({ missing: new Set<string>() }));
 vi.mock("../../modules/currencies/services/read.service.js", async (importOriginal) => {
   const perMxn: Record<string, number> = { MXN: 1, USD: 20 };
   const getExchangeRate = async (from: string, to: string) => perMxn[from]! / perMxn[to]!;
   return {
     ...(await importOriginal<object>()),
     getExchangeRate,
-    getDisplayRate: async (from: string, to: string) => ({ rate: await getExchangeRate(from, to), stale: false, asOf: null })
+    getDisplayRate: async (from: string, to: string) =>
+      rates.missing.has(from) ? null : { rate: await getExchangeRate(from, to), stale: false, asOf: null }
   };
 });
 
@@ -24,6 +27,12 @@ let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 let server: Server;
 
 const monthOfNow = () => new Date().toISOString().slice(0, 7);
+
+/** An instant `ms` from the start of the current local month in `zone`. */
+function monthStart(zone: string, ms = 0) {
+  const { y, m } = localDateOf(new Date(), zone);
+  return new Date(startOfLocalDay({ y, m, d: 1 }, zone).getTime() + ms).toISOString();
+}
 
 async function actor(name: string) {
   const { token, user } = await createAuthedUser(app, { name });
@@ -37,8 +46,8 @@ async function actor(name: string) {
     return res.body.transaction.id as string;
   };
   const budgets = (groupId: string) => request(app).get("/categories/budgets").query({ groupId, timeZone: "UTC" }).set(auth);
-  const setBudget = (categoryId: string, monthlyBudget: string | null) =>
-    request(app).put(`/categories/${categoryId}`).set(auth).send({ monthlyBudget });
+  const setBudget = (categoryId: string, monthlyBudget: string | null, monthlyBudgetCurrency = "MXN") =>
+    request(app).put(`/categories/${categoryId}`).set(auth).send({ monthlyBudget, monthlyBudgetCurrency });
   return { token, user, auth, account, tx, budgets, setBudget };
 }
 
@@ -142,7 +151,8 @@ describe("group category budgets (real Postgres)", () => {
       { categoryId: g.rent, name: "Rent", limit: "3000", currency: "MXN" }
     ]);
 
-    await g.admin.setBudget(g.rent, "100");
+    expect((await g.admin.setBudget(g.rent, "100")).status).toBe(409);
+    await g.admin.setBudget(g.rent, "100", "USD");
     body = (await g.member.budgets(g.groupId)).body;
     expect(body.total).toMatchObject({ limit: "100", partial: true });
     expect(body.total.note).toContain("another currency");
@@ -200,6 +210,112 @@ describe("group category budgets (real Postgres)", () => {
     for (const response of [rest, v1, mcp]) {
       for (const secret of secrets) expect(JSON.stringify(response)).not.toContain(secret);
     }
+  });
+
+  const spent = async (who: Awaited<ReturnType<typeof actor>>, groupId: string) => {
+    const body = (await who.budgets(groupId)).body;
+    return { budget: body.budgets[0]?.spent as string, all: body.spending.spent as string };
+  };
+
+  it("gives members in different zones the same month, the earliest admin's", async () => {
+    const g = await setup();
+    const zone = "Pacific/Kiritimati";
+    await prisma.user.update({ where: { id: g.admin.user.id }, data: { timeZone: zone } });
+    await prisma.user.update({ where: { id: g.member.user.id }, data: { timeZone: "Pacific/Pago_Pago" } });
+    await g.admin.setBudget(g.food, "5000");
+    await g.admin.tx({ amount: "1", categoryId: g.food, groupId: g.groupId, date: monthStart(zone, -1) });
+    await g.admin.tx({ amount: "20", categoryId: g.food, groupId: g.groupId, date: monthStart(zone) });
+
+    const asked = (who: typeof g.member, timeZone: string) =>
+      request(app).get("/categories/budgets").query({ groupId: g.groupId, timeZone }).set(who.auth);
+    const mine = (await asked(g.member, "Pacific/Pago_Pago")).body;
+
+    expect(mine).toMatchObject({ timeZone: zone });
+    expect(mine.budgets[0].spent).toBe("20");
+    expect((await asked(g.admin, "UTC")).body).toEqual(mine);
+  });
+
+  it("labels a figure partial when a rate is missing", async () => {
+    const g = await setup();
+    await g.admin.setBudget(g.food, "5000");
+    const usd = (await request(app).post("/accounts").set(g.admin.auth).send({ name: "USD", type: "checking", currency: "USD" })).body.account.id as string;
+    await g.admin.tx({ amount: "100", categoryId: g.food, groupId: g.groupId });
+    await g.admin.tx({ amount: "5", categoryId: g.food, groupId: g.groupId, accountId: usd });
+
+    rates.missing.add("USD");
+    try {
+      const body = (await g.member.budgets(g.groupId)).body;
+      expect(body.budgets[0]).toMatchObject({ spent: "100", partial: true });
+      expect(body.total).toMatchObject({ partial: true });
+      expect(JSON.stringify(body)).not.toContain("USD");
+    } finally {
+      rates.missing.clear();
+    }
+  });
+
+  it("ignores transfers, hides an archived category's limit and keeps a former member's spending", async () => {
+    const g = await setup();
+    await g.admin.setBudget(g.food, "5000");
+    const own = await g.member.tx({ amount: "30", categoryId: g.food, groupId: g.groupId });
+    const other = (await request(app).post("/accounts").set(g.admin.auth).send({ name: "Savings", type: "savings", currency: "MXN" })).body.account.id as string;
+    await g.admin.tx({ type: "transfer", amount: "999", transferToAccountId: other });
+    expect(await spent(g.admin, g.groupId)).toEqual({ budget: "30", all: "30" });
+
+    expect((await request(app).delete(`/groups/${g.groupId}/members/${g.member.user.id}`).set(g.admin.auth)).status).toBe(204);
+    expect(await spent(g.admin, g.groupId)).toEqual({ budget: "30", all: "30" });
+    const listed = await request(app).get("/transactions").set(g.member.auth);
+    const record = await request(app).get(`/transactions/${own}`).set(g.member.auth);
+    expect(record.body.transaction.group).not.toHaveProperty("currency");
+    expect(listed.body.transactions[0].group).not.toHaveProperty("currency");
+
+    expect((await request(app).post(`/categories/${g.food}/archive`).set(g.admin.auth)).status).toBe(200);
+    const body = (await g.admin.budgets(g.groupId)).body;
+    expect(body).toMatchObject({ budgets: [], total: null, unbudgeted: { spent: "30" } });
+  });
+
+  /** A 3000 dinner in Food, of which the member owes 1000 and has accepted it. */
+  async function dinner() {
+    const g = await setup();
+    await g.admin.setBudget(g.food, "5000");
+    const txId = await g.admin.tx({ amount: "3000", categoryId: g.food, groupId: g.groupId });
+    const edit = (sharedExpense: object) => request(app).put(`/transactions/${txId}`).set(g.admin.auth).send({ sharedExpense });
+    expect((await edit({ enabled: true, title: "Dinner", participants: [{ userId: g.member.user.id, share: "1000" }] })).status).toBe(200);
+    const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: txId } } });
+    expect((await request(app).post(`/shared-expenses/${share.sharedExpenseId}/accept`).set(g.member.auth)).status).toBe(200);
+    const settle = async () => {
+      expect((await request(app).post(`/debts/${share.id}/settlement-request`).set(g.member.auth)
+        .send({ amount: "1000", accountId: g.member.account, categoryId: g.fun })).status).toBe(201);
+      const { id } = await prisma.settlementRequest.findFirstOrThrow({ where: { sharedExpenseParticipantId: share.id } });
+      const approved = await request(app).post(`/settlements/${id}/approve`).set(g.admin.auth)
+        .send({ accountId: g.admin.account, categoryId: g.salary, expenseOffsetCategoryId: g.food });
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+      return id;
+    };
+    return { ...g, edit, share, settle };
+  }
+  const once = { budget: "3000", all: "3000" };
+
+  it("counts once after a direct settle", async () => {
+    const d = await dinner();
+    expect((await request(app).post(`/debts/${d.share.id}/settle`).set(d.admin.auth)).status).toBe(200);
+    expect(await spent(d.member, d.groupId)).toEqual(once);
+  });
+
+  it("counts once after a settlement is reversed with the money kept", async () => {
+    const d = await dinner();
+    const id = await d.settle();
+    expect((await request(app).post(`/settlements/${id}/reversal`).set(d.admin.auth).send({ removeMyTransaction: false })).status).toBe(201);
+    const reversal = await prisma.settlementReversal.findFirstOrThrow({ where: { settlementRequestId: id } });
+    expect((await request(app).post(`/settlement-reversals/${reversal.id}/approve`).set(d.member.auth).send({ removeMyTransaction: false })).status).toBe(200);
+    expect(await spent(d.member, d.groupId)).toEqual(once);
+  });
+
+  it("still counts once after sharing is removed from a settled expense", async () => {
+    const d = await dinner();
+    await d.settle();
+    expect((await d.edit({ enabled: false })).status).toBe(200);
+    expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: d.share.id } })).toBe(0);
+    expect(await spent(d.member, d.groupId)).toEqual(once);
   });
 
   it("renders a report in the group currency only for exactly one selected group", async () => {

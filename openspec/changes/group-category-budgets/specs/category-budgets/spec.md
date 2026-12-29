@@ -14,7 +14,7 @@ The system SHALL let a user set, change and clear one monthly limit on their own
 ## ADDED Requirements
 
 ### Requirement: Monthly limit on a group expense category
-The system SHALL let only a group admin set, change and clear one shared monthly limit on an active expense category of an active group, through the same category update on every surface. A limit SHALL be stored with the group currency and refused while the group has none. Every member SHALL be able to read them; anyone else, including a former member, SHALL NOT see them on any surface.
+The system SHALL let only a group admin set, change and clear one shared monthly limit on an active expense category of an active group, through the same category update on every surface. A limit SHALL be stored with the group currency, refused while the group has none, and refused when the currency sent with it is not that currency. Every member SHALL be able to read them; anyone else, including a former member, SHALL NOT see them on any surface.
 
 #### Scenario: Member cannot edit
 - **WHEN** a non-admin member or an outsider sets a limit on a group category
@@ -29,7 +29,7 @@ The system SHALL let only a group admin set, change and clear one shared monthly
 - **THEN** no limit is included
 
 ### Requirement: Group budget progress
-For a group the system SHALL report each counted limit's spent, remaining and percentage for the current month, and a total that is always the sum of those limits and their spending. Spent SHALL count every expense filed in the group, shared or not, once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending outside counted limits SHALL be reported separately. Missing and outdated rates SHALL be labelled. Personal budgets, balances and net worth SHALL NOT change.
+For a group the system SHALL report each counted limit's spent, remaining and percentage for the current month of one group time zone (its earliest admin's profile zone, else UTC, whatever a viewer requests), naming the zone, and a total that is always the sum of those limits and their spending. Spent SHALL count every expense filed in the group, shared or not, once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending outside counted limits SHALL be reported separately. Missing and outdated rates SHALL be labelled. Personal budgets, balances and net worth SHALL NOT change.
 
 #### Scenario: Aggregate
 - **WHEN** limits are 5000 and 3000 and spending is 4000 and 1000
@@ -50,6 +50,14 @@ For a group the system SHALL report each counted limit's spent, remaining and pe
 #### Scenario: New month
 - **WHEN** the calendar month changes
 - **THEN** limits remain and only the new month's transactions count
+
+#### Scenario: Members in different zones
+- **WHEN** two members in different time zones read the budget
+- **THEN** they receive the same month and figures
+
+#### Scenario: Sharing removed after settling
+- **WHEN** the payer removes sharing from a settled expense
+- **THEN** neither settlement transaction is counted
 
 ### Requirement: Limits in a former currency are not counted
 When a limit's currency differs from the group currency the system SHALL keep its amount and currency, leave it out of the total, list it as pending and mark the total partial until an admin re-enters it or the currency is restored.

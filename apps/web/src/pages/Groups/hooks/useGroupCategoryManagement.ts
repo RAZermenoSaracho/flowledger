@@ -33,8 +33,11 @@ export function useGroupCategoryManagement({
         name: category.name,
         type: category.type,
         color: category.color,
-        monthlyBudget: category.monthlyBudget
+        monthlyBudget: category.monthlyBudget,
+        monthlyBudgetCurrency: category.monthlyBudgetCurrency
       }),
+    // A refused limit usually means the group currency changed, so the form's label has to be read again.
+    onError: () => void refreshBudgets(),
     onSuccess: async () => {
       await refreshBudgets();
       closeCategoryEditForm();

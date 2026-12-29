@@ -74,8 +74,8 @@ describe("listCategoryBudgets for a group", () => {
     category: { name: categoryId, color: null }
   });
   const member = (currency: string | null) => {
-    prismaMock.groupMember.findFirst.mockResolvedValue({} as never);
-    prismaMock.group.findUniqueOrThrow.mockResolvedValue({ currency } as never);
+    prismaMock.groupMember.findFirst.mockResolvedValue({ user: { timeZone: "Pacific/Kiritimati" } } as never);
+    prismaMock.group.findFirst.mockResolvedValue({ currency } as never);
   };
 
   it("sums the limits, keeps other spending apart and leaves a limit in another currency uncounted", async () => {
@@ -104,8 +104,26 @@ describe("listCategoryBudgets for a group", () => {
     expect(getGroupCategoryTotals).not.toHaveBeenCalled();
   });
 
+  it("follows the earliest admin's zone, whatever zone the viewer asks for", async () => {
+    member("MXN");
+    prismaMock.groupCategoryBudget.findMany.mockResolvedValue([]);
+    vi.mocked(getGroupCategoryTotals).mockResolvedValue(totals({}) as never);
+
+    const result = await listCategoryBudgets("user-1", "Pacific/Pago_Pago", "g");
+
+    expect(result).toMatchObject({ timeZone: "Pacific/Kiritimati" });
+    expect(vi.mocked(getGroupCategoryTotals).mock.calls.at(-1)![2].timeZone).toBe("Pacific/Kiritimati");
+    expect(prismaMock.groupMember.findFirst.mock.calls.at(-1)![0]).toMatchObject({
+      where: { role: "admin", user: { timeZone: { not: null } } },
+      orderBy: { createdAt: "asc" }
+    });
+    expect(prismaMock.groupCategoryBudget.findMany.mock.calls.at(-1)![0]).toMatchObject({
+      where: { category: { group: { members: { some: { userId: "user-1" } } } } }
+    });
+  });
+
   it("is not found for a non-member", async () => {
-    prismaMock.groupMember.findFirst.mockResolvedValue(null);
+    prismaMock.group.findFirst.mockResolvedValue(null);
 
     await expect(listCategoryBudgets("user-1", "UTC", "g")).rejects.toMatchObject({ statusCode: 404 });
     expect(prismaMock.groupCategoryBudget.findMany).not.toHaveBeenCalled();

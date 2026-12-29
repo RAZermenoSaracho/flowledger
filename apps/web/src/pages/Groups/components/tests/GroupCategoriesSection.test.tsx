@@ -50,7 +50,7 @@ function renderSection(canManageActive = true) {
   );
 }
 
-const noBudgets = { month: "2026-12", currency: "MXN", budgets: [], total: null, unbudgeted: null, spending: null, pending: [] };
+const noBudgets = { month: "2026-12", timeZone: "UTC", currency: "MXN", budgets: [], total: null, unbudgeted: null, spending: null, pending: [] };
 
 function mockCategories(categories: Category[], budgets: object = noBudgets) {
   server.use(
@@ -414,7 +414,7 @@ describe("GroupCategoriesSection", () => {
     await user.type(field, "300");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    await waitFor(() => expect(body).toMatchObject({ monthlyBudget: "300" }));
+    await waitFor(() => expect(body).toMatchObject({ monthlyBudget: "300", monthlyBudgetCurrency: "USD" }));
   });
 
   it("asks for a group currency before any budget", async () => {

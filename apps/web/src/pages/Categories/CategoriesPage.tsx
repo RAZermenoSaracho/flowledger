@@ -91,7 +91,8 @@ export function CategoriesPage() {
         name: category.name,
         type: category.type,
         color: category.color,
-        monthlyBudget: category.monthlyBudget
+        monthlyBudget: category.monthlyBudget,
+        monthlyBudgetCurrency: category.monthlyBudgetCurrency
       }),
     onSuccess: async () => {
       await refreshBudgets();

@@ -55,7 +55,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
   ["GET", /^\/categories\/budgets$/, (c) => c.params.get("groupId") ? J({
-    month: "2026-11", currency: "MXN",
+    month: "2026-11", currency: "MXN", timeZone: "America/Argentina/ComodRivadavia",
     budgets: [{ categoryId: "cat-food", name: "Hotels", color: null, currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included." }],
     total: { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Incomplete: limits in another currency are not counted until they are set again." },
     unbudgeted: { currency: "MXN", spent: "987654321.99", partial: false },

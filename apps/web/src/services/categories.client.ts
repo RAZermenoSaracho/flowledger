@@ -32,10 +32,10 @@ export function listCategoryBudgets() {
   });
 }
 
-/** Fetches a group's shared budgets with this month's progress, in the active time zone. */
+/** Fetches a group's shared budgets with this month's progress, in the group's time zone. */
 export function listGroupBudgets(groupId: string) {
   return apiRequest<GroupBudgetsResponse>("/categories/budgets", {
-    query: { groupId, timeZone: activeTimeZone() }
+    query: { groupId }
   });
 }
 
@@ -54,7 +54,7 @@ export function createCategory(body: {
 /** Updates a category's fields. */
 export function updateCategory(
   categoryId: string,
-  body: { name: string; type: CategoryType; color?: string | null; monthlyBudget?: string | null }
+  body: { name: string; type: CategoryType; color?: string | null; monthlyBudget?: string | null; monthlyBudgetCurrency?: string }
 ) {
   return apiRequest<{ category: Category }>(`/categories/${categoryId}`, {
     method: "PUT",

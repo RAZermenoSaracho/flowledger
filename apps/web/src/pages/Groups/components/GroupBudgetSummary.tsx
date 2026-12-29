@@ -26,7 +26,7 @@ export function GroupBudgetSummary({
   }
   if (!data) return null;
 
-  const { currency, total, unbudgeted, spending, pending } = data;
+  const { currency, timeZone, total, unbudgeted, spending, pending } = data;
   const lines = [
     ["Outside budget limits", unbudgeted],
     ["All group spending", spending]
@@ -60,7 +60,10 @@ export function GroupBudgetSummary({
           </div>
         ) : null
       )}
-      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+        The month follows the group&apos;s time zone ({timeZone}), the same for every member.
+      </p>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
     </Card>
   );
 }

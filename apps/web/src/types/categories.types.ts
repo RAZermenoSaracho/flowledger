@@ -20,6 +20,8 @@ export type CategoryFormValues = {
   color: string;
   /** Present only when the edit form changed the monthly budget; `null` clears it. */
   monthlyBudget?: string | null;
+  /** The currency `monthlyBudget` was typed in. */
+  monthlyBudgetCurrency?: string;
 };
 
 /** Spent against a limit for the current month. `partial` means an amount had no exchange rate and is left out. */
@@ -59,6 +61,8 @@ export type PendingBudget = { categoryId: string; name: string; limit: string; c
 /** Response of `GET /categories/budgets?groupId=`: `currency` and the spending figures are null until the group has a currency. */
 export type GroupBudgetsResponse = Omit<CategoryBudgetsResponse, "currency"> & {
   currency: string | null;
+  /** The zone the group's month follows, the same for every viewer. */
+  timeZone: string;
   unbudgeted: GroupSpending | null;
   spending: GroupSpending | null;
   pending: PendingBudget[];

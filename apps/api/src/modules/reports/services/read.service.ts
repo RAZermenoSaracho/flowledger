@@ -2,6 +2,7 @@ import type { CreditCardCredits, ReportFilters } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { settlementTransactionWhere } from "../../transactions/services/transactionWhere.service.js";
 import { calculateMonthlyCashflow } from "../../transactions/utils/transactionCalculations.js";
 import { createDisplayConverter, type DisplayConverter } from "../../currencies/utils/displayConverter.js";
 import type { CurrencyGroupedSum } from "../types/reports.types.js";
@@ -286,22 +287,28 @@ export async function getCategoryTotals(
  * transactions created by approving a settlement are left out. `gaps` as in {@link getCategoryTotals}.
  */
 export async function getGroupCategoryTotals(
+  userId: string,
   groupId: string,
   filters: ReportFilters,
   converter: DisplayConverter,
   gaps?: { unconverted: Set<string | null>; outdated: Set<string | null> }
 ) {
   const date = dateRangeWhere(filters);
-  const where = { groupId, ...(date ? { date } : {}) };
+  const where = {
+    groupId,
+    group: { members: { some: { userId } } },
+    NOT: settlementTransactionWhere,
+    ...(date ? { date } : {})
+  };
   const [rows, offsetRows] = await Promise.all([
     prisma.transaction.groupBy({
       by: ["categoryId", "executionCurrency"],
-      where: { ...where, type: "expense", debtorSettlementRequest: { is: null } },
+      where: { ...where, type: "expense" },
       _sum: { amount: true }
     }),
     prisma.transaction.groupBy({
       by: ["expenseOffsetCategoryId", "executionCurrency"],
-      where: { ...where, type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } },
+      where: { ...where, type: "income", expenseOffsetCategoryId: { not: null } },
       _sum: { amount: true }
     })
   ]);
