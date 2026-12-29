@@ -12,8 +12,7 @@ export function goalProgress({
   current,
   currency,
   today,
-  partial,
-  stale
+  partial
 }: {
   target: Prisma.Decimal;
   targetDate: Date | null;
@@ -21,7 +20,6 @@ export function goalProgress({
   currency: string;
   today: ZonedLocalDate;
   partial: boolean;
-  stale: boolean;
 }): SavingsGoalProgress {
   const date = targetDate?.toISOString().slice(0, 10) ?? null;
   const reached = current.gte(target);
@@ -47,7 +45,6 @@ export function goalProgress({
     requiredPerMonth,
     reached,
     overdue,
-    partial,
-    stale
+    partial
   };
 }

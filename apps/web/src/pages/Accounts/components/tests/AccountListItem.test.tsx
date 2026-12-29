@@ -89,7 +89,8 @@ describe("AccountListItem holdings value", () => {
     value: "1600",
     status: "complete" as const,
     missingCount: 0,
-    holdingCount: 2
+    holdingCount: 2,
+    outdatedAsOf: null
   };
 
   it("shows only the total value, not the ledger balance, for a holdings account", () => {
@@ -104,6 +105,15 @@ describe("AccountListItem holdings value", () => {
     expect(screen.getByText(/Total value/)).toHaveTextContent("Total value $1,600.00");
     expect(screen.queryByText(/FlowLedger balance/)).not.toBeInTheDocument();
     expect(screen.queryByText(/450/)).not.toBeInTheDocument();
+  });
+
+  it("says when the total is not current, and only then", () => {
+    const { unmount } = renderItem(makeAccount({ holdingsValuation: valuation }));
+    expect(screen.queryByText(/not current/)).not.toBeInTheDocument();
+    unmount();
+    renderItem(makeAccount({ holdingsValuation: { ...valuation, outdatedAsOf: "2026-11-16T07:00:00Z" } }));
+    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
+    expect(screen.getByText(/Prices as of 2026\/11\//)).toBeInTheDocument();
   });
 
   it("labels a partial value and an empty account", () => {
@@ -136,7 +146,7 @@ describe("AccountListItem holdings value", () => {
       makeAccount({
         goal: {
           target: "1000", targetDate: null, current: "500", remaining: "500", percent: 50,
-          requiredPerMonth: null, reached: false, overdue: false, partial: false, stale: false
+          requiredPerMonth: null, reached: false, overdue: false, partial: false
         }
       })
     );

@@ -1,3 +1,4 @@
+import { formatValuationTime } from "../../../utils/dateTime";
 import type {
   AccountType,
   Holding,
@@ -451,9 +452,14 @@ export function HoldingsTab({
               );
             }
             return (
-              <span className="font-semibold">
-                {formatMoney(valuation.value, accountCurrency)}
-              </span>
+              <div>
+                <span className="font-semibold">{formatMoney(valuation.value, accountCurrency)}</span>
+                {valuation.outdatedRateAsOf ? (
+                  <p className={mutedClassName}>
+                    Not current, rate from {formatValuationTime(valuation.outdatedRateAsOf)}
+                  </p>
+                ) : null}
+              </div>
             );
           }
         }

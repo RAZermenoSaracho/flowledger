@@ -32,6 +32,10 @@ A figure converted with an outdated price SHALL say so. An amount with no rate S
 - **WHEN** balances, debts, a group summary or a report are read while the price list is outdated
 - **THEN** they use the last price, say it is not current and say when it was fetched
 
+#### Scenario: Holding converted with an outdated rate
+- **WHEN** a holding quoted or manually priced in USDT is valued in an account whose currency's price is outdated
+- **THEN** the holding says it is not current and when that rate was fetched, also when the report currency is the account currency
+
 ### Requirement: The last successful price update is stored and shown
 
 The system SHALL show when the oldest price or exchange rate behind a converted figure was fetched. It SHALL store each used crypto price with its fetch time, and SHALL use the stored one only when no price list could be loaded. A stored price keeps its own fetch time: under two minutes old it counts as current, older it is marked as not current and SHALL NOT be saved into a transaction. Storing a price SHALL NEVER fail a read.
@@ -43,3 +47,7 @@ The system SHALL show when the oldest price or exchange rate behind a converted 
 #### Scenario: Never priced
 - **WHEN** no price was ever stored for a coin and the source is down
 - **THEN** its value is shown as "Price unavailable" and left out of totals that say so
+
+#### Scenario: Outdated account total
+- **WHEN** any holding behind an account total is valued from an outdated quote or rate
+- **THEN** the total states the oldest such time, and states none when all of it is current

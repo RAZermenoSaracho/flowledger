@@ -27,12 +27,6 @@ async function marketQuote(code: string): Promise<HoldingQuote> {
   }
 }
 
-async function outdatedAllowedRate(from: string, to: string) {
-  const found = await getDisplayRate(from, to);
-  if (!found) throw new Error(`no rate for ${from}`);
-  return found.rate;
-}
-
 const listingKey = (symbol: string, exchange: string) => `${symbol}:${exchange}`;
 
 /** The shared quote row of a listing as the holding's `marketQuote`; an empty quote when the listing has not been fetched yet. */
@@ -95,12 +89,20 @@ export async function valueAccountHoldings(
   };
 
   const rates = new Map<string, Promise<number>>();
+  // When the outdated rate that converts USDT into an account currency was fetched, per currency.
+  const outdatedUsdtRates = new Map<string, string>();
+  const usdtRate = async (from: string, to: string) => {
+    const found = await getDisplayRate(from, to);
+    if (!found) throw new Error(`no rate for ${from}`);
+    if (found.stale && found.asOf) outdatedUsdtRates.set(to, found.asOf.toISOString());
+    return found.rate;
+  };
   const rate = (from: string, to: string) => {
     const key = `${from}>${to}`;
     let found = rates.get(key);
     if (!found) {
-      // USDT is what crypto quotes come in: its conversion goes outdated together with the quote, which already says so.
-      found = from === "USDT" ? outdatedAllowedRate(from, to) : getExchangeRate(from, to);
+      // USDT is what crypto quotes come in, so an outdated conversion from it still values the holding, labelled.
+      found = from === "USDT" ? usdtRate(from, to) : getExchangeRate(from, to);
       rates.set(key, found);
     }
     return found;
@@ -111,6 +113,10 @@ export async function valueAccountHoldings(
       const own = rows.filter((row) => row.accountId === account.id);
 
       const valued = await valueHoldings(own, account.currency, { quote: marketQuote, securityQuote, rate });
+      const valuations = valued.valuations.map((valuation) => {
+        const outdatedRateAsOf = valuation.priceCurrency === "USDT" ? outdatedUsdtRates.get(account.currency) : undefined;
+        return outdatedRateAsOf && valuation.value !== null ? { ...valuation, outdatedRateAsOf } : valuation;
+      });
       const holdings: Holding[] = own.map((row, index) => ({
         id: row.id,
         accountId: row.accountId,
@@ -128,10 +134,18 @@ export async function valueAccountHoldings(
           row.exchange && row.code
             ? toMarketQuote(quotesByListing.get(listingKey(row.code, row.exchange)))
             : row.kind === "crypto"
-              ? toCryptoQuote(valued.valuations[index]!)
+              ? toCryptoQuote(valuations[index]!)
               : null,
-        valuation: valued.valuations[index]!
+        valuation: valuations[index]!
       }));
+      // When anything behind the total is not current: an outdated rate, or the outdated quote it is valued from.
+      const outdatedTimes = holdings.flatMap(({ valuation, marketQuote }) =>
+        valuation.value === null
+          ? []
+          : [valuation.outdatedRateAsOf, valuation.source === "market" && marketQuote?.stale ? valuation.valuedAt : null].filter(
+              (time) => time != null
+            )
+      );
       result.set(account.id, {
         accountId: account.id,
         holdings,
@@ -140,7 +154,8 @@ export async function valueAccountHoldings(
           value: valued.value.toFixed(currencyFractionDigits(account.currency)),
           status: own.length === 0 ? "empty" : valued.missingCount > 0 ? "partial" : "complete",
           missingCount: valued.missingCount,
-          holdingCount: own.length
+          holdingCount: own.length,
+          outdatedAsOf: outdatedTimes.sort()[0] ?? null
         }
       });
     })
@@ -165,7 +180,8 @@ export async function getAccountHoldings(userId: string, accountId: string): Pro
       value: (0).toFixed(currencyFractionDigits(account.currency)),
       status: "empty",
       missingCount: 0,
-      holdingCount: 0
+      holdingCount: 0,
+      outdatedAsOf: null
     }
   };
 }

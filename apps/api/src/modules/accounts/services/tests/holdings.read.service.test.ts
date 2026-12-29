@@ -13,7 +13,7 @@ vi.mock("../../../currencies/providers/binance/binance.client.js", () => ({
   getBinanceTickerFetchedAt: vi.fn()
 }));
 
-const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
+const { getDisplayRate, getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const { getCryptoUsdtPrice } = await import("../../../currencies/providers/binance/services/read.service.js");
 const { getBinanceTickerFetchedAt } = await import("../../../currencies/providers/binance/binance.client.js");
 const { getAccountHoldings } = await import("../holdings.read.service.js");
@@ -97,7 +97,7 @@ describe("getAccountHoldings", () => {
       value: "850.00",
       status: "complete",
       missingCount: 0,
-      holdingCount: 2
+      holdingCount: 2, outdatedAsOf: FETCHED_AT.toISOString()
     });
   });
 
@@ -186,11 +186,51 @@ describe("stablecoin and cash", () => {
     seed([row("USDT", { quantity: dec("10") }), row("USD", { kind: "fiat", quantity: dec("20") })]);
     priceMock.mockResolvedValue(1);
     const result = await getAccountHoldings("user-1", "acc-1");
-    expect(result.valuation).toMatchObject({ value: "30.00", holdingCount: 2 });
+    expect(result.valuation).toMatchObject({ value: "30.00", holdingCount: 2, outdatedAsOf: null });
     expect(result.holdings[0]!.valuation).toMatchObject({ source: "market", valuedAt: null });
     expect(result.holdings[1]!.valuation).toMatchObject({ source: "cash", valuedAt: null });
     expect(priceMock).toHaveBeenCalledTimes(1);
     expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("outdated USDT conversion", () => {
+  const RATE_AT = new Date("2026-11-16T07:00:00Z");
+  const seedBtcAccount = () =>
+    seed(
+      [
+        row("USDT", { quantity: dec("10") }),
+        row("ABC", { manualUnitPrice: dec("2"), manualPriceCurrency: "USDT", manualPricedAt: FETCHED_AT })
+      ],
+      { currency: "BTC" }
+    );
+
+  beforeEach(() => priceMock.mockResolvedValue(1));
+
+  it("labels a USDT holding price and a manual USDT price with the time of the outdated rate", async () => {
+    seedBtcAccount();
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: true, asOf: RATE_AT });
+
+    const { holdings } = await getAccountHoldings("user-1", "acc-1");
+
+    expect(holdings.map((holding) => holding.valuation.outdatedRateAsOf)).toEqual([RATE_AT.toISOString(), RATE_AT.toISOString()]);
+    expect(holdings[1]!.valuation).toMatchObject({ source: "manual", valuedAt: FETCHED_AT.toISOString() });
+    seedBtcAccount();
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: true, asOf: RATE_AT });
+    expect((await getAccountHoldings("user-1", "acc-1")).valuation.outdatedAsOf).toBe(RATE_AT.toISOString());
+  });
+
+  it("does not label them while the rate is current", async () => {
+    seedBtcAccount();
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: false, asOf: RATE_AT });
+
+    const { holdings, valuation } = await getAccountHoldings("user-1", "acc-1");
+
+    expect(valuation.outdatedAsOf).toBeNull();
+    expect(holdings.map((holding) => holding.valuation)).toEqual([
+      expect.not.objectContaining({ outdatedRateAsOf: expect.anything() }),
+      expect.not.objectContaining({ outdatedRateAsOf: expect.anything() })
+    ]);
   });
 });
 
@@ -253,6 +293,17 @@ describe("provider-linked security holdings", () => {
     expect(result.valuation).toMatchObject({ status: "partial", missingCount: 1 });
   });
 
+  it("dates the total with the oldest of an outdated quote and an outdated rate", async () => {
+    const rateAt = new Date("2026-11-16T07:00:00Z");
+    seed([linked("AAPL"), row("USDT", { id: "h-2" })], { currency: "BTC" });
+    priceMock.mockResolvedValue(1);
+    rateMock.mockResolvedValue(0.00002);
+    vi.mocked(getDisplayRate).mockResolvedValueOnce({ rate: 0.00002, stale: true, asOf: rateAt });
+    prismaMock.securityQuote.findMany.mockResolvedValue([quoteRow({ failedAt: CHECKED_AT })] as never);
+
+    expect((await getAccountHoldings("user-1", "acc-1")).valuation.outdatedAsOf).toBe(rateAt.toISOString());
+  });
+
   it("treats a quote in another currency than the holding's quoteCurrency as unavailable", async () => {
     seed([linked("AAPL", { quoteCurrency: "MXN" })]);
     prismaMock.securityQuote.findMany.mockResolvedValue([quoteRow()] as never);
@@ -268,6 +319,7 @@ describe("provider-linked security holdings", () => {
     const result = await getAccountHoldings("user-1", "acc-1");
     expect(result.holdings[0]!.marketQuote).toMatchObject({ stale: true, failureReason: "unavailable", price: "352.78" });
     expect(result.holdings[0]!.valuation.value).toBe("3527.80");
+    expect(result.valuation.outdatedAsOf).toBe(QUOTED_AT.toISOString());
   });
 
   it("shows the market reference while a manual price overrides it", async () => {

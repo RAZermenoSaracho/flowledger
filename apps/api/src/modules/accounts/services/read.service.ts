@@ -180,10 +180,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
             current: new Prisma.Decimal(holdings.get(account.id)?.valuation.value ?? account.currentBalance),
             currency: account.currency,
             today,
-            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? ""),
-            stale: Boolean(
-              holdings.get(account.id)?.holdings.some((h) => h.valuation.source === "market" && h.marketQuote?.stale)
-            )
+            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? "")
           })
         : null,
     transactionCount: transactionCounts.get(account.id) ?? 0,
