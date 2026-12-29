@@ -27,6 +27,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2026-05-31T21:33:15.979Z",
     accountId: "acc-1",
@@ -585,7 +586,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
   });
 
   it("offers to enter the value by hand for a transaction saved without a price", async () => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, valueCurrency: null, accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -605,11 +606,27 @@ describe("TransactionDetailPage (existing transaction)", () => {
     expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
   });
 
+  it("says that a stored value has an unknown currency instead of assuming the preferred one", async () => {
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 199.58, valueCurrency: null, accountId: null, account: null });
+    mockBaseline({ transaction });
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "tok", user: { id: "user-1", name: "Jane", email: "jane@example.com", preferredCurrency: "USD" } })
+      )
+    );
+    renderPage();
+    await loaded();
+
+    await waitFor(() => expect(screen.getByLabelText("Value (unknown currency)")).toHaveValue(199.58));
+    expect(screen.getByText(/currency of this value was not recorded/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Value in /)).not.toBeInTheDocument();
+  });
+
   it.each([
-    ["sends a corrected value", /^Value in /, "60", { amountInPreferredCurrency: "60" }],
+    ["sends a corrected value in the stored currency", "Value in MXN", "60", { amountInPreferredCurrency: "60", valueCurrency: "MXN" }],
     ["does not resend the value when another field changes", "Notes", "n", { notes: "n" }]
   ])("keeps the stored value editable and %s", async (_, label, text, body) => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, valueCurrency: "MXN", accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -621,7 +638,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
     renderPage();
     await loaded();
 
-    await waitFor(() => expect(screen.getByLabelText(/^Value in /)).toHaveValue(46));
+    await waitFor(() => expect(screen.getByLabelText("Value in MXN")).toHaveValue(46));
     expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText(label));
     await user.type(screen.getByLabelText(label), text);

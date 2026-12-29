@@ -40,7 +40,8 @@ describe("resolveTransactionCurrencyFields", () => {
     expect(result).toEqual({
       executionCurrency: "USD",
       exchangeRate: 2,
-      amountInPreferredCurrency: new Prisma.Decimal("200")
+      amountInPreferredCurrency: new Prisma.Decimal("200"),
+      valueCurrency: "MXN"
     });
   });
 
@@ -78,7 +79,8 @@ describe("resolveTransactionCurrencyFields", () => {
     expect(await resolveTransactionCurrencyFields({ executionCurrency: "BTC", amount: 1, preferredCurrency: "USD" })).toEqual({
       executionCurrency: "BTC",
       exchangeRate: null,
-      amountInPreferredCurrency: null
+      amountInPreferredCurrency: null,
+      valueCurrency: null
     });
   });
 

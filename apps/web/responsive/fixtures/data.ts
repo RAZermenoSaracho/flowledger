@@ -104,10 +104,10 @@ const baseTx = {
 };
 
 export const TRANSACTIONS: Transaction[] = [
-  { ...baseTx, id: "tx-long", name: `${LONG_SENTENCE} ${UNBROKEN}`, amount: "-987654321.99", executionCurrency: "MXN", amountInPreferredCurrency: -987654321.99, type: "expense", date: "2026-11-12T00:00:00.000Z", categoryId: "cat-food", notes: `${LONG_SENTENCE}\n${LONG_URL}`, account: ACCOUNTS[0] ?? null, category: CATEGORIES[0] ?? null },
-  { ...baseTx, id: "tx-income", name: "Salary", amount: "45000.00", executionCurrency: "MXN", amountInPreferredCurrency: 45000, type: "income", date: "2026-11-01T00:00:00.000Z", categoryId: "cat-salary", account: ACCOUNTS[0] ?? null, category: CATEGORIES[1] ?? null },
-  { ...baseTx, id: "tx-usd", name: "Conference in another currency", amount: "-1200.00", executionCurrency: "USD", exchangeRate: 17.5, accountAmount: "-21000.00", amountInPreferredCurrency: -21000, type: "expense", date: "2026-11-08T00:00:00.000Z", account: ACCOUNTS[0] ?? null },
-  { ...baseTx, id: "tx-transfer", name: "Move to savings", amount: "-5000.00", destinationAmount: "280.00", executionCurrency: "MXN", amountInPreferredCurrency: -5000, type: "transfer", date: "2026-11-05T00:00:00.000Z", transferToAccountId: "acc-savings", account: ACCOUNTS[0] ?? null, transferToAccount: ACCOUNTS[1] ?? null }
+  { ...baseTx, id: "tx-long", name: `${LONG_SENTENCE} ${UNBROKEN}`, amount: "-987654321.99", executionCurrency: "MXN", amountInPreferredCurrency: -987654321.99, valueCurrency: "MXN", type: "expense", date: "2026-11-12T00:00:00.000Z", categoryId: "cat-food", notes: `${LONG_SENTENCE}\n${LONG_URL}`, account: ACCOUNTS[0] ?? null, category: CATEGORIES[0] ?? null },
+  { ...baseTx, id: "tx-income", name: "Salary", amount: "45000.00", executionCurrency: "MXN", amountInPreferredCurrency: 45000, valueCurrency: "MXN", type: "income", date: "2026-11-01T00:00:00.000Z", categoryId: "cat-salary", account: ACCOUNTS[0] ?? null, category: CATEGORIES[1] ?? null },
+  { ...baseTx, id: "tx-usd", name: "Conference in another currency", amount: "-1200.00", executionCurrency: "USD", exchangeRate: 17.5, accountAmount: "-21000.00", amountInPreferredCurrency: -21000, valueCurrency: "MXN", type: "expense", date: "2026-11-08T00:00:00.000Z", account: ACCOUNTS[0] ?? null },
+  { ...baseTx, id: "tx-transfer", name: "Move to savings", amount: "-5000.00", destinationAmount: "280.00", executionCurrency: "MXN", amountInPreferredCurrency: -5000, valueCurrency: "MXN", type: "transfer", date: "2026-11-05T00:00:00.000Z", transferToAccountId: "acc-savings", account: ACCOUNTS[0] ?? null, transferToAccount: ACCOUNTS[1] ?? null }
 ];
 
 const participant = (id: string, user: PublicUser | null, share: string, paid: string, status: "pending" | "partial" | "paid", acceptance: "proposed" | "accepted" | "rejected" = "accepted") => ({

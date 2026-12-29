@@ -249,6 +249,7 @@ A financial transaction. The core financial record.
 | `executionCurrency` | String | ISO 4217 code, default `"USD"`; the currency the transaction was recorded in |
 | `exchangeRate` | Decimal(20,8) | Default `1`; rate from `executionCurrency` to the owner's `preferredCurrency` at creation/edit time |
 | `amountInPreferredCurrency` | Decimal(38,18) | `amount * exchangeRate`, snapshotted at creation/edit time — not re-converted if the user's `preferredCurrency` changes later |
+| `valueCurrency` | String? | Currency of `amountInPreferredCurrency`; null with a value means unknown |
 | `type` | TransactionType | `income`, `expense`, `transfer` |
 | `date` | DateTime | Transaction date |
 | `categoryId` | String? | FK → Category |

@@ -110,7 +110,7 @@ export function buildSharedExpenseUpdate(draft: TransactionDraft): Record<string
 export function buildUpdateBody(
   draft: TransactionDraft,
   changedKeys: string[],
-  original: Pick<Transaction, "date" | "feeAmount">
+  original: Pick<Transaction, "date" | "feeAmount" | "valueCurrency">
 ): Record<string, unknown> {
   const fields = coreFields(draft);
   const keys = new Set(changedKeys);
@@ -131,7 +131,11 @@ export function buildUpdateBody(
     }
   }
   // Only a typed value is sent: resending the shown one would pin an automatic value.
-  if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
+  if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) {
+    body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
+    // The field is labelled with the stored currency, so the typed value is in it, whatever the preference is now.
+    if (original.valueCurrency && !keys.has("executionCurrency")) body.valueCurrency = original.valueCurrency;
+  }
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;

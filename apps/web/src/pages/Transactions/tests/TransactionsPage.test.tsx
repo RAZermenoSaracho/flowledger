@@ -24,6 +24,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2024-01-15T00:00:00.000Z",
     accountId: "acc-1",

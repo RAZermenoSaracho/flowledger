@@ -429,6 +429,8 @@ model Transaction {
   /// `null` with `amountInPreferredCurrency` when no price was available at save time.
   exchangeRate                Decimal?                     @db.Decimal(38, 18)
   amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
+  /// Currency of `amountInPreferredCurrency`; `null` with a value means unknown (saved before the column existed).
+  valueCurrency               String?
   type                        TransactionType
   date                        DateTime
   categoryId                  String?

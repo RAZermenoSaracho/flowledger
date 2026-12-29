@@ -9,6 +9,9 @@ import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
  * exact `Decimal` rounded half-up to that currency's minor units; valuation only, never used for native balances. Without a current
  * price both `exchangeRate` and `amountInPreferredCurrency` are `null`: never zero, never an old rate.
  *
+ * `valueCurrency` names the currency of the returned value (`null` without one): the preferred currency, or for a value entered by hand
+ * the `valueCurrency` it was entered in when the caller states it.
+ *
  * A value entered by hand (`amountInPreferredCurrency`) is taken as is and the rate derived from it; it is a 400 when it has too many
  * decimals, has another sign than `amount`, differs from it in the same currency or gives a rate that does not fit the column.
  */
@@ -17,6 +20,7 @@ export async function resolveTransactionCurrencyFields(input: {
   amount: Prisma.Decimal.Value;
   preferredCurrency: string | null;
   amountInPreferredCurrency?: string;
+  valueCurrency?: string;
 }) {
   const executionCurrency = input.executionCurrency.trim().toUpperCase();
   const preferredCurrency = preferredCurrencyOrFallback(
@@ -26,10 +30,11 @@ export async function resolveTransactionCurrencyFields(input: {
 
   if (input.amountInPreferredCurrency !== undefined) {
     const field = "amountInPreferredCurrency";
-    assertAmountPrecision(input.amountInPreferredCurrency, preferredCurrency, field);
+    const valueCurrency = input.valueCurrency ?? preferredCurrency;
+    assertAmountPrecision(input.amountInPreferredCurrency, valueCurrency, field);
     const value = new Prisma.Decimal(input.amountInPreferredCurrency);
     const amount = new Prisma.Decimal(input.amount);
-    if (preferredCurrency === executionCurrency && !value.equals(amount)) {
+    if (valueCurrency === executionCurrency && !value.equals(amount)) {
       throw fieldError(field, `${field} must equal amount when the currencies match`);
     }
     if (!value.isZero() && !amount.isZero() && value.isNegative() !== amount.isNegative()) {
@@ -40,7 +45,7 @@ export async function resolveTransactionCurrencyFields(input: {
     if (rate && (rate.abs().gte("1e20") || (!value.isZero() && rate.toDecimalPlaces(18).isZero()))) {
       throw fieldError(field, `${field} is out of range for this amount`);
     }
-    return { executionCurrency, exchangeRate: rate, amountInPreferredCurrency: value };
+    return { executionCurrency, exchangeRate: rate, amountInPreferredCurrency: value, valueCurrency };
   }
 
   const found = await getDisplayRate(executionCurrency, preferredCurrency);
@@ -50,7 +55,30 @@ export async function resolveTransactionCurrencyFields(input: {
     executionCurrency,
     exchangeRate,
     amountInPreferredCurrency:
-      exchangeRate === null ? null : valueInCurrency(input.amount, exchangeRate, preferredCurrency)
+      exchangeRate === null ? null : valueInCurrency(input.amount, exchangeRate, preferredCurrency),
+    valueCurrency: exchangeRate === null ? null : preferredCurrency
+  };
+}
+
+/**
+ * Value fields after only the amount of a saved transaction changes. The value stays in its own currency, scaled by its own rate
+ * (an unknown currency stays unknown), and a record saved without a price stays without one. The exception: when the preferred
+ * currency is the transaction's own, the value is the new amount itself. No rate of another currency is ever applied.
+ */
+export function revalueForAmount(
+  existing: { executionCurrency: string; exchangeRate: Prisma.Decimal | null; valueCurrency: string | null },
+  amount: Prisma.Decimal.Value,
+  preferredCurrency: string | null
+) {
+  const preferred = preferredCurrency?.trim().toUpperCase();
+  if (preferred === existing.executionCurrency) {
+    return { exchangeRate: new Prisma.Decimal(1), amountInPreferredCurrency: new Prisma.Decimal(amount), valueCurrency: preferred };
+  }
+  if (existing.exchangeRate === null) return { amountInPreferredCurrency: null, valueCurrency: null };
+  const digitsOf = existing.valueCurrency ?? preferred ?? existing.executionCurrency;
+  return {
+    amountInPreferredCurrency: valueInCurrency(amount, existing.exchangeRate, digitsOf),
+    valueCurrency: existing.valueCurrency
   };
 }
 

@@ -21,6 +21,8 @@ export type Transaction = {
   /** `null` with `amountInPreferredCurrency` when the transaction was saved without a price. */
   exchangeRate: number | null;
   amountInPreferredCurrency: number | null;
+  /** Currency of `amountInPreferredCurrency`; `null` with a value means unknown. */
+  valueCurrency: string | null;
   type: TransactionType;
   date: string;
   categoryId?: string | null;

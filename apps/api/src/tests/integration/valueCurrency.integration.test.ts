@@ -1,0 +1,128 @@
+import type { Express } from "express";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createAuthedUser } from "../helpers/authTestUser.js";
+import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
+
+// Needs Docker (see docs/development/testing.md). One unit of each currency in MXN; GBP has no rate.
+vi.mock("../../modules/currencies/services/read.service.js", async (importOriginal) => {
+  const perMxn: Record<string, number> = { MXN: 1, USD: 18.5, EUR: 20 };
+  const getDisplayRate = async (from: string, to: string) =>
+    perMxn[from] && perMxn[to] ? { rate: perMxn[from] / perMxn[to], stale: false, asOf: null } : null;
+  return { ...(await importOriginal<object>()), getDisplayRate };
+});
+
+let app: Express;
+let prisma: (typeof import("../../db/prisma.js"))["prisma"];
+
+async function actor() {
+  const { token, user } = await createAuthedUser(app);
+  const auth = { Authorization: `Bearer ${token}` };
+  const prefer = (preferredCurrency: string) => prisma.user.update({ where: { id: user.id }, data: { preferredCurrency } });
+  const create = async (amount: string, executionCurrency: string, extra: object = {}) => {
+    const res = await request(app)
+      .post("/transactions")
+      .set(auth)
+      .send({ name: "tx", type: "expense", date: new Date().toISOString(), amount, executionCurrency, ...extra });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.transaction.id as string;
+  };
+  const update = async (id: string, body: object) => {
+    const res = await request(app).put(`/transactions/${id}`).set(auth).send(body);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body.transaction;
+  };
+  const list = async (query: object) => {
+    const res = await request(app).get("/transactions").set(auth).query({ query: JSON.stringify(query) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return { ids: (res.body.data as { id: string }[]).map((row) => row.id), meta: res.body.meta };
+  };
+  const summary = async () => (await request(app).get("/transactions/summary").set(auth)).body;
+  /** A row saved before the value's currency was recorded. */
+  const forgetCurrency = (id: string) => prisma.transaction.update({ where: { id }, data: { valueCurrency: null } });
+  return { prefer, create, update, list, summary, forgetCurrency };
+}
+
+beforeAll(async () => {
+  await startTestDatabase();
+  ({ app } = await import("../../app.js"));
+  ({ prisma } = await import("../../db/prisma.js"));
+}, 180_000);
+
+afterAll(async () => {
+  await stopTestDatabase();
+});
+
+describe("currency of a transaction's stored value", () => {
+  it("never applies another currency's rate when the amount is edited", async () => {
+    const { prefer, create, update } = await actor();
+    await prefer("MXN");
+    const id = await create("100", "USD");
+    await prefer("USD");
+
+    const edited = await update(id, { amount: "110" });
+
+    expect(Number(edited.amountInPreferredCurrency)).toBe(110);
+    expect(edited.valueCurrency).toBe("USD");
+  });
+
+  it("keeps the value in its own currency after the preference changes", async () => {
+    const { prefer, create, update } = await actor();
+    await prefer("MXN");
+    const id = await create("10", "USD");
+    await prefer("EUR");
+
+    const edited = await update(id, { amount: "20" });
+
+    expect([Number(edited.amountInPreferredCurrency), edited.valueCurrency]).toEqual([370, "MXN"]);
+    const typed = await update(id, { amountInPreferredCurrency: "380", valueCurrency: "MXN" });
+    expect([Number(typed.amountInPreferredCurrency), typed.valueCurrency]).toEqual([380, "MXN"]);
+    const unstated = await update(id, { amountInPreferredCurrency: "19" });
+    expect(unstated.valueCurrency).toBe("EUR");
+  });
+
+  it("totals values of several currencies in the preferred one and says they are estimated", async () => {
+    const { prefer, create, summary, forgetCurrency } = await actor();
+    await prefer("MXN");
+    await create("10", "USD"); // 185 MXN
+    await create("100", "MXN");
+    await prefer("EUR");
+
+    expect(await summary()).toMatchObject({ currency: "EUR", expenses: 14.25, estimated: true, partial: false });
+
+    // Unknown currency: the original 10 USD is converted, not the stored 185.
+    await prefer("USD");
+    const unknown = await create("10", "USD");
+    await forgetCurrency(unknown);
+    expect(await summary()).toMatchObject({ currency: "USD", expenses: 25.41, estimated: true });
+
+    await create("5", "USD", { amountInPreferredCurrency: "4", valueCurrency: "GBP" });
+    expect(await summary()).toMatchObject({ expenses: 25.41, partial: true, excluded: ["GBP"] });
+  });
+
+  it("is not estimated when everything is already in the preferred currency", async () => {
+    const { prefer, create, summary, forgetCurrency } = await actor();
+    await prefer("MXN");
+    await forgetCurrency(await create("100", "MXN"));
+
+    expect(await summary()).toMatchObject({ expenses: 100, estimated: false });
+  });
+
+  it("filters and sorts by value in the preferred currency", async () => {
+    const { prefer, create, list, forgetCurrency } = await actor();
+    await prefer("MXN");
+    const usd = await create("10", "USD"); // 185 MXN
+    const mxn = await create("100", "MXN");
+    const unknown = await create("5", "EUR"); // 100 MXN stored, then forgotten
+    await forgetCurrency(unknown);
+    await prefer("EUR"); // 9.25, 5 and 5 EUR
+
+    const above = await list({ where: { field: "amountInPreferredCurrency", op: ">", value: 8 } });
+    expect(above.ids).toEqual([usd]);
+
+    const sorted = await list({ sort: [{ field: "amountInPreferredCurrency", direction: "desc" }], pagination: { kind: "offset", page: 1, pageSize: 2 } });
+    expect(sorted.ids[0]).toBe(usd);
+    expect([mxn, unknown]).toContain(sorted.ids[1]);
+    expect(sorted.meta).toMatchObject({ total: 3, pageCount: 2 });
+  });
+});
