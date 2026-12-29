@@ -1,0 +1,52 @@
+## MODIFIED Requirements
+
+### Requirement: Monthly limit on a personal expense category
+The system SHALL let a user set, change and clear one monthly limit on their own non-archived personal expense category through the category update on the web, REST, `/v1` and MCP. The limit SHALL be greater than zero and SHALL be stored with the currency it was entered in. Income categories SHALL be rejected with 400; a missing or foreign category SHALL be not found.
+
+#### Scenario: Set and clear
+- **WHEN** a user sets 5000 on their expense category and later sends `null`
+- **THEN** the budget is listed with limit 5000 and then no longer listed
+
+#### Scenario: Foreign category
+- **WHEN** a user sets a limit on another user's category
+- **THEN** the response is not found and nothing changes
+
+## ADDED Requirements
+
+### Requirement: Monthly limit on a group expense category
+The system SHALL let only a group admin set, change and clear one shared monthly limit on an active expense category of an active group, through the same category update on every surface. All limits set in a group SHALL use the currency of its existing active limits, else the admin's preferred currency. Every member SHALL be able to read them; anyone else, including a former member, SHALL NOT see them on any surface.
+
+#### Scenario: Member cannot edit
+- **WHEN** a non-admin member or an outsider sets a limit on a group category
+- **THEN** the response is not found and nothing changes
+
+#### Scenario: Second admin with another preferred currency
+- **WHEN** the group has an MXN limit and an admin who prefers USD sets another
+- **THEN** the second limit is stored in MXN
+
+#### Scenario: Former member
+- **WHEN** a former member reads their own transaction filed in a budgeted category
+- **THEN** no limit is included
+
+### Requirement: Group budget progress
+For a group the system SHALL report each active expense category's limit, spent, remaining and percentage for the current month, and a total that is always the sum of those limits and their spending. Spent SHALL count every member's expenses filed in the group once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending in unbudgeted or no category SHALL be reported separately and SHALL NOT enter the total's progress. Missing and outdated rates SHALL be labelled as for personal budgets. Personal budgets, balances and net worth SHALL NOT change.
+
+#### Scenario: Aggregate
+- **WHEN** limits are 5000 and 3000 and spending is 4000 and 1000
+- **THEN** the total is limit 8000, spent 5000, remaining 3000, 62.5 percent
+
+#### Scenario: Shared and settled expense
+- **WHEN** a member pays a 1000 expense shared with another who settles 500
+- **THEN** spent is 1000 before and after, whatever offset category the payer chose
+
+#### Scenario: Over budget category under total
+- **WHEN** one category exceeds its limit and the total does not
+- **THEN** that category still shows over budget
+
+#### Scenario: Unbudgeted spending
+- **WHEN** the group spends 200 in a category without a limit
+- **THEN** unbudgeted spent is 200 and the total spent is unchanged
+
+#### Scenario: New month
+- **WHEN** the calendar month changes
+- **THEN** limits remain and only the new month's transactions count
