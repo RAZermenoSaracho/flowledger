@@ -1,44 +1,63 @@
 ## Context
 
-`listCategoryBudgets` (`categories/services/budget.read.service.ts`) reads limits from `CategoryUser` and spending from `getCategoryTotals` (`reports/services/read.service.ts`), which is scoped to one user through `baseReportWhere` and `offsetReportWhere`. A group category has one `CategoryUser` row per member, removed when the member leaves. No all-member report exists today: every report and the Group summary cover only the viewer's transactions. A group has no currency or time zone.
+`listCategoryBudgets` reads limits from `CategoryUser` and spending from `getCategoryTotals`, which is scoped to one user. A group category has one `CategoryUser` row per member, removed when the member leaves. No all-member figure exists: reports and the Group summary cover only the viewer's transactions. A group has no currency or time zone. #295 (`net-shared-expense-reporting`) makes `getCategoryTotals` net of accepted shares through `shareOffsets.service.ts`, a rule about one person's responsibility.
 
 ## Decisions
 
-### Storage
-`model GroupCategoryBudget { categoryId String @id; amount Decimal @db.Decimal(38,18); currency String; category Category (onDelete: Cascade) }`.
-- `CategoryUser` rejected: one limit would be copied per member and lost with a membership.
-- Two columns on `Category` rejected: every `category: true` include would return them, including to a former member through their own old transactions. A relation that is not included cannot leak.
+### Storage (one migration, no backfill)
+- `Group.currency String?`.
+- `model GroupCategoryBudget { categoryId String @id; amount Decimal @db.Decimal(38,18); currency String; category Category (onDelete: Cascade) }`.
+- `CategoryUser` rejected: one limit would be copied per member and lost with a membership. Columns on `Category` rejected: every `category: true` include would return them, including to a former member through their own old transactions.
+
+### Group currency
+- `groupSchema` gains `currency: currencyCodeSchema.optional()`; it flows into `POST`/`PUT /groups`, `/v1` and MCP `create_group`/`update_group`. It can be changed, not unset.
+- `updateGroup` already requires `getGroupAdmin`. History is what other group settings have: the `/v1` and MCP write audit; no new table.
+- Existing and new groups start unset. Nothing is derived from anyone's preference. Until it is set, limits are refused (`400`, naming the setting) and the budget view asks an admin to set it.
 
 ### Writes
-`updateCategory` already authorizes group categories as admin-only (`getEditableCategory` -> `getGroupAdmin`). For a group category, `monthlyBudget` upserts or deletes the `GroupCategoryBudget` row in one `runSerializable` transaction. An archived category, an archived group or a non-expense category is rejected with 400. Precision uses `exceedsCurrencyPrecision`. REST, `/v1` and MCP `update_category` share this path.
+For a group category, `updateCategory` (admin-only through `getEditableCategory`) upserts or deletes the `GroupCategoryBudget` row with `currency = group.currency`, checked by `exceedsCurrencyPrecision`, in one `runSerializable` transaction. An archived category or group and a non-expense category are rejected with `400`.
 
-### Currency (owner decision 1)
-The currency of the group's existing active limits; the first limit takes the setting admin's preferred currency (`USD` fallback). The serializable transaction keeps two first writes from diverging. It changes only when all limits are cleared. A restored archived category can still carry an older currency; `total` is then `null`, as for personal budgets.
+### Currency change
+A limit keeps its amount and currency. While they differ from the group currency it is **not counted**: the read lists it under `pending` with its original amount, marks `total` partial with a `note`, and an admin re-enters it in the new currency. Changing the currency back counts it again. Rejected: converting the limit, which moves it daily and fails without a rate.
+- The General tab, when the currency draft differs and limits exist (same budgets query), says before saving: "N limits in X will not count until re-entered in Y. Transactions are not changed."
+- `CategoryForm` already handles a limit in another currency (`currentBudgetCurrency` hint; untouched is not sent).
+- `update_group` and `update_category` descriptions say the same.
 
-### One calculation
-`reportFilters.ts` gets `type ReportScope = string | { groupId: string }` and one `scopeWhere(scope)` used by `baseReportWhere` and `offsetReportWhere`; `getCategoryTotals` takes the scope. A string stays `{ userId }`. A group scope is every member's rows of that group, excluding both transactions a settlement approval created:
-`{ groupId, debtorSettlementRequest: { is: null }, creditorSettlementRequest: { is: null } }`.
-- The payer's expense counts once, at its full amount, whatever the share acceptance, payment or reversal state. Shares are never read.
-- Excluding the settlement pair rather than netting it keeps the figure right when the creditor changes or clears the expense offset, or the debtor picks another category.
-- Other income with an expense offset (a shop refund) still subtracts. Transfers never count.
-- Former members' transactions keep counting.
-- Figures equal the sum of the members' group-filtered category reports when settlements use the default categories.
-- #295's accepted-share netting is a personal rule and MUST NOT run for a group scope.
+### Group spending
+A new `getGroupCategoryTotals(groupId, filters, converter, gaps)` beside `getCategoryTotals`, using the same `collapseCurrencySums` and `dateRangeWhere`, with two queries by category and currency:
+- expenses: `{ groupId, type: "expense", debtorSettlementRequest: { is: null } }`;
+- offsets: `{ groupId, type: "income", expenseOffsetCategoryId: { not: null }, creditorSettlementRequest: { is: null } }`.
+
+So the payer's expense counts once at full amount whatever the acceptance, payment or reversal state, and neither settlement transaction counts whichever categories were chosen. Other offsets (a shop refund) subtract; transfers never count; former members' transactions count; no category falls into unbudgeted. A separate function is chosen over a scope option on `getCategoryTotals`: #295's share rows and `creditorSettlementRequest` filters must not apply and would overwrite the group's own.
+
+This differs on purpose from a member's group-filtered report, which after #295 is net of accepted shares.
 
 ### Read
-`GET /categories/budgets?groupId=&timeZone=` (same controller on `/v1`; MCP `list_budgets`). `listCategoryBudgets(userId, timeZone, groupId?)` checks `getGroupMembership`, then reads active expense categories' `GroupCategoryBudget` rows. The response shape is the personal one, plus for a group `unbudgeted: { currency, spent, partial, note? } | null`: group spending in categories without a listed limit, including no category. It is `null` only when `total` cannot be formed because of mixed currencies. With no limits it is in the viewer's preferred currency, which is also the top-level `currency`; otherwise `currency` is the group's. `total` gains `percent` (both scopes, moved into `figures`). Total group spending is `total.spent + unbudgeted.spent`; the web shows it.
+`GET /categories/budgets?groupId=&timeZone=` (same controller on `/v1`; MCP `list_budgets`). After `getGroupMembership`, the response is the personal shape with `currency` = group currency or `null`, plus:
+- `total.percent` (both scopes, moved into `figures`); `total` is `null` when no limit counts;
+- `unbudgeted: { currency, spent, partial, note? } | null`: group spending outside counted limits, `null` only without a group currency. Total group spending is `total.spent + unbudgeted.spent`;
+- `pending: [{ categoryId, name, limit, currency }]`.
+
+### Privacy
+The response holds category names, limits, month and sums. It never holds a member, transaction name, description, date, payer or id, and does not return `converter.notes()` (`excluded`, `pricesAsOf`), which would expose a currency someone used. Partial notes are the fixed sentences. Errors name no other record.
+
+Notice, one shared sentence ("Expenses filed in a group category count toward group totals that all members can see. Names, descriptions and dates of your transactions are not shown."): under the category field of the transaction create and edit forms when the transaction has a group, on the group budget card, and in the `create_transaction`, `update_transaction` and `list_budgets` MCP descriptions. Imports and settlement approvals need none: imports are personal and settlement transactions do not count.
+
+### Reports and summary
+- `resolveReportCurrency`: explicit `filters.currency`, else the group currency when exactly one group is selected, the caller is a member and it is set, else the preference. REST, `/v1` and MCP share it.
+- The Reports page sends an explicit currency today, so it applies the same default until the user picks one.
+- `getGroupById` summary uses `group.currency` else the preference (already returns `summary.currency`; the web uses it).
+- No group, several groups, transaction lists, debts and settlements are unchanged. Report figures stay viewer-scoped.
 
 ### Time zone and month
-As the reports: request `timeZone`, else the viewer's profile zone, else UTC. Members in different zones can differ for a few hours at a month boundary.
+As the reports: request `timeZone`, else the viewer's profile zone, else UTC.
 
 ### Web
-`GroupCategoriesSection` queries `["category-budgets", groupId]`, shows one summary card with `BudgetProgress` ("All budgets") and the unbudgeted line, and passes `budget` to `CategoryCard` and `budgetCurrency` (admins, active group) to both forms' edit path. `useGroupCategoryManagement.updateCategory` sends `monthlyBudget` and invalidates `category-budgets`. The create form has no budget field, as today.
-
-### Alerts
-Not built. #273 can call the same read; recipients need separate approval.
+`GroupHeader` gains a currency field (`CurrencySelect`) on the existing draft. `GroupCategoriesSection` adds the summary card (`BudgetProgress`, spending outside limits, notice, unset-currency prompt) and passes budgets to `CategoryCard`; `useGroupCategoryManagement.updateCategory` sends `monthlyBudget` and invalidates `category-budgets`.
 
 ## Risks
 
-- Members now see per-category totals that include other members' unshared transactions filed in the group (owner decision 2). A category with one purchase reveals its amount.
-- After a direct settle no transaction is created. If the debtor then records their share by hand under the group, it counts again, as in the reports, unless the creditor records an offsetting income.
-- Current exchange rates move foreign-currency figures; converting one group sum can differ by a minor unit from summing members' reports.
+- A category with one purchase reveals its amount. Accepted by the owner.
+- After a direct settle no transaction is created. If the debtor records their share by hand under the group it counts again, unless the creditor records an offsetting income.
+- A form left open across a currency change saves in the new currency, as personal budgets do across a preference change.
+- Current exchange rates move foreign-currency figures.

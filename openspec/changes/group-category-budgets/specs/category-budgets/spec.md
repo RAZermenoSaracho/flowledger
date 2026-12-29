@@ -14,30 +14,30 @@ The system SHALL let a user set, change and clear one monthly limit on their own
 ## ADDED Requirements
 
 ### Requirement: Monthly limit on a group expense category
-The system SHALL let only a group admin set, change and clear one shared monthly limit on an active expense category of an active group, through the same category update on every surface. All limits set in a group SHALL use the currency of its existing active limits, else the admin's preferred currency. Every member SHALL be able to read them; anyone else, including a former member, SHALL NOT see them on any surface.
+The system SHALL let only a group admin set, change and clear one shared monthly limit on an active expense category of an active group, through the same category update on every surface. A limit SHALL be stored with the group currency and refused while the group has none. Every member SHALL be able to read them; anyone else, including a former member, SHALL NOT see them on any surface.
 
 #### Scenario: Member cannot edit
 - **WHEN** a non-admin member or an outsider sets a limit on a group category
 - **THEN** the response is not found and nothing changes
 
-#### Scenario: Second admin with another preferred currency
-- **WHEN** the group has an MXN limit and an admin who prefers USD sets another
-- **THEN** the second limit is stored in MXN
+#### Scenario: No group currency
+- **WHEN** an admin sets a limit while the group has no currency
+- **THEN** the request is rejected with 400 naming the setting
 
 #### Scenario: Former member
 - **WHEN** a former member reads their own transaction filed in a budgeted category
 - **THEN** no limit is included
 
 ### Requirement: Group budget progress
-For a group the system SHALL report each active expense category's limit, spent, remaining and percentage for the current month, and a total that is always the sum of those limits and their spending. Spent SHALL count every member's expenses filed in the group once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending in unbudgeted or no category SHALL be reported separately and SHALL NOT enter the total's progress. Missing and outdated rates SHALL be labelled as for personal budgets. Personal budgets, balances and net worth SHALL NOT change.
+For a group the system SHALL report each counted limit's spent, remaining and percentage for the current month, and a total that is always the sum of those limits and their spending. Spent SHALL count every expense filed in the group, shared or not, once at full amount, minus expense offsets, ignoring transfers and both transactions created by approving a settlement. Spending outside counted limits SHALL be reported separately. Missing and outdated rates SHALL be labelled. Personal budgets, balances and net worth SHALL NOT change.
 
 #### Scenario: Aggregate
 - **WHEN** limits are 5000 and 3000 and spending is 4000 and 1000
 - **THEN** the total is limit 8000, spent 5000, remaining 3000, 62.5 percent
 
 #### Scenario: Shared and settled expense
-- **WHEN** a member pays a 1000 expense shared with another who settles 500
-- **THEN** spent is 1000 before and after, whatever offset category the payer chose
+- **WHEN** a member pays a 1000 expense shared with another who accepts and settles 500
+- **THEN** spent is 1000 before and after, whatever categories were chosen at settlement
 
 #### Scenario: Over budget category under total
 - **WHEN** one category exceeds its limit and the total does not
@@ -45,8 +45,22 @@ For a group the system SHALL report each active expense category's limit, spent,
 
 #### Scenario: Unbudgeted spending
 - **WHEN** the group spends 200 in a category without a limit
-- **THEN** unbudgeted spent is 200 and the total spent is unchanged
+- **THEN** spending outside limits is 200 and the total spent is unchanged
 
 #### Scenario: New month
 - **WHEN** the calendar month changes
 - **THEN** limits remain and only the new month's transactions count
+
+### Requirement: Limits in a former currency are not counted
+When a limit's currency differs from the group currency the system SHALL keep its amount and currency, leave it out of the total, list it as pending and mark the total partial until an admin re-enters it or the currency is restored.
+
+#### Scenario: Change and restore
+- **WHEN** an admin changes the group currency from MXN to USD and later back
+- **THEN** the MXN limit is pending with its original amount meanwhile and counts again afterwards
+
+### Requirement: Group totals expose no transaction details
+Group budget responses, notes and errors SHALL contain only category names, limits, the month and sums, never another member's identity, transaction name, description, date or id, or the currencies of their transactions. The system SHALL tell a member that group expenses count toward totals visible to all members where they file one and on the group budget.
+
+#### Scenario: Unshared expense
+- **WHEN** a member files an unshared expense in a group category and another member reads the budget
+- **THEN** the sum includes it and the response names nothing about it
