@@ -1,4 +1,4 @@
-import { localDateOf } from "@flowledger/shared";
+import { LIST_QUERY_FIELDS, localDateOf } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
 import { prisma } from "../../../db/prisma.js";
@@ -11,8 +11,6 @@ import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { goalProgress } from "../utils/goalProgress.js";
 import { valueAccountHoldings } from "./holdings.read.service.js";
 import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
-
-const accountsSieve = createSieve(prisma.account);
 
 const accountInclude = {
   providerAccounts: {
@@ -34,6 +32,11 @@ const accountInclude = {
     sort: [{ field: "updatedAt", direction: "desc" as const }]
   }
 } as const;
+
+const accountsSieve = createSieve(prisma.account, {
+  fields: LIST_QUERY_FIELDS.accounts,
+  include: accountInclude
+});
 
 async function withPreferredCurrencyBalances<
   TAccount extends { currency: string; currentBalance: Prisma.Decimal }
@@ -139,8 +142,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
     }),
     accountsSieve.query<AccountListRecord>({
       where,
-      sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-      include: accountInclude
+      sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
     }),
     prisma.transaction.findMany({
       where: { userId },
