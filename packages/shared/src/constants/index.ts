@@ -13,7 +13,8 @@ export const CREDIT_CARD_KINDS = [
   "payment",
   "refund",
   "cashback",
-  "interest"
+  "interest",
+  "other"
 ] as const;
 export const TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
 export const PROVIDER_IMPORTED_TRANSACTION_STATUSES = [

@@ -119,11 +119,20 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     expenseOffsetCategoryId: relationInput.expenseOffsetCategoryId
   };
   const explicitKind = body.creditCardKind !== undefined;
-  const creditCardKind = await resolveCreditCardKind(
-    userId,
-    { ...cardKindInput, creditCardKind: explicitKind ? body.creditCardKind : existing.creditCardKind },
-    { lenient: !explicitKind }
-  );
+  // Income unlinked by a card deletion keeps its kind while it has no account; the kind is what keeps it out of income.
+  const keepsCardCredit =
+    existing.accountId === null &&
+    !cardKindInput.accountId &&
+    cardKindInput.type === "income" &&
+    existing.creditCardKind !== null &&
+    (body.creditCardKind ?? existing.creditCardKind) === existing.creditCardKind;
+  const creditCardKind = keepsCardCredit
+    ? existing.creditCardKind
+    : await resolveCreditCardKind(
+        userId,
+        { ...cardKindInput, creditCardKind: explicitKind ? body.creditCardKind : existing.creditCardKind },
+        { lenient: !explicitKind }
+      );
   const mergedExecutionCurrency = body.executionCurrency ?? existing.executionCurrency;
   const amountChanged = body.amount !== undefined;
   const baseChanged =

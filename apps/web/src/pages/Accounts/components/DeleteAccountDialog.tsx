@@ -8,11 +8,13 @@ export function DeleteAccountDialog({
   accountName,
   transactionCount,
   holdingCount,
+  isCreditCard = false,
   ...dialog
 }: {
   accountName: string;
   transactionCount: number;
   holdingCount: number;
+  isCreditCard?: boolean;
   pending?: boolean;
   error?: string;
   gone?: boolean;
@@ -27,7 +29,8 @@ export function DeleteAccountDialog({
       consequences={[
         `${transactionCount} ${transactionCount === 1 ? "transaction is" : "transactions are"} kept but lose their account link (a transfer loses that leg).`,
         `${holdingCount} ${holdingCount === 1 ? "holding is" : "holdings are"} deleted.`,
-        "Notification models that use it need a new choice."
+        "Notification models that use it need a new choice.",
+        ...(isCreditCard ? ["Income recorded on this card stays marked as a card credit and is not counted as income."] : [])
       ]}
       {...dialog}
     />

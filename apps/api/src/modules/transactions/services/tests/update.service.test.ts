@@ -629,6 +629,15 @@ describe("updateTransaction creditCardKind", () => {
     return tx;
   }
 
+  it.each([{ name: "Renamed" }, { creditCardKind: null }])("keeps the kind of card income whose card was deleted (%o)", async (input) => {
+    const tx = setup({ type: "income", accountId: null, creditCardKind: "other" });
+
+    await updateTransaction("user-1", "txn-1", input);
+
+    expect(resolveCreditCardKindMock).not.toHaveBeenCalled();
+    expect(tx.transaction.update.mock.calls[0]?.[0].data).toMatchObject({ creditCardKind: "other" });
+  });
+
   it("validates an explicit kind strictly against the merged type, account and offset category", async () => {
     const tx = setup({ type: "income", expenseOffsetCategoryId: "cat-9" });
     resolveCreditCardKindMock.mockResolvedValue("refund");

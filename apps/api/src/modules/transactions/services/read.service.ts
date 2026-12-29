@@ -72,7 +72,7 @@ export async function getTransactionsSummary(
       groupBy: { fields: ["type"] },
       aggregations: [{ fn: "sum", field: "amountInPreferredCurrency", alias: "total" }]
     });
-  // Income on a credit-card account is a debt credit, not income; unlinked income still counts.
+  // Income on a credit-card account, or unlinked from a deleted one, is a debt credit, not income.
   const [result, incomeResult, unpricedResult] = await Promise.all([
     totalsQuery(where),
     totalsQuery({
@@ -81,7 +81,7 @@ export async function getTransactionsSummary(
         { field: "type", op: "=", value: "income" },
         {
           or: [
-            { field: "accountId", op: "isNull" },
+            { and: [{ field: "accountId", op: "isNull" }, { field: "creditCardKind", op: "isNull" }] },
             { field: "account.type", op: "!=", value: "credit_card" }
           ]
         }

@@ -18,7 +18,7 @@ describe("deleteAccount", () => {
 
     expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
       where: { id: "acc-1", userId: "user-1" },
-      select: { id: true }
+      select: { id: true, type: true }
     });
     expect(prismaMock.transaction.count).toHaveBeenCalledWith({
       where: { OR: [{ accountId: "acc-1" }, { transferToAccountId: "acc-1" }] }
@@ -54,6 +54,22 @@ describe("deleteAccount", () => {
     await deleteAccount("user-1", "acc-1", true);
 
     expect(prismaMock.account.delete).toHaveBeenCalledWith({ where: { id: "acc-1" } });
+  });
+
+  it.each([
+    ["credit_card", { creditCardKind: null }, { creditCardKind: "other" }],
+    ["checking", { creditCardKind: { not: null } }, { creditCardKind: null }]
+  ])("marks the income of a deleted %s account so it stays what it was", async (type, matched, data) => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type } as never);
+    prismaMock.account.delete.mockResolvedValue({} as never);
+    mockCounts(3, 0);
+
+    await deleteAccount("user-1", "acc-1", true);
+
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", accountId: "acc-1", type: "income", ...matched },
+      data
+    });
   });
 
   it("throws a 404 when the account isn't owned by the user, even when confirmed", async () => {

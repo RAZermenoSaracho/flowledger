@@ -49,6 +49,7 @@ export interface TransactionRecord {
   groupId: string | null;
   accountId: string | null;
   transferToAccountId: string | null;
+  creditCardKind: string | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;

@@ -199,6 +199,7 @@ async function computeSavingsRate(
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
+        creditCardKind: true,
         account: { select: { type: true } }
       }
     })

@@ -95,7 +95,7 @@ export function cashflowReportWhere(
   };
 }
 
-/** Prisma `where` fragment matching rows that are not on a credit-card account (unlinked rows included); applied to income totals so card credits are not counted as income. Never applied to {@link offsetReportWhere}. */
+/** Prisma `where` fragment matching rows that are not card credits: not on a credit-card account, and not unlinked from a deleted one (an unlinked row with a `creditCardKind`). Applied to income totals. Never applied to {@link offsetReportWhere}. */
 export const nonCardIncomeWhere: Prisma.TransactionWhereInput = {
-  OR: [{ accountId: null }, { account: { type: { not: "credit_card" } } }]
+  OR: [{ accountId: null, creditCardKind: null }, { account: { type: { not: "credit_card" } } }]
 };

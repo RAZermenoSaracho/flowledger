@@ -422,3 +422,14 @@ describe("calculateAccountContributions", () => {
     ])).toMatchObject({ incoming: "1.00", outgoing: "0.01", net: "1.00" });
   });
 });
+
+describe("calculateMonthlyCashflow and deleted cards", () => {
+  it("counts unlinked income only when it has no card kind", () => {
+    const date = new Date("2026-03-05T12:00:00Z");
+    const [month] = calculateMonthlyCashflow([
+      { date, type: "income", amount: 300, accountType: null, creditCardKind: "other" },
+      { date, type: "income", amount: 50, accountType: null, creditCardKind: null }
+    ]);
+    expect(month?.netIncome).toBe(50);
+  });
+});

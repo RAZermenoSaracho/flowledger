@@ -117,6 +117,7 @@ enum CreditCardKind {
   refund
   cashback
   interest
+  other
 }
 
 enum IdentityVisibility {
