@@ -2,20 +2,24 @@ import { describe, expect, it, vi } from "vitest";
 import { mockRequest, mockResponse } from "../../../../tests/helpers/httpMocks.js";
 
 vi.mock("../../services/read.service.js", () => ({
-  getImportedTransactionsPendingCount: vi.fn(),
   getTransactionById: vi.fn(),
   getTransactionsSummary: vi.fn(),
-  listImportedTransactions: vi.fn(),
   listTransactions: vi.fn()
+}));
+vi.mock("../../services/importedTransactionRead.service.js", () => ({
+  getImportedTransactionsPendingCount: vi.fn(),
+  listImportedTransactions: vi.fn()
 }));
 
 const {
-  getImportedTransactionsPendingCount,
   getTransactionById,
   getTransactionsSummary,
-  listImportedTransactions,
   listTransactions
 } = await import("../../services/read.service.js");
+const {
+  getImportedTransactionsPendingCount,
+  listImportedTransactions
+} = await import("../../services/importedTransactionRead.service.js");
 const {
   getImportedTransactions,
   getImportedTransactionsPendingCountHandler,

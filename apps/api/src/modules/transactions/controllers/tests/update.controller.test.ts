@@ -2,22 +2,24 @@ import { describe, expect, it, vi } from "vitest";
 import { mockRequest, mockResponse } from "../../../../tests/helpers/httpMocks.js";
 
 vi.mock("../../services/update.service.js", () => ({
+  updateTransaction: vi.fn()
+}));
+vi.mock("../../services/importedTransactionUpdate.service.js", () => ({
   batchIgnoreImportedTransactions: vi.fn(),
   batchUnignoreImportedTransactions: vi.fn(),
   ignoreImportedTransaction: vi.fn(),
   unignoreImportedTransaction: vi.fn(),
-  updateImportedTransactionCategory: vi.fn(),
-  updateTransaction: vi.fn()
+  updateImportedTransactionCategory: vi.fn()
 }));
 
+const { updateTransaction } = await import("../../services/update.service.js");
 const {
   batchIgnoreImportedTransactions,
   batchUnignoreImportedTransactions,
   ignoreImportedTransaction,
   unignoreImportedTransaction,
-  updateImportedTransactionCategory,
-  updateTransaction
-} = await import("../../services/update.service.js");
+  updateImportedTransactionCategory
+} = await import("../../services/importedTransactionUpdate.service.js");
 const {
   patchImportedTransaction,
   postBatchIgnore,
