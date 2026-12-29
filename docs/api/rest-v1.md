@@ -19,7 +19,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | GET | `/transactions/summary` | read | same `query` as the list |
 | GET | `/transactions/:id` | read | `404` if not yours |
 | POST | `/transactions` | write | `201`, body as in the web API; a `groupId` you are not a member of answers `404`, identical to a nonexistent group (also MCP `create_transaction`) |
-| PUT | `/transactions/:id` | write | body as in the web API |
+| PUT | `/transactions/:id` | write | body as in the web API; changing `executionCurrency` of a shared transaction without restating `sharedExpense.participants` is a `400` on `executionCurrency` ([rules](../domains/sharing/shared-expenses.md#atomic-edits-and-settlement-guards)); same for MCP `update_transaction` |
 | DELETE | `/transactions/:id` | write | `204`; irreversible; removes only the caller's transaction and own notifications about it. A linked shared expense survives with `originTransactionDeleted: true` and `transaction: null`; shares, payments and settlements are unchanged |
 | DELETE | `/accounts/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but lose their account link (a transfer loses that leg's account), its holdings are deleted, imported-transaction and provider-account links are cleared. An account referenced by transactions (either transfer leg) or holdings is refused with `409` and `{ message, transactionCount, holdingCount }` unless the request carries `?confirm=true`; an unreferenced account deletes without it. The count and delete are one atomic step. Prefer `POST /accounts/:id/archive` |
 | DELETE | `/categories/:id` | write | `204`; irreversible, same as the web app: its transactions are kept but become uncategorized; group categories need group admin |

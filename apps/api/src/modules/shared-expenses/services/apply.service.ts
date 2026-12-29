@@ -51,6 +51,8 @@ export const sharedExpenseResponseInclude = {
  *
  * `previousType` is the transaction type before the surrounding update. `input` undefined means "no structural
  * change" (the transaction's type or amount changed): direction flips still re-propose, and a transfer removes sharing.
+ * With `currencyChanged`, every restated row takes the new currency and an answered one is proposed again; a row with a
+ * payment or settlement request cannot move (400 on `executionCurrency`).
  * @returns the shared expense with `transaction` and `participants`, or `null` when none remains.
  */
 export async function applySharedExpenseToTransaction(
@@ -58,7 +60,8 @@ export async function applySharedExpenseToTransaction(
   ownerUserId: string,
   transaction: SharedTransaction,
   previousType: SharedTransaction["type"],
-  input?: SharingInput
+  input?: SharingInput,
+  currencyChanged = false
 ) {
   const existing = await tx.sharedExpense.findUnique({
     where: { transactionId: transaction.id },
@@ -239,20 +242,26 @@ export async function applySharedExpenseToTransaction(
     const { row } = entry;
     const field = `sharedExpense.participants.${entry.index}.share`;
     assertShareEditable(row, entry.share, field);
+    if (currencyChanged && hasSettlementActivity(row)) {
+      throw fieldError(
+        "executionCurrency",
+        `${row.participantName}'s share has payments or settlement requests in ${row.currency}, so the currency cannot change.`
+      );
+    }
     const amountChanged = !entry.share.eq(row.shareAmount);
     const raised = entry.share.gt(row.shareAmount);
     let acceptance = row.acceptance;
     if (row.userId) {
-      if (row.acceptance === "accepted" && (raised || directionFlip)) acceptance = "proposed";
-      else if (row.acceptance === "rejected" && amountChanged) acceptance = "proposed";
+      if (row.acceptance === "accepted" && (raised || directionFlip || currencyChanged)) acceptance = "proposed";
+      else if (row.acceptance === "rejected" && (amountChanged || currencyChanged)) acceptance = "proposed";
     }
-    if (amountChanged || acceptance !== row.acceptance) {
+    if (amountChanged || currencyChanged || acceptance !== row.acceptance) {
       const updated = await tx.sharedExpenseParticipant.updateMany({
         where: {
           id: row.id,
           paidAmount: row.paidAmount,
           acceptance: row.acceptance,
-          ...(amountChanged
+          ...(amountChanged || currencyChanged
             ? {
                 settlementRequests: {
                   none: {
@@ -266,7 +275,8 @@ export async function applySharedExpenseToTransaction(
         data: {
           shareAmount: entry.share,
           status: participantStatus(entry.share, row.paidAmount),
-          acceptance
+          acceptance,
+          ...(currencyChanged ? { currency: transaction.executionCurrency } : {})
         }
       });
       if (updated.count !== 1) throw changedWhileEditing();
