@@ -165,7 +165,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
 
   let currencyFields:
     | Awaited<ReturnType<typeof resolveTransactionCurrencyFields>>
-    | ReturnType<typeof revalueForAmount>
+    | { amountInPreferredCurrency: Prisma.Decimal | null }
     | undefined;
   const currencyChanged =
     body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
