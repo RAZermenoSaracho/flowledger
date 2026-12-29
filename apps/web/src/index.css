@@ -63,3 +63,13 @@ body {
 .dark .recharts-cartesian-axis-tick-value {
   fill: theme("colors.slate.400");
 }
+
+/* Focus placed by `useKeepListFocus`: a card's title draws the ring around the whole card, anything else around itself. */
+[data-focus-restored]:not([data-card-target]):focus {
+  outline: 2px solid theme("colors.pine");
+  outline-offset: 2px;
+}
+
+[data-card-target][data-focus-restored]::after {
+  box-shadow: 0 0 0 2px theme("colors.pine");
+}

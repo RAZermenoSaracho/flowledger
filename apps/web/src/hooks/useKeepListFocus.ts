@@ -3,25 +3,47 @@ import { readRecordState, recordBackState } from "../utils/recordPager";
 
 type FocusedRow = { id: string; index: number };
 
-/** A record deleted on its own page, for the list the user returns to. Any further input cancels it. */
-let removedElsewhere: FocusedRow | null = null;
-const cancelRemoved = () => (removedElsewhere = null);
-document.addEventListener("pointerdown", cancelRemoved, true);
-document.addEventListener("keydown", cancelRemoved, true);
+/** A record deleted on its own page, for the list it was opened from (`from`). Any further input cancels it. */
+let removedElsewhere: (FocusedRow & { from: string }) | null = null;
+/** The user has scrolled away since their last press, so moving focus must not pull the page back. */
+let scrolled = false;
+function pressed() {
+  removedElsewhere = null;
+  scrolled = false;
+}
+document.addEventListener("pointerdown", pressed, true);
+document.addEventListener("keydown", pressed, true);
+for (const type of ["wheel", "touchmove"]) {
+  document.addEventListener(type, () => (scrolled = true), { capture: true, passive: true });
+}
 
 /**
  * For a record page that has just deleted record `id`: the router state to hand back to its list
- * (see `recordBackState`), after which that list focuses the record that took its place.
+ * (see `recordBackState`). If the user returns to the list they opened it from, that list focuses the
+ * record that took its place.
  */
 export function removedRecordBackState(id: string, state: unknown) {
-  removedElsewhere = { id, index: Math.max(0, readRecordState(state)?.pager.ids.indexOf(id) ?? 0) };
+  const opened = readRecordState(state);
+  removedElsewhere = opened?.from
+    ? { id, index: Math.max(0, opened.pager.ids.indexOf(id)), from: opened.from }
+    : null;
   return recordBackState(state);
 }
 
-/** Draws the ring even when the last input was a mouse; TypeScript's `FocusOptions` does not list the option yet. */
-const VISIBLE: FocusOptions & { focusVisible: boolean } = { focusVisible: true };
+/** Targets where a stray Enter changes nothing; a row without one is focused itself, never an action button. */
+const SAFE_TARGETS = 'a[href], [data-card-target], [aria-haspopup="menu"], input[type="checkbox"]';
 
-const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled), select, textarea";
+/**
+ * Focuses `target` and marks it until blur, so `index.css` draws the ring: browsers may draw none for
+ * focus placed by script after a mouse click. Returns whether the target took focus.
+ */
+function focusWithRing(target: HTMLElement) {
+  target.focus({ preventScroll: scrolled });
+  if (document.activeElement !== target) return false;
+  target.setAttribute("data-focus-restored", "");
+  target.addEventListener("blur", () => target.removeAttribute("data-focus-restored"), { once: true });
+  return true;
+}
 
 /**
  * Keeps the user's place when the row holding focus leaves a list, or was deleted on its own page
@@ -29,9 +51,12 @@ const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled), select,
  * now at that position, else the last row, else `fallbackRef`. Mark each row with
  * `data-list-row={id}`, put `onFocus` on an ancestor of the rows and attach `listRef` to it.
  */
-export function useKeepListFocus<T extends HTMLElement>(rowIds: string[], isLoading: boolean) {
+export function useKeepListFocus<T extends HTMLElement, F extends HTMLElement = HTMLHeadingElement>(
+  rowIds: string[],
+  isLoading: boolean
+) {
   const listRef = useRef<T>(null);
-  const fallbackRef = useRef<HTMLHeadingElement>(null);
+  const fallbackRef = useRef<F>(null);
   const focused = useRef<FocusedRow | null>(null);
 
   // React's `onFocus` on the list never sees focus landing elsewhere, nor a press on something that takes no
@@ -50,7 +75,7 @@ export function useKeepListFocus<T extends HTMLElement>(rowIds: string[], isLoad
   }, []);
 
   useEffect(() => {
-    if (!removedElsewhere) return;
+    if (removedElsewhere?.from !== window.location.pathname + window.location.search) return;
     focused.current = removedElsewhere;
     removedElsewhere = null;
   }, []);
@@ -73,11 +98,14 @@ export function useKeepListFocus<T extends HTMLElement>(rowIds: string[], isLoad
     focused.current = null;
     const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-list-row]");
     const row = rows?.[Math.min(last.index, rows.length - 1)];
-    for (const target of row?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []) {
-      target.focus(VISIBLE);
-      if (document.activeElement === target) return;
+    if (row) {
+      for (const target of row.querySelectorAll<HTMLElement>(SAFE_TARGETS)) {
+        if (focusWithRing(target)) return;
+      }
+      row.tabIndex = -1;
+      if (focusWithRing(row)) return;
     }
-    fallbackRef.current?.focus(VISIBLE);
+    if (fallbackRef.current) focusWithRing(fallbackRef.current);
   });
 
   function onFocus(event: FocusEvent) {

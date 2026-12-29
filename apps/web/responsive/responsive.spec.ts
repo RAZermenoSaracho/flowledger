@@ -111,7 +111,10 @@ test("keyboard focus stays in the list after a card is deleted", async ({ page }
 test("the next card has a visible focus after a delete by mouse or from the record page", async ({ page }) => {
   const { rows, ids, row } = await openDeletableTransactions(page);
   const expectPlaceAt = async (index: number) => {
-    await expect(row(index).locator("a:focus-visible")).toHaveCount(1);
+    const link = row(index).getByRole("link");
+    await expect(link).toBeFocused();
+    // The ring a person sees, whether or not this browser counts script focus as `:focus-visible`.
+    await expect.poll(() => link.evaluate((element) => getComputedStyle(element, "::after").boxShadow)).toContain("0px 0px 0px 2px");
     await page.keyboard.press("Tab");
     await expect(row(index).getByRole("button", { name: /^Actions for/ })).toBeFocused();
   };
