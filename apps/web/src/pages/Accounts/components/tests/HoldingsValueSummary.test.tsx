@@ -10,6 +10,7 @@ function valuation(overrides: Partial<HoldingsValuation> = {}): HoldingsValuatio
     value: "1500",
     missingCount: 0,
     holdingCount: 2,
+    outdatedAsOf: null,
     ...overrides
   };
 }
@@ -32,6 +33,14 @@ describe("HoldingsValueSummary", () => {
       <HoldingsValueSummary valuation={valuation({ status: "partial", missingCount: 1 })} />
     );
     expect(screen.getByText(/1 holding without a value/)).toBeInTheDocument();
+  });
+
+  it("says when the total is not current, and only then", () => {
+    const { rerender } = render(<HoldingsValueSummary valuation={valuation()} />);
+    expect(screen.queryByText(/not current/)).not.toBeInTheDocument();
+    rerender(<HoldingsValueSummary valuation={valuation({ outdatedAsOf: "2026-11-16T07:00:00Z" })} />);
+    expect(screen.getByText(/price that is not current/)).toBeInTheDocument();
+    expect(screen.getByText(/Prices as of 2026\/11\//)).toBeInTheDocument();
   });
 
   it("notes an empty account", () => {

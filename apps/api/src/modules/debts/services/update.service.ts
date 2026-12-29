@@ -304,6 +304,54 @@ export async function approveBatchSettlements(
   return results;
 }
 
+/**
+ * Withdraws the caller's own pending settlement request and notifies the creditor, in one database transaction.
+ * The claim on `status: "pending"` is the one approve and reject use, so only one of the three wins; the losers get 409.
+ * Writes no transaction and leaves the debt untouched, and reads no account or category, so a request whose category or
+ * account is gone can still be closed. Anyone but the debtor gets 404.
+ */
+export async function withdrawSettlement(userId: string, settlementRequestId: string) {
+  const withdrawnRequest = await prisma.$transaction(async (tx) => {
+    const claim = await tx.settlementRequest.updateMany({
+      where: { id: settlementRequestId, debtorUserId: userId, status: "pending" },
+      data: { status: "withdrawn" }
+    });
+    if (claim.count !== 1) {
+      const resolved = await tx.settlementRequest.findFirst({
+        where: { id: settlementRequestId, debtorUserId: userId },
+        select: { id: true }
+      });
+      if (resolved) throw conflict("This settlement request was already resolved");
+      throw notFound("Settlement request");
+    }
+
+    const request = await tx.settlementRequest.findUniqueOrThrow({
+      where: { id: settlementRequestId },
+      include: approvedRequestInclude
+    });
+    const debt = request.sharedExpenseParticipant;
+    const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
+    await createNotifications(tx, [
+      {
+        userId: request.creditorUserId,
+        senderUserId: userId,
+        type: "settlement_withdrawn",
+        title: "Settlement request withdrawn",
+        message: `${SENDER_PLACEHOLDER} withdrew their ${moneyText(request.amount, debt.currency)} settlement request for ${debt.sharedExpense.title}.`,
+        metadata: {
+          settlementRequestId: request.id,
+          sharedExpenseId: debt.sharedExpenseId,
+          participantId: debt.id,
+          ...(groupId ? { groupId } : {})
+        }
+      }
+    ]);
+    return request;
+  });
+
+  return projectDebtForViewer(publicizeUsers(withdrawnRequest), userId);
+}
+
 /** Rejects a pending settlement request the caller is the creditor on. */
 export async function rejectSettlement(
   userId: string,

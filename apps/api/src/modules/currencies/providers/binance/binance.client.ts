@@ -15,7 +15,7 @@ export function getBinanceTickerFetchedAt(): Date | null {
 }
 
 /**
- * Fetches Binance's full ticker price list, caching the result for {@link TICKER_TTL_MS}.
+ * Fetches the ticker price list of the pairs Binance still trades (a halted pair keeps a frozen last price, so it is left out), caching the result for {@link TICKER_TTL_MS}.
  * When a refresh fails and an earlier list exists, that last known list is returned with its original `fetchedAt`
  * (and no retry is attempted for one TTL); it throws only when no list was ever fetched. The list never expires on its own.
  */
@@ -27,7 +27,7 @@ export async function fetchBinanceTickerPrices(): Promise<Map<string, number>> {
 
   let raw: Array<{ symbol: string; price: string }>;
   try {
-    const response = await fetch("https://api.binance.com/api/v3/ticker/price");
+    const response = await fetch("https://api.binance.com/api/v3/ticker/price?symbolStatus=TRADING");
     if (!response.ok) {
       throw new Error(`Binance responded with ${response.status}`);
     }

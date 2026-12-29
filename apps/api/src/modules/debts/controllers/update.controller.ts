@@ -5,7 +5,8 @@ import {
   approveBatchSettlements,
   approveSettlement,
   rejectSettlement,
-  settleDebtDirectly
+  settleDebtDirectly,
+  withdrawSettlement
 } from "../services/update.service.js";
 import {
   approveSettlementReversal,
@@ -43,6 +44,12 @@ export async function postBatchApproveSettlements(
 export async function postRejectSettlement(req: Request, res: Response) {
   const rejectedRequest = await rejectSettlement(req.user!.id, req.params.id!);
   res.json({ settlementRequest: serialize(rejectedRequest) });
+}
+
+/** The sender withdraws their own pending settlement request. */
+export async function postWithdrawSettlement(req: Request, res: Response) {
+  const withdrawnRequest = await withdrawSettlement(req.user!.id, req.params.id!);
+  res.json({ settlementRequest: serialize(withdrawnRequest) });
 }
 
 /** The counterparty approves the open reversal attempt `req.params.id`, with their own transaction consent. */

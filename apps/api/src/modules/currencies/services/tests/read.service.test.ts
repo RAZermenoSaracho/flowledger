@@ -8,8 +8,11 @@ vi.mock("../../providers/binance/services/read.service.js", () => ({
 vi.mock("../../providers/frankfurter/services/read.service.js", () => ({
   getFiatCodeMatcher: vi.fn(),
   getFiatCurrencies: vi.fn(),
-  getFiatExchangeRate: vi.fn()
+  getFiatExchangeRate: vi.fn(),
+  getFiatRateFetchedAt: vi.fn(() => null)
 }));
+
+vi.mock("../../../../db/prisma.js", () => ({ prisma: { securityQuote: { upsert: vi.fn(), findUnique: vi.fn() } } }));
 
 const { getCryptoCurrencies, getCryptoUsdtPrice } =
   await import("../../providers/binance/services/read.service.js");
@@ -100,7 +103,7 @@ describe("getExchangeRate", () => {
     getCryptoUsdtPriceMock.mockResolvedValue(null);
 
     await expect(getExchangeRate("UNKNOWN", "USD")).rejects.toThrow(
-      "Exchange rate is unavailable for UNKNOWN"
+      "Price unavailable for UNKNOWN"
     );
   });
 

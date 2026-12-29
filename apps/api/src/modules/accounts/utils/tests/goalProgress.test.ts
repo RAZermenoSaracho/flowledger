@@ -3,15 +3,14 @@ import { describe, expect, it } from "vitest";
 import { goalProgress } from "../goalProgress.js";
 
 const dec = (value: string) => new Prisma.Decimal(value);
-const goal = (current: string, options: { target?: string; targetDate?: string | null; currency?: string; partial?: boolean; stale?: boolean } = {}) =>
+const goal = (current: string, options: { target?: string; targetDate?: string | null; currency?: string; partial?: boolean } = {}) =>
   goalProgress({
     target: dec(options.target ?? "120000"),
     targetDate: options.targetDate ? new Date(`${options.targetDate}T00:00:00Z`) : null,
     current: dec(current),
     currency: options.currency ?? "MXN",
     today: { y: 2026, m: 12, d: 15 },
-    partial: options.partial ?? false,
-    stale: options.stale ?? false
+    partial: options.partial ?? false
   });
 
 describe("goalProgress", () => {
@@ -25,8 +24,7 @@ describe("goalProgress", () => {
       requiredPerMonth: "5000",
       reached: false,
       overdue: false,
-      partial: false,
-      stale: false
+      partial: false
     });
   });
 
@@ -51,7 +49,7 @@ describe("goalProgress", () => {
     expect(goal("-500", { target: "1000" })).toMatchObject({ current: "-500", remaining: "1500", percent: 0, reached: false });
   });
 
-  it("passes the partial and stale labels through", () => {
-    expect(goal("1", { partial: true, stale: true })).toMatchObject({ partial: true, stale: true });
+  it("passes the partial label through", () => {
+    expect(goal("1", { partial: true })).toMatchObject({ partial: true });
   });
 });

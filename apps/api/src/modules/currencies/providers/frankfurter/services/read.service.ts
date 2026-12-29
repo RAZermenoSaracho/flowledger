@@ -79,3 +79,9 @@ export async function getFiatExchangeRate(
   rateCache.set(cacheKey, { rate, fetchedAt: now });
   return rate;
 }
+
+/** When the cached rate of this pair was fetched, or `null` if it never was. */
+export function getFiatRateFetchedAt(from: string, to: string): Date | null {
+  const cached = rateCache.get(`${from}:${to}`);
+  return cached ? new Date(cached.fetchedAt) : null;
+}

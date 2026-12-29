@@ -84,6 +84,6 @@ describe("FinancialOverviewSection", () => {
     expect(
       screen.getByText("Investment and crypto accounts without holdings count as zero until you add holdings.")
     ).toBeInTheDocument();
-    expect(screen.getByText(/outdated price/)).toBeInTheDocument();
+    expect(screen.getByText(/not current/)).toBeInTheDocument();
   });
 });

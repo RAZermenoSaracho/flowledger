@@ -3,9 +3,9 @@ import { serialize } from "../../../../utils/serialize.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
-vi.mock("../../../currencies/services/read.service.js", () => ({
-  getExchangeRate: vi.fn()
-}));
+vi.mock("../../../currencies/services/read.service.js", async () =>
+  (await import("../../../../tests/helpers/rateServiceMock.js")).rateServiceMock()
+);
 
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
@@ -158,6 +158,23 @@ describe("listAccounts — currency enrichment", () => {
     });
   });
 
+  it("lists every account when one has no rate, with that value unavailable", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "xmr", currency: "XMR", initialBalance: 2, providerAccounts: [] },
+      { id: "usd", currency: "USD", initialBalance: 100, providerAccounts: [] }
+    ] as never);
+    getExchangeRateMock.mockImplementation(async (from: string) => {
+      if (from === "XMR") throw new Error("no rate");
+      return 17;
+    });
+
+    const result = await listAccounts("user-1", undefined);
+
+    expect(result[0]).toMatchObject({ currentBalanceInPreferredCurrency: null, rateStatus: "unavailable" });
+    expect(result[1]).toMatchObject({ currentBalanceInPreferredCurrency: 1700 });
+  });
+
   it("marks source 'manual' when there are no providerAccounts", async () => {
     prismaMock.account.findMany.mockResolvedValue([
       { id: "acc-1", currency: "USD", providerAccounts: [] }
@@ -234,7 +251,7 @@ describe("listAccounts — holdings valuation", () => {
       value: "850.00",
       status: "complete",
       missingCount: 0,
-      holdingCount: 1
+      holdingCount: 1, outdatedAsOf: null
     });
     expect(byId.inv!.currentBalance).toBe("1000");
   });
@@ -245,7 +262,7 @@ describe("empty holding accounts", () => {
     prismaMock.account.findMany.mockResolvedValue([{ id: "inv", type, currency: "USD", initialBalance: new Prisma.Decimal("1000"), providerAccounts: [] }] as never);
     prismaMock.holding.findMany.mockResolvedValue([]);
     const result = await listAccounts("user-1", undefined);
-    expect(result[0]!.holdingsValuation).toEqual({ currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0 });
+    expect(result[0]!.holdingsValuation).toEqual({ currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null });
   });
 });
 
@@ -304,7 +321,7 @@ describe("listAccounts — savings goal", () => {
   }
 
   it("measures an active account's goal against its balance", async () => {
-    expect(await goalOf({})).toMatchObject({ current: "250", percent: 25, partial: false, stale: false });
+    expect(await goalOf({})).toMatchObject({ current: "250", percent: 25, partial: false });
   });
 
   it.each([{ isArchived: true }, { type: "credit_card" }, { goalAmount: null }])("reports no goal for %o", async (extra) => {
@@ -313,10 +330,10 @@ describe("listAccounts — savings goal", () => {
 
   it("marks a holding account without holdings as partial", async () => {
     prismaMock.holding.findMany.mockResolvedValue([]);
-    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "0", partial: true, stale: false });
+    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "0", partial: true });
   });
 
-  it("marks a goal valued from a market price that failed to refresh as stale", async () => {
+  it("dates the total behind a goal when a market price failed to refresh", async () => {
     prismaMock.holding.findMany.mockResolvedValue([
       {
         id: "h1",
@@ -348,6 +365,8 @@ describe("listAccounts — savings goal", () => {
         nextAttemptAt: quotedAt
       }
     ] as never);
-    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "200", partial: false, stale: true });
+    prismaMock.account.findMany.mockResolvedValue([account({ type: "investment" })] as never);
+    const [listed] = await listAccounts("user-1", undefined);
+    expect(listed!.holdingsValuation?.outdatedAsOf).toBe(quotedAt.toISOString());
   });
 });

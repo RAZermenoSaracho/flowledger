@@ -83,11 +83,11 @@ const run = (name: string, args: Record<string, unknown>, set = tools) => set.ge
 beforeEach(() => vi.clearAllMocks());
 
 describe("group tool registration", () => {
-  it("registers six reads and twenty-five writes with the spec annotations and no group-delete tool", () => {
+  it("registers six reads and twenty-six writes with the spec annotations and no group-delete tool", () => {
     expect([...tools.keys()]).toEqual([
       "list_groups", "list_shared_expenses", "preview_settlement_approval", "list_settlement_reversals", "list_blocked_users", "search_users", "accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user", "create_group", "update_group", "set_group_archived",
       "remove_group_member", "update_group_member_role", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
-      "reject_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
+      "reject_settlement", "withdraw_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
     ]);
     for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
       expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });

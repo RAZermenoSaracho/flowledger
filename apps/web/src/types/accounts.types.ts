@@ -1,3 +1,4 @@
+import type { RateStatus } from "@flowledger/shared";
 import type {
   AccountContributions,
   AccountHoldings,
@@ -30,7 +31,10 @@ export type Account = {
   /** Progress of the goal; `null` without one, while archived or on a credit card. */
   goal?: SavingsGoalProgress | null;
   currentBalance?: string;
-  currentBalanceInPreferredCurrency?: number;
+  currentBalanceInPreferredCurrency?: number | null;
+  rateStatus?: RateStatus;
+  /** When the price behind the converted value was fetched (ISO). */
+  rateAsOf?: string;
   /** Aggregate holdings value (account currency, exact string); `null` or absent for account types without holdings; `empty` status when it has none. */
   holdingsValuation?: HoldingsValuation | null;
   /** Transactions referencing the account (either transfer leg); a delete detaches them. */

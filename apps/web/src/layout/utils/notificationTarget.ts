@@ -39,6 +39,7 @@ export function notificationTarget(notification: Notification) {
     notification.type === "settlement_requested" ||
     notification.type === "settlement_approved" ||
     notification.type === "settlement_rejected" ||
+    notification.type === "settlement_withdrawn" ||
     notification.type === "settlement_payment_registration_needed"
   ) {
     const settlementRequestId = metadataString(metadata, "settlementRequestId");

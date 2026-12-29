@@ -323,6 +323,35 @@ describe("DebtsPage", () => {
     expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
   });
 
+  it("says what happened when a settlement-request notification outlives its request", async () => {
+    mockBaseline(
+      makeDebtsResponse({
+        owedToMe: [
+          makeDebt({
+            settlementRequests: [
+              {
+                id: "sr-1",
+                sharedExpenseParticipantId: "debt-1",
+                debtorUserId: "user-2",
+                creditorUserId: "user-1",
+                amount: "50",
+                status: "withdrawn",
+                createdAt: "",
+                updatedAt: "2024-01-01T00:00:00.000Z"
+              }
+            ]
+          })
+        ]
+      })
+    );
+    renderWithProviders(<DebtsPage />, {
+      withAuth: true,
+      route: "/debts?tab=settlementRequests&settlementSub=forMe&settlementId=sr-1"
+    });
+
+    expect(await screen.findByText(/is no longer pending\. Status: Withdrawn/)).toBeInTheDocument();
+  });
+
   it("shows no notice when the requested settlement exists but its tab is not the visible one", async () => {
     const request: SettlementRequest = {
       id: "sr-1",

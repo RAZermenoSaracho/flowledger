@@ -97,6 +97,11 @@ export function rejectSettlement(settlementId: string) {
   );
 }
 
+/** Withdraws the caller's own pending settlement request. */
+export function withdrawSettlement(settlementId: string) {
+  return apiRequest<{ settlementRequest: SettlementRequest }>(`/settlements/${encodeURIComponent(settlementId)}/withdraw`, { method: "POST" });
+}
+
 /** Hides a resolved settlement from the caller's history without changing the debt or transactions. */
 export function hideSettlement(settlementId: string) {
   return apiRequest<{ debt: Debt }>(`/settlements/${encodeURIComponent(settlementId)}`, { method: "DELETE" });

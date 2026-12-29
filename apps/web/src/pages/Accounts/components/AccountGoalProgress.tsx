@@ -4,7 +4,7 @@ import { formatMoney } from "../../../utils/currency";
 const formatDate = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
-/** A savings goal as a bar plus the same facts in words; overdue, partial and outdated never depend on color. Amounts never break across lines. */
+/** A savings goal as a bar plus the same facts in words; overdue and partial never depend on color. Amounts never break across lines. */
 export function AccountGoalProgress({ goal, currency }: { goal: SavingsGoalProgress; currency: string }) {
   const date = goal.targetDate ? formatDate(goal.targetDate) : null;
   const money = (amount: string) => <span className="whitespace-nowrap tabular-nums">{formatMoney(amount, currency)}</span>;
@@ -27,9 +27,6 @@ export function AccountGoalProgress({ goal, currency }: { goal: SavingsGoalProgr
       </p>
       {goal.partial ? (
         <p className="text-amber-700 dark:text-amber-400">Partial: the account has no holdings or some have no value.</p>
-      ) : null}
-      {goal.stale ? (
-        <p className="text-amber-700 dark:text-amber-400">Outdated: a market price has not refreshed.</p>
       ) : null}
     </div>
   );
