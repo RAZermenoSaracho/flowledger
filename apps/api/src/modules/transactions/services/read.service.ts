@@ -16,7 +16,7 @@ import type {
 import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletion.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
-import { buildTransactionsWhere } from "./transactionWhere.service.js";
+import { buildTransactionsWhere, isSettlementLinked } from "./transactionWhere.service.js";
 
 const transactionInclude = {
   account: true,
@@ -73,11 +73,12 @@ export async function getTransactionsSummary(
       aggregations: [{ fn: "sum", field: "amountInPreferredCurrency", alias: "total" }]
     });
   // Income on a credit-card account is a debt credit, not income; unlinked income still counts.
+  const counted: WhereInput<TransactionRecord> = { and: [where, { field: "isSettlement", op: "=", value: false }] };
   const [result, incomeResult, unpricedResult] = await Promise.all([
-    totalsQuery(where),
+    totalsQuery(counted),
     totalsQuery({
       and: [
-        where,
+        counted,
         { field: "type", op: "=", value: "income" },
         {
           or: [
@@ -90,7 +91,7 @@ export async function getTransactionsSummary(
     totalsSieve.query<TransactionRecord>({
       where: {
         and: [
-          where,
+          counted,
           { field: "amountInPreferredCurrency", op: "isNull" },
           { field: "type", op: "!=", value: "transfer" }
         ]
@@ -143,7 +144,11 @@ export async function getTransactionById(userId: string, id: string) {
   });
 
   if (!transaction) throw notFound("Transaction");
-  return publicizeUsers({ ...transaction, ...(await loadRelatedTransactions(userId, id)) });
+  return publicizeUsers({
+    ...transaction,
+    settlementMarkLocked: await isSettlementLinked(userId, id),
+    ...(await loadRelatedTransactions(userId, id))
+  });
 }
 
 const relatedTransactionSelect = {

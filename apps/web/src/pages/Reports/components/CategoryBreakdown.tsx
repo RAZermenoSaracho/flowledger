@@ -127,10 +127,11 @@ export function CategoryBreakdown({
                 <span className="min-w-0 break-words text-right font-semibold text-slate-900 dark:text-slate-100">
                   {formatMoney(row.displayTotal, currency)}
                 </span>
-                {type === "expense" && row.reimbursementTotal > 0 ? (
+                {type === "expense" && row.reimbursementTotal !== 0 ? (
                   <span className="col-span-3 min-w-0 break-words pl-5 text-right text-xs text-slate-500 dark:text-slate-400">
-                    Gross {formatMoney(row.grossExpenseTotal, currency)} |
-                    Offset {formatMoney(-row.reimbursementTotal, currency)} |
+                    Gross {formatMoney(row.grossExpenseTotal, currency)} |{" "}
+                    {row.reimbursementTotal > 0 ? "Offset" : "Shared with you"}{" "}
+                    {formatMoney(-row.reimbursementTotal, currency)} |
                     Net {formatMoney(row.netExpenseTotal, currency)}
                   </span>
                 ) : null}

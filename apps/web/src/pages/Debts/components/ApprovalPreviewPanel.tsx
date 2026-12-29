@@ -38,7 +38,6 @@ export function ApprovalPreviewPanel({
             ? ` (${formatMoney(own.accountAmount, own.account.currency)})`
             : ""}
           {own.category ? `, category ${own.category.name}` : ""}
-          {own.expenseOffsetCategory ? `, offsetting ${own.expenseOffsetCategory.name}` : ""}
         </p>
       ) : null}
       <p>

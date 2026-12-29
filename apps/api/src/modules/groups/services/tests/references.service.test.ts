@@ -12,7 +12,8 @@ function fakeTx(found: { transaction?: unknown; imported?: unknown; settlement?:
     transaction: { findFirst: vi.fn().mockResolvedValue(found.transaction ?? null) },
     providerImportedTransaction: { findFirst: vi.fn().mockResolvedValue(found.imported ?? null) },
     settlementRequest: { findFirst: vi.fn().mockResolvedValue(found.settlement ?? null) },
-    sharedExpense: { findFirst: vi.fn().mockResolvedValue(found.detached ?? null) }
+    sharedExpense: { findFirst: vi.fn().mockResolvedValue(found.detached ?? null) },
+    sharedExpenseParticipant: { findFirst: vi.fn().mockResolvedValue(null) }
   };
 }
 

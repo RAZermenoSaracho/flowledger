@@ -30,6 +30,9 @@ export type Transaction = {
   accountId?: string | null;
   transferToAccountId?: string | null;
   notes?: string | null;
+  isSettlement?: boolean;
+  /** Single-record read only: a settlement names this record, so its mark cannot be changed. */
+  settlementMarkLocked?: boolean;
   createdAt: string;
   updatedAt: string;
   account?: Account | null;

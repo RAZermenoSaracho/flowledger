@@ -53,6 +53,8 @@ export type TransactionDraft = {
   creditCardKind: CreditCardKind | "";
   groupId: string;
   notes: string;
+  /** "Settlement, not counted": money moving between people, left out of income and expense totals. */
+  isSettlement: boolean;
   isShared: boolean;
   sharedTitle: string;
   participants: ParticipantDraft[];

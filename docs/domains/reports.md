@@ -8,25 +8,25 @@ Each report resolves a single `targetCurrency` (`resolveReportCurrency()`): the 
 
 ## Shared expenses
 
-Net figures count the user's own responsibility. `reports/services/shareOffsets.service.ts` is the one place that decides it, for the summary, category report, cashflow, savings rate and category budgets:
+Net figures count the user's own responsibility, the same way in the summary, category report, cashflow, savings rate and category budgets:
 
-- Each **accepted** share of an expense the user owns is a reimbursement of that expense: same category (uncategorized included), currency and date as the expense, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares deduct nothing.
-- The income a settlement creates for a share is a **share repayment**. It stays in gross income but, up to the settled amount, is neither net income nor a second reimbursement, whatever offset category was chosen and whatever later happens to the share (a reversal that keeps it, or an edit that proposes it again).
-- Once the expense or the sharing is deleted nothing is deducted, so the settlement income is an ordinary record again.
-- Income recorded by hand with an offset category has no link to a share and still reimburses; do not record one for a share that is already deducted.
+- Each **accepted** share of an expense the user owns is taken off that expense: same category, currency and date, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares change nothing.
+- The user's own accepted share of someone else's expense counts on the expense's date (Uncategorized until a category is chosen for it). Gross figures do not include it.
+- Shared income mirrors both rules on net income.
+- Once the expense or the sharing is removed, neither side of the share is counted any more.
 
-Past months are recalculated too, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they paid you in April, filed under Food. Before: March Food 3,000, April Food -2,000. After: March Food 1,000, April Food 0.
+Money paid between people is not income or expense: see [settlement records](#settlement-records). Past months are recalculated, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they pay you in April. March Food is 1,000, April Food 0, and your account balance still rises by 2,000 in April.
 
-A share is deducted only while accepted, in its own currency (converted at current rates, as every report amount is). A settlement income edited above the settled amount counts the excess as ordinary income.
+## Settlement records
 
-Gross figures are unchanged. A participant's accepted share is not in their own reports until their settlement payment records it as their expense.
+A transaction with `isSettlement` ("Settlement, not counted") counts in no income or expense figure, gross or net. It stays in lists, account balances and card billing: cash movements never change. Approving a settlement marks both records it creates, and the mark is locked while a settlement names the record. Otherwise its owner can set or clear it on an income or expense that is not shared, for example a payment recorded by hand after settling directly. A marked record cannot be shared. The mark stays when the expense it paid is unshared or deleted.
 
 ## Summary
 
 - `totalGrossIncome` — sum of all income transactions
-- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`) and [share repayments](#shared-expenses)
+- `totalNetIncome` — sum of income excluding expense-offset income (`expenseOffsetCategoryId = null`) and others' [shares](#shared-expenses) of shared income
 - `totalGrossExpenses` — sum of all expense transactions
-- `totalExpenseReimbursements` — income transactions that have `expenseOffsetCategoryId` (share repayments excepted) plus [accepted shares](#shared-expenses)
+- `totalExpenseReimbursements` — income transactions that have `expenseOffsetCategoryId`, plus others' accepted shares minus your own ([shared expenses](#shared-expenses))
 - `totalNetExpenses` = `totalGrossExpenses - totalExpenseReimbursements`
 - `currentBalance` = `totalGrossIncome - totalGrossExpenses` (always gross, regardless of `amountMode`). It is a flow over the filtered period, not money held: it ignores accounts and initial balances. Kept for API compatibility; no web page shows it
 - `reportIncome` / `reportExpenses` — `filters.amountMode` (`"net"`, the default, or `"gross"`) selects between the net and gross totals above
@@ -42,7 +42,7 @@ The web Dashboard shows income and net expenses from the summary report for the 
 
 Groups transactions by `(categoryId, type, executionCurrency)`, then collapses to `targetCurrency`. Separately aggregates:
 - Expense reimbursements per expense category (offset income and [accepted shares](#shared-expenses))
-- Income offset amounts per income category (offset income and share repayments)
+- Income offset amounts per income category (offset income and [shares](#shared-expenses) of shared income)
 
 Category budgets read the same per-category totals (`getCategoryTotals()`), so they cannot disagree with this report; see [monthly budgets](transactions/categories.md#monthly-budgets).
 
@@ -54,7 +54,7 @@ Net expense = gross expense - reimbursements. Net income = gross income - income
 
 Groups by `YYYY-MM` in `filters.timeZone` (default: the profile zone, else UTC; see [Date and time](transactions/README.md#date-and-time)). For each month:
 - `grossIncome` — sum of income
-- `incomeOffsets` — income with `expenseOffsetCategoryId`, and [share repayments](#shared-expenses)
+- `incomeOffsets` — income with `expenseOffsetCategoryId`, and [shares](#shared-expenses) of shared income
 - `netIncome` = `grossIncome - incomeOffsets`
 - `grossExpenses` — sum of expenses
 - `expenseReimbursements` — income with matching `expenseOffsetCategoryId`, and accepted shares of the month's expenses (filtered by `filters.categoryIds`)

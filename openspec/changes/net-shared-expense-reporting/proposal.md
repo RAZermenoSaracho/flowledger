@@ -1,13 +1,18 @@
 ## Why
-Category budgets and net category reports counted a shared expense in full for the payer: accepted shares were never deducted, only a settlement income filed under an offset category, on the approval date (#295).
+Category budgets and net reports counted a shared expense in full for the payer (#295), and settlement money was only recognised by following links that unsharing, deleting a record or paying by hand destroy, so it could be counted or deducted twice.
 
 ## What Changes
-- Net figures deduct each accepted share from the payer's expense, in the expense's category, currency and date.
-- The income a settlement creates for a deducted share is neither net income nor a second reimbursement.
-- One shared path, so budgets, category, summary, cashflow, savings rate, `/v1` and MCP agree. No schema or data change; no transaction is created or modified.
+- A durable mark, `Transaction.isSettlement`: a marked record is money moving between people. It counts in no income or expense figure, gross or net, and stays in lists and account balances. Settlement approval sets it; it is locked while a settlement link exists; otherwise the owner of the record can set or clear it. A marked record cannot be shared.
+- Net figures: own unmarked expenses, less other participants' accepted shares, plus the user's own accepted shares (expense date, the category they chose), less unmarked offset income. Shared income mirrors it.
+- The mark stays when sharing is removed or the expense deleted. What those paths should do to money already paid is a separate correction proposal; their behaviour is unchanged here.
+- One shared path, so budgets, category, summary, cashflow, savings rate, `/v1` and MCP agree.
+- Schema: additive `Transaction.isSettlement` and nullable, private `SharedExpenseParticipant.categoryId`.
+
+## Data statement
+The migration marks existing records that a settlement request names or that carry a `settlement_payment` relation. Both sides of that relation are payments; records with sharing attached are never marked. It runs on staging or production only after the owner approves the exact SQL.
 
 ## Effect on past figures
-Past months are recalculated too, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they paid you in April, filed under Food. Before: March Food 3,000, April Food -2,000. After: March Food 1,000, April Food 0.
+Recomputed on read. Settlement income and payments leave income and expense totals. A debtor's share moves to the expense's date, Uncategorized until a category is chosen.
 
-## Not included
-A participant's accepted share is not counted in their reports before settlement: they have no category for it yet.
+## Later changes (same task)
+Choosing and changing the category of an accepted share, group-category lines in personal budgets, and "Show records" on category totals.

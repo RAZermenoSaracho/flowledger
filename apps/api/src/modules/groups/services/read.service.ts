@@ -143,6 +143,7 @@ export async function getGroupById(userId: string, groupId: string) {
       where: {
         userId,
         groupId,
+        isSettlement: false,
         type: { in: ["income", "expense"] }
       },
       _sum: { amount: true }

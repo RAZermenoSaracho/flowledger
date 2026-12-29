@@ -20,7 +20,8 @@ import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 // service — its result (a plain transaction-id list) is folded back into
 // the DSQL `where` tree as an ordinary `id in/notIn` condition, so the
 // actual query execution still flows entirely through datasieve.
-const settlementTransactionWhere: Prisma.TransactionWhereInput = {
+/** Records a settlement request or `settlement_payment` relation names: their settlement mark is locked. */
+export const settlementTransactionWhere: Prisma.TransactionWhereInput = {
   OR: [
     { debtorSettlementRequest: { isNot: null } },
     { creditorSettlementRequest: { isNot: null } },
@@ -28,6 +29,11 @@ const settlementTransactionWhere: Prisma.TransactionWhereInput = {
     { relatedBy: { some: { relationType: "settlement_payment" } } }
   ]
 };
+
+/** Whether `id`, a record of `userId`, is named by a settlement, which locks its settlement mark. */
+export async function isSettlementLinked(userId: string, id: string) {
+  return (await prisma.transaction.count({ where: { id, userId, ...settlementTransactionWhere } })) > 0;
+}
 
 async function getSettlementTransactionIds(userId: string) {
   const rows = await prisma.transaction.findMany({

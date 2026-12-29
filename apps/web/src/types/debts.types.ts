@@ -103,7 +103,6 @@ export type ApprovalPreview = {
     account: { id: string; name: string; currency: string };
     accountAmount: string | null;
     category: { id: string; name: string } | null;
-    expenseOffsetCategory: { id: string; name: string } | null;
   } | null;
   counterparty: { role: "debtor"; user: PublicUser; amount: string; currency: string };
   debt: { outstandingBefore: string; outstandingAfter: string; statusAfter: string };

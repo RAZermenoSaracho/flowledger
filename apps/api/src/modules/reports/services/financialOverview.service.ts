@@ -16,7 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
-import { shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -190,9 +190,13 @@ async function computeSavingsRate(
   // Two-day padding on each side covers every UTC offset; rows are then bucketed exactly by month in the user's zone.
   const from = new Date(Date.UTC(year, monthNumber - 1, 1) - 2 * 86_400_000);
   const to = new Date(Date.UTC(year, monthNumber, 1) + 2 * 86_400_000);
+  const inMonth = (row: { date: Date }) => monthOf(row.date, timeZone) === month;
+  const where = { userId, isSettlement: false, date: { gte: from, lt: to } };
+  const converter = createDisplayConverter(currency);
+  const shareRows = (await getOwnShareCashflowRows(where, converter)).filter(inMonth);
   const rows = (
     await prisma.transaction.findMany({
-      where: { userId, type: { in: ["income", "expense"] }, date: { gte: from, lt: to } },
+      where: { ...where, type: { in: ["income", "expense"] } },
       select: {
         date: true,
         type: true,
@@ -204,21 +208,21 @@ async function computeSavingsRate(
         ...shareSelect
       }
     })
-  ).filter((row) => monthOf(row.date, timeZone) === month);
+  ).filter(inMonth);
 
-  if (rows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
+  if (rows.length === 0 && shareRows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
 
-  const disclosures: FinancialOverviewDisclosure[] = rows.some(
-    (row) => row.executionCurrency !== currency
-  )
+  const disclosures: FinancialOverviewDisclosure[] = [
+    ...rows.map((row) => row.executionCurrency),
+    ...shareRows.map((share) => share.currency)
+  ].some((code) => code !== currency)
     ? ["past_month_current_rates"]
     : [];
-  const converter = createDisplayConverter(currency);
   const converted = await Promise.allSettled(
-    rows.map(async ({ account, sharedExpense, creditorSettlementRequest, ...row }) => {
+    rows.map(async ({ account, sharedExpense, ...row }) => {
       const amount = await convert(converter, row.amount, row.executionCurrency);
-      const shares = await shareAmounts(row.type, { sharedExpense, creditorSettlementRequest }, amount, converter);
-      return { ...row, accountType: account?.type ?? null, amount, ...shares };
+      const acceptedShares = await shareAmounts({ sharedExpense }, converter);
+      return { ...row, accountType: account?.type ?? null, amount, acceptedShares };
     })
   );
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
@@ -228,7 +232,7 @@ async function computeSavingsRate(
   }
 
   const cashflow = calculateMonthlyCashflow(
-    converted.map((result) => (result as Exclude<typeof result, PromiseRejectedResult>).value),
+    [...converted.map((result) => (result as Exclude<typeof result, PromiseRejectedResult>).value), ...shareRows],
     {},
     timeZone
   ).find((row) => row.month === month);

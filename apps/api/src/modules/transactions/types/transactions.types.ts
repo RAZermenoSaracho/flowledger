@@ -50,6 +50,7 @@ export interface TransactionRecord {
   accountId: string | null;
   transferToAccountId: string | null;
   notes: string | null;
+  isSettlement: boolean;
   createdAt: Date;
   updatedAt: Date;
   account: TransactionAccountRef | null;
@@ -241,6 +242,7 @@ export type TransactionFinancialSnapshot = {
   feeCurrency: string | null;
   date: string | null;
   amountInPreferredCurrency: string | null;
+  isSettlement: string | null;
 };
 
 /** One validated row ready to write: its precomputed type, category, applied amounts and currency fields. */

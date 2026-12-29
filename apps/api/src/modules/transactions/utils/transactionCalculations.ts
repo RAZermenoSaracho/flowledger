@@ -20,10 +20,11 @@ type CashflowTransaction = {
   categoryId?: string | null;
   expenseOffsetCategoryId?: string | null;
   accountType?: string | null;
-  /** On an expense: what other participants accepted of it, reimbursed in the expense's own month and category. */
+  /**
+   * Accepted shares taken off this row's net figure, in the row's month and category: others' shares of an expense or a
+   * shared income, negative for the user's own share of someone else's.
+   */
   acceptedShares?: AmountValue;
-  /** Set on a settlement income: the part that is neither net income nor a second reimbursement; the rest is ordinary income. */
-  repaidAmount?: AmountValue;
 };
 
 export const REPORT_TRANSACTION_TYPES = ["income", "expense"] as const;
@@ -209,18 +210,13 @@ export function calculateMonthlyCashflow(
     if (
       transaction.type === "income" &&
       transaction.expenseOffsetCategoryId &&
-      matchesOffsetCategory &&
-      transaction.repaidAmount === undefined
+      matchesOffsetCategory
     ) {
       row.expenseReimbursements = row.expenseReimbursements.plus(amount);
     }
-    if (
-      transaction.type === "income" &&
-      (transaction.expenseOffsetCategoryId || transaction.repaidAmount !== undefined) &&
-      matchesCategory &&
-      !isCardIncome
-    ) {
-      row.incomeOffsets = row.incomeOffsets.plus(transaction.repaidAmount ?? amount);
+    if (transaction.type === "income" && matchesCategory && !isCardIncome) {
+      if (transaction.expenseOffsetCategoryId) row.incomeOffsets = row.incomeOffsets.plus(amount);
+      row.incomeOffsets = row.incomeOffsets.plus(transaction.acceptedShares ?? 0);
     }
     if (transaction.type === "expense" && matchesCategory) {
       row.expenses = row.expenses.plus(amount);

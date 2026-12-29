@@ -13,7 +13,7 @@ import {
   selectedCategoryIds,
   selectedGroupIds
 } from "../utils/reportFilters.js";
-import { getAcceptedShareRows, getRepayments, repaidShareWhere, shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { getAcceptedShareRows, getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
@@ -138,7 +138,6 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
           ...baseWhere,
           type: "income",
           expenseOffsetCategoryId: null,
-          creditorSettlementRequest: { isNot: repaidShareWhere },
           AND: [nonCardIncomeWhere]
         },
         _sum: { amount: true }
@@ -150,27 +149,28 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       }),
       prisma.transaction.groupBy({
         by: ["executionCurrency"],
-        where: { ...offsetWhere, creditorSettlementRequest: { isNot: repaidShareWhere } },
+        where: offsetWhere,
         _sum: { amount: true }
       }),
       getAcceptedShareRows(baseWhere)
     ]);
-  const expenseReimbursementRows = [...offsetRows, ...shareRows];
+  const expenseReimbursementRows = [...offsetRows, ...shareRows.expense];
 
   const converter = createDisplayConverter(targetCurrency);
-  const repayments = await getRepayments(baseWhere, converter);
   const [
     totalGrossIncome,
     ordinaryNetIncome,
     totalGrossExpenses,
-    totalExpenseReimbursements
+    totalExpenseReimbursements,
+    incomeShares
   ] = await Promise.all([
     sumCurrencyRows(incomeRows, converter),
     sumCurrencyRows(netIncomeRows, converter),
     sumCurrencyRows(expenseRows, converter),
-    sumCurrencyRows(expenseReimbursementRows, converter)
+    sumCurrencyRows(expenseReimbursementRows, converter),
+    sumCurrencyRows(shareRows.income, converter)
   ]);
-  const totalNetIncome = repayments.reduce((total, { excess }) => total.plus(excess), ordinaryNetIncome);
+  const totalNetIncome = ordinaryNetIncome.minus(incomeShares);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
   const creditCardCredits = await getCreditCardCredits(baseWhere, converter);
   const amountMode = filters.amountMode ?? "net";
@@ -226,7 +226,7 @@ export async function getCategoryTotals(
     }),
     prisma.transaction.groupBy({
       by: ["expenseOffsetCategoryId", "executionCurrency"],
-      where: { ...offsetWhere, creditorSettlementRequest: { isNot: repaidShareWhere } },
+      where: offsetWhere,
       _sum: { amount: true }
     }),
     getAcceptedShareRows(baseWhere),
@@ -236,14 +236,14 @@ export async function getCategoryTotals(
         ...baseWhere,
         type: "income",
         expenseOffsetCategoryId: { not: null },
-        creditorSettlementRequest: { isNot: repaidShareWhere },
         AND: [nonCardIncomeWhere]
       },
       _sum: { amount: true }
     })
   ]);
 
-  const expenseReimbursementRows = [...offsetRows, ...shareRows];
+  const expenseReimbursementRows = [...offsetRows, ...shareRows.expense];
+  const incomeShareRows = shareRows.income;
 
   const rowTotals = await collapseCurrencySums(
     rows,
@@ -258,16 +258,13 @@ export async function getCategoryTotals(
     gaps
   );
   const incomeOffsetsByCategoryId = await collapseCurrencySums(
-    incomeOffsetRows,
+    [...incomeOffsetRows, ...incomeShareRows],
     (row) => row.categoryId,
     converter,
     gaps
   );
-  for (const { categoryId, excluded } of await getRepayments(baseWhere, converter)) {
-    incomeOffsetsByCategoryId.set(categoryId, excluded.plus(incomeOffsetsByCategoryId.get(categoryId) ?? 0));
-  }
 
-  return { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
+  return { rows, expenseReimbursementRows, incomeShareRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
 }
 
 /** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
@@ -280,7 +277,7 @@ export async function getByCategoryReport(
   const groupIds = selectedGroupIds(filters);
   const categoryIds = selectedCategoryIds(filters);
   const converter = createDisplayConverter(targetCurrency);
-  const { rows, expenseReimbursementRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId } =
+  const { rows, expenseReimbursementRows, incomeShareRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId } =
     await getCategoryTotals(userId, filters, converter);
 
   const categories = await prisma.category.findMany({
@@ -308,24 +305,17 @@ export async function getByCategoryReport(
     }
   }
   const rowKeys = new Set(rowCombos.keys());
-  const seenReimbursementCategoryIds = new Set<string>();
-  const reimbursementOnlyCombos: {
-    categoryId: string;
-    type: "expense";
-  }[] = [];
-  for (const row of expenseReimbursementRows) {
-    const categoryId = row.expenseOffsetCategoryId;
-    if (
-      categoryId &&
-      !rowKeys.has(`expense:${categoryId}`) &&
-      !seenReimbursementCategoryIds.has(categoryId)
-    ) {
-      seenReimbursementCategoryIds.add(categoryId);
-      reimbursementOnlyCombos.push({ categoryId, type: "expense" });
-    }
+  // Categories that only shares or reimbursements touch still get a row.
+  const offsetOnly = [
+    ...expenseReimbursementRows.map((row) => ({ categoryId: row.expenseOffsetCategoryId, type: "expense" as const })),
+    ...incomeShareRows.map((row) => ({ categoryId: row.categoryId, type: "income" as const }))
+  ];
+  for (const { categoryId, type } of offsetOnly) {
+    const key = `${type}:${categoryId ?? "uncategorized"}`;
+    if (!rowKeys.has(key)) rowCombos.set(key, { categoryId, type });
   }
 
-  const categoryRows = [...rowCombos.values(), ...reimbursementOnlyCombos].map(
+  const categoryRows = [...rowCombos.values()].map(
     ({ categoryId, type }) => {
       const category = categoryId ? categoryById.get(categoryId) : null;
       const key = `${type}:${categoryId ?? "uncategorized"}`;
@@ -402,20 +392,21 @@ export async function getMonthlyCashflowReport(
   const truncated = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
   const transactions = truncated ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
   const converter = createDisplayConverter(targetCurrency);
+  const ownShares = await getOwnShareCashflowRows(baseReportWhere(userId, filters), converter);
   const convertedTransactions = (
     await Promise.all(
-      transactions.map(async ({ account, sharedExpense, creditorSettlementRequest, ...transaction }) => {
+      transactions.map(async ({ account, sharedExpense, ...transaction }) => {
         const { value } = await converter.convert(transaction.amount, transaction.executionCurrency);
         if (!value) return [];
-        const shares = await shareAmounts(transaction.type, { sharedExpense, creditorSettlementRequest }, value, converter);
-        return [{ ...transaction, accountType: account?.type ?? null, amount: value, ...shares }];
+        const acceptedShares = await shareAmounts({ sharedExpense }, converter);
+        return [{ ...transaction, accountType: account?.type ?? null, amount: value, acceptedShares }];
       })
     )
   ).flat();
 
   const amountMode = filters.amountMode ?? "net";
   const cashflow = calculateMonthlyCashflow(
-    convertedTransactions,
+    [...convertedTransactions, ...ownShares].sort((a, b) => a.date.getTime() - b.date.getTime()),
     { categoryIds: selectedCategoryIds(filters) },
     filters.timeZone
   ).map((row) => ({

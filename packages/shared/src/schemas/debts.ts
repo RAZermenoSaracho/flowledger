@@ -25,6 +25,7 @@ export const settlementApprovalSchema = z.object({
   accountAmount: decimalAmountSchema.optional(),
   accountId: z.string().min(1, "Account is required"),
   categoryId: z.string().min(1, "Category is required"),
+  /** Accepted and ignored: settlement records are marked and count in no total, so there is nothing to offset. */
   expenseOffsetCategoryId: z.string().min(1).optional().nullable()
 });
 

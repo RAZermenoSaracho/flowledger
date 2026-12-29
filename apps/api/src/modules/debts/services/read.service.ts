@@ -211,7 +211,7 @@ export async function getSettlementApprovalPreview(
   const blocked = (blocker: SettlementBlocker) => ({ ...base, own: null, blockers: [blocker] });
   try {
     const plan = await planSettlementApproval(prisma, userId, settlementRequestId, choices);
-    const categoryIds = [plan.categoryId, plan.expenseOffsetCategoryId].filter((id): id is string => Boolean(id));
+    const categoryIds = [plan.categoryId];
     const categories = await prisma.category.findMany({
       where: { id: { in: categoryIds } },
       select: { id: true, name: true }
@@ -231,7 +231,6 @@ export async function getSettlementApprovalPreview(
         account: { id: plan.creditorAccount.id, name: plan.creditorAccount.name, currency: plan.creditorAccount.currency },
         accountAmount: plan.creditorApplied.accountAmount,
         category: categoryRef(plan.categoryId),
-        expenseOffsetCategory: categoryRef(plan.expenseOffsetCategoryId),
         notes: plan.notes || null
       },
       blockers: [] as SettlementBlocker[]

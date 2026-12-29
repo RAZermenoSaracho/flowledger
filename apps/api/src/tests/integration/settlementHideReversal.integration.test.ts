@@ -369,8 +369,9 @@ describe("settlement hide and reversal", () => {
         const other = await as(s.b, request(app).post("/categories")).send({ name: "Other", type: "expense" });
         await as(s.b, request(app).put(`/transactions/${row.debtorTransactionId}`)).send({ categoryId: other.body.category.id }).expect(200);
       }],
+      // A settlement record can no longer be shared through the API; older ones may already be.
       ["shared_expense_attached", async (s: Scenario, row: { debtorTransactionId: string | null }) => {
-        await as(s.b, request(app).put(`/transactions/${row.debtorTransactionId}`)).send({ sharedExpense: { enabled: true, title: "Reshare", participants: [{ userId: s.c.user.id, share: "5" }] } }).expect(200);
+        await prisma.sharedExpense.create({ data: { ownerUserId: s.b.user.id, transactionId: row.debtorTransactionId!, title: "Reshare", totalAmount: 5 } });
       }]
     ] as const)("keeps an edited requester transaction with reason %s while the other side is still removed", async (reason, mutate) => {
       const { s, requestId } = await paidScenario();

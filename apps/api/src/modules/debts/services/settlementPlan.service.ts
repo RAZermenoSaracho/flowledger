@@ -12,8 +12,7 @@ import { publicTransactionSelect } from "../utils/debtInclude.js";
 import { SettlementPlanError } from "../utils/settlementPlanError.js";
 import {
   assertSettlementAccount,
-  assertSettlementCategory,
-  resolveSettlementExpenseOffsetCategoryId
+  assertSettlementCategory
 } from "./settlementValidation.service.js";
 
 type Client = Prisma.TransactionClient;
@@ -157,15 +156,6 @@ export async function planSettlementApproval(
   await asSide("you", null, () =>
     assertSettlementCategory(client, request.creditorUserId, categoryId, "income", origin.groupId)
   );
-  const expenseOffsetCategoryId = await asSide("you", null, () =>
-    resolveSettlementExpenseOffsetCategoryId(client, {
-      userId: request.creditorUserId,
-      requestedCategoryId: origin.type === "expense" ? choices.expenseOffsetCategoryId : null,
-      defaultCategoryId: origin.type === "expense" ? origin.categoryId : null,
-      groupId: origin.groupId
-    })
-  );
-
   const settlementAmount = request.amount.toFixed();
   const debtorApplied = resolveAppliedAmounts({
     type: "expense",
@@ -195,7 +185,6 @@ export async function planSettlementApproval(
     creditorAccount,
     accountId,
     categoryId,
-    expenseOffsetCategoryId,
     debtorApplied,
     creditorApplied,
     transactionName: `Settlement: ${debt.sharedExpense.title}`,
