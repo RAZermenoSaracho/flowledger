@@ -40,11 +40,11 @@ export function createBatchSettlementRequests(
   );
 }
 
-/** Settles a debt directly, bypassing the settlement-request approval flow. */
-export function settleDebtDirectly(debtId: string, note?: string | null) {
+/** Settles a debt as its creditor without creating transactions; `keep` records money owed back as kept instead of returned. */
+export function settleDebtDirectly(debtId: string, keep?: boolean) {
   return apiRequest<{ debt: Debt }>(`/debts/${debtId}/settle`, {
     method: "POST",
-    body: { note }
+    body: keep ? { keep } : {}
   });
 }
 

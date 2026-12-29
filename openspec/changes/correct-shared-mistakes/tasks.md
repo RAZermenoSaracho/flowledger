@@ -2,17 +2,17 @@ Paths: `A` = `apps/api/src`, `W` = `apps/web/src`, `S` = `packages/shared/src`. 
 
 ## 1. PR 1: money can flow back (no correction can create it yet; unilateral undo is live)
 
-- [ ] 1.1 `A/tests/integration/sharedCorrections.returns.integration.test.ts`: seeded overpaid share; request, approve, preview, direct, keep, reversal of a return, undo of own direct settle
-- [ ] 1.2 `A/modules/debts/utils/debtPosition.ts` (new): `debtPosition`, `settlementSign`
-- [ ] 1.3 `A/modules/debts/utils/debtCalculations.ts`: absolute outstanding, pending total by position, `participantStatus` `paid` only when equal
-- [ ] 1.4 `A/modules/debts/services/create.service.ts`: request by the position's debtor
-- [ ] 1.5 `A/modules/debts/services/update.service.ts`: signed approval, direct settle by position (owner for manual rows), `keep` note, no offset category on a return
-- [ ] 1.6 `A/modules/debts/services/settlementPlan.service.ts`: balance checks and offset category by sign
-- [ ] 1.7 `A/modules/debts/services/read.service.ts`: buckets, preview before/after
-- [ ] 1.8 `A/modules/debts/services/reversal.service.ts`: signed arithmetic and floor; immediate undo of own direct settle; reversal texts
-- [ ] 1.9 `S/schemas/debts.ts`, `A/modules/debts/controllers`, `A/modules/mcp/controllers/tools.groups.controller.ts`: `keep` on direct settle
-- [ ] 1.10 `W/pages/Debts/components/{DebtSettlementList,DebtTable,PersonDebtDetail,RequestReversalDialog}.tsx`, `utils`: return labels, "I got it back", "Keep it", one-step undo
-- [ ] 1.11 Docs `docs/domains/sharing/{debts-and-settlements,settlement-hiding-and-reversal}.md`, `docs/api/`
+- [x] 1.1 `A/tests/integration/sharedCorrections.returns.integration.test.ts`: seeded overpaid share; request, approve, preview, direct, keep, reversal of a return, undo of own direct settle
+- [x] 1.2 `A/modules/debts/utils/debtDirection.ts`: `debtPosition`, `settlementSign`
+- [x] 1.3 `A/modules/debts/utils/debtCalculations.ts`: absolute outstanding, pending total by position, `participantStatus` `paid` only when equal
+- [x] 1.4 `A/modules/debts/services/create.service.ts`: request by the position's debtor
+- [x] 1.5 `A/modules/debts/services/update.service.ts`: signed approval, direct settle by position (owner for manual rows), `keep` note, no offset category on a return
+- [x] 1.6 `A/modules/debts/services/settlementPlan.service.ts`: balance checks and offset category by sign
+- [x] 1.7 `A/modules/debts/services/read.service.ts`: buckets, preview before/after
+- [x] 1.8 `A/modules/debts/services/reversal.service.ts`: signed arithmetic and floor; immediate undo of own direct settle; reversal texts
+- [x] 1.9 `S/schemas/debts.ts`, `A/modules/debts/controllers`, `A/modules/mcp/controllers/tools.groups.controller.ts`: `keep` on direct settle
+- [x] 1.10 `W/pages/Debts/components/{DebtSettlementList,DebtTable,PersonDebtDetail,RequestReversalDialog}.tsx`, `utils`: return labels, "I got it back", "Keep it", one-step undo
+- [x] 1.11 Docs `docs/domains/sharing/{debts-and-settlements,settlement-hiding-and-reversal}.md`, `docs/api/`
 
 ## 2. PR 2: correct shares by editing (PATCH)
 

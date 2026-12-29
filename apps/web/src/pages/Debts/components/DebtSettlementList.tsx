@@ -12,8 +12,14 @@ import {
   hasDeletedLinkedTransaction,
   isAppliedSettlementRequest,
   isDirectSettlementRequest,
+  isReturnSettlement,
   LINKED_TRANSACTION_DELETED_LABEL
 } from "../utils/debtDisplay";
+
+/** A direct settlement is its creditor's own word, so they take it back without approval. */
+function isOwnDirect(request: SettlementRequest, viewerUserId: string) {
+  return isDirectSettlementRequest(request) && request.creditorUserId === viewerUserId;
+}
 
 /** Resolved history for both parties, with private hiding and mutually approved reversal actions. */
 export function DebtSettlementList({
@@ -92,7 +98,9 @@ export function DebtSettlementList({
                   !isAppliedSettlementRequest(request)
                     ? " · Never applied (history only)"
                     : ""}
-                  {isDirectSettlementRequest(request)
+                  {isReturnSettlement(debt, request) ? " · Money returned" : ""}
+                  {isDirectSettlementRequest(request) && request.note ? ` · ${request.note}` : ""}
+                  {isDirectSettlementRequest(request) && !request.note
                     ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
                     : ""}
                 </>
@@ -115,31 +123,37 @@ export function DebtSettlementList({
                 isAppliedSettlementRequest(request) ? (
                 <Button
                   variant="secondary"
-                  aria-label={`Request reversal of settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
+                  aria-label={`${isOwnDirect(request, viewerUserId) ? "Undo" : "Request reversal of"} settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
                   onClick={() => setReversing(request)}
                 >
-                  Request reversal
+                  {isOwnDirect(request, viewerUserId) ? "Undo" : "Request reversal"}
                 </Button>
               ) : null}
             </div>
-            {request.reversals?.map((attempt) => (
-              <div key={attempt.id}>
-                <p>
-                  {formatPublicUser(attempt.requestedBy)} requested a reversal
-                  on {formatTransactionDate({ date: attempt.createdAt })}
+            {request.reversals?.map((attempt) =>
+              attempt.status === "approved" && attempt.resolvedByUserId === attempt.requestedByUserId ? (
+                <p key={attempt.id}>
+                  Undone by {formatPublicUser(attempt.requestedBy)} on {formatTransactionDate({ date: attempt.createdAt })}
                 </p>
-                {attempt.status !== "requested" ? (
+              ) : (
+                <div key={attempt.id}>
                   <p>
-                    {attempt.status === "voided"
-                      ? "Closed because the shared expense was deleted"
-                      : `${attempt.status.charAt(0).toUpperCase()}${attempt.status.slice(1)} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
-                    {attempt.resolvedAt
-                      ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
-                      : ""}
+                    {formatPublicUser(attempt.requestedBy)} requested a reversal
+                    on {formatTransactionDate({ date: attempt.createdAt })}
                   </p>
-                ) : null}
-              </div>
-            ))}
+                  {attempt.status !== "requested" ? (
+                    <p>
+                      {attempt.status === "voided"
+                        ? "Closed because the shared expense was deleted"
+                        : `${attempt.status.charAt(0).toUpperCase()}${attempt.status.slice(1)} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
+                      {attempt.resolvedAt
+                        ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
+                        : ""}
+                    </p>
+                  ) : null}
+                </div>
+              )
+            )}
           </div>
         );
       })}

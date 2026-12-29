@@ -1,5 +1,5 @@
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
-import type { DebtDirection, DebtDirectionInput } from "../types/debts.types.js";
+import type { DebtDirection, DebtDirectionInput, DebtPositionInput } from "../types/debts.types.js";
 
 /** Derives the debtor/creditor pair for a debt from its underlying transaction type. */
 export function getDebtDirection(debt: DebtDirectionInput): DebtDirection | null {
@@ -23,20 +23,36 @@ export function getDebtDirection(debt: DebtDirectionInput): DebtDirection | null
   return null;
 }
 
+/** Who owes whom now: the natural pair, swapped once more was paid than the share, because the excess is owed back. */
+export function debtPosition(debt: DebtPositionInput): DebtDirection | null {
+  const direction = getDebtDirection(debt);
+  if (!direction || !debt.paidAmount.gt(debt.shareAmount)) return direction;
+  return { debtorUserId: direction.creditorUserId, creditorUserId: direction.debtorUserId };
+}
+
+/** -1 when `request` returns money (its debtor is the debt's natural creditor) and so lowers `paidAmount`, else 1. */
+export function settlementSign(debt: DebtDirectionInput, request: { debtorUserId: string }): 1 | -1 {
+  return getDebtDirection(debt)?.creditorUserId === request.debtorUserId ? -1 : 1;
+}
+
 /** Whether `userId` is the debtor or creditor on this debt. */
 export function isDebtRelevantToUser(debt: DebtDirectionInput, userId: string) {
   const direction = getDebtDirection(debt);
   return direction?.debtorUserId === userId || direction?.creditorUserId === userId;
 }
 
-/** Whether a settlement request's debtor/creditor still match the debt's current direction (guards against a settlement approved after the underlying transaction changed). */
+/** Whether `request` runs from the debtor to the creditor of `direction`. */
+export function matchesDirection(direction: DebtDirection | null, request: { debtorUserId: string; creditorUserId: string }) {
+  return direction?.debtorUserId === request.debtorUserId && direction.creditorUserId === request.creditorUserId;
+}
+
+/**
+ * Whether a settlement request's parties still fit the debt: a payment in its natural direction, or a return while money is
+ * owed back. Guards against approving after the underlying transaction changed.
+ */
 export function isSettlementDirectionCurrent(
-  debt: DebtDirectionInput,
+  debt: DebtPositionInput,
   settlementRequest: { debtorUserId: string; creditorUserId: string }
 ) {
-  const direction = getDebtDirection(debt);
-  return (
-    direction?.debtorUserId === settlementRequest.debtorUserId &&
-    direction.creditorUserId === settlementRequest.creditorUserId
-  );
+  return matchesDirection(getDebtDirection(debt), settlementRequest) || matchesDirection(debtPosition(debt), settlementRequest);
 }

@@ -70,8 +70,9 @@ export function debt(requests: SettlementRequest[]): Debt {
     currency: "USD",
     creditorUserId: "creditor",
     debtorUserId: "debtor",
+    sharedExpense: { ownerUserId: "creditor", transaction: { type: "expense" } },
     settlementRequests: requests
-  } as Debt;
+  } as unknown as Debt;
 }
 
 /** Transaction returned by the own-side detail endpoint. */

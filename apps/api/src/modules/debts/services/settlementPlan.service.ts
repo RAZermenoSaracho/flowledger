@@ -6,8 +6,8 @@ import { resolveAppliedAmounts } from "../../transactions/utils/appliedAmounts.j
 import { resolveTransactionCurrencyFields } from "../../transactions/utils/transactionCurrency.js";
 import { publicUserSelect } from "../../users/utils/publicUser.js";
 import type { SettlementApprovalChoices } from "../types/debts.types.js";
-import { debtOutstanding, participantStatus, settlementNotes } from "../utils/debtCalculations.js";
-import { isSettlementDirectionCurrent } from "../utils/debtDirection.js";
+import { participantStatus, remainingToSettle, settlementNotes } from "../utils/debtCalculations.js";
+import { isSettlementDirectionCurrent, settlementSign } from "../utils/debtDirection.js";
 import { publicTransactionSelect } from "../utils/debtInclude.js";
 import { SettlementPlanError } from "../utils/settlementPlanError.js";
 import {
@@ -123,15 +123,13 @@ export async function planSettlementApproval(
     throw new HttpError(400, "Settlement request does not match the current debt direction");
   }
 
-  const outstanding = debtOutstanding(debt);
+  const sign = settlementSign(debt, request);
+  const outstanding = remainingToSettle(debt, sign);
   if (request.amount.gt(outstanding)) {
     throw new HttpError(400, exceedsBalanceMessage(outstanding, debt.currency));
   }
-  const paidAmount = debt.paidAmount.plus(request.amount);
+  const paidAmount = debt.paidAmount.plus(request.amount.times(sign));
   const status: ParticipantStatus = participantStatus(debt.shareAmount, paidAmount);
-  if (paidAmount.gt(debt.shareAmount)) {
-    throw new HttpError(400, exceedsBalanceMessage(outstanding, debt.currency));
-  }
 
   if (!request.debtorAccountId) {
     throw new SettlementPlanError("requester", REQUESTER_ACCOUNT_MESSAGE);

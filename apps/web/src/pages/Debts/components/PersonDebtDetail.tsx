@@ -18,6 +18,7 @@ import {
   canSettleDirectly,
   debtTitle,
   displayPerson,
+  isOwedBack,
   isRequestable,
   pendingRequestFor,
   requestCoverage
@@ -76,11 +77,12 @@ export function PersonDebtDetail({
   onSubmitSettlement: (event: FormEvent, debt: Debt) => Promise<void>;
   onSubmitBatchSettlement: (event: FormEvent) => Promise<void>;
   /** Records the debts as paid directly (creditor only), one call each; resolves once every call finished, per-debt failures are reported through `bulkSettleResult`. */
-  onSettleSelected: (debts: Debt[]) => Promise<void>;
+  onSettleSelected: (debts: Debt[], keep?: boolean) => Promise<void>;
   /** Called when the active tab changes so the caller can clear selection and stale run results. */
   onTabChange: () => void;
 }) {
   const [confirmingSettle, setConfirmingSettle] = useState(false);
+  const [returning, setReturning] = useState<{ debt: Debt; keep: boolean } | null>(null);
   const [activeTab, setActiveTab] = useState(
     balance.theyOweMe.length > 0 || balance.iOweThem.length === 0
       ? "theyOweMe"
@@ -186,7 +188,7 @@ export function PersonDebtDetail({
                           ? `, ${bulkSettleResult.failures.length} failed`
                           : ". No transactions were created."}
                       </p>
-                      {bulkSettleResult.settledIds.length > 0 ? (
+                      {bulkSettleResult.settledIds.length > 0 && !bulkSettleResult.kept ? (
                         <p className="mt-1">
                           Recorded the money yourself?{" "}
                           <Link className="font-semibold text-pine underline dark:text-emerald-300" to={`${routes.newTransaction}?type=income&settlement=1`}>
@@ -249,7 +251,46 @@ export function PersonDebtDetail({
                     highlightedDebtId={highlightedDebtId}
                     emptyText="This person does not owe you on any open debt records."
                     selectableDebts={selectableTheyOweMe}
+                    renderAction={
+                      balance.theyOweMe.some(isOwedBack)
+                        ? (debt) =>
+                            isOwedBack(debt) && canSettleDirectly(debt, viewerUserId) ? (
+                              <div className="flex flex-wrap gap-2">
+                                {[false, true].map((keep) => (
+                                  <Button
+                                    key={String(keep)}
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={isActing}
+                                    aria-label={`${keep ? "Keep it" : "I got it back"}: ${debtTitle(debt)}`}
+                                    onClick={() => setReturning({ debt, keep })}
+                                  >
+                                    {keep ? "Keep it" : "I got it back"}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : null
+                        : undefined
+                    }
                   />
+                  {returning ? (
+                    <ConfirmDialog
+                      title={returning.keep ? "Keep this money?" : "Already returned?"}
+                      body={`${formatMoney(returning.debt.outstandingAmount, returning.debt.currency)} of ${debtTitle(returning.debt)} ${
+                        returning.keep
+                          ? "stops being owed to you. It is recorded as kept and the other person is notified."
+                          : "is recorded as returned to you. No transactions are created."
+                      }`}
+                      confirmLabel={returning.keep ? "Keep it" : "Confirm"}
+                      pending={isActing}
+                      onCancel={() => setReturning(null)}
+                      onConfirm={() =>
+                        void (
+                          returning.keep ? onSettleSelected([returning.debt], true) : onSettleSelected([returning.debt])
+                        ).finally(() => setReturning(null))
+                      }
+                    />
+                  ) : null}
                   {confirmingSettle ? (
                     <ConfirmDialog
                       title="Settle selected debts?"

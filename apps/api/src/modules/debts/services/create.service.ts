@@ -9,7 +9,7 @@ import { assertAmountPrecision } from "../../shared-expenses/utils/assertions.js
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { debtOutstanding, pendingSettlementTotal } from "../utils/debtCalculations.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
-import { getDebtDirection } from "../utils/debtDirection.js";
+import { debtPosition } from "../utils/debtDirection.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import {
@@ -46,7 +46,7 @@ export async function createSettlementRequest(
         if (!isCountedShare(debt)) {
           throw new HttpError(400, "This share has not been accepted");
         }
-        const direction = getDebtDirection(debt);
+        const direction = debtPosition(debt);
         if (!direction || direction.debtorUserId !== userId) {
           throw notFound("Debt");
         }

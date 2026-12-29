@@ -15,7 +15,9 @@ export const settlementRequestSchema = z.object({
 export const settlementParamsSchema = z.object({ id: idSchema });
 
 export const directSettlementSchema = z.object({
-  note: z.string().trim().max(500).optional().nullable()
+  note: z.string().trim().max(500).optional().nullable(),
+  /** The person owed money back keeps it: recorded with a note, nothing is returned. */
+  keep: z.boolean().optional()
 });
 
 /** Maximum entries one batch settlement request or approval may carry, on every interface. */

@@ -14,6 +14,7 @@ import { debtInclude } from "../utils/debtInclude.js";
 import { reversalOutcomeText } from "../utils/reversalText.js";
 import { projectReversalForViewer, reversalInclude } from "../utils/reversalPrivacy.js";
 import { appliedSettlementWhere, isAppliedSettlement } from "../utils/settlementApplied.js";
+import { settlementSign } from "../utils/debtDirection.js";
 import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { verifyReversalTransaction } from "./reversalVerification.service.js";
@@ -44,7 +45,34 @@ function notificationMetadata(
 }
 
 /**
- * Asks the counterparty to reverse an applied settlement the caller is a party of. Nothing financial changes until approval:
+ * Marks an applied settlement `reversed`, takes its amount back out of `paidAmount` (adds it back for a return) and reopens
+ * a settled expense. 409 on any concurrent change, or when less is recorded as paid than the payment being reversed.
+ */
+async function applyReversal(tx: Tx, settlementRequestId: string) {
+  const claim = await tx.settlementRequest.updateMany({
+    where: { id: settlementRequestId, ...appliedSettlementWhere },
+    data: { status: "reversed" }
+  });
+  if (claim.count !== 1) throw conflict(SHARED_EXPENSE_RETRY_MESSAGE);
+
+  const request = await tx.settlementRequest.findUniqueOrThrow({ where: { id: settlementRequestId }, include: requestInclude });
+  const participant = request.sharedExpenseParticipant;
+  const paidAmount = participant.paidAmount.minus(request.amount.times(settlementSign(participant, request)));
+  if (paidAmount.lt(0)) {
+    throw conflict("The settlement amount exceeds what is recorded as paid on this debt, so it cannot be reversed");
+  }
+  const paidClaim = await tx.sharedExpenseParticipant.updateMany({
+    where: { id: participant.id, paidAmount: participant.paidAmount },
+    data: { paidAmount, status: participantStatus(participant.shareAmount, paidAmount) }
+  });
+  if (paidClaim.count !== 1) throw conflict(SHARED_EXPENSE_RETRY_MESSAGE);
+  await tx.sharedExpense.updateMany({ where: { id: participant.sharedExpenseId, status: "settled" }, data: { status: "open" } });
+  return { request, participant };
+}
+
+/**
+ * Asks the counterparty to reverse an applied settlement the caller is a party of. The creditor of a direct settlement is
+ * the exception: it is reversed at once, recorded as an approved attempt, and the debtor is told. Otherwise nothing changes until approval:
  * the only writes are the attempt row (with the requester's consent and the version of their own transaction they agreed to remove),
  * clearing both parties' hide flags so the decision is visible, and a notification. 404 for a non-party; 409 when the settlement
  * is not applied, when its amount exceeds what is recorded as paid, or when an attempt is already open (unique `openSlot`).
@@ -59,7 +87,7 @@ export async function requestSettlementReversal(userId: string, settlementReques
       if (!request) throw notFound("Settlement request");
       if (!isAppliedSettlement(request)) throw conflict("Only an applied settlement can be reversed");
       const participant = request.sharedExpenseParticipant;
-      if (request.amount.gt(participant.paidAmount)) {
+      if (settlementSign(participant, request) === 1 && request.amount.gt(participant.paidAmount)) {
         throw conflict("The settlement amount exceeds what is recorded as paid on this debt, so it cannot be reversed");
       }
 
@@ -89,6 +117,35 @@ export async function requestSettlementReversal(userId: string, settlementReques
         include: reversalInclude
       });
       await tx.settlementRequest.updateMany({ where: { id: request.id }, data: { hiddenByDebtorAt: null, hiddenByCreditorAt: null } });
+
+      // A direct settlement is only the creditor's own word, so its author takes it back without anyone's approval.
+      if (!requesterIsDebtor && request.debtorAccountId === null && request.creditorAccountId === null) {
+        await applyReversal(tx, request.id);
+        const undone = await tx.settlementReversal.update({
+          where: { id: reversal.id },
+          data: {
+            status: "approved",
+            openSlot: null,
+            resolvedAt: new Date(),
+            resolvedByUserId: userId,
+            debtorOutcome: "not_applicable",
+            creditorOutcome: "not_applicable"
+          },
+          include: reversalInclude
+        });
+        await createNotifications(tx, [
+          {
+            userId: counterpartyUserId,
+            senderUserId: userId,
+            type: "settlement_reversal_approved",
+            title: "Direct settlement undone",
+            message: `${SENDER_PLACEHOLDER} undid the ${moneyText(request.amount, participant.currency)} direct settlement for ${participant.sharedExpense.title}. The amount is owed again.`,
+            metadata: notificationMetadata(participant, reversal.id),
+            dedupeKey: `settlement_reversal:${reversal.id}:approved`
+          }
+        ]);
+        return undone;
+      }
 
       await createNotifications(tx, [
         {
@@ -182,27 +239,7 @@ export async function approveSettlementReversal(userId: string, reversalId: stri
     });
     if (claim.count !== 1) throw conflict(SHARED_EXPENSE_RETRY_MESSAGE);
 
-    const settlementClaim = await tx.settlementRequest.updateMany({
-      where: { id: attempt.settlementRequestId, ...appliedSettlementWhere },
-      data: { status: "reversed" }
-    });
-    if (settlementClaim.count !== 1) throw conflict(SHARED_EXPENSE_RETRY_MESSAGE);
-
-    const request = await tx.settlementRequest.findUniqueOrThrow({
-      where: { id: attempt.settlementRequestId },
-      include: { sharedExpenseParticipant: { include: { sharedExpense: { include: { transaction: { select: { type: true, executionCurrency: true, groupId: true, categoryId: true } } } } } } }
-    });
-    const participant = request.sharedExpenseParticipant;
-    if (request.amount.gt(participant.paidAmount)) {
-      throw conflict("The settlement amount exceeds what is recorded as paid on this debt, so it cannot be reversed");
-    }
-    const paidAmount = participant.paidAmount.minus(request.amount);
-    const paidClaim = await tx.sharedExpenseParticipant.updateMany({
-      where: { id: participant.id, paidAmount: participant.paidAmount },
-      data: { paidAmount, status: participantStatus(participant.shareAmount, paidAmount) }
-    });
-    if (paidClaim.count !== 1) throw conflict(SHARED_EXPENSE_RETRY_MESSAGE);
-    await tx.sharedExpense.updateMany({ where: { id: participant.sharedExpenseId, status: "settled" }, data: { status: "open" } });
+    const { request, participant } = await applyReversal(tx, attempt.settlementRequestId);
 
     const fresh = await tx.settlementReversal.findUniqueOrThrow({ where: { id: attempt.id } });
     const debtor = await verifyReversalTransaction(tx, request, "debtor", {

@@ -147,4 +147,22 @@ describe("DebtSettlementList", () => {
       "A reversal is already pending"
     );
   });
+
+  it("offers one-step undo only to the creditor of a direct settlement", () => {
+    const direct = settlement({ direct: true });
+    const { unmount } = renderWithProviders(<DebtSettlementList viewerUserId="creditor" debt={debt([direct])} />);
+    expect(screen.getByRole("button", { name: /^Undo settlement of/ })).toHaveTextContent("Undo");
+    unmount();
+    renderWithProviders(<DebtSettlementList viewerUserId="debtor" debt={debt([direct])} />);
+    expect(screen.getByRole("button", { name: /^Request reversal of settlement/ })).toBeInTheDocument();
+  });
+
+  it("says who undid a settlement instead of naming an approver", () => {
+    const undone = reversal({ status: "approved", resolvedByUserId: "creditor", requestedByUserId: "creditor" });
+    renderWithProviders(
+      <DebtSettlementList viewerUserId="debtor" debt={debt([settlement({ status: "reversed", reversals: [undone] })])} />
+    );
+    expect(screen.getByText(/^Undone by/)).toBeInTheDocument();
+    expect(screen.queryByText(/Approved by/)).not.toBeInTheDocument();
+  });
 });

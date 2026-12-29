@@ -423,15 +423,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "settle_debt_directly",
     {
       description:
-        "Mark a debt owed to the user as fully paid without a request from the debtor (creditor only; any other id is not found). Affects another user: the debtor is notified and no transaction is created in either ledger. Confirm with the user before calling.",
+        "Mark a debt owed to the user as fully paid without a request from the debtor (creditor only; any other id is not found). If more was paid than the share, whoever paid is the creditor: this records the money as already returned, or with keep=true as kept by the user. Affects another user: the debtor is notified and no transaction is created in either ledger. Confirm with the user before calling.",
       inputSchema: settleDebtDirectlyToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.settle_debt_directly", args.debtId, async () => {
         const { debtId, ...rest } = settleDebtDirectlyToolSchema.parse(args);
-        directSettlementSchema.parse(rest);
-        const result = await settleDebtDirectly(userId, debtId);
+        const result = await settleDebtDirectly(userId, debtId, directSettlementSchema.parse(rest));
         return { data: { ...result }, resourceId: debtId, status: 200 };
       })
   );
@@ -455,7 +454,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "request_settlement_reversal",
     {
-      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). Nothing changes until the other person approves; if approved the debt is owed again and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
+      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). The creditor of a direct settlement reverses it at once, without approval. Otherwise nothing changes until the other person approves; once reversed the debt is owed again and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
       inputSchema: requestSettlementReversalToolSchema.shape
     },
     async (args) =>

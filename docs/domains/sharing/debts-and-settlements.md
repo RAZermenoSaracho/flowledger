@@ -19,6 +19,10 @@ The debt view (`GET /debts`) returns:
 Each debt is also converted to the viewer's `preferredCurrency` at the live rate, returned as `outstandingAmountInPreferredCurrency` — `balances` totals are computed from this converted amount so debts in different currencies can be summed per counterparty.
 
 
+## Money owed back
+
+When `paidAmount` exceeds `shareAmount`, the excess is owed back: `debtPosition` swaps debtor and creditor, `outstandingAmount` is the absolute difference and the share's status is `partial`. A return uses the same flows. The party owing it requests a settlement, which approval or reversal applies with the opposite sign (`settlementSign`: a request whose debtor is the debt's natural creditor lowers `paidAmount`), and both records carry the settlement mark, so they are never income or expense. The person owed can instead record it as already returned (direct settlement) or keep it (direct settlement with `keep`, noted on the request). Nothing in the app lowers a paid share yet; share corrections will.
+
 ## Settlement workflow
 
 ### Settlement request (debtor-initiated)

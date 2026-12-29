@@ -27,16 +27,26 @@ export function RequestReversalDialog({
     viewerUserId === request.debtorUserId
       ? request.debtorTransactionId
       : request.creditorTransactionId;
+  const undo = request.direct === true && viewerUserId === request.creditorUserId;
+  const action = undo ? "Undo settlement" : "Request reversal";
   return (
-    <ModalDialog titleId={titleId} title="Request reversal" onCancel={onClose}>
+    <ModalDialog titleId={titleId} title={action} onCancel={onClose}>
       <div className="grid gap-3 text-sm">
-        <p>Nothing changes until the other person approves the reversal.</p>
-        <ReversalTransactionConsent
-          transactionId={transactionId}
-          consent={consent}
-          onChange={setConsent}
-          disabled={mutation.isPending}
-        />
+        {undo ? (
+          <p>
+            The amount is owed again and the other person is notified. No transaction or account balance changes.
+          </p>
+        ) : (
+          <>
+            <p>Nothing changes until the other person approves the reversal.</p>
+            <ReversalTransactionConsent
+              transactionId={transactionId}
+              consent={consent}
+              onChange={setConsent}
+              disabled={mutation.isPending}
+            />
+          </>
+        )}
         {mutation.error ? <p role="alert">{mutation.error.message}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button
@@ -51,7 +61,7 @@ export function RequestReversalDialog({
               )
             }
           >
-            Request reversal
+            {action}
           </Button>
           <Button
             variant="secondary"

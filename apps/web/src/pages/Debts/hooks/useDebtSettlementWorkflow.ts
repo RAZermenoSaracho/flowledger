@@ -124,12 +124,12 @@ export function useDebtSettlementWorkflow({
     onError: refreshDebts
   });
   const settleDirectlyBatch = useMutation({
-    mutationFn: async (debts: Debt[]): Promise<BulkSettleResult> => {
+    mutationFn: async ({ debts, keep }: { debts: Debt[]; keep?: boolean }): Promise<BulkSettleResult> => {
       const settledIds: string[] = [];
       const failures: BulkSettleResult["failures"] = [];
       for (const debt of debts) {
         try {
-          await debtsClient.settleDebtDirectly(debt.id);
+          await (keep ? debtsClient.settleDebtDirectly(debt.id, true) : debtsClient.settleDebtDirectly(debt.id));
           settledIds.push(debt.id);
         } catch (error) {
           failures.push({
@@ -142,7 +142,7 @@ export function useDebtSettlementWorkflow({
           });
         }
       }
-      return { settledIds, failures };
+      return { settledIds, failures, kept: keep };
     },
     onSuccess: async (result) => {
       debtSelection.setWindow(result.settledIds, false);
@@ -345,12 +345,12 @@ export function useDebtSettlementWorkflow({
   }
 
   /** Settles each debt in order, one atomic server call at a time; a failure never stops the rest and failed debts stay selected. */
-  async function submitSettleDirectlyBatch(debts: Debt[]) {
+  async function submitSettleDirectlyBatch(debts: Debt[], keep?: boolean) {
     setRequestMessage(null);
     setBulkRun(null);
     requestSettlement.reset();
     requestBatchSettlement.reset();
-    await settleDirectlyBatch.mutateAsync(debts);
+    await settleDirectlyBatch.mutateAsync({ debts, keep });
   }
 
   async function submitBatchApproval(requests: SettlementRequest[]) {

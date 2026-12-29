@@ -172,7 +172,7 @@ describe("settlement tools", () => {
 
     expect(approveSettlement).toHaveBeenCalledWith("u1", "sr1", { accountId: "a1", categoryId: "c1" });
     expect(rejectSettlement).toHaveBeenCalledWith("u1", "sr2");
-    expect(settleDebtDirectly).toHaveBeenCalledWith("u1", "d1");
+    expect(settleDebtDirectly).toHaveBeenCalledWith("u1", "d1", {});
     expect(approved.structuredContent).toEqual({ settlementRequest: { id: "sr1" } });
     expect(rejected.structuredContent).toEqual({ settlementRequest: { id: "sr2" } });
     expect(settled.structuredContent).toEqual({ debt: { id: "d1" } });

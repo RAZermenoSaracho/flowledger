@@ -450,4 +450,23 @@ describe("PersonDebtDetail archived accounts", () => {
     expect(names.includes("Old")).toBe(offered);
     expect(names).toContain("Checking");
   });
+
+  it.each([
+    ["I got it back", "Confirm", false],
+    ["Keep it", "Keep it", true]
+  ])("records money owed back with %s after confirming", async (action, confirm, keep) => {
+    const owed = makeDebt({ shareAmount: "10", paidAmount: "40", outstandingAmount: "30" });
+    const props = baseProps({ viewerUserId: "user-1", balance: makeBalance({ theyOweMe: [owed] }) });
+    renderWithProviders(<PersonDebtDetail {...props} />);
+    await userEvent.click(screen.getByRole("button", { name: `${action}: Dinner split` }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: confirm }));
+    expect(props.onSettleSelected).toHaveBeenCalledWith(...(keep ? [[owed], true] : [[owed]]));
+  });
+
+  it("does not suggest recording a transaction for money that was kept", () => {
+    const props = baseProps({ bulkSettleResult: { settledIds: ["debt-1"], failures: [], kept: true } });
+    renderWithProviders(<PersonDebtDetail {...props} />);
+    expect(screen.getByRole("status").textContent).toContain("No transactions were created.");
+    expect(screen.queryByRole("link", { name: /Settlement, not counted/ })).toBeNull();
+  });
 });

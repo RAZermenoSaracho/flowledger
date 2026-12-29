@@ -1,3 +1,4 @@
+import type { DirectSettlementInput } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
@@ -8,12 +9,14 @@ import { moneyText } from "../../notifications/utils/moneyText.js";
 import { balanceDebt, debtOutstanding } from "../utils/debtCalculations.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
-import { getDebtDirection } from "../utils/debtDirection.js";
+import { debtPosition } from "../utils/debtDirection.js";
 import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { loadApprovableSettlementRequest, planSettlementApproval, resolveSettlementCurrencyFields } from "./settlementPlan.service.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
+
+const KEPT_NOTE = "Kept by the person who was owed it; nothing was returned";
 
 const approvedRequestInclude = {
   debtor: { select: publicUserSelect },
@@ -54,10 +57,12 @@ export async function settleSharedExpenseIfComplete(
 /**
  * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For an app-user debtor it also
  * records an approved settlement for the outstanding amount (null accounts and transactions) so the payment can be deleted later.
+ * When money is owed back (more was paid than the share) the creditor is whoever paid, and this records it as already
+ * returned, or with `keep` as kept by them.
  * Runs Serializable, including the expense's `settled` update; a concurrent writer makes it answer 409 "please retry".
  * Pending requests stay pending and no transaction is written; a manual (user-less) debtor has no row because requests require a debtor user.
  */
-export async function settleDebtDirectly(userId: string, debtId: string) {
+export async function settleDebtDirectly(userId: string, debtId: string, { keep }: Pick<DirectSettlementInput, "keep"> = {}) {
   const result = await runSerializable(async (tx) => {
     const debt = await tx.sharedExpenseParticipant.findFirst({
       where: {
@@ -68,7 +73,7 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     });
     if (!debt) throw notFound("Debt");
 
-    const direction = getDebtDirection(debt);
+    const direction = debtPosition(debt);
     if (!direction || direction.creditorUserId !== userId) throw notFound("Debt");
 
     if (!isCountedShare(debt)) {
@@ -78,6 +83,10 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     const outstandingAmount = debtOutstanding(debt);
     if (outstandingAmount.lte(0)) {
       throw new HttpError(400, "Debt is already settled");
+    }
+
+    if (keep && !debt.paidAmount.gt(debt.shareAmount)) {
+      throw new HttpError(400, "Only money that is owed back can be kept");
     }
 
     const paidClaim = await tx.sharedExpenseParticipant.updateMany({
@@ -93,7 +102,8 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
           creditorUserId: userId,
           amount: outstandingAmount,
           status: "approved",
-          approvedAt: new Date()
+          approvedAt: new Date(),
+          ...(keep ? { note: KEPT_NOTE } : {})
         }
       });
     }
@@ -104,7 +114,18 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     });
 
     const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
-    if (direction.debtorUserId) {
+    if (direction.debtorUserId && keep) {
+      await createNotifications(tx, [
+        {
+          userId: direction.debtorUserId,
+          senderUserId: userId,
+          type: "settlement_approved",
+          title: "Nothing to return",
+          message: `${SENDER_PLACEHOLDER} kept the money for ${debt.sharedExpense.title}. You no longer owe it.`,
+          metadata: { sharedExpenseId: debt.sharedExpenseId, participantId: debt.id, ...(groupId ? { groupId } : {}) }
+        }
+      ]);
+    } else if (direction.debtorUserId) {
       await createNotifications(tx, [
         {
           userId: direction.debtorUserId,

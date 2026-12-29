@@ -1,9 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
-import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCalculations.js";
+import { balanceDebt, participantStatus, remainingToSettle } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
-import { isDebtRelevantToUser } from "../utils/debtDirection.js";
+import { isDebtRelevantToUser, settlementSign } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
@@ -187,8 +187,9 @@ export async function getSettlementApprovalPreview(
 ) {
   const request = await loadApprovableSettlementRequest(prisma, userId, settlementRequestId);
   const debt = request.sharedExpenseParticipant;
-  const outstandingBefore = debtOutstanding(debt);
-  const paidAfter = debt.paidAmount.plus(request.amount);
+  const sign = settlementSign(debt, request);
+  const outstandingBefore = remainingToSettle(debt, sign);
+  const paidAfter = debt.paidAmount.plus(request.amount.times(sign));
   const base = {
     settlementRequestId: request.id,
     amount: request.amount,
@@ -203,7 +204,7 @@ export async function getSettlementApprovalPreview(
     },
     debt: {
       outstandingBefore,
-      outstandingAfter: Prisma.Decimal.max(0, debt.shareAmount.minus(paidAfter)),
+      outstandingAfter: remainingToSettle({ shareAmount: debt.shareAmount, paidAmount: paidAfter }, sign),
       statusAfter: participantStatus(debt.shareAmount, paidAfter)
     }
   };
