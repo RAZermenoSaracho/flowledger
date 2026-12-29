@@ -37,9 +37,10 @@ export function useKeepListFocus<T extends HTMLElement>(rowIds: string[], isLoad
       last.index = index;
       return;
     }
-    const active = document.activeElement;
-    if (active && active !== document.body) {
-      if (!active.closest("dialog")) focused.current = null;
+    // The page behind a modal dialog is inert, so nothing there can take focus until it closes.
+    if (document.querySelector("dialog[open]")) return;
+    if (document.activeElement && document.activeElement !== document.body) {
+      focused.current = null;
       return;
     }
     focused.current = null;
