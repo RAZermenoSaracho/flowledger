@@ -32,3 +32,18 @@ Removing sharing or deleting the shared expense or its transaction SHALL leave s
 #### Scenario: Unshare a paid expense
 - **WHEN** the owner removes sharing from a partly paid expense
 - **THEN** both payment records stay marked and count in no figure
+
+### Requirement: Participants file their own share
+A participant SHALL be able to file an accepted share under any active category they can use of the record's type (an expense category for a refund's share), and to change or clear it later. The choice SHALL be visible to that participant only.
+
+#### Scenario: Another viewer
+- **WHEN** the owner or another participant reads the shared expense, debts or the transaction
+- **THEN** the participant's category is absent
+
+### Requirement: Group category spending in the personal budget
+The personal budget SHALL list the user's own net expense of the month in each Group category, without a limit.
+
+#### Scenario: Share filed under a Group category
+- **WHEN** a participant files an accepted share under a Group category
+- **THEN** their personal budget lists that category with the share's amount
+

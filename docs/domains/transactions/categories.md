@@ -20,6 +20,8 @@ A user can set one standing monthly limit on their own active personal expense c
 `GET /categories/budgets` reports the current local month (request `timeZone`, else profile zone, else UTC):
 
 - `spent` is the [category report](../reports.md#category-report)'s net expense for that month and currency, computed by the same function (`getCategoryTotals()`). Transfers, including card payments, never count; card purchases do. A refund or reimbursement counts only when recorded as income with the category as expense offset, and can make `spent` negative. A shared expense counts for whoever paid it less the [accepted shares](../reports.md#shared-expenses), and each participant counts their own; settling them changes nothing.
+- A participant may file an accepted share under any active category of theirs, personal or of a Group they belong to, of the record's type (a refund's share takes an expense category). It is optional, can be changed or cleared later on their own participant row, and nobody else ever sees it. Unfiled shares are Uncategorized.
+- `groupSpending` lists the user's own net expense of the month in Group categories, their records and accepted shares, without personal limits.
 - `remaining` is negative when over budget; `percent` is rounded down.
 - `limit`, `spent` and `remaining` are exact decimal strings.
 - `partial` marks a budget with an amount that had no exchange rate and is left out; `note` says so, in the same words on every surface. `note` also says when `spent` includes an amount converted with an outdated crypto price. `total` is `null` unless every budget uses one currency.

@@ -6,7 +6,6 @@ import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE, sharedExpenseOrigin } from "../utils/sharedExpenseOrigin.js";
-import { assertSettlementCategory } from "../../debts/services/settlementValidation.service.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { fieldError } from "../utils/shareGuards.js";
 import { legacyParticipantsToSharing } from "../utils/sharingInput.js";
@@ -74,7 +73,11 @@ async function assertShareCategory(tx: Prisma.TransactionClient, userId: string,
   const category = await tx.category.findFirst({
     where: {
       id: categoryId,
-      type: sharedExpenseOrigin(sharedExpense).type === "income" ? "income" : "expense",
+      // A refund's share is expense reimbursement, so it takes an expense category like any expense share.
+      type:
+        sharedExpenseOrigin(sharedExpense).type === "income" && !sharedExpense.transaction?.expenseOffsetCategoryId
+          ? "income"
+          : "expense",
       isArchived: false,
       users: { some: { userId } },
       OR: [{ groupId: null }, { group: { isArchived: false, members: { some: { userId } } } }]

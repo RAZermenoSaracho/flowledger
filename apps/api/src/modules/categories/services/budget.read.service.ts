@@ -25,7 +25,7 @@ type MonthTotals = Awaited<ReturnType<typeof getCategoryTotals>> & { unconverted
 /** One net-expense line per Group category the month's totals touch. */
 async function groupSpending(currency: string, totals: MonthTotals) {
   const ids = [
-    ...[...totals.rowTotals.keys()].flatMap((key) => (key.startsWith("expense:") ? [key.slice("expense:".length)] : [])),
+    ...[...totals.rowTotals.keys()].flatMap((key) => (key?.startsWith("expense:") ? [key.slice("expense:".length)] : [])),
     ...totals.reimbursementsByCategoryId.keys()
   ].filter((id): id is string => Boolean(id));
   const categories = await prisma.category.findMany({

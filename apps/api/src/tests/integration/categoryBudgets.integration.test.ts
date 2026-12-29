@@ -686,4 +686,60 @@ describe("category monthly budgets (real Postgres)", () => {
       expect(row.isSettlement && Boolean(row.sharedExpense)).toBe(false);
     }
   });
+
+  it("prorates an accepted share to the amount the payer's account was charged", async () => {
+    const d = await dinner();
+    await d.a.account("MXN");
+    const usd = await d.a.tx({ amount: "100", executionCurrency: "USD", accountId: d.mxn, accountAmount: "1700", categoryId: d.food });
+    const shared = await request(app).put(`/transactions/${usd}`).set(d.a.auth)
+      .send({ sharedExpense: { enabled: true, title: "Hotel", participants: [{ userId: d.b.user.id, share: "25" }] } });
+    expect(shared.status, JSON.stringify(shared.body)).toBe(200);
+    const before = await net(d.a);
+    const reimbursed = async () => Number((await d.cashflow()).cashflow.at(-1).expenseReimbursements);
+    const reimbursedBefore = await reimbursed();
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: usd } } });
+    expect((await request(app).post(`/shared-expenses/${row.sharedExpenseId}/accept`).set(d.b.auth)).status).toBe(200);
+    // 25% of the MXN 1,700 charged, not USD 25 at today's rate.
+    expect(before[0] - (await net(d.a))[0]).toBe(425);
+    expect((await reimbursed()) - reimbursedBefore).toBe(425);
+  });
+
+  it("files a share under any category the participant can use, changes it later and hides it from everyone else", async () => {
+    const d = await dinner();
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: d.txId }, userId: d.b.user.id } });
+    const group = (await request(app).post("/groups").set(d.b.auth).send({ name: "Flat" })).body.group.id as string;
+    const category = async (path: string, body: object, auth = d.b.auth) => (await request(app).post(path).set(auth).send(body)).body.category.id as string;
+    const mine = await category("/categories", { name: "My food", type: "expense" });
+    const grouped = await category(`/groups/${group}/categories`, { name: "Meals", type: "expense" });
+    const wrongType = await category("/categories", { name: "Pay", type: "income" });
+    const answer = (categoryId: string | null) =>
+      request(app).post(`/shared-expenses/${row.sharedExpenseId}/accept`).set(d.b.auth).send({ participantId: row.id, categoryId });
+    const stored = async () => (await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { id: row.id }, select: { categoryId: true } })).categoryId;
+
+    for (const refused of [d.food, wrongType]) expect((await answer(refused)).status).toBe(400);
+    expect((await answer(mine)).status).toBe(200);
+    expect(await stored()).toBe(mine);
+    expect((await answer(grouped)).status).toBe(200);
+    expect(await stored()).toBe(grouped);
+
+    const own = await request(app).get(`/shared-expenses/${row.sharedExpenseId}`).set(d.b.auth);
+    expect(JSON.stringify(own.body)).toContain(grouped);
+    for (const path of [`/shared-expenses/${row.sharedExpenseId}`, "/shared-expenses", "/debts", `/transactions/${d.txId}`]) {
+      expect(JSON.stringify((await request(app).get(path).set(d.a.auth)).body), path).not.toContain(grouped);
+    }
+    const budgets = (await request(app).get("/categories/budgets").query({ timeZone: "UTC" }).set(d.b.auth)).body;
+    expect(budgets.groupSpending, JSON.stringify(budgets)).toEqual([
+      expect.objectContaining({ categoryId: grouped, groupName: "Flat", name: "Meals" })
+    ]);
+
+    expect((await answer(null)).status).toBe(200);
+    expect(await stored()).toBeNull();
+  });
+
+  it("refuses to mark a shared record as a settlement", async () => {
+    const d = await dinner();
+    const res = await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ isSettlement: true });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: d.txId } })).isSettlement).toBe(false);
+  });
 });

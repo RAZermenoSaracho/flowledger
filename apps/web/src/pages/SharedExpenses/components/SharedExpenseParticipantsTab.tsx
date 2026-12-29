@@ -1,7 +1,7 @@
 import { RelatedList } from "../../../components/RelatedList";
 import { ShareCategoryField } from "../../../components/ShareCategoryField";
 import { useShareResponse } from "../../Debts/hooks/useShareResponse";
-import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
+import { shareCategoryType } from "../../../utils/sharedExpenseOrigin";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatFilterValue } from "../../../utils/dateTime";
@@ -19,7 +19,7 @@ export function SharedExpenseParticipantsTab({
   onManage?: () => void;
 }) {
   const { respond, isPending, error } = useShareResponse();
-  const type = sharedExpenseOrigin(sharedExpense).type ?? "expense";
+  const type = shareCategoryType(sharedExpense);
   const isMineAccepted = (participant: SharedExpense["participants"][number]) =>
     participant.userId === currentUserId && participant.acceptance === "accepted";
   return (

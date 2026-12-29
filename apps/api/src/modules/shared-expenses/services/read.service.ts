@@ -24,8 +24,9 @@ const sharedExpensesSieve = createSieve(prisma.sharedExpense, {
 });
 
 /** Adds `categoryId` to the viewer's own participant rows; it is private, so no other row ever carries it. */
-async function withOwnCategory<T extends { participants?: { id: string; userId: string | null }[] }>(userId: string, expenses: T[]) {
-  const ownIds = expenses.flatMap((expense) => (expense.participants ?? []).filter((row) => row.userId === userId).map((row) => row.id));
+async function withOwnCategory<T extends object>(userId: string, expenses: T[]): Promise<T[]> {
+  const rowsOf = (expense: T) => (expense as { participants?: { id: string; userId: string | null }[] }).participants;
+  const ownIds = expenses.flatMap((expense) => (rowsOf(expense) ?? []).filter((row) => row.userId === userId).map((row) => row.id));
   if (ownIds.length === 0) return expenses;
   const own = await prisma.sharedExpenseParticipant.findMany({
     where: { id: { in: ownIds }, userId },
@@ -34,7 +35,7 @@ async function withOwnCategory<T extends { participants?: { id: string; userId: 
   const categoryById = new Map(own.map((row) => [row.id, row.categoryId]));
   return expenses.map((expense) => ({
     ...expense,
-    participants: expense.participants?.map((row) => (categoryById.has(row.id) ? { ...row, categoryId: categoryById.get(row.id) } : row))
+    participants: rowsOf(expense)?.map((row) => (categoryById.has(row.id) ? { ...row, categoryId: categoryById.get(row.id) } : row))
   }));
 }
 

@@ -113,7 +113,7 @@ export async function applySharedExpenseToTransaction(
       where: { id: transaction.id, isSettlement: false },
       data: { isSettlement: false }
     });
-    if (locked?.count === 0) throw fieldError("isSettlement", "A settlement payment cannot be shared");
+    if (locked.count === 0) throw fieldError("isSettlement", "A settlement payment cannot be shared");
     const created = await tx.sharedExpense.create({
       data: {
         transactionId: transaction.id,

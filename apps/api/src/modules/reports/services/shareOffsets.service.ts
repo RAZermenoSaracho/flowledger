@@ -1,10 +1,28 @@
 import { Prisma } from "@prisma/client";
+import { currencyFractionDigits } from "@flowledger/shared";
 import { prisma } from "../../../db/prisma.js";
 import type { DisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { nonCardIncomeWhere } from "../utils/reportFilters.js";
+import { chargedAmount } from "./chargedAmount.service.js";
 
 /** The shares that count: accepted by the participant (manual participants always are). */
 const acceptedShare = { acceptance: "accepted" } satisfies Prisma.SharedExpenseParticipantWhereInput;
+
+type ChargedRecord = Parameters<typeof chargedAmount>[0];
+
+/** The record fields that say which amount its owner counts. */
+const chargedSelect = { amount: true, executionCurrency: true, accountAmount: true, account: { select: { currency: true } } } as const;
+
+/**
+ * The owner's view of another participant's share: when the record counts its exact applied amount in `currency`
+ * ({@link chargedAmount}), the share is the same fraction of that amount. Participants view their own share unchanged.
+ */
+function prorate<T extends { shareAmount: Prisma.Decimal; currency: string }>(share: T, record: ChargedRecord, currency: string): T {
+  const charged = chargedAmount(record, currency);
+  if (charged.from === record.executionCurrency || share.currency !== record.executionCurrency) return share;
+  const shareAmount = share.shareAmount.times(charged.amount).dividedBy(record.amount).toDecimalPlaces(currencyFractionDigits(currency));
+  return { ...share, shareAmount, currency: charged.from };
+}
 
 /** Transaction relations {@link shareAmounts} needs. */
 export const shareSelect = {
@@ -18,9 +36,12 @@ type ShareRelations = Prisma.TransactionGetPayload<{ select: typeof shareSelect 
  * come off an expense's net expense, or a shared income's net income. A share with no rate is left out and recorded by
  * the converter.
  */
-export async function shareAmounts(relations: Partial<ShareRelations>, converter: DisplayConverter) {
+export async function shareAmounts(row: ChargedRecord & Partial<ShareRelations>, converter: DisplayConverter) {
   const converted = await Promise.all(
-    (relations.sharedExpense?.participants ?? []).map((share) => converter.convert(share.shareAmount, share.currency))
+    (row.sharedExpense?.participants ?? []).map((share) => {
+      const counted = prorate(share, row, converter.currency);
+      return converter.convert(counted.shareAmount, counted.currency);
+    })
   );
   return converted.reduce((total, { value }) => (value ? total.plus(value) : total), new Prisma.Decimal(0));
 }
@@ -71,7 +92,7 @@ async function getOwnShares(where: Prisma.TransactionWhereInput) {
  * negative for the user's own shares of other people's records (the category they chose). A share keeps its own currency
  * and lands on the record's date, whenever it is accepted or paid.
  */
-export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput) {
+export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, target: string) {
   // A refund's share belongs to its expense-offset category, every other share to the record's own category.
   const { categoryId, ...record } = where;
   const others = await prisma.sharedExpenseParticipant.findMany({
@@ -93,13 +114,14 @@ export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput) 
     select: {
       shareAmount: true,
       currency: true,
-      sharedExpense: { select: { transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true } } } }
+      sharedExpense: { select: { transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true, ...chargedSelect } } } }
     }
   });
   const shares = [
     ...others.map(({ sharedExpense, ...share }) => {
-      const { type, categoryId, expenseOffsetCategoryId } = sharedExpense.transaction!;
-      return asOffset({ ...share, type, categoryId: expenseOffsetCategoryId ?? categoryId }, Boolean(expenseOffsetCategoryId));
+      const record = sharedExpense.transaction!;
+      const { type, categoryId, expenseOffsetCategoryId } = record;
+      return asOffset({ ...prorate(share, record, target), type, categoryId: expenseOffsetCategoryId ?? categoryId }, Boolean(expenseOffsetCategoryId));
     }),
     ...(await getOwnShares(where)).map((share) => ({ ...share, shareAmount: share.shareAmount.negated() }))
   ];

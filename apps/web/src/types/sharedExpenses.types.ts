@@ -25,7 +25,7 @@ export type SharedExpenseParticipant = {
 /** Transaction fields every viewer of a shared expense gets; the owner also receives the rest of the {@link Transaction}. */
 export type SharedExpenseTransaction = Pick<
   Transaction,
-  "id" | "name" | "amount" | "executionCurrency" | "type" | "date" | "categoryId" | "groupId"
+  "id" | "name" | "amount" | "executionCurrency" | "type" | "date" | "categoryId" | "expenseOffsetCategoryId" | "groupId"
 >;
 
 /** Shared expense record shape. */

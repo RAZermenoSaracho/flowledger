@@ -40,6 +40,12 @@ export function sharedExpenseOrigin(
   };
 }
 
+/** The category type a participant files their share under: a refund's share is expense reimbursement, not income. */
+export function shareCategoryType(sharedExpense: Parameters<typeof sharedExpenseOrigin>[0]) {
+  if (sharedExpense.transaction?.expenseOffsetCategoryId) return "expense";
+  return sharedExpenseOrigin(sharedExpense).type ?? "expense";
+}
+
 /** Formats a shared expense's total in its origin currency; a bare amount when no currency is known, never a guessed one. */
 export function formatSharedExpenseTotal(sharedExpense: Parameters<typeof sharedExpenseOrigin>[0] & { totalAmount: string }) {
   const { currency } = sharedExpenseOrigin(sharedExpense);

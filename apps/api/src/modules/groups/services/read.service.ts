@@ -1,6 +1,7 @@
 import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
+import { chargedSums } from "../../reports/services/chargedAmount.service.js";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
@@ -121,7 +122,7 @@ export async function getGroupById(userId: string, groupId: string) {
   const member = await prisma.groupMember.findFirst({ where: { groupId, userId }, select: { id: true } });
   if (!member) throw notFound("Group");
 
-  const [group, transactionTotals, viewer] = await Promise.all([
+  const [group, viewer] = await Promise.all([
     prisma.group.findUnique({
       where: { id: groupId },
       include: {
@@ -138,22 +139,18 @@ export async function getGroupById(userId: string, groupId: string) {
         }
       }
     }),
-    prisma.transaction.groupBy({
-      by: ["type", "executionCurrency"],
-      where: {
-        userId,
-        groupId,
-        isSettlement: false,
-        type: { in: ["income", "expense"] }
-      },
-      _sum: { amount: true }
-    }),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferredCurrency: true } })
   ]);
 
   if (!group) throw notFound("Group");
 
   const currency = viewer.preferredCurrency ?? "USD";
+  const transactionTotals = await chargedSums(
+    userId,
+    ["type"],
+    { userId, groupId, isSettlement: false, type: { in: ["income", "expense"] } },
+    currency
+  );
   const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
   const converter = createDisplayConverter(currency);
   for (const row of transactionTotals) {

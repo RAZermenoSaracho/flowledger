@@ -10,7 +10,7 @@ import { formatMoney } from "../../../utils/currency";
 import { formatPublicUser } from "../../../utils/publicUser";
 import { ShareCategoryField } from "../../../components/ShareCategoryField";
 import { useShareResponse } from "../hooks/useShareResponse";
-import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
+import { shareCategoryType, sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import { invitationSummary, participantName } from "../utils/debtDisplay";
 
 const HIGHLIGHT_CLASS =
@@ -102,7 +102,7 @@ function InvitationRow({
       {isMine && (
         <div className="relative z-10 mt-3 max-w-xs">
           <ShareCategoryField
-            type={sharedExpenseOrigin(sharedExpense).type ?? "expense"}
+            type={shareCategoryType(sharedExpense)}
             value={categoryId}
             disabled={disabled}
             onChange={setCategoryId}
