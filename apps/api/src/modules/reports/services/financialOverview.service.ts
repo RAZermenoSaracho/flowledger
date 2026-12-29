@@ -16,6 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
+import { chargedAmount } from "./chargedAmount.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -196,26 +197,26 @@ async function computeSavingsRate(
         date: true,
         type: true,
         amount: true,
+        accountAmount: true,
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
         creditCardKind: true,
         fromDeletedCard: true,
-        account: { select: { type: true } }
+        account: { select: { type: true, currency: true } }
       }
     })
   ).filter((row) => monthOf(row.date, timeZone) === month);
 
   if (rows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
 
-  const disclosures: FinancialOverviewDisclosure[] = rows.some(
-    (row) => row.executionCurrency !== currency
-  )
+  const charged = rows.map((row) => chargedAmount(row, currency));
+  const disclosures: FinancialOverviewDisclosure[] = charged.some(({ from }) => from !== currency)
     ? ["past_month_current_rates"]
     : [];
   const converter = createDisplayConverter(currency);
   const converted = await Promise.allSettled(
-    rows.map((row) => convert(converter, row.amount, row.executionCurrency))
+    charged.map(({ amount, from }) => convert(converter, amount, from))
   );
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
   if (converted.some((result) => result.status === "rejected")) {
@@ -223,7 +224,7 @@ async function computeSavingsRate(
   }
 
   const cashflow = calculateMonthlyCashflow(
-    rows.map(({ account, ...row }, index) => ({
+    rows.map(({ account, accountAmount: _applied, ...row }, index) => ({
       ...row,
       accountType: account?.type ?? null,
       amount: (converted[index] as PromiseFulfilledResult<Prisma.Decimal>).value

@@ -3,7 +3,6 @@ import { isBareDate, resolveDateInput, type UpdateTransactionInput } from "@flow
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import {
   assertExpenseOffsetAllowed,
   assertGroupRelations,
@@ -17,7 +16,7 @@ import { financialFieldsChanged, financialSnapshot } from "../utils/transactionC
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { applySharedExpenseToTransaction } from "../../shared-expenses/services/apply.service.js";
-import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
+import { resolveTransactionCurrencyFields, revalueForAmount } from "../utils/transactionCurrency.js";
 
 /** Updates a transaction's fields (a bare `date` becomes 12:00 local in the effective time zone: `input.timeZone`, else the profile zone, else UTC), re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
 export async function updateTransaction(userId: string, id: string, input: UpdateTransactionInput) {
@@ -179,26 +178,31 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     | undefined;
   const currencyChanged =
     body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
-  if (currencyChanged || body.amountInPreferredCurrency !== undefined || body.amount !== undefined) {
+  // A client sending the stored number back without naming a currency has not restated it: its currency (or lack of one) stays.
+  const echoed =
+    body.amountInPreferredCurrency !== undefined &&
+    body.valueCurrency === undefined &&
+    (existing.amountInPreferredCurrency?.equals(body.amountInPreferredCurrency) ?? false);
+  const typedValue =
+    echoed && !currencyChanged && (body.amount === undefined || existing.amount.equals(body.amount))
+      ? undefined
+      : body.amountInPreferredCurrency;
+  if (currencyChanged || typedValue !== undefined || body.amount !== undefined) {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { preferredCurrency: true }
     });
-    if (currencyChanged || body.amountInPreferredCurrency !== undefined) {
+    if (currencyChanged || typedValue !== undefined) {
       currencyFields = await resolveTransactionCurrencyFields({
         executionCurrency: body.executionCurrency ?? existing.executionCurrency,
         amount: body.amount ?? existing.amount,
         preferredCurrency: user.preferredCurrency,
-        amountInPreferredCurrency: body.amountInPreferredCurrency
+        amountInPreferredCurrency: typedValue,
+        valueCurrency: echoed ? (existing.valueCurrency ?? undefined) : body.valueCurrency
       });
-    } else {
-      // A record saved without a price stays without one: a later rate is not its rate.
-      currencyFields = {
-        amountInPreferredCurrency:
-          existing.exchangeRate === null
-            ? null
-            : valueInCurrency(body.amount!, existing.exchangeRate, user.preferredCurrency ?? existing.executionCurrency)
-      };
+      if (echoed) currencyFields = { ...currencyFields, valueCurrency: existing.valueCurrency };
+    } else if (!existing.amount.equals(body.amount!)) {
+      currencyFields = revalueForAmount(existing, body.amount!, user.preferredCurrency);
     }
   }
 
@@ -214,6 +218,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
       data: {
         ...body,
         amountInPreferredCurrency: undefined,
+        valueCurrency: undefined,
         ...(clearsCategory ? { categoryId: null } : {}),
         ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
         ...(date ? { date } : {}),
