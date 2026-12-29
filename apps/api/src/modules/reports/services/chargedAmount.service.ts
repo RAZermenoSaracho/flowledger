@@ -30,11 +30,15 @@ export function chargedAmount(
     : { amount: row.amount, from: row.executionCurrency };
 }
 
+type Row<K extends keyof Transaction> = ChargedSum<K> & Record<string, unknown> & { _sum: Record<string, Prisma.Decimal | null> };
+
 /**
- * {@link chargedAmount} for sums: `groupBy` over `where` per `by` and currency, where the rows applied to an account in
- * `currency` come back in `currency` with their applied total. `side` picks the account that counts.
+ * {@link chargedAmount} for sums: `groupBy` over `where` per `by` and currency, one row per group and currency (so each
+ * is converted and rounded once). Rows applied to an account of `userId` held in `currency` are counted at their applied
+ * amount under `currency`; those without one keep their execution currency. `side` picks the account that counts.
  */
 export async function chargedSums<K extends "type" | "categoryId" | "expenseOffsetCategoryId" | "creditCardKind" = never>(
+  userId: string,
   by: K[],
   where: Prisma.TransactionWhereInput,
   currency: string,
@@ -42,22 +46,43 @@ export async function chargedSums<K extends "type" | "categoryId" | "expenseOffs
 ): Promise<ChargedSum<K>[]> {
   const { key, amount } = SIDES[side];
   // Prisma cannot type a `by` list built at run time.
-  const rows = (await prisma.transaction.groupBy({
-    by: [...by, "executionCurrency", key],
-    where,
-    _sum: { amount: true, [amount]: true }
-  } as never)) as unknown as (ChargedSum<K> & Record<string, unknown> & { _sum: Record<string, Prisma.Decimal | null> })[];
+  const group = async (filter: Prisma.TransactionWhereInput, sums: string[]) =>
+    (await prisma.transaction.groupBy({
+      by: [...by, "executionCurrency", key],
+      where: filter,
+      _sum: Object.fromEntries(sums.map((field) => [field, true]))
+    } as never)) as unknown as Row<K>[];
 
+  let rows = await group(where, ["amount", amount]);
   const foreign = rows.filter((row) => row.executionCurrency !== currency && row[key]);
-  if (foreign.length === 0) return rows;
-  const accounts = await prisma.account.findMany({
-    where: { id: { in: foreign.map((row) => row[key] as string) }, currency },
-    select: { id: true }
-  });
-  const inCurrency = new Set(accounts.map((account) => account.id));
-  return rows.map((row) =>
-    foreign.includes(row) && inCurrency.has(row[key] as string)
-      ? { ...row, executionCurrency: currency, _sum: { amount: row._sum[amount] ?? null } }
-      : row
-  );
+  if (foreign.length > 0) {
+    const accounts = await prisma.account.findMany({
+      where: { userId, id: { in: foreign.map((row) => row[key] as string) }, currency },
+      select: { id: true }
+    });
+    const ids = accounts.map((account) => account.id);
+    if (ids.length > 0) {
+      // The applied sum skips rows without an applied amount; those are still converted from their own currency.
+      const unapplied = await group(
+        { AND: [where, { [key]: { in: ids }, [amount]: null, executionCurrency: { not: currency } }] },
+        ["amount"]
+      );
+      rows = [
+        ...rows.map((row) =>
+          foreign.includes(row) && ids.includes(row[key] as string)
+            ? { ...row, executionCurrency: currency, _sum: { amount: row._sum[amount] ?? null } }
+            : row
+        ),
+        ...unapplied
+      ];
+    }
+  }
+
+  const merged = new Map<string, ChargedSum<K>>();
+  for (const row of rows) {
+    const groupKey = JSON.stringify([...by.map((field) => row[field]), row.executionCurrency]);
+    const previous = merged.get(groupKey)?._sum.amount ?? new Prisma.Decimal(0);
+    merged.set(groupKey, { ...row, _sum: { amount: previous.plus(row._sum.amount ?? 0) } });
+  }
+  return [...merged.values()];
 }

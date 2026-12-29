@@ -146,6 +146,7 @@ export async function getGroupById(userId: string, groupId: string) {
 
   const currency = viewer.preferredCurrency ?? "USD";
   const transactionTotals = await chargedSums(
+    userId,
     ["type"],
     { userId, groupId, type: { in: ["income", "expense"] } },
     currency

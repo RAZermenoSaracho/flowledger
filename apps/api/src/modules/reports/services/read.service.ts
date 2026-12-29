@@ -69,17 +69,19 @@ async function sumCurrencyRows(
 
 /** Sums credits that reduced credit-card debt: transfers into a card plus all income booked on a card, split by `creditCardKind`. Independent of the amount mode. */
 async function getCreditCardCredits(
+  userId: string,
   baseWhere: Prisma.TransactionWhereInput,
   converter: DisplayConverter
 ): Promise<CreditCardCredits> {
   const [transferRows, incomeRows] = await Promise.all([
     chargedSums(
+      userId,
       [],
       { ...baseWhere, type: "transfer", transferToAccount: { type: "credit_card" } },
       converter.currency,
       "destination"
     ),
-    chargedSums(["creditCardKind"], { ...baseWhere, type: "income", account: { type: "credit_card" } }, converter.currency)
+    chargedSums(userId, ["creditCardKind"], { ...baseWhere, type: "income", account: { type: "credit_card" } }, converter.currency)
   ]);
   const transfers = await sumCurrencyRows(transferRows, converter);
   const byKind = await collapseCurrencySums(
@@ -117,14 +119,15 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const converter = createDisplayConverter(targetCurrency);
   const [incomeRows, netIncomeRows, expenseRows, expenseReimbursementRows] =
     await Promise.all([
-      chargedSums([], { ...baseWhere, type: "income", AND: [nonCardIncomeWhere] }, targetCurrency),
+      chargedSums(userId, [], { ...baseWhere, type: "income", AND: [nonCardIncomeWhere] }, targetCurrency),
       chargedSums(
+        userId,
         [],
         { ...baseWhere, type: "income", expenseOffsetCategoryId: null, AND: [nonCardIncomeWhere] },
         targetCurrency
       ),
-      chargedSums([], { ...baseWhere, type: "expense" }, targetCurrency),
-      chargedSums([], offsetWhere, targetCurrency)
+      chargedSums(userId, [], { ...baseWhere, type: "expense" }, targetCurrency),
+      chargedSums(userId, [], offsetWhere, targetCurrency)
     ]);
 
   const [
@@ -139,7 +142,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
     sumCurrencyRows(expenseReimbursementRows, converter)
   ]);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
-  const creditCardCredits = await getCreditCardCredits(baseWhere, converter);
+  const creditCardCredits = await getCreditCardCredits(userId, baseWhere, converter);
   const amountMode = filters.amountMode ?? "net";
   const reportIncome = amountMode === "gross" ? totalGrossIncome : totalNetIncome;
   const reportExpenses =
@@ -180,12 +183,14 @@ export async function getCategoryTotals(
   const offsetWhere = offsetReportWhere(userId, filters);
   const [rows, expenseReimbursementRows, incomeOffsetRows] = await Promise.all([
     chargedSums(
+      userId,
       ["categoryId", "type"],
       { ...baseWhere, OR: [{ type: "expense" }, { type: "income", AND: [nonCardIncomeWhere] }] },
       converter.currency
     ),
-    chargedSums(["expenseOffsetCategoryId"], offsetWhere, converter.currency),
+    chargedSums(userId, ["expenseOffsetCategoryId"], offsetWhere, converter.currency),
     chargedSums(
+      userId,
       ["categoryId"],
       { ...baseWhere, type: "income", expenseOffsetCategoryId: { not: null }, AND: [nonCardIncomeWhere] },
       converter.currency
