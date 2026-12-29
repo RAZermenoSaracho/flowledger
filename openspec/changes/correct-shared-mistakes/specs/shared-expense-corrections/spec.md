@@ -15,6 +15,13 @@ The owner SHALL be able to lower, remove or cancel any share without anyone's ap
 - **WHEN** an income-origin share with payments or pending requests is lowered below their sum
 - **THEN** the response is 400, and cancelling the expense lowers that share to the sum
 
+### Requirement: A manual participant's paid amount is correctable
+The owner SHALL be able to set a manual participant's `paidAmount`, keeping the change in the history and creating, changing or deleting no transaction. A client `paidAmount` for an app user SHALL still be ignored.
+
+#### Scenario: Mistaken direct settle
+- **WHEN** the owner sets a manual participant's paid amount of 1000 back to 0
+- **THEN** 1000 is owed again and the history shows the change
+
 ### Requirement: Excess money returns through the settlement flow
 The person owing money back SHALL be able to request settlement as any debtor does, and the person owed SHALL be able to record it as already returned or kept. Settlement money SHALL never count as income or expense, and a return SHALL take no expense offset category.
 

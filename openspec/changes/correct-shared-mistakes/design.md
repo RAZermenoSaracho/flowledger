@@ -6,15 +6,16 @@
 - **Request schemas stay positive.** Cancelled rows are left out of drafts; omitting one is a no-op, naming its user again restores it up to the ceiling.
 - **Confirmation.** `confirm` = SHA-256 of the consequence list (rows, old and new share, paid, pending request ids, acceptance), computed inside the Serializable transaction that writes. No preview endpoints. DELETE takes `confirm` and `shares=cancel|keep` as query parameters; PATCH takes `confirm` in the body. `deleteTransactionInTx` (used by reversal approval) is unchanged.
 - **Income-origin shares** never go below `paidAmount` plus pending requests, so cancelling lowers them to that floor and no participant ever owes money back without consent.
+- **Manual participants** have no settlement rows, so the owner sets their `paidAmount` in the share edit (ignored for app users), recorded in `corrections`.
+- **Detached date (PR 3, pending owner approval).** Deleting a transaction snapshots `originDate`; the #295 share figures read it for detached expenses.
 - **Release order.** #295, then #296, then this change. No step relies on the income-reimbursement matching that #295 removes.
 
 ## Known limits
 
-- "Only remove my record" leaves debts but no date: under #295 the share leaves everyone's expense figures. No `originDate` column; the consequences say so.
-- A deleted transaction cannot be restored, so a mistaken delete is re-entered; money already paid stays owed back beside the new share.
-- Manual participants have no settlement request rows (requests require a user), so their direct settlement cannot be undone.
+- Expenses detached before `originDate` exists keep a null date: their shares stay out of expense figures (no backfill).
+- A deleted transaction cannot be restored; the delete dialog says so. A mistaken delete is re-entered, and money already paid stays owed back beside the new share.
 - Accepting does not carry the amount seen (existing gap).
 
 ## Migration
 
-`ALTER TABLE "SharedExpenseParticipant" ADD COLUMN "corrections" JSONB;` Rollback: drop the column; no data is rewritten.
+`ALTER TABLE "SharedExpenseParticipant" ADD COLUMN "corrections" JSONB;` PR 3: `ALTER TABLE "SharedExpense" ADD COLUMN "originDate" TIMESTAMP(3);`. Rollback: drop the columns; no data is rewritten.

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Transaction delete confirmation states that shared records are preserved
-A transaction without consequences for other people SHALL keep the one-step delete confirmation. When there are consequences, the same dialog SHALL list them, put initial focus on Cancel and offer "Delete and cancel shares" (default), "Only remove my record" with its consequences, and "Cancel".
+A transaction without consequences for other people SHALL keep the one-step delete confirmation. When there are consequences, the same dialog SHALL list them, put initial focus on Cancel and offer "Delete and cancel shares" (default), "Only remove my record" with its consequences, and "Cancel". It SHALL say that a deleted transaction cannot be restored.
 
 #### Scenario: Delete from the list or the detail page
 - **WHEN** the user chooses Delete on a transaction in the list or on its detail page
@@ -13,7 +13,7 @@ A transaction without consequences for other people SHALL keep the one-step dele
 
 #### Scenario: Only remove my record
 - **WHEN** the owner confirms "Only remove my record"
-- **THEN** the shares, debts and payments are unchanged and the shared expense is detached
+- **THEN** the shares, debts and payments are unchanged, the shared expense is detached and each accepted share still counts in the month of the original expense
 
 ### Requirement: The owner can delete a shared expense without touching transactions
 
