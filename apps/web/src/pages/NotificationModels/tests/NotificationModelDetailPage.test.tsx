@@ -1,12 +1,16 @@
 import { DEFAULT_NOTIFICATION_RULES, generateNotificationCode } from "@flowledger/shared";
 import { EditorView } from "@codemirror/view";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNotificationModel, makeNotificationRun, notificationModelHandlers } from "../../../tests/mocks/handlers";
 import { server } from "../../../tests/mocks/server";
+import { ListView } from "../../../components/ListView";
+import { RecordCard } from "../../../components/RecordCard";
+import { TestRouter } from "../../../tests/utils/TestRouter";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { NotificationModelDetailPage } from "../NotificationModelDetailPage";
 
@@ -402,5 +406,42 @@ describe("NotificationModelDetailPage processing rules", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Code" }));
     expect(currentCode()).toBe(CANONICAL);
+  });
+
+  it("deletes a record with unsaved edits without asking about them, and focuses the next card", async () => {
+    server.use(...notificationModelHandlers());
+    server.use(http.delete(`${API}/notification-models/nm-1`, () => new HttpResponse(null, { status: 204 })));
+    const user = userEvent.setup();
+    // `from` is the list the record was opened from: jsdom's own location, which the focus hook compares.
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TestRouter
+          initialEntries={[{ pathname: "/notification-models/nm-1", state: { from: "/", pager: { ids: ["nm-1", "nm-2"] } } }]}
+        >
+          <Routes>
+            <Route
+              path="/notification-models"
+              element={
+                <ListView
+                  title="Models"
+                  items={["nm-2"]}
+                  rowKey={(id) => id}
+                  emptyText="None"
+                  renderItem={(id) => <RecordCard to={`/notification-models/${id}`} title={`card ${id}`} />}
+                />
+              }
+            />
+            <Route path="/notification-models/:id" element={<NotificationModelDetailPage />} />
+          </Routes>
+        </TestRouter>
+      </QueryClientProvider>
+    );
+
+    await user.type(await screen.findByLabelText("Name"), " edited");
+    await user.click(screen.getByRole("button", { name: /actions/i }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.getByRole("link", { name: "card nm-2" })).toHaveFocus());
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
   });
 });

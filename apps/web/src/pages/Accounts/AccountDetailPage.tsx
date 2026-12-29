@@ -18,8 +18,8 @@ import {
 } from "../../components/EditableField";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { recordBackState } from "../../utils/recordPager";
 import { discardState } from "../../utils/discardState";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -99,7 +99,7 @@ export function AccountDetailPage() {
   );
   const recordActions = useAccountRecordActions({
     onDeleted: () => {
-      if (isMounted()) navigate(routes.accounts, { replace: true, state: discardState(location.pathname, recordBackState(location.state)) });
+      if (isMounted()) navigate(routes.accounts, { replace: true, state: discardState(location.pathname, removedRecordBackState(id!, location.state)) });
     }
   });
   const sync = useAccountProviderSync();

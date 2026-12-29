@@ -1,3 +1,4 @@
+import { OutdatedNotice } from "../../../components/RateNotice";
 import { ActionError } from "../../../components/ActionMenu";
 import {
   RecordCard,
@@ -53,6 +54,7 @@ export function AccountListItem({
             {getAccountTypeLabel(account.type)} · {account.currency}
           </p>
           {account.holdingsValuation ? (
+            <>
             <p className="text-sm font-semibold">
               Total value{" "}
               {formatMoney(
@@ -70,6 +72,8 @@ export function AccountListItem({
                 </span>
               ) : null}
             </p>
+              <OutdatedNotice asOf={account.holdingsValuation.outdatedAsOf} />
+            </>
           ) : (
             <>
               <p

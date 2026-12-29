@@ -23,3 +23,8 @@ export function RateNotice({ notes }: { notes: (Partial<RateNotes> | undefined)[
     </div>
   );
 }
+
+/** The notice for one total that uses a price or rate from `asOf`, which is not current; nothing when `asOf` is empty. */
+export function OutdatedNotice({ asOf }: { asOf: string | null | undefined }) {
+  return asOf ? <RateNotice notes={[{ disclosures: ["stale_prices"], pricesAsOf: asOf }]} /> : null;
+}

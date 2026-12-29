@@ -13,7 +13,6 @@ const goal: SavingsGoalProgress = {
   reached: false,
   overdue: false,
   partial: false,
-  stale: false
 };
 
 const show = (overrides: Partial<SavingsGoalProgress> = {}) =>
@@ -40,9 +39,8 @@ describe("AccountGoalProgress", () => {
     expect(container).toHaveTextContent(/\$750\.00 to go · the target date .*2020 has passed/);
   });
 
-  it("labels partial and outdated values", () => {
-    show({ partial: true, stale: true });
+  it("labels partial values", () => {
+    show({ partial: true });
     expect(screen.getByText(/Partial:/)).toBeInTheDocument();
-    expect(screen.getByText(/Outdated:/)).toBeInTheDocument();
   });
 });

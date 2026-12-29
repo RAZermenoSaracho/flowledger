@@ -1,4 +1,5 @@
 import type { HoldingsValuation } from "@flowledger/shared";
+import { OutdatedNotice } from "../../../components/RateNotice";
 import { formatMoney } from "../../../utils/currency";
 
 /**
@@ -21,6 +22,11 @@ export function HoldingsValueSummary({
           Partial &mdash; {valuation.missingCount}{" "}
           {valuation.missingCount === 1 ? "holding" : "holdings"} without a
           value
+        </dd>
+      ) : null}
+      {valuation.outdatedAsOf ? (
+        <dd className="mt-1">
+          <OutdatedNotice asOf={valuation.outdatedAsOf} />
         </dd>
       ) : null}
       {valuation.status === "empty" ? (

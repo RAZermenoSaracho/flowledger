@@ -6,8 +6,8 @@ import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { recordBackState } from "../../utils/recordPager";
 import { discardState } from "../../utils/discardState";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -42,7 +42,7 @@ export function GroupDetailPage() {
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: (removed) => {
-      if (isMounted()) navigate(routes.groups, { replace: removed, state: discardState(location.pathname, recordBackState(location.state)) });
+      if (isMounted()) navigate(routes.groups, { replace: removed, state: discardState(location.pathname, removedRecordBackState(id, location.state)) });
     }
   });
   const recordActions = useGroupRecordActions({

@@ -1,3 +1,4 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import type { NotificationRunStatus } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
@@ -5,8 +6,8 @@ import { badRequest, notFound } from "../../../utils/httpError.js";
 import type { ModelBindings, ModelPublication, ModelSlots, NotificationListQueryInput } from "../types/notificationModels.types.js";
 import { parseQueryParam } from "../../../utils/parseQueryParam.js";
 
-const modelsSieve = createSieve(prisma.notificationModel, { maxPageSize: 100 });
-const runsSieve = createSieve(prisma.notificationRun, { maxPageSize: 100 });
+const modelsSieve = createSieve(prisma.notificationModel, { fields: LIST_QUERY_FIELDS.notificationModels, maxPageSize: 100 });
+const runsSieve = createSieve(prisma.notificationRun, { fields: LIST_QUERY_FIELDS.notificationRuns, maxPageSize: 100 });
 
 const DEFAULT_PAGINATION = { kind: "offset", page: 1, pageSize: 50 } as const;
 const HEALTH_LIVE_MS = 60_000;

@@ -1,3 +1,4 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
@@ -9,7 +10,7 @@ import type {
   CategoryListRecord
 } from "../types/categories.types.js";
 
-const categoriesSieve = createSieve(prisma.category);
+const categoriesSieve = createSieve(prisma.category, { fields: LIST_QUERY_FIELDS.categories });
 
 /** Fetches a category the user is allowed to edit: their own personal category, or a group category where they're a group admin; pass `db` to run inside a transaction. */
 export async function getEditableCategory(
