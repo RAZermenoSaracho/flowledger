@@ -242,8 +242,8 @@ export async function applySharedExpenseToTransaction(
 
     const { row } = entry;
     const field = `sharedExpense.participants.${entry.index}.share`;
-    assertShareEditable(row, entry.share, field);
     if (currencyChanged) assertCurrencyMovable(row);
+    assertShareEditable(row, entry.share, field);
     const amountChanged = !entry.share.eq(row.shareAmount);
     const raised = entry.share.gt(row.shareAmount);
     let acceptance = row.acceptance;

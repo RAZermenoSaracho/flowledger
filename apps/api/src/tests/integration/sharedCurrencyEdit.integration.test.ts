@@ -8,7 +8,9 @@ import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js"
 let app: Express;
 let prisma: (typeof import("../../db/prisma.js"))["prisma"];
 
-const REFUSED = "To change the currency of a shared transaction, enter the shares again in the new currency or turn sharing off";
+const REFUSED = "Enter the shares again in the new currency.";
+const LOCKED =
+  "This expense already has payments or settlement requests, so its currency can't be changed. Record a new expense in the right currency.";
 
 beforeAll(async () => {
   await startTestDatabase();
@@ -101,7 +103,7 @@ describe("currency of a shared transaction", () => {
 
     const res = await s.restate("50");
     expect(res.status, JSON.stringify(res.body)).toBe(400);
-    expect(res.body.issues.fieldErrors.executionCurrency[0]).toContain("Turn sharing off");
+    expect(res.body.issues.fieldErrors.executionCurrency[0]).toBe(LOCKED);
     expect(await s.share()).toMatchObject({ currency: "USD" });
   });
 
@@ -138,7 +140,10 @@ describe("currency of a shared transaction", () => {
       }
       const res = await s.restate("50");
       expect(res.status, JSON.stringify(res.body)).toBe(400);
-      expect(Object.keys(res.body.issues.fieldErrors)).toEqual(["executionCurrency"]);
+      expect(res.body.issues.fieldErrors).toEqual({ executionCurrency: [LOCKED] });
+      // The currency reason wins over the share rules: 5 is below the requested or paid amount.
+      expect((await s.restate("5")).body.issues.fieldErrors).toEqual({ executionCurrency: [LOCKED] });
+      expect((await s.edit({ executionCurrency: "MXN" })).body.issues.fieldErrors).toEqual({ executionCurrency: [LOCKED] });
     }
     expect(await s.currency()).toBe("USD");
     expect(await s.share()).toMatchObject({ currency: "USD", acceptance: "accepted" });

@@ -383,7 +383,7 @@ describe("updateTransaction", () => {
 
     it("refuses a currency change that leaves shares in the old currency", async () => {
       prismaMock.transaction.findFirst.mockResolvedValue(
-        existingTransaction({ executionCurrency: "USD", sharedExpense: { id: "se-1", participants: [{ id: "p-1" }] } }) as never
+        existingTransaction({ executionCurrency: "USD", sharedExpense: { id: "se-1", participants: [{ id: "p-1", paidAmount: new Prisma.Decimal(0), settlementRequests: [] }] } }) as never
       );
 
       await expect(updateTransaction("user-1", "txn-1", { executionCurrency: "MXN" })).rejects.toMatchObject({

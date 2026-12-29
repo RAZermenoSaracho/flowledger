@@ -17,7 +17,7 @@ import { financialFieldsChanged, financialSnapshot } from "../utils/transactionC
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { applySharedExpenseToTransaction } from "../../shared-expenses/services/apply.service.js";
-import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
+import { assertCurrencyMovable, fieldError } from "../../shared-expenses/utils/shareGuards.js";
 import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
 
 /** Updates a transaction's fields (a bare `date` becomes 12:00 local in the effective time zone: `input.timeZone`, else the profile zone, else UTC), re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares, and one to `executionCurrency` when a shared transaction changes currency without restating them. */
@@ -37,6 +37,17 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   });
   if (!existing) throw notFound("Transaction");
 
+  // Shares are stored in the currency they were proposed in, so it only moves when the same edit restates them.
+  const currencyChanged =
+    body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
+  const shares = existing.sharedExpense?.participants ?? [];
+  if (currencyChanged && shares.length && body.type !== "transfer" && sharedExpenseInput?.enabled !== false) {
+    shares.forEach(assertCurrencyMovable);
+    if (!sharedExpenseInput?.participants) {
+      throw fieldError("executionCurrency", "Enter the shares again in the new currency.");
+    }
+  }
+
   if (body.amount !== undefined && existing.sharedExpense && !sharedExpenseInput) {
     const shares = existing.sharedExpense.participants.reduce(
       (sum, participant) => sum.plus(participant.shareAmount),
@@ -50,17 +61,6 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         }
       });
     }
-  }
-
-  // Shares are stored in the currency they were proposed in, so it only moves when the same edit restates them.
-  const currencyChanged =
-    body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
-  const restatesSharing = sharedExpenseInput?.enabled === false || Boolean(sharedExpenseInput?.participants);
-  if (currencyChanged && existing.sharedExpense?.participants.length && !restatesSharing && body.type !== "transfer") {
-    throw fieldError(
-      "executionCurrency",
-      "To change the currency of a shared transaction, enter the shares again in the new currency or turn sharing off"
-    );
   }
 
   const removesGroup = body.groupId === null && existing.groupId !== null;

@@ -104,20 +104,13 @@ export function assertRemovable(participant: GuardParticipant, field: string) {
   }
 }
 
-/**
- * Throws 400 on `executionCurrency` when `participant` has a payment or a settlement request whose amount is only
- * meaningful in the share's currency (pending, approved or reversed), naming what unblocks it.
- */
-export function assertCurrencyMovable(participant: GuardParticipant & { currency: string }) {
-  const has = (status: string) => participant.settlementRequests.some((request) => request.status === status);
-  const blocked = (problem: string) => fieldError("executionCurrency", `${participant.participantName}'s share ${problem}`);
-  if (participant.paidAmount.gt(0) || has("approved")) {
-    throw blocked(`has payments in ${participant.currency}. Reverse the settlement first, then turn sharing off to change the currency.`);
-  }
-  if (has("pending")) {
-    throw blocked(`has a pending settlement request in ${participant.currency}. Resolve it first, or turn sharing off to change the currency.`);
-  }
-  if (has("reversed")) {
-    throw blocked(`has a reversed settlement recorded in ${participant.currency}. Turn sharing off to change the currency.`);
+/** Throws 400 on `executionCurrency` when `participant` has a payment or a pending, approved or reversed settlement request. */
+export function assertCurrencyMovable(participant: GuardParticipant) {
+  const settled = participant.settlementRequests.some((request) => ["pending", "approved", "reversed"].includes(request.status));
+  if (participant.paidAmount.gt(0) || settled) {
+    throw fieldError(
+      "executionCurrency",
+      "This expense already has payments or settlement requests, so its currency can't be changed. Record a new expense in the right currency."
+    );
   }
 }
