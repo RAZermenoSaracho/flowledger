@@ -65,6 +65,7 @@ Read before changing: `database/prisma/schema.prisma`, `apps/api/src/server.ts`,
 - A figure that is partial, estimated or stale (missing rates, unsynced accounts, outdated quotes) is labelled as such in the UI, API and MCP output; never present it as complete.
 - New and changed work keeps every amount shown [auditable by hand](docs/architecture/overview.md#key-decisions): a total and the records behind it come from the same calculation, with no parallel ledger, artificial transactions, hidden adjustments or black-box calculations.
 - Explain amounts by reusing transactions, filters, record navigation and existing relationships; a group total never reveals another member's private transactions.
+- Auditability never makes ordinary mistakes hard to correct: users can correct or cancel their own erroneous records without unnecessary action or approval from every participant. A correction never silently deletes another user's records, fabricates payments, erases real money movements or adds unexplained adjustments; it keeps enough history and relationships to explain and reconcile every affected total, and shows the financial consequences first when they matter. No blanket immutability, excessive approval workflows or parallel ledger.
 - Business logic, filtering, sorting and aggregation live in backend services, never in controllers or the frontend.
 
 ## Security and authorization

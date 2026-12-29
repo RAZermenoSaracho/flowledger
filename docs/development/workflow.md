@@ -94,6 +94,8 @@ When a task is finished, leave the repository tidy:
 
 Pending work (defects, enhancements, technical debt, out-of-scope findings) is tracked in the project's external issue tracker. Never create roadmap, known-issues, backlog or TODO Markdown files. If the tracker is unavailable, report the blocker instead of keeping a shadow list.
 
+Newly found correctness issues are investigated and fixed alongside planned work, not left in the backlog.
+
 ## Agent instruction files
 
 - `AGENTS.md` is the single canonical, tool-neutral rule set. Root `CLAUDE.md` only imports it (`@AGENTS.md`) and adds Claude Code specifics; no rule is copied into it. Codex and other agents read `AGENTS.md` directly.
