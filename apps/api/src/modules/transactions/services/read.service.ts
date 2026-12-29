@@ -30,6 +30,13 @@ const transactionInclude = {
   providerImportedTransaction: { select: { transactionDate: true } }
 } as const;
 
+/** A member who left still lists their records; done here because the query engine drops Prisma's `omit`. */
+function withoutGroupCurrency(row: TransactionRecord & { group?: { currency?: string | null } | null }): TransactionRecord {
+  if (!row.group) return row;
+  const { currency: _currency, ...group } = row.group as NonNullable<TransactionRecord["group"]> & { currency?: string | null };
+  return { ...row, group };
+}
+
 /** Lists `userId`'s transactions matching the DSQL expression in `rawQuery` (the decoded `query` request param). `meta.truncated` is true when a request without pagination matched more rows than `MAX_TRANSACTION_PAGE_SIZE`. */
 export async function listTransactions(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
@@ -47,6 +54,7 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
 
   return {
     ...result,
+    data: result.data.map(withoutGroupCurrency),
     meta: {
       ...result.meta,
       truncated: !input.pagination && (result.meta.total ?? 0) > MAX_TRANSACTION_PAGE_SIZE
