@@ -158,7 +158,7 @@ describe("respondToSharedExpense", () => {
 
     expect(prismaMock.sharedExpenseParticipant.updateMany).toHaveBeenCalledWith({
       where: { id: "p1", userId: "user-2", acceptance: "proposed" },
-      data: { acceptance: "accepted", categoryId: null }
+      data: { acceptance: "accepted" }
     });
     expect(notifyMock.mock.calls[0]?.[1]).toMatchObject([
       { userId: "owner-1", senderUserId: "user-2", type: "shared_expense_accepted" }

@@ -742,4 +742,57 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(400);
     expect((await prisma.transaction.findUniqueOrThrow({ where: { id: d.txId } })).isSettlement).toBe(false);
   });
+
+  it("tells a participant outside the Group that a share is a refund's, without the owner's category id", async () => {
+    const d = await sharedIncome(true);
+    for (const path of ["/shared-expenses", "/debts"]) {
+      const body = JSON.stringify((await request(app).get(path).set(d.b.auth)).body);
+      expect(body, path).toContain('"isRefund":true');
+      expect(body, path).not.toContain(d.food);
+    }
+  });
+
+  // `b` files the dinner share under a Group category of a Group `a` owns, or one of their own.
+  async function groupShare() {
+    const d = await dinner();
+    const group = (await request(app).post("/groups").set(d.a.auth).send({ name: "Flat" })).body.group.id as string;
+    await request(app).post(`/groups/${group}/members`).set(d.a.auth).send({ userId: d.b.user.id }).expect(201);
+    const meals = (await request(app).post(`/groups/${group}/categories`).set(d.a.auth).send({ name: "Meals", type: "expense" })).body.category.id as string;
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: d.txId }, userId: d.b.user.id } });
+    const accept = (body: object = {}) =>
+      request(app).post(`/shared-expenses/${row.sharedExpenseId}/accept`).set(d.b.auth).send({ participantId: row.id, ...body }).expect(200);
+    const spending = async () =>
+      (await request(app).get("/categories/budgets").query({ timeZone: "UTC" }).set(d.b.auth)).body.groupSpending;
+    return { ...d, group, meals, row, accept, spending };
+  }
+
+  it("keeps a Group line whose only amount has no exchange rate, marked incomplete", async () => {
+    const d = await groupShare();
+    await d.accept({ categoryId: d.meals });
+    await prisma.user.update({ where: { id: d.b.user.id }, data: { preferredCurrency: "EUR" } });
+    rates.missing.add("EUR");
+    try {
+      expect(await d.spending()).toEqual([expect.objectContaining({ categoryId: d.meals, spent: "0", partial: true })]);
+    } finally {
+      rates.missing.delete("EUR");
+    }
+  });
+
+  it("shows a former member their amount without the Group's current names", async () => {
+    const d = await groupShare();
+    await d.accept({ categoryId: d.meals });
+    await request(app).delete(`/groups/${d.group}/members/${d.b.user.id}`).set(d.a.auth).expect(204);
+    const lines = await d.spending();
+    expect(lines).toEqual([expect.objectContaining({ name: "Former group", groupName: "", spent: "1000" })]);
+    expect(JSON.stringify(lines)).not.toMatch(/Flat|Meals/);
+  });
+
+  it("keeps the earlier category when a raised share is accepted again without one", async () => {
+    const d = await groupShare();
+    await d.accept({ categoryId: d.meals });
+    expect((await d.edit([{ userId: d.b.user.id, share: "1200" }, { userId: d.c.user.id, share: "1000" }])).status).toBe(200);
+    await d.accept();
+    const stored = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { id: d.row.id }, select: { categoryId: true, acceptance: true } });
+    expect(stored).toEqual({ categoryId: d.meals, acceptance: "accepted" });
+  });
 });

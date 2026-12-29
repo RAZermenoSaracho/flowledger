@@ -22,15 +22,23 @@ function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean,
 
 type MonthTotals = Awaited<ReturnType<typeof getCategoryTotals>> & { unconverted: Set<string | null>; outdated: Set<string | null> };
 
-/** One net-expense line per Group category the month's totals touch. */
-async function groupSpending(currency: string, totals: MonthTotals) {
-  const ids = [
-    ...[...totals.rowTotals.keys()].flatMap((key) => (key?.startsWith("expense:") ? [key.slice("expense:".length)] : [])),
-    ...totals.reimbursementsByCategoryId.keys()
-  ].filter((id): id is string => Boolean(id));
+/**
+ * One net-expense line per Group category the month's totals touch, unrated amounts included. A Group the user left
+ * keeps its amounts but none of its current names.
+ */
+async function groupSpending(userId: string, currency: string, totals: MonthTotals) {
+  // Row keys are `expense:<id>`, reimbursement keys the bare id; a category with no rate appears only in `unconverted`.
+  const ids = [...totals.rowTotals.keys(), ...totals.reimbursementsByCategoryId.keys(), ...totals.unconverted]
+    .filter((key): key is string => Boolean(key) && !key!.startsWith("income:"))
+    .map((key) => key.replace("expense:", ""));
   const categories = await prisma.category.findMany({
     where: { id: { in: [...new Set(ids)] }, type: "expense", groupId: { not: null } },
-    select: { id: true, name: true, color: true, group: { select: { id: true, name: true } } },
+    select: {
+      id: true,
+      name: true,
+      color: true,
+      group: { select: { id: true, name: true, members: { where: { userId }, select: { id: true } } } }
+    },
     orderBy: [{ group: { name: "asc" } }, { name: "asc" }]
   });
   return categories.map((category) => {
@@ -41,10 +49,9 @@ async function groupSpending(currency: string, totals: MonthTotals) {
       .join(" ");
     return {
       categoryId: category.id,
-      name: category.name,
-      color: category.color,
-      groupId: category.group!.id,
-      groupName: category.group!.name,
+      ...(category.group!.members.length
+        ? { name: category.name, color: category.color, groupId: category.group!.id, groupName: category.group!.name }
+        : { name: "Former group", color: null, groupId: null, groupName: "" }),
       currency,
       spent: (totals.rowTotals.get(key) ?? new Prisma.Decimal(0)).minus(totals.reimbursementsByCategoryId.get(category.id) ?? 0).toFixed(),
       partial,
@@ -131,5 +138,5 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
         }
       : null;
 
-  return { month, currency: preferred, budgets, total, groupSpending: await groupSpending(preferred, totalsByCurrency.get(preferred)!) };
+  return { month, currency: preferred, budgets, total, groupSpending: await groupSpending(userId, preferred, totalsByCurrency.get(preferred)!) };
 }

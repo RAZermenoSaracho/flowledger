@@ -194,7 +194,7 @@ export function CategoriesPage() {
             {budgetsQuery.data.groupSpending.map((line) => (
               <li key={line.categoryId} className="flex flex-wrap justify-between gap-x-4">
                 <span className="min-w-0 break-words">
-                  {line.groupName} · {line.name}
+                  {line.groupName ? `${line.groupName} · ${line.name}` : line.name}
                 </span>
                 <span className="break-all font-semibold">{formatMoney(line.spent, line.currency)}</span>
                 {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}

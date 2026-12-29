@@ -92,8 +92,8 @@ async function assertShareCategory(tx: Prisma.TransactionClient, userId: string,
  * `participantId` only that allocation is answered (it must be the caller's, else 404; not `proposed`, else 400);
  * without it every `proposed` allocation of the caller on that expense is answered (none, 400). Scoped by
  * `sharedExpenseId` and `userId`, so the owner and other users get 404. Notifies the owner once per allocation.
- * `categoryId` files the accepted share under the caller's own category (see {@link assertShareCategory}); omitted or
- * null, it is uncategorized. On a share already accepted, sending it (null to clear) changes only the category.
+ * `categoryId` files the accepted share under the caller's own category (see {@link assertShareCategory}); null clears it;
+ * omitted, an earlier choice is kept (none, uncategorized). On a share already accepted, sending it (null to clear) changes only the category.
  * @returns the shared expense as the participant sees it.
  */
 export async function respondToSharedExpense(
@@ -131,7 +131,7 @@ export async function respondToSharedExpense(
     for (const row of targets) {
       const changed = await tx.sharedExpenseParticipant.updateMany({
         where: { id: row.id, userId, acceptance: "proposed" },
-        data: { acceptance: decision, ...(decision === "accepted" ? { categoryId: categoryId ?? null } : {}) }
+        data: { acceptance: decision, ...(decision === "accepted" && categoryId !== undefined ? { categoryId } : {}) }
       });
       if (changed.count === 0) throw new HttpError(400, `This share is already ${row.acceptance}`);
     }

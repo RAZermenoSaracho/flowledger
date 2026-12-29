@@ -12,7 +12,7 @@ const API_URL = "http://localhost:4000";
 const line = { participantName: "Sam", currency: "USD", shareAmount: "10", paidAmount: "0", status: "pending", acceptance: "accepted" };
 const sharedExpense = {
   id: "se-1",
-  transaction: { type: "income", expenseOffsetCategoryId: "their-food" },
+  transaction: { type: "income", isRefund: true },
   participants: [
     { ...line, id: "mine", userId: "me", categoryId: "c-food" },
     { ...line, id: "other", userId: "u2", participantName: "Ana" }

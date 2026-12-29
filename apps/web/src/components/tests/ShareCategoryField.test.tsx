@@ -24,4 +24,17 @@ describe("ShareCategoryField", () => {
     expect(screen.queryByRole("option", { name: /Rent/ })).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Your category" })).toHaveValue("");
   });
+
+  it("still names the archived category a share is filed under", async () => {
+    server.use(
+      http.get("http://localhost:4000/categories", () =>
+        HttpResponse.json({ categories: [{ id: "a", name: "Old food", type: "expense", isArchived: true }] })
+      ),
+      http.get("http://localhost:4000/groups", () => HttpResponse.json({ groups: [] }))
+    );
+    renderWithProviders(<ShareCategoryField type="expense" value="a" onChange={vi.fn()} />);
+
+    expect(await screen.findByRole("option", { name: "Old food" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Your category" })).toHaveValue("a");
+  });
 });

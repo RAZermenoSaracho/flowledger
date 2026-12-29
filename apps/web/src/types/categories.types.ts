@@ -55,7 +55,8 @@ export type CategoryBudgetsResponse = {
 
 /** One Group category's line in the personal budget. */
 export type GroupSpending = Pick<CategoryBudget, "categoryId" | "name" | "color" | "currency" | "spent" | "partial" | "note"> & {
-  groupId: string;
+  /** `null`, with an empty `groupName`, once the user left the Group. */
+  groupId: string | null;
   groupName: string;
 };
 

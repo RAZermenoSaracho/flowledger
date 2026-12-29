@@ -43,6 +43,10 @@ A participant SHALL be able to file an accepted share under any active category 
 ### Requirement: Group category spending in the personal budget
 The personal budget SHALL list the user's own net expense of the month in each Group category, without a limit.
 
+#### Scenario: Former member
+- **WHEN** a participant leaves the Group of a category they filed a share under
+- **THEN** the amount stays, listed as "Former group" without current Group or category names
+
 #### Scenario: Share filed under a Group category
 - **WHEN** a participant files an accepted share under a Group category
 - **THEN** their personal budget lists that category with the share's amount

@@ -25,10 +25,12 @@ export function ShareCategoryField({
   });
   const groups = useQuery({ queryKey: ["groups"], queryFn: async () => (await listGroups()).groups });
   const options = (categories.data ?? []).flatMap((category) => {
-    if (category.type !== type || category.isArchived) return [];
+    // The current choice stays named even once it can no longer be picked.
+    const current = category.id === value;
+    if (category.type !== type || (category.isArchived && !current)) return [];
     if (!category.groupId) return [{ id: category.id, name: category.name }];
     const group = groups.data?.find((item) => item.id === category.groupId);
-    return group && !group.isArchived ? [{ id: category.id, name: `${group.name} · ${category.name}` }] : [];
+    return group && (!group.isArchived || current) ? [{ id: category.id, name: `${group.name} · ${category.name}` }] : [];
   });
 
   return (

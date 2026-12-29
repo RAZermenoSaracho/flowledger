@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import {
   addGroupMemberToolSchema,
   approveSettlementReversalSchema,
@@ -172,7 +173,8 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
       description: `${acceptance === "accepted" ? "Accept" : "Reject"} the caller's proposed share by shared expense id; pass participantId to answer one allocation only, otherwise every proposed allocation of the caller on it.${acceptance === "accepted" ? " categoryId files the share under one of the caller's categories of the record's type (personal or Group); on an accepted share it only changes the category, null clears it." : ""} Affects another user: notifies the owner.`,
       inputSchema: schema.shape
     }, (args) => runWrite(auth, `mcp.${name}`, args.id, async () => {
-      const { id, participantId, categoryId } = acceptSharedExpenseToolSchema.parse(schema.parse(args));
+      // The reject schema has no `categoryId`, so it is stripped there.
+      const { id, participantId, categoryId }: z.infer<typeof acceptSharedExpenseToolSchema> = schema.parse(args);
       const sharedExpense = await respondToSharedExpense(userId, id, acceptance, participantId, categoryId);
       return { data: { sharedExpense }, resourceId: id, status: 200 };
     }));

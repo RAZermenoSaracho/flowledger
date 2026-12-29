@@ -42,7 +42,7 @@ export function sharedExpenseOrigin(
 
 /** The category type a participant files their share under: a refund's share is expense reimbursement, not income. */
 export function shareCategoryType(sharedExpense: Parameters<typeof sharedExpenseOrigin>[0]) {
-  if (sharedExpense.transaction?.expenseOffsetCategoryId) return "expense";
+  if (sharedExpense.transaction?.isRefund) return "expense";
   return sharedExpenseOrigin(sharedExpense).type ?? "expense";
 }
 
