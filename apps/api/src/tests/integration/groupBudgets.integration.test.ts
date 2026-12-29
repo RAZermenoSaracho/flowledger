@@ -266,7 +266,7 @@ describe("group category budgets (real Postgres)", () => {
     const listed = await request(app).get("/transactions").set(g.member.auth);
     const record = await request(app).get(`/transactions/${own}`).set(g.member.auth);
     expect(record.body.transaction.group).not.toHaveProperty("currency");
-    expect(listed.body.transactions[0].group).not.toHaveProperty("currency");
+    expect(listed.body.data[0].group).not.toHaveProperty("currency");
 
     expect((await request(app).post(`/categories/${g.food}/archive`).set(g.admin.auth)).status).toBe(200);
     const body = (await g.admin.budgets(g.groupId)).body;
