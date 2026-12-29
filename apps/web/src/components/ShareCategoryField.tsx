@@ -33,9 +33,13 @@ export function ShareCategoryField({
     return group && (!group.isArchived || current) ? [{ id: category.id, name: `${group.name} · ${category.name}` }] : [];
   });
 
+  // A choice that is no longer listed belongs to a Group the viewer left.
+  const lost = value && categories.data && groups.data && !options.some((option) => option.id === value);
+
   return (
     <SelectField label="Your category" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
       <option value="">Uncategorized</option>
+      {lost ? <option value={value}>Former group</option> : null}
       {options.map((option) => (
         <option key={option.id} value={option.id}>
           {option.name}

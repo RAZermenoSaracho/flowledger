@@ -26,6 +26,16 @@ export const reportFiltersSchema = z.object({
 
 export type ReportFilters = z.infer<typeof reportFiltersSchema>;
 
+/**
+ * Query for `GET /reports/category-records`: the report filters, with `categoryId` naming the category explained
+ * (omitted: Uncategorized) and `limit` capping the rows returned per line.
+ */
+export const categoryRecordsQuerySchema = reportFiltersSchema.extend({
+  limit: z.coerce.number().int().min(1).max(10000).optional()
+});
+
+export type CategoryRecordsQuery = z.infer<typeof categoryRecordsQuerySchema>;
+
 /** Query for `GET /reports/financial-overview`: only the IANA time zone used to pick the last complete month. */
 export const financialOverviewQuerySchema = z.object({
   timeZone: timeZoneSchema.optional()

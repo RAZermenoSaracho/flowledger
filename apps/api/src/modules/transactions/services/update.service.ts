@@ -251,6 +251,16 @@ export async function updateTransaction(userId: string, id: string, input: Updat
       await applySharedExpenseToTransaction(tx, userId, updatedTransaction, existing.type, sharedExpenseInput);
     }
 
+    // Participants file their share under a category of the record's kind; one of the other kind is cleared.
+    const kind = (record: { type: string; expenseOffsetCategoryId: string | null }) =>
+      record.type === "income" && !record.expenseOffsetCategoryId ? "income" : "expense";
+    if (existing.sharedExpense && kind(updatedTransaction) !== kind(existing)) {
+      await tx.sharedExpenseParticipant.updateMany({
+        where: { sharedExpense: { transactionId: existing.id }, category: { type: { not: kind(updatedTransaction) } } },
+        data: { categoryId: null }
+      });
+    }
+
     // Checked after the row is locked by the update above: a share may have been committed since `existing` was read.
     if (isSettlement && !existing.isSettlement && (await tx.sharedExpense.count({ where: { transactionId: existing.id } })) > 0) {
       throw fieldError("isSettlement", "Only an income or expense that is not shared can be a settlement");

@@ -35,7 +35,8 @@ function InvitationRow({
     : "the owner";
   const isMine = debt.userId === viewerUserId;
   const share = formatMoney(debt.shareAmount, debt.currency);
-  const [categoryId, setCategoryId] = useState("");
+  const chosen = debt.categoryId ?? "";
+  const [categoryId, setCategoryId] = useState(chosen);
 
   const actions: RecordCardAction[] | undefined = isMine
     ? [
@@ -48,7 +49,8 @@ function InvitationRow({
               kind: "accept",
               sharedExpenseId: sharedExpense.id,
               participantId: debt.id,
-              ...(categoryId ? { categoryId } : {})
+              // An unchanged choice is not sent: the server keeps it, even one that can no longer be picked.
+              ...(categoryId !== chosen ? { categoryId: categoryId || null } : {})
             }),
           disabled
         },

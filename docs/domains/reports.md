@@ -51,6 +51,10 @@ Category budgets read the same per-category totals (`getCategoryTotals()`), so t
 
 Net expense = gross expense - reimbursements. Net income = gross income - income offsets. `filters.amountMode` selects which figure each row displays and which rows are included (`prepareCategoryChartRows()` in `categoryChartRows.ts` — e.g. in `"gross"` mode a category with only reimbursements and no gross expense is dropped). Rows are chart-ready: sorted by displayed total descending, with a display color/label attached.
 
+## Category records
+
+`GET /reports/category-records` (also `/v1` and MCP `get_report` type `category_records`) lists what an expense category's net figure is made of, for the category report's "Show records" and the budgets'. Four lines, each with its records: your expenses, refunds, others' accepted shares, and shares you accepted. Their signed subtotals add up to the total, which equals the report's and the budget's net figure. Each subtotal sums its records per currency and converts each sum once, so records converted one by one can differ from it by rounding. `limit` (default 20) caps the records returned per line, never a subtotal or `count`. Rows link to your own transaction or to a shared expense you can already open; nobody else's category or account appears. Omitting `categoryId` explains Uncategorized.
+
 ## Monthly cashflow
 
 `calculateMonthlyCashflow(transactions, filters?)` in `transactionCalculations.ts` — a pure function operating on whatever `amount` it's given. The caller (`getMonthlyCashflowReport()`) first converts every transaction's `amount` from its own `executionCurrency` to `targetCurrency` (`convertAmount()`), so the amounts this function sums are already in the report's target currency.

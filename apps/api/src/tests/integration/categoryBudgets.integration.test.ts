@@ -795,4 +795,48 @@ describe("category monthly budgets (real Postgres)", () => {
     const stored = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { id: d.row.id }, select: { categoryId: true, acceptance: true } });
     expect(stored).toEqual({ categoryId: d.meals, acceptance: "accepted" });
   });
+
+  it("offers the earlier category again on a raised share and clears it when the record turns into income", async () => {
+    const d = await groupShare();
+    await d.accept({ categoryId: d.meals });
+    expect((await d.edit([{ userId: d.b.user.id, share: "1200" }, { userId: d.c.user.id, share: "1000" }])).status).toBe(200);
+    const awaiting = (await request(app).get("/debts").set(d.b.auth)).body.awaitingAcceptance;
+    expect(awaiting).toEqual([expect.objectContaining({ id: d.row.id, categoryId: d.meals })]);
+    expect(JSON.stringify((await request(app).get("/debts").set(d.a.auth)).body)).not.toContain(d.meals);
+
+    const turned = await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ type: "income", categoryId: d.salary });
+    expect(turned.status, JSON.stringify(turned.body)).toBe(200);
+    const stored = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { id: d.row.id }, select: { categoryId: true } });
+    expect(stored.categoryId).toBeNull();
+  });
+
+  it("explains a category with records whose four lines add up to the report's net figure", async () => {
+    const d = await dinner();
+    await d.respond(d.b, "accept");
+    const usd = await d.a.account("USD");
+    await d.a.tx({ amount: "10.01", executionCurrency: "USD", accountId: usd, categoryId: d.food });
+    await d.a.tx({ type: "income", amount: "50", accountId: d.mxn, categoryId: d.salary, expenseOffsetCategoryId: d.food });
+    const query = { ...monthRange("UTC"), timeZone: "UTC", currency: "MXN" };
+    const records = async (who: typeof d.a, extra: object = {}) => {
+      const res = await request(app).get("/reports/category-records").query({ ...query, ...extra }).set(who.auth);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body as { total: string; lines: { key: string; subtotal: string; count: number; rows: Record<string, unknown>[] }[] };
+    };
+
+    const mine = await records(d.a, { categoryId: d.food });
+    expect(mine.lines.map((line) => [line.key, line.count])).toEqual([["expenses", 2], ["refunds", 1], ["othersShares", 1], ["ownShares", 0]]);
+    expect(Number(mine.total)).toBe(await d.a.reportTotal(d.food));
+    expect(mine.lines.reduce((sum, line) => sum + Number(line.subtotal), 0)).toBeCloseTo(Number(mine.total), 8);
+    expect(mine.lines[0]!.rows.find((row) => row.currency === "USD")).toMatchObject({ amount: "10.01", counted: expect.any(String) });
+
+    const paged = await records(d.a, { categoryId: d.food, limit: 1 });
+    expect([paged.lines[0]!.rows.length, paged.lines[0]!.count, paged.lines[0]!.subtotal]).toEqual([1, 2, mine.lines[0]!.subtotal]);
+
+    // The participant sees their own share, filed nowhere yet, and nothing of the payer's records or categories.
+    const theirs = await records(d.b);
+    expect(theirs.lines[3]).toMatchObject({ key: "ownShares", count: 1, subtotal: "1000" });
+    expect(JSON.stringify(theirs)).not.toContain(d.food);
+    expect(JSON.stringify(theirs)).not.toContain(d.txId);
+    expect((await records(d.b, { categoryId: d.food })).total).toBe("0");
+  });
 });

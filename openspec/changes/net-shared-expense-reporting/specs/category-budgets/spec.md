@@ -51,3 +51,14 @@ The personal budget SHALL list the user's own net expense of the month in each G
 - **WHEN** a participant files an accepted share under a Group category
 - **THEN** their personal budget lists that category with the share's amount
 
+### Requirement: Show records
+Every personal budget line and every expense category of the net category report SHALL offer, on demand, four lines (the user's expenses, refunds, others' accepted shares, shares the user accepted), each listing its own records with name, date, original amount and currency, counted amount and, for a conversion, the rate and its date. The lines' subtotals SHALL add up to the displayed total exactly, from the same calculation. Each subtotal SHALL convert each currency's sum once. Long lines SHALL be paged, showing how many of how many, with the subtotal covering all. Records SHALL link to a transaction or shared expense the viewer can already open.
+
+#### Scenario: Paged line
+- **WHEN** a line has more records than one page
+- **THEN** its subtotal and count cover every record and only one page of rows is shown
+
+#### Scenario: Missing rate
+- **WHEN** a record has no exchange rate
+- **THEN** it is listed with its counted amount marked unknown and the total is marked partial
+

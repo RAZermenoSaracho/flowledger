@@ -57,3 +57,26 @@ export type CashflowRow = {
   reportIncome: number;
   reportExpenses: number;
 };
+
+/** One record behind a category figure; `counted` is its signed contribution, `null` when no rate exists. */
+export type CategoryRecord = {
+  id: string;
+  name: string;
+  date: string;
+  amount: string;
+  currency: string;
+  counted: string | null;
+  applied: boolean;
+  rate: string | null;
+  rateAsOf: string | null;
+  transactionId?: string;
+  sharedExpenseId?: string;
+};
+
+/** The four lines that add up to a category's net expense. */
+export type CategoryRecords = {
+  currency: string;
+  total: string;
+  partial: boolean;
+  lines: { key: "expenses" | "refunds" | "othersShares" | "ownShares"; subtotal: string; count: number; rows: CategoryRecord[] }[];
+};

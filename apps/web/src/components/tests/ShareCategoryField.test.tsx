@@ -37,4 +37,15 @@ describe("ShareCategoryField", () => {
     expect(await screen.findByRole("option", { name: "Old food" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Your category" })).toHaveValue("a");
   });
+
+  it("calls a choice from a Group the viewer left \"Former group\"", async () => {
+    server.use(
+      http.get("http://localhost:4000/categories", () => HttpResponse.json({ categories: [] })),
+      http.get("http://localhost:4000/groups", () => HttpResponse.json({ groups: [] }))
+    );
+    renderWithProviders(<ShareCategoryField type="expense" value="gone" onChange={vi.fn()} />);
+
+    expect(await screen.findByRole("option", { name: "Former group" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Your category" })).toHaveValue("gone");
+  });
 });

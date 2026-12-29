@@ -18,12 +18,12 @@ import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
 import { chargedAmount, chargedSums } from "./chargedAmount.service.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
-async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
+export async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
   return { ...filters, timeZone: await resolveEffectiveTimeZone(userId, filters.timeZone) };
 }
 
 /** Resolves the currency a report renders in: the user's explicit filter choice, or their profile's preferred currency. */
-async function resolveReportCurrency(userId: string, filters: ReportFilters) {
+export async function resolveReportCurrency(userId: string, filters: ReportFilters) {
   if (filters.currency) return filters.currency;
 
   const user = await prisma.user.findUniqueOrThrow({

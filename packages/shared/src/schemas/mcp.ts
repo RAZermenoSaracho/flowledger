@@ -21,7 +21,7 @@ import {
 } from "./debts.js";
 import { groupSchema } from "./groups.js";
 import { updateSharedExpenseSchema } from "./sharedExpenses.js";
-import { reportFiltersSchema } from "./reports.js";
+import { categoryRecordsQuerySchema } from "./reports.js";
 import { updateProviderImportedTransactionSchema, updateTransactionSchema } from "./transactions.js";
 
 /** Structured filter accepted by the MCP `search_transactions` tool; strict so unknown keys are rejected instead of silently ignored. */
@@ -59,8 +59,8 @@ export const updateCategoryToolSchema = categorySchema
   .extend({ id: z.string().min(1), monthlyBudget: monthlyBudgetSchema.nullable().optional() });
 
 /** Input of the MCP `get_report` tool: which report to run plus the shared report filters. */
-export const getReportToolSchema = reportFiltersSchema.extend({
-  type: z.enum(["summary", "by_category", "monthly_cashflow"])
+export const getReportToolSchema = categoryRecordsQuerySchema.extend({
+  type: z.enum(["summary", "by_category", "monthly_cashflow", "category_records"])
 });
 
 /** Input of the MCP `get_exchange_rate` tool: the REST rate query, strict so unknown keys are rejected. */

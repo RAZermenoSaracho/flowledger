@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { monthDays } from "../../utils/dateTime";
+import { ShowRecords } from "../../components/ShowRecords";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -198,6 +200,12 @@ export function CategoriesPage() {
                 </span>
                 <span className="break-all font-semibold">{formatMoney(line.spent, line.currency)}</span>
                 {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
+                <div className="w-full">
+                  <ShowRecords
+                    label={line.groupName ? `${line.groupName} · ${line.name}` : line.name}
+                    query={{ categoryId: line.categoryId, currency: line.currency, ...monthDays(budgetsQuery.data!.month) }}
+                  />
+                </div>
               </li>
             ))}
           </ul>
@@ -231,6 +239,7 @@ export function CategoriesPage() {
           <CategoryCard
             category={category}
             budget={budgetById.get(category.id)}
+            budgetMonth={budgetsQuery.data?.month}
             budgetCurrency={category.groupId ? undefined : budgetsQuery.data?.currency}
             isEditing={editingCategoryId === category.id}
             savePending={updateCategory.isPending}

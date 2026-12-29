@@ -1,6 +1,8 @@
 import type { Category, CategoryBudget, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { BudgetProgress } from "./BudgetProgress";
+import { ShowRecords } from "../../../components/ShowRecords";
+import { monthDays } from "../../../utils/dateTime";
 import { CategoryForm } from "./CategoryForm";
 import { ActionError } from "../../../components/ActionMenu";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
@@ -20,6 +22,7 @@ export function CategoryCard({
   onCancelEdit,
   budget,
   budgetCurrency,
+  budgetMonth,
   error
 }: {
   category: Category;
@@ -30,6 +33,8 @@ export function CategoryCard({
   onCancelEdit?: () => void;
   budget?: CategoryBudget;
   budgetCurrency?: string;
+  /** The budget's `YYYY-MM` month, so its spent figure can show the records behind it. */
+  budgetMonth?: string;
   /** The server's refusal of the last card action. */
   error?: string;
 }) {
@@ -106,6 +111,11 @@ export function CategoryCard({
       actionsLabel={`Actions for ${category.name}`}
     >
       {budget ? <BudgetProgress label={`${category.name} budget`} figures={budget} /> : null}
+      {budget && budgetMonth ? (
+        <div className="relative z-10 mt-2">
+          <ShowRecords label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
+        </div>
+      ) : null}
       <ActionError message={error} />
     </RecordCard>
   );

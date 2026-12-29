@@ -74,25 +74,25 @@ async function getOwnShares(where: Prisma.TransactionWhereInput) {
       }
     },
     select: {
+      id: true,
       shareAmount: true,
       currency: true,
       categoryId: true,
-      sharedExpense: { select: { transaction: { select: { type: true, date: true, expenseOffsetCategoryId: true } } } }
+      sharedExpense: { select: { id: true, title: true, transaction: { select: { type: true, date: true, expenseOffsetCategoryId: true } } } }
     }
   });
-  return shares.map(({ sharedExpense, ...share }) => {
+  return shares.map(({ sharedExpense, id, ...share }) => {
     const { type, date, expenseOffsetCategoryId } = sharedExpense.transaction!;
-    return asOffset({ ...share, type, date }, Boolean(expenseOffsetCategoryId));
+    const record = { id, sharedExpenseId: sharedExpense.id, name: sharedExpense.title, date, amount: share.shareAmount, currency: share.currency };
+    return asOffset({ ...share, type, date, record }, Boolean(expenseOffsetCategoryId));
   });
 }
 
 /**
- * Accepted shares as per-category, per-currency amounts to take off the net figure, `expense` for net expenses and
- * `income` for net income: positive for others' shares of the records matched by `where` (the record's category), and
- * negative for the user's own shares of other people's records (the category they chose). A share keeps its own currency
- * and lands on the record's date, whenever it is accepted or paid.
+ * Every accepted share behind {@link getAcceptedShareRows}, with the record the viewer may open. `shareAmount` is the
+ * counted amount in `currency`, negated for a refund's share; `own` marks the viewer's share of another's record.
  */
-export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, target: string) {
+export async function getShareEntries(where: Prisma.TransactionWhereInput, target: string) {
   // A refund's share belongs to its expense-offset category, every other share to the record's own category.
   const { categoryId, ...record } = where;
   const others = await prisma.sharedExpenseParticipant.findMany({
@@ -105,30 +105,66 @@ export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, 
             OR: [
               { type: "expense", categoryId },
               { type: "income", expenseOffsetCategoryId: null, categoryId, AND: [nonCardIncomeWhere] },
-              { type: "income", expenseOffsetCategoryId: categoryId ?? { not: null } }
+              // `null` asks for Uncategorized, where no refund belongs.
+              { type: "income", expenseOffsetCategoryId: categoryId === null ? { in: [] } : (categoryId ?? { not: null }) }
             ]
           }
         }
       }
     },
     select: {
+      id: true,
+      participantName: true,
       shareAmount: true,
       currency: true,
-      sharedExpense: { select: { transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true, ...chargedSelect } } } }
+      sharedExpense: {
+        select: {
+          id: true,
+          title: true,
+          transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true, date: true, ...chargedSelect } }
+        }
+      }
     }
   });
-  const shares = [
-    ...others.map(({ sharedExpense, ...share }) => {
-      const record = sharedExpense.transaction!;
-      const { type, categoryId, expenseOffsetCategoryId } = record;
-      return asOffset({ ...prorate(share, record, target), type, categoryId: expenseOffsetCategoryId ?? categoryId }, Boolean(expenseOffsetCategoryId));
+  return [
+    ...others.map(({ sharedExpense, id, participantName, ...share }) => {
+      const source = sharedExpense.transaction!;
+      const { type, categoryId, expenseOffsetCategoryId, date } = source;
+      const entry = {
+        ...prorate(share, source, target),
+        type,
+        categoryId: expenseOffsetCategoryId ?? categoryId,
+        own: false,
+        record: {
+          id,
+          sharedExpenseId: sharedExpense.id,
+          name: `${sharedExpense.title} · ${participantName}`,
+          date,
+          amount: share.shareAmount,
+          currency: share.currency
+        }
+      };
+      return asOffset(entry, Boolean(expenseOffsetCategoryId));
     }),
-    ...(await getOwnShares(where)).map((share) => ({ ...share, shareAmount: share.shareAmount.negated() }))
+    ...(await getOwnShares(where)).map((share) => ({ ...share, own: true }))
   ];
+}
+
+/**
+ * Accepted shares as per-category, per-currency amounts to take off the net figure, `expense` for net expenses and
+ * `income` for net income: positive for others' shares of the records matched by `where` (the record's category), and
+ * negative for the user's own shares of other people's records (the category they chose). A share keeps its own currency
+ * and lands on the record's date, whenever it is accepted or paid. Others' and own shares stay in separate rows, so each
+ * sum is converted once and the records behind it add up to the total exactly.
+ */
+export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, target: string) {
+  const shares = (await getShareEntries(where, target)).map((share) =>
+    share.own ? { ...share, shareAmount: share.shareAmount.negated() } : share
+  );
 
   const buckets = new Map<string, { type: string; categoryId: string | null; executionCurrency: string; amount: Prisma.Decimal }>();
-  for (const { type, categoryId, currency: executionCurrency, shareAmount } of shares) {
-    const key = `${type}:${categoryId}:${executionCurrency}`;
+  for (const { type, categoryId, currency: executionCurrency, shareAmount, own } of shares) {
+    const key = `${type}:${categoryId}:${executionCurrency}:${own}`;
     const amount = (buckets.get(key)?.amount ?? new Prisma.Decimal(0)).plus(shareAmount);
     buckets.set(key, { type, categoryId, executionCurrency, amount });
   }

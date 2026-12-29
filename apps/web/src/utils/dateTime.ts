@@ -136,3 +136,9 @@ export function formatFilterValue(value: string): string {
     timeZone: activeTimeZone()
   });
 }
+
+/** The first and last calendar day of a `YYYY-MM` month, as report date filters. */
+export function monthDays(month: string) {
+  const [year, index] = month.split("-").map(Number) as [number, number];
+  return { dateFrom: `${month}-01`, dateTo: `${month}-${new Date(Date.UTC(year, index, 0)).getUTCDate()}` };
+}
