@@ -13,8 +13,7 @@ export const CREDIT_CARD_KINDS = [
   "payment",
   "refund",
   "cashback",
-  "interest",
-  "other"
+  "interest"
 ] as const;
 export const TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
 export const PROVIDER_IMPORTED_TRANSACTION_STATUSES = [
@@ -199,6 +198,7 @@ export const LIST_QUERY_FIELDS = {
     "accountId",
     "transferToAccountId",
     "creditCardKind",
+    "fromDeletedCard",
     "createdAt",
     "updatedAt",
     "account.type"

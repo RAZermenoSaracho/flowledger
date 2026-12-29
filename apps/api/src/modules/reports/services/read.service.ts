@@ -380,6 +380,7 @@ export async function getMonthlyCashflowReport(
       categoryId: true,
       expenseOffsetCategoryId: true,
       creditCardKind: true,
+      fromDeletedCard: true,
       account: { select: { type: true } }
     },
     orderBy: { date: "asc" },

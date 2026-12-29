@@ -33,7 +33,7 @@ async function figures(send: Awaited<ReturnType<typeof session>>["send"], accoun
     byCategory: (await send("get", "/reports/by-category")).incomeCategories.reduce((sum: number, row: Json) => sum + row.total, 0),
     cashflow: (await send("get", "/reports/monthly-cashflow")).cashflow.reduce((sum: number, row: Json) => sum + row.netIncome, 0),
     transactions: (await send("get", "/transactions/summary")).income,
-    savingsStatus: overview.savingsRate.status,
+    savings: overview.savingsRate,
     balance: (await send("get", "/accounts")).accounts.find((row: Json) => row.id === accountId).currentBalance
   };
 }
@@ -52,16 +52,35 @@ describe("income of a deleted credit card (real Postgres)", () => {
     await income({ name: "Salary", amount: "1000", accountId: checking });
     await income({ name: "Payment", amount: "300", accountId: card, creditCardKind: "payment" });
     const plain = await income({ name: "Credit", amount: "70", accountId: card });
+    const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 15)).toISOString();
+    await income({ name: "Old salary", amount: "1000", accountId: checking, date: lastMonth });
+    await income({ name: "Old credit", amount: "500", accountId: card, date: lastMonth });
+    await send("post", "/transactions", { type: "expense", name: "Rent", date: lastMonth, amount: "250", accountId: checking });
+    const food = (await send("post", "/categories", { name: "Food", type: "expense" })).category.id as string;
+    await income({ name: "Refund", amount: "20", accountId: card, creditCardKind: "refund", expenseOffsetCategoryId: food });
     const before = await figures(send, checking);
-    expect(before.summary).toBe(1000);
+    expect(before.summary).toBe(2000);
+    expect(before.savings).toMatchObject({ status: "ok", rate: 75 });
+    const netExpenses = async () => (await send("get", "/reports/summary")).summary.totalNetExpenses;
+    const expensesBefore = await netExpenses();
 
     await send("delete", `/accounts/${card}?confirm=true`);
     expect(await figures(send, checking)).toEqual(before);
+    expect(await netExpenses()).toBe(expensesBefore);
+    const unlinked = (await send("get", `/transactions/${plain.id}`)).transaction;
+    expect(unlinked).toMatchObject({ fromDeletedCard: true, updatedAt: plain.updatedAt });
 
     // The web sends an explicit null kind for a row with no card.
     const { transaction } = await send("put", `/transactions/${plain.id}`, { name: "Renamed", creditCardKind: null });
-    expect(transaction.creditCardKind).toBe("other");
+    expect(transaction.fromDeletedCard).toBe(true);
     expect(await figures(send, checking)).toEqual(before);
+
+    // Given an account, it follows that account, also after that account is deleted.
+    const savings = await account({ name: "Savings", type: "savings" });
+    await send("put", `/transactions/${plain.id}`, { accountId: savings });
+    expect((await figures(send, checking)).summary).toBe(2070);
+    await send("delete", `/accounts/${savings}?confirm=true`);
+    expect((await figures(send, checking)).summary).toBe(2070);
   });
 
   it("keeps income of a former card that became a checking account as income when deleted", async () => {

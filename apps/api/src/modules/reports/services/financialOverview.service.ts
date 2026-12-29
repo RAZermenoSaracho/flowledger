@@ -200,6 +200,7 @@ async function computeSavingsRate(
         categoryId: true,
         expenseOffsetCategoryId: true,
         creditCardKind: true,
+        fromDeletedCard: true,
         account: { select: { type: true } }
       }
     })

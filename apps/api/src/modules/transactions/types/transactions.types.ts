@@ -50,6 +50,7 @@ export interface TransactionRecord {
   accountId: string | null;
   transferToAccountId: string | null;
   creditCardKind: string | null;
+  fromDeletedCard: boolean;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;

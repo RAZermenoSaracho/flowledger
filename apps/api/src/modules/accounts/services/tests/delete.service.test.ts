@@ -1,5 +1,5 @@
 import { ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE } from "@flowledger/shared";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import { deleteAccount } from "../delete.service.js";
 
@@ -9,6 +9,10 @@ function mockCounts(transactions: number, holdings: number) {
 }
 
 describe("deleteAccount", () => {
+  beforeEach(() => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+  });
+
   it("deletes an unreferenced account without confirmation", async () => {
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1" } as never);
     prismaMock.account.delete.mockResolvedValue({} as never);
@@ -57,19 +61,22 @@ describe("deleteAccount", () => {
   });
 
   it.each([
-    ["credit_card", { creditCardKind: null }, { creditCardKind: "other" }],
+    ["credit_card", {}, { fromDeletedCard: true }],
     ["checking", { creditCardKind: { not: null } }, { creditCardKind: null }]
-  ])("marks the income of a deleted %s account so it stays what it was", async (type, matched, data) => {
+  ])("marks the income of a deleted %s account without touching updatedAt", async (type, matched, data) => {
+    const updatedAt = new Date("2026-01-02T00:00:00Z");
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type } as never);
     prismaMock.account.delete.mockResolvedValue({} as never);
+    prismaMock.transaction.findMany.mockResolvedValue([{ id: "t1", updatedAt }] as never);
     mockCounts(3, 0);
 
     await deleteAccount("user-1", "acc-1", true);
 
-    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith({
       where: { userId: "user-1", accountId: "acc-1", type: "income", ...matched },
-      data
+      select: { id: true, updatedAt: true }
     });
+    expect(prismaMock.transaction.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { ...data, updatedAt } });
   });
 
   it("throws a 404 when the account isn't owned by the user, even when confirmed", async () => {

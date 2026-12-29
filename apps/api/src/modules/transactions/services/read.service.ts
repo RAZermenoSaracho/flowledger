@@ -81,7 +81,13 @@ export async function getTransactionsSummary(
         { field: "type", op: "=", value: "income" },
         {
           or: [
-            { and: [{ field: "accountId", op: "isNull" }, { field: "creditCardKind", op: "isNull" }] },
+            {
+              and: [
+                { field: "accountId", op: "isNull" },
+                { field: "creditCardKind", op: "isNull" },
+                { field: "fromDeletedCard", op: "=", value: false }
+              ]
+            },
             { field: "account.type", op: "!=", value: "credit_card" }
           ]
         }

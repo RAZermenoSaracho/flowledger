@@ -218,6 +218,8 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
         ...(date ? { date } : {}),
         ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
+        // An account of its own now says what the income is.
+        ...(existing.fromDeletedCard && relationInput.accountId ? { fromDeletedCard: false } : {}),
         ...currencyFields,
         ...appliedAmounts
       },

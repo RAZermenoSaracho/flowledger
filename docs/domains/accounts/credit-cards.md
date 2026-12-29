@@ -11,7 +11,7 @@ A credit card is an `Account` of type `credit_card`. There are no statement, pay
 
 ## Classification (`creditCardKind`)
 
-An optional label, validated in `prepareTransactionInput` so every write path (web, `/v1`, MCP, notification models, import) enforces it: `payment`, `refund` or `cashback` on card income, `interest` on a card expense. A `refund` requires `expenseOffsetCategoryId`, so it reduces Net Expenses through the existing reimbursement offset. Null on card income means "other credit"; `other` means the same and is what [deleting a card](#deleting-a-card) writes. The label never changes a balance or a billing figure; it only feeds the credits breakdown and reports.
+An optional label, validated in `prepareTransactionInput` so every write path (web, `/v1`, MCP, notification models, import) enforces it: `payment`, `refund` or `cashback` on card income, `interest` on a card expense. A `refund` requires `expenseOffsetCategoryId`, so it reduces Net Expenses through the existing reimbursement offset. Null on card income means "other credit". The label never changes a balance or a billing figure; it only feeds the credits breakdown and reports.
 
 ## Periods, windows and carry-forward
 
@@ -51,7 +51,7 @@ Card income and transfers into cards are excluded from income totals (`nonCardIn
 
 ## Deleting a card
 
-Deletion unlinks the card's transactions. Its income rows keep a `creditCardKind` (`other` when they had none), and every income total treats an unlinked row with a kind as a card credit, not income. Editing such a row keeps the kind while it has no account; assigning it an account makes it follow that account's rules. Rows of other users and account balances do not change. Card income unlinked before this rule existed is recognised only when it had a kind: a row without one cannot be told apart from ordinary unlinked income and is left as it is.
+Deletion unlinks the card's transactions. Its income rows are marked `fromDeletedCard` (their `updatedAt` is unchanged), and every income total treats an unlinked row with that mark, or with a `creditCardKind`, as a card credit, not income. The kind stays while the row has no account; assigning it an account clears the mark and makes it follow that account's rules. The deleted card's rows leave `creditCardCredits`. Rows of other users and account balances do not change. Card income unlinked before this rule existed is recognised only when it had a kind: a row without one cannot be told apart from ordinary unlinked income and is left as it is.
 
 ## Syncfy lifecycle
 

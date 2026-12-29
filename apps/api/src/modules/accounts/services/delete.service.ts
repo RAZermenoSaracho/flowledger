@@ -6,8 +6,8 @@ import { runGuardedDelete } from "../../groups/services/references.service.js";
  * Deletes an account owned by `userId`, throwing a 404 if it doesn't exist or belongs to someone else.
  * An account referenced by transactions (either leg of a transfer) or holdings is deleted only with `confirm`;
  * otherwise a 409 carries `details { transactionCount, holdingCount }`. The count and the delete share one
- * Serializable transaction, so a concurrent create cannot slip past the guard. Income on a deleted credit card keeps a
- * `creditCardKind` (`other` when it had none), so it never becomes earned income (see `nonCardIncomeWhere`).
+ * Serializable transaction, so a concurrent create cannot slip past the guard. Income on a deleted credit card is marked
+ * `fromDeletedCard`, so it never becomes earned income (see `nonCardIncomeWhere`).
  */
 export async function deleteAccount(userId: string, id: string, confirm = false) {
   await runGuardedDelete(async (tx) => {
@@ -26,12 +26,20 @@ export async function deleteAccount(userId: string, id: string, confirm = false)
       }
     }
 
-    // Once unlinked, a kind is the only trace that income was a card credit. Clear kinds left over from a former card type.
+    // Once unlinked, the row itself must say it was a card credit. A former card's left-over kinds would say so wrongly.
+    // `updatedAt` is kept: a pending settlement reversal reads a changed one as a user edit.
+    // ponytail: one update per income row; batch in SQL if an account ever holds thousands.
     const isCard = existing.type === "credit_card";
-    await tx.transaction.updateMany({
-      where: { userId, accountId: existing.id, type: "income", creditCardKind: isCard ? null : { not: null } },
-      data: { creditCardKind: isCard ? "other" : null }
+    const income = await tx.transaction.findMany({
+      where: { userId, accountId: existing.id, type: "income", ...(isCard ? {} : { creditCardKind: { not: null } }) },
+      select: { id: true, updatedAt: true }
     });
+    for (const { id, updatedAt } of income) {
+      await tx.transaction.update({
+        where: { id },
+        data: { ...(isCard ? { fromDeletedCard: true } : { creditCardKind: null }), updatedAt }
+      });
+    }
 
     await tx.account.delete({ where: { id: existing.id } });
   });

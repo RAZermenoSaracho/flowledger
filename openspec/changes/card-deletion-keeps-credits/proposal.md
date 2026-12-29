@@ -4,8 +4,8 @@ Deleting a credit card unlinks its transactions, and every income total then cou
 
 ## What Changes
 
-- Deleting a card stays possible. Its income rows keep a `creditCardKind`; rows without one get the new value `other`.
-- Income totals exclude unlinked income that has a kind.
+- Deleting a card stays possible. Its income rows are marked `fromDeletedCard`, without changing `updatedAt`.
+- Income totals exclude unlinked income that has the mark or a kind.
 - Editing such a row keeps the kind while it has no account.
 - Rows unlinked earlier without a kind cannot be recognised and are not touched.
 
@@ -17,4 +17,4 @@ Deleting a credit card unlinks its transactions, and every income total then cou
 
 ## Impact
 
-`CreditCardKind` enum gains `other` (migration, no data statement). Web delete dialog, REST, `/v1` and MCP descriptions.
+One additive column `Transaction.fromDeletedCard` (default false, no data statement). A new `creditCardKind` value was rejected: the previous Prisma client cannot read an unknown enum value, so a rollback would break reads. The column needs no rollback step: previous code ignores it (and counts those rows as income again, as before this change). Web delete dialog, REST, `/v1` and MCP descriptions.
