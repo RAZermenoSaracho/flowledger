@@ -75,7 +75,7 @@ describe("FinancialOverviewSection", () => {
       currency: "USD",
       netWorth,
       savingsRate: { status: "no_data", month: "2026-10" },
-      disclosures: ["crypto_usdt_as_usd", "investment_without_holdings"]
+      disclosures: ["crypto_usdt_as_usd", "investment_without_holdings", "stale_prices"]
     });
     renderWithProviders(<FinancialOverviewSection />);
     expect(
@@ -84,5 +84,6 @@ describe("FinancialOverviewSection", () => {
     expect(
       screen.getByText("Investment and crypto accounts without holdings count as zero until you add holdings.")
     ).toBeInTheDocument();
+    expect(screen.getByText(/outdated price/)).toBeInTheDocument();
   });
 });

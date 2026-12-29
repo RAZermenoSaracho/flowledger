@@ -124,6 +124,10 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
     if (holdings.holdings.some((holding) => holding.valuation.source === "market")) {
       disclosures.add("crypto_usdt_as_usd");
     }
+    // `source` is `market` only when the holding was valued from the quote, so a manual price never counts.
+    if (holdings.holdings.some((holding) => holding.valuation.source === "market" && holding.marketQuote?.stale)) {
+      disclosures.add("stale_prices");
+    }
     for (const holding of holdings.holdings) {
       if (holding.valuation.value === null) excluded.push(`${account.name} · ${holding.code ?? holding.name}`);
     }
