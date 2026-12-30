@@ -607,6 +607,28 @@ describe("financial record independence", () => {
     });
   });
 
+  describe("a winner whose commit is slow to become visible", () => {
+    // `commit_delay` holds every commit for 100 ms after its conflict checks, so attempts made meanwhile still lose.
+    const commitDelay = async (statements: string[]) => {
+      for (const statement of [...statements, "SELECT pg_reload_conf()"]) await prisma.$executeRawUnsafe(statement);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    };
+    afterAll(() => commitDelay(["ALTER SYSTEM RESET commit_delay", "ALTER SYSTEM RESET commit_siblings"]));
+
+    it("still approves while the original is being deleted", async () => {
+      const s = await scenario("pending");
+      await commitDelay(["ALTER SYSTEM SET commit_delay = 100000", "ALTER SYSTEM SET commit_siblings = 0"]);
+
+      const [del, approved] = await Promise.all([
+        as(s.a, request(app).delete(`/transactions/${s.transactionId}`)),
+        approve(s, s.requestId!)
+      ]);
+
+      expect(del.status).toBe(204);
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    });
+  });
+
   describe("atomic rollback on a forced failure", () => {
     beforeAll(async () => {
       await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION fail_on_boom() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'boom'; END; $$ LANGUAGE plpgsql`);
