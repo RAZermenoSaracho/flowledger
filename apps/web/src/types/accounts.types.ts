@@ -20,10 +20,10 @@ export type Account = {
   identifier?: string | null;
   currency: string;
   initialBalance: string;
-  /** The balance before all recorded transactions and its changes; null without a bank snapshot or an edit. */
+  /** Bank snapshot and recorded changes of `initialBalance`; null for a manual account never changed. */
   openingBalance?: {
-    balance: string;
     balanceAsOf: string | null;
+    historyMayBeCountedTwice: boolean;
     changes: (Omit<OpeningBalanceChange, "at"> & { at: string })[];
   } | null;
   creditLimit?: string | null;

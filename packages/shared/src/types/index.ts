@@ -390,9 +390,9 @@ export type RateNotes = {
 /** One change of an account's opening balance (the balance before all recorded transactions), as decimal strings. */
 export type OpeningBalanceChange = {
   at: Date;
-  reason: "bank_link" | "manual_edit" | "historical_import";
+  reason: "bank_link" | "manual_edit" | "historical_import" | "transaction_edit" | "transaction_delete";
   before: string;
   after: string;
-  /** The imported transactions behind a `historical_import`; empty otherwise. */
+  /** The imported transactions behind the change; empty for `bank_link` and `manual_edit`. */
   transactionIds: string[];
 };

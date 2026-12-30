@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
@@ -44,7 +44,7 @@ async function session() {
         amount,
         currency: "USD",
         transactionDate: new Date(date),
-        categoryId: category,
+        categoryId: amount < 0 ? category : null,
         rawData: {}
       }
     });
@@ -54,7 +54,11 @@ async function session() {
     (await send("get", "/accounts")).accounts.find((row: Json) => row.id === id) as Json;
   const manual = async (initialBalance: string) =>
     (await send("post", "/accounts", { name: "Mine", type: "checking", currency: "USD", initialBalance })).account.id as string;
-  return { send, link, confirm, importRow, account, manual, category };
+  const raw = (method: "post" | "put", url: string, body: object) =>
+    request(app)[method](url).set({ Authorization: `Bearer ${token}` }).send(body);
+  const changes = async (id: string) =>
+    ((await account(id)).openingBalance.changes as Json[]).map((change) => [change.reason, change.before, change.after]);
+  return { send, raw, changes, link, confirm, importRow, account, manual, category };
 }
 
 describe("bank balance snapshot", () => {
@@ -69,7 +73,7 @@ describe("bank balance snapshot", () => {
   }, 60_000);
 
   it("leaves the bank balance unchanged when history is imported, and shows the opening balance it implies", async () => {
-    const { link, confirm, importRow, account } = await session();
+    const { link, confirm, importRow, account, changes } = await session();
     const bank = await link("a", 1000);
     const id = (await confirm(bank.id)).accounts[0].linkedAccountId as string;
 
@@ -77,11 +81,11 @@ describe("bank balance snapshot", () => {
     await importRow(bank.id, "old-2", -30, "2026-03-02T00:00:00Z");
     const after = await account(id);
     expect(after.currentBalance).toBe("1000");
-    expect(after.initialBalance).toBe("1000");
-    expect(after.openingBalance).toMatchObject({ balance: "1080", balanceAsOf: READ_AT.toISOString() });
-    expect(after.openingBalance.changes.map((change: Json) => [change.before, change.after])).toEqual([
-      ["1000", "1050"],
-      ["1050", "1080"]
+    expect(after.initialBalance).toBe("1080");
+    expect(after.openingBalance).toMatchObject({ balanceAsOf: READ_AT.toISOString(), historyMayBeCountedTwice: false });
+    expect(await changes(id)).toEqual([
+      ["historical_import", "1000", "1050"],
+      ["historical_import", "1050", "1080"]
     ]);
 
     await importRow(bank.id, "new", -10, "2026-03-11T00:00:00Z");
@@ -102,13 +106,13 @@ describe("bank balance snapshot", () => {
       categoryId: category, date: "2026-03-05T00:00:00Z"
     });
     const bank = await link("replaced", 700);
-    await confirm(bank.id, { accountId: replaced, replaceBalance: true });
+    await confirm(bank.id, { accountId: replaced, replaceBalanceOfAccountId: replaced });
     await importRow(bank.id, "r-old", -50, "2026-03-01T00:00:00Z");
     const after = await account(replaced);
     expect(after.currentBalance).toBe("700");
     expect(after.openingBalance.changes[0]).toMatchObject({ reason: "bank_link", before: "200", after: "720" });
 
-    await send("put", `/accounts/${replaced}`, { initialBalance: "730" });
+    await send("put", `/accounts/${replaced}`, { initialBalance: "780" });
     const edited = await account(replaced);
     expect(edited.currentBalance).toBe("710");
     expect(edited.openingBalance.changes.at(-1)).toMatchObject({ reason: "manual_edit" });
@@ -121,6 +125,90 @@ describe("bank balance snapshot", () => {
     await importRow(bank.id, "old", -50, "2026-03-01T00:00:00Z");
     const after = await account(id);
     expect(after.currentBalance).toBe("450");
-    expect(after.openingBalance).toBeNull();
+    expect(after.openingBalance).toEqual({ balanceAsOf: null, historyMayBeCountedTwice: true, changes: [] });
+  });
+
+  it.each(["checking", "card"])("converting an imported %s row into a card payment moves neither fetched balance", async (side) => {
+    const { send, link, confirm, importRow, account } = await session();
+    const checkingLink = await link("checking", 1000);
+    const cardLink = await prisma.providerAccount.update({
+      where: { id: (await link("card", -1000)).id },
+      data: { accountMetadata: { name: "Card", type: "credit_card", currency: "USD", balance: -1000 } }
+    });
+    const checking = (await confirm(checkingLink.id)).accounts[0].linkedAccountId as string;
+    const card = (await confirm(cardLink.id)).accounts[0].linkedAccountId as string;
+
+    const [linkId, amount] = side === "checking" ? [checkingLink.id, -200] : [cardLink.id, 200];
+    const imported = await importRow(linkId, "pay", amount, "2026-03-01T00:00:00Z");
+    await send("put", `/transactions/${imported.importedTransaction.transactionId}`, {
+      type: "transfer", accountId: checking, transferToAccountId: card, categoryId: null
+    });
+
+    expect((await account(checking)).currentBalance).toBe("1000");
+    expect((await account(card)).currentBalance).toBe("-1000");
+  });
+
+  it("records the opening balance when an imported transaction is edited or deleted", async () => {
+    const { send, link, confirm, importRow, account, changes } = await session();
+    const bank = await link("a", 1000);
+    const id = (await confirm(bank.id)).accounts[0].linkedAccountId as string;
+    const { importedTransaction } = await importRow(bank.id, "old", -50, "2026-03-01T00:00:00Z");
+    const url = `/transactions/${importedTransaction.transactionId}`;
+
+    await send("put", url, { amount: "60", accountId: id });
+    await send("delete", url);
+
+    expect((await account(id)).currentBalance).toBe("1000");
+    expect(await changes(id)).toEqual([
+      ["historical_import", "1000", "1050"],
+      ["transaction_edit", "1050", "1060"],
+      ["transaction_delete", "1060", "1000"]
+    ]);
+  });
+
+  it("does not relink or replace a second target from a read taken before the first confirmation", async () => {
+    const { raw, link, confirm, manual, account } = await session();
+    const bank = await link("a", 700);
+    const [first, second] = [await manual("100"), await manual("200")];
+    const stale = await prisma.providerAccount.findFirst({ where: { id: bank.id }, include: { account: true, connection: true } });
+    await confirm(bank.id, { accountId: first, replaceBalanceOfAccountId: first });
+
+    const spy = vi.spyOn(prisma.providerAccount, "findFirst").mockResolvedValueOnce(stale as never);
+    const res = await raw("post", "/providers/accounts/confirm", {
+      accounts: [{ providerAccountId: bank.id, accountId: second, replaceBalanceOfAccountId: second }]
+    });
+    spy.mockRestore();
+
+    expect(res.status).toBe(409);
+    expect((await account(second)).currentBalance).toBe("200");
+    expect((await account(first)).currentBalance).toBe("700");
+  });
+
+  it("rejects a confirmation naming another account", async () => {
+    const { raw, link, manual } = await session();
+    const bank = await link("a", 700);
+    const res = await raw("post", "/providers/accounts/confirm", {
+      accounts: [{ providerAccountId: bank.id, accountId: await manual("1"), replaceBalanceOfAccountId: await manual("2") }]
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("never records a stale value as the one a balance edit replaced", async () => {
+    const { raw, manual, account } = await session();
+    const id = await manual("200");
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Another edit holds the row, uncommitted, while the request reads and then waits to write.
+    const other = prisma.$transaction(async (tx) => {
+      await tx.account.update({ where: { id }, data: { initialBalance: "300" } });
+      await pause(800);
+    });
+    await pause(100);
+    const res = await raw("put", `/accounts/${id}`, { initialBalance: "400" });
+    await other;
+
+    const after = await account(id);
+    if (res.status === 409) expect(after.initialBalance).toBe("300");
+    else expect((after.openingBalance.changes as Json[]).at(-1)!.before).toBe("300");
   });
 });

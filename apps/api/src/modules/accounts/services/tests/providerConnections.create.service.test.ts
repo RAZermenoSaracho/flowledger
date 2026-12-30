@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../../utils/providerRegistry.js", () => ({
@@ -26,6 +26,10 @@ const findSelectedInstitutionMock = vi.mocked(findSelectedInstitution);
 const { confirmProviderAccounts, createConnection } = await import(
   "../providerConnections.create.service.js"
 );
+
+beforeEach(() => {
+  prismaMock.providerAccount.updateMany.mockResolvedValue({ count: 1 });
+});
 
 describe("createConnection", () => {
   it("throws a 503 without starting a flow when the provider is unavailable", async () => {
@@ -139,7 +143,7 @@ describe("confirmProviderAccounts", () => {
     ]);
 
     expect(result).toHaveLength(1);
-    expect(prismaMock.providerAccount.update).not.toHaveBeenCalled();
+    expect(prismaMock.providerAccount.updateMany).not.toHaveBeenCalled();
   });
 
   it("links to an explicit accountId after verifying ownership", async () => {
@@ -151,7 +155,7 @@ describe("confirmProviderAccounts", () => {
       connection: null
     } as never);
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-2" } as never);
-    prismaMock.providerAccount.update.mockResolvedValue({
+    prismaMock.providerAccount.findFirstOrThrow.mockResolvedValue({
       id: "pa-1",
       accountId: "acc-2",
       accountMetadata: {},
@@ -163,8 +167,8 @@ describe("confirmProviderAccounts", () => {
       { providerAccountId: "pa-1", accountId: "acc-2" }
     ]);
 
-    expect(prismaMock.providerAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { accountId: "acc-2", balanceAsOf: null } })
+    expect(prismaMock.providerAccount.updateMany).toHaveBeenCalledWith(
+      { where: { id: "pa-1", userId: "user-1", accountId: null }, data: { accountId: "acc-2", balanceAsOf: null } }
     );
   });
 
@@ -193,12 +197,12 @@ describe("confirmProviderAccounts", () => {
     } as never);
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-2", isArchived: true } as never);
     await expect(link()).rejects.toMatchObject({ statusCode: 400 });
-    expect(prismaMock.providerAccount.update).not.toHaveBeenCalled();
+    expect(prismaMock.providerAccount.updateMany).not.toHaveBeenCalled();
 
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-2", isArchived: false } as never);
-    prismaMock.providerAccount.update.mockResolvedValue({ id: "pa-1", accountId: "acc-2", accountMetadata: {}, account: null, connection: null } as never);
+    prismaMock.providerAccount.findFirstOrThrow.mockResolvedValue({ id: "pa-1", accountId: "acc-2", accountMetadata: {}, account: null, connection: null } as never);
     await link();
-    expect(prismaMock.providerAccount.update).toHaveBeenCalled();
+    expect(prismaMock.providerAccount.updateMany).toHaveBeenCalled();
   });
 
   it("creates a new account from provider metadata when no accountId is given", async () => {
@@ -210,7 +214,7 @@ describe("confirmProviderAccounts", () => {
       connection: null
     } as never);
     prismaMock.account.create.mockResolvedValue({ id: "acc-new" } as never);
-    prismaMock.providerAccount.update.mockResolvedValue({
+    prismaMock.providerAccount.findFirstOrThrow.mockResolvedValue({
       id: "pa-1",
       accountId: "acc-new",
       accountMetadata: {},
@@ -237,7 +241,7 @@ describe("confirmProviderAccounts", () => {
         connection: null
       } as never);
       prismaMock.account.create.mockResolvedValue({ id: "acc-new" } as never);
-      prismaMock.providerAccount.update.mockResolvedValue({} as never);
+      prismaMock.providerAccount.findFirstOrThrow.mockResolvedValue({} as never);
 
       await confirmProviderAccounts("user-1", [{ providerAccountId: "pa-1" }]);
 

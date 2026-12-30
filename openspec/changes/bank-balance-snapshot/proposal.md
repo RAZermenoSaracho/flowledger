@@ -4,9 +4,9 @@ Linking a bank set the account to the bank's balance, and importing the history 
 
 ## What Changes
 
-- New optional column `ProviderAccount.balanceAsOf`: when the bank balance was read. Never fabricated; existing links stay `null`.
-- Imported transactions dated at or before it do not move the current balance; the opening balance absorbs them.
-- Linking an existing account replaces its balance only with `replaceBalance: true` (web checkbox).
+- New optional column `ProviderAccount.balanceAsOf`: when we fetched the bank balance. Never fabricated; existing links stay `null`.
+- Imported transactions dated at or before it do not move the current balance; `initialBalance` absorbs them.
+- Linking an existing account replaces its balance only with `replaceBalanceOfAccountId` (web checkbox).
 - Account reads expose `openingBalance` with every change, before and after.
 
 ## Capabilities

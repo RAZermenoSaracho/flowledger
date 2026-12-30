@@ -4,7 +4,6 @@ import { prisma } from "../../../db/prisma.js";
 import { loadCardEntries, loadCardOverrides } from "../../accounts/services/creditCard.read.service.js";
 import { daysBetween, formatLocalDate, localDateOf } from "../../accounts/utils/creditCardCycle.js";
 import { buildCardBilling } from "../../accounts/utils/creditCardBilling.js";
-import { withOpeningBalances } from "../../accounts/services/openingBalance.service.js";
 import type { NotificationInput } from "../types/notifications.types.js";
 import { moneyText } from "../utils/moneyText.js";
 import { createNotifications } from "./create.service.js";
@@ -114,7 +113,7 @@ export async function runCreditCardReminders(now: Date = new Date()): Promise<vo
   for (const [userId, userCards] of byUser) {
     const ids = userCards.map((card) => card.id);
     const [entries, overrides] = await Promise.all([loadCardEntries(userId, ids), loadCardOverrides(userId, ids)]);
-    for (const card of await withOpeningBalances(userId, userCards)) {
+    for (const card of userCards) {
       const billing = buildCardBilling({ account: card, entries: entries.get(card.id) ?? [],
         overrides: overrides.get(card.id),
         now,

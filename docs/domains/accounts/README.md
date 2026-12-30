@@ -40,11 +40,12 @@ Provider accounts are imported into `ProviderAccount` rows and only become user 
 
 ## Bank balance snapshot
 
-Confirming a link records when the bank balance was read (`ProviderAccount.balanceAsOf`, the sync that stored it; never set without one, and links made before it existed stay `null` and behave as before).
+Confirming a link records when we fetched the bank balance (`ProviderAccount.balanceAsOf`, the time of the sync that stored it, not the bank's own computation time; never set without one, and links made before it existed stay `null`).
 
-- A new account starts at that balance. An existing account keeps its balance unless the user confirms replacing it (`replaceBalance: true` on `POST /providers/accounts/confirm`), which sets `initialBalance` so the balance at `balanceAsOf` equals the bank's (400 without a reported balance or with another currency).
-- Imported transactions the provider dates at or before `balanceAsOf` are already in that balance: the current balance does not move when they are imported, however often or in whatever overlap. The **opening balance** (before all recorded transactions) is `initialBalance` minus their effect, and every balance, billing period and reminder is computed from it. Rows dated later add as usual. A transaction dated before the read that the bank had not yet counted is indistinguishable and is treated as counted.
-- `GET /accounts` returns `openingBalance` (`balance`, `balanceAsOf`, `changes` with `at`, `reason`, `before`, `after`, `transactionIds`); the account page shows it. Replacements and manual `initialBalance` edits are kept in `TransactionCorrection` under the account id; import entries are derived from the imported transactions, so deleting one removes its entry.
+- A new account starts at that balance. An existing account keeps its balance unless the user confirms replacing it (`replaceBalanceOfAccountId` on `POST /providers/accounts/confirm`, which must repeat `accountId`); that sets `initialBalance` so the balance at `balanceAsOf` equals the bank's (400 without a reported balance or with another currency).
+- Imported transactions the provider dates at or before the fetch count as already included, for each leg whose own account's balance was fetched by then: importing, editing or deleting them never moves that current balance. `initialBalance`, the opening balance, absorbs the difference. A transaction the bank had not counted yet but dated before the fetch is indistinguishable and is treated as included.
+- Every change of `initialBalance` (replacement, manual edit, such an import, edit or deletion) is stored in `TransactionCorrection` under the account id, with before, after, reason, time and transactions, in the same database transaction as the change.
+- `GET /accounts` returns `openingBalance` (`balanceAsOf`, `historyMayBeCountedTwice`, `changes`); the account page shows it. A linked account with no `balanceAsOf` is flagged: its imported history may be counted twice.
 
 ## Web
 

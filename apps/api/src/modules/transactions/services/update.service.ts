@@ -13,6 +13,7 @@ import {
   resolveCreditCardKind
 } from "./transactionValidation.service.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
+import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { financialFieldsChanged, financialSnapshot } from "../utils/transactionCorrection.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
@@ -25,6 +26,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   const existing = await prisma.transaction.findFirst({
     where: { id, userId },
     include: {
+      providerImportedTransaction: { select: { id: true } },
       sharedExpense: {
         include: {
           participants: {
@@ -198,28 +200,33 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     : undefined;
 
   const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
-    sharedExpenseInput ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
+    // An imported row's edit reads what it moved before writing, so it must not interleave with another edit.
+    sharedExpenseInput || existing.providerImportedTransaction
+      ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE)
+      : prisma.$transaction(fn);
   return run(async (tx) => {
-    const updatedTransaction = await tx.transaction.update({
-      where: { id: existing.id },
-      data: {
-        ...body,
-        amountInPreferredCurrency: undefined,
-        ...(clearsCategory ? { categoryId: null } : {}),
-        ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
-        ...(date ? { date } : {}),
-        ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
-        ...currencyFields,
-        ...appliedAmounts
-      },
-      include: {
-        account: true,
-        transferToAccount: true,
-        category: true,
-        expenseOffsetCategory: true,
-        group: true
-      }
-    });
+    const updatedTransaction = await keepingBankBalances(tx, userId, [existing.id], "transaction_edit", () =>
+      tx.transaction.update({
+        where: { id: existing.id },
+        data: {
+          ...body,
+          amountInPreferredCurrency: undefined,
+          ...(clearsCategory ? { categoryId: null } : {}),
+          ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
+          ...(date ? { date } : {}),
+          ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
+          ...currencyFields,
+          ...appliedAmounts
+        },
+        include: {
+          account: true,
+          transferToAccount: true,
+          category: true,
+          expenseOffsetCategory: true,
+          group: true
+        }
+      })
+    );
 
     const previous = financialSnapshot(existing);
     const corrected = financialSnapshot(updatedTransaction);

@@ -57,6 +57,7 @@ function sourceRow(id: string, amount = "-1", description = "d", accountId: stri
 /** Mocks the interactive transaction client for the claim-then-createMany import path and installs it as `prisma.$transaction`'s callback argument. */
 function useImportTx(rows: ReturnType<typeof sourceRow>[]) {
   const tx = {
+    providerAccount: { findMany: vi.fn().mockResolvedValue([]) },
     providerImportedTransaction: {
       updateMany: vi.fn().mockResolvedValue({ count: rows.length }),
       findMany: vi.fn().mockResolvedValue(rows),

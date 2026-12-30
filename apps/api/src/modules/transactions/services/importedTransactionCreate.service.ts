@@ -4,6 +4,7 @@ import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { resolveProviderTransactionInstant } from "../../accounts/utils/providerRegistry.js";
+import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
 import { BATCH_IMPORT_TRANSACTION_TIMEOUT_MS, MAX_BATCH_IMPORT_ROWS } from "../utils/boundedPagination.js";
 import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
@@ -114,30 +115,32 @@ async function createImportedTransactionsInTx(
   const transactionIds = new Map(ids.map((id) => [id, randomUUID()]));
   const timeZone = await resolveEffectiveTimeZone(userId, undefined, tx);
 
-  await tx.transaction.createMany({
-    data: resolved.map((row) => {
-      const source = sources.get(row.id)!;
-      return {
-        id: transactionIds.get(row.id)!,
-        userId,
-        name: source.description,
-        amount: source.amount.abs(),
-        ...row.currencyFields,
-        ...row.appliedAmounts,
-        type: row.type,
-        date: resolveProviderTransactionInstant(source, timeZone),
-        categoryId: row.categoryId ?? null,
-        accountId: source.providerAccount?.accountId ?? null
-      };
-    })
-  });
-
-  for (const row of resolved) {
-    await tx.providerImportedTransaction.update({
-      where: { id: row.id },
-      data: { categoryId: row.categoryId ?? null, transactionId: transactionIds.get(row.id)! }
+  await keepingBankBalances(tx, userId, [...transactionIds.values()], "historical_import", async () => {
+    await tx.transaction.createMany({
+      data: resolved.map((row) => {
+        const source = sources.get(row.id)!;
+        return {
+          id: transactionIds.get(row.id)!,
+          userId,
+          name: source.description,
+          amount: source.amount.abs(),
+          ...row.currencyFields,
+          ...row.appliedAmounts,
+          type: row.type,
+          date: resolveProviderTransactionInstant(source, timeZone),
+          categoryId: row.categoryId ?? null,
+          accountId: source.providerAccount?.accountId ?? null
+        };
+      })
     });
-  }
+
+    for (const row of resolved) {
+      await tx.providerImportedTransaction.update({
+        where: { id: row.id },
+        data: { categoryId: row.categoryId ?? null, transactionId: transactionIds.get(row.id)! }
+      });
+    }
+  });
 }
 
 /** Imports a selection/batch of pending imported transactions atomically: validates every row up front (400 with all per-row errors, including ids that are not the user's), then creates them in one database transaction so a failed write rolls back the whole batch. A selection above `MAX_BATCH_IMPORT_ROWS` is a 400. */

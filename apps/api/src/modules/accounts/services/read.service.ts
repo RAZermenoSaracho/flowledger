@@ -11,7 +11,7 @@ import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { goalProgress } from "../utils/goalProgress.js";
 import { valueAccountHoldings } from "./holdings.read.service.js";
 import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
-import { loadHistoricalImports, loadOpeningBalanceChanges, openingBalanceOf } from "./openingBalance.service.js";
+import { loadOpeningBalanceChanges } from "./openingBalance.service.js";
 import type { OpeningBalanceChange } from "../types/openingBalance.types.js";
 
 const accountInclude = {
@@ -124,14 +124,20 @@ function expandVirtualConditions(
   return node as WhereInput<AccountListRecord>;
 }
 
-/** The account's opening balance and how it got there; null when it has no bank snapshot and was never changed. */
+/**
+ * How the account's `initialBalance` relates to its bank and how it changed; null for a manual account never changed.
+ * A linked account whose bank balance was never dated may count imported history twice.
+ */
 function openingBalanceSummary(
   account: { providerAccounts?: { balanceAsOf?: Date | null }[] },
-  balance: Prisma.Decimal,
   changes: OpeningBalanceChange[]
 ) {
-  const balanceAsOf = account.providerAccounts?.find((link) => link.balanceAsOf)?.balanceAsOf ?? null;
-  return balanceAsOf || changes.length ? { balance: balance.toFixed(), balanceAsOf, changes } : null;
+  const links = account.providerAccounts ?? [];
+  const times = links.flatMap((link) => link.balanceAsOf ?? []).sort((a, b) => b.getTime() - a.getTime());
+  const balanceAsOf = times[0] ?? null;
+  return links.length || changes.length
+    ? { balanceAsOf, historyMayBeCountedTwice: links.length > 0 && !balanceAsOf, changes }
+    : null;
 }
 
 /** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), `transactionCount` (transactions referencing the account as either transfer leg; with `holdingsValuation.holdingCount` it is the delete impact the web confirmation dialog shows), provider sync summaries, native transfer `contributions` (null for non-holding types), `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types), and `goal` (savings goal progress; `null` without a goal, while archived or on a credit card). A goal's current amount is the holdings value for holding accounts, else the balance. */
@@ -168,16 +174,11 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
     })
   ]);
 
-  const stored = accountsResult.data as (AccountListRecord & AccountGoalColumns)[];
-  const imports = await loadHistoricalImports(userId, stored.map((account) => account.id));
-  const changes = await loadOpeningBalanceChanges(userId, stored, imports);
-  const openings = new Map(stored.map((account) => [account.id, openingBalanceOf(account.initialBalance, imports.get(account.id))]));
+  const accounts = accountsResult.data as (AccountListRecord & AccountGoalColumns)[];
+  const changes = await loadOpeningBalanceChanges(userId, accounts.map((account) => account.id));
 
   const accountsWithBalances = await withPreferredCurrencyBalances(
-    withAccountBalances(
-      stored.map((account) => ({ ...account, initialBalance: openings.get(account.id)! })),
-      transactions
-    ),
+    withAccountBalances(accounts, transactions),
     user.preferredCurrency
   );
 
@@ -191,10 +192,9 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
     }
   }
 
-  const storedBalances = new Map(stored.map((account) => [account.id, account.initialBalance]));
   return accountsWithBalances.map((account) => ({
-    ...accountListItemWithSyncSummary({ ...account, initialBalance: storedBalances.get(account.id)! }),
-    openingBalance: openingBalanceSummary(account, openings.get(account.id)!, changes.get(account.id) ?? []),
+    ...accountListItemWithSyncSummary(account),
+    openingBalance: openingBalanceSummary(account, changes.get(account.id) ?? []),
     holdingsValuation: holdings.get(account.id)?.valuation ?? null,
     goal:
       account.goalAmount && !account.isArchived && account.type !== "credit_card"

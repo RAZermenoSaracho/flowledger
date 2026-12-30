@@ -138,20 +138,20 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   const changesCardCurrency = changesCurrency && existing.type === "credit_card" && !leavesCard;
   const cleared = leavesCard ? Object.fromEntries(CARD_FIELDS.map((field) => [field, null])) : {};
   const setsGoal = body.goalAmount !== undefined || body.goalDate !== undefined;
-  const changesOpening =
-    body.initialBalance !== undefined && !existing.initialBalance.equals(body.initialBalance);
   // A goal is checked against the row as the transaction sees it, so a concurrent change of type, currency or amount
   // cannot slip between the check and the write.
   const write = async (tx: Prisma.TransactionClient) => {
     const row = setsGoal ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
-    if (changesOpening) {
+    if (body.initialBalance !== undefined) {
       const { initialBalance } = await tx.account.findFirstOrThrow({
         where: { id: existing.id, userId },
         select: { initialBalance: true }
       });
-      await recordOpeningBalanceChange(tx, userId, existing.id, initialBalance, new Prisma.Decimal(body.initialBalance!), "manual_edit");
+      if (!initialBalance.equals(body.initialBalance)) {
+        await recordOpeningBalanceChange(tx, userId, existing.id, initialBalance, new Prisma.Decimal(body.initialBalance), "manual_edit");
+      }
     }
     return tx.account.update({
       where: { id: existing.id },
@@ -200,7 +200,10 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     );
   }
 
-  return changesOpening ? prisma.$transaction(write) : write(prisma);
+  // The recorded "before" must be the value this write replaces.
+  return body.initialBalance !== undefined
+    ? runSerializable(write, "The account was changed at the same time. Please retry")
+    : write(prisma);
 }
 
 /** Marks an account archived, throwing a 404 if it isn't owned by `userId`. */

@@ -2,7 +2,7 @@
 
 ### Requirement: Imported history does not change a dated bank balance
 
-Confirming a provider link SHALL record `balanceAsOf` only from a balance the provider reported with a sync time. Imported transactions dated at or before it SHALL NOT change the account's current balance. An existing account's balance SHALL change only when the request confirms replacement. Account reads SHALL report the opening balance and each change of it with its before and after values.
+Confirming a provider link SHALL record `balanceAsOf` only from a balance the provider reported with a sync time. Imported transactions dated at or before it SHALL NOT change the account's current balance. An existing account's balance SHALL change only when the request confirms replacement. Each leg SHALL be judged by its own account's fetch time. Every change of `initialBalance`, including by editing or deleting such a transaction, SHALL be stored with before, after, reason and time in the same database transaction, and account reads SHALL report it and flag a linked account without `balanceAsOf`.
 
 #### Scenario: Import history
 - **WHEN** an account linked with a balance of 1,000 imports older expenses of 50 and 30

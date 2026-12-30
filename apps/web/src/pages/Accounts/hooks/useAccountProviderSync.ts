@@ -38,7 +38,7 @@ export function useAccountProviderSync() {
     Record<string, string>
   >({});
 
-  const [providerAccountReplacements, setProviderAccountReplacements] = useState<Record<string, boolean>>({});
+  const [providerAccountReplacements, setProviderAccountReplacements] = useState<Record<string, string>>({});
 
   const connectorsQuery = useQuery({
     queryKey: ["provider-connectors"],
@@ -138,8 +138,11 @@ export function useAccountProviderSync() {
         selectedProviderAccountIds.map((providerAccountId) => ({
           providerAccountId,
           accountId: providerAccountLinkTargets[providerAccountId] || undefined,
-          replaceBalance:
-            (providerAccountLinkTargets[providerAccountId] && providerAccountReplacements[providerAccountId]) || undefined
+          // Only a confirmation naming the account still selected counts.
+          replaceBalanceOfAccountId:
+            providerAccountReplacements[providerAccountId] === providerAccountLinkTargets[providerAccountId]
+              ? providerAccountReplacements[providerAccountId] || undefined
+              : undefined
         }))
       ),
     onSuccess: async () => {
