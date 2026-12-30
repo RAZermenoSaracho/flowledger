@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { auditLog } from "../../utils/auditLog.js";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test (needs Docker, see CLAUDE.local.md): hiding and reversing settlements on REST, /v1 and MCP
@@ -464,7 +465,7 @@ describe("settlement hide and reversal", () => {
       const id2 = (await reversalPost(s.a, second, false)).body.reversal.id as string;
       expect((await decide(s.b, id2, "approve", { removeMyTransaction: false })).status).toBe(200);
       expect((await participantRow(s)).status).toBe("pending");
-      const edit = await as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ sharedExpense: { enabled: true, participants: [{ userId: s.b.user.id, share: "30" }] } });
+      const edit = await confirmed((confirm) => as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ sharedExpense: { enabled: true, participants: [{ userId: s.b.user.id, share: "30" }] }, confirm }));
       expect(edit.status, JSON.stringify(edit.body)).toBe(200);
       expect(Number((await participantRow(s)).shareAmount)).toBe(30);
     });
@@ -537,7 +538,7 @@ describe("settlement hide and reversal", () => {
   });
 
   describe("audit survival", () => {
-    it("keeps approved attempts and voids open ones when the owner deletes the expense, still listing both for both parties", async () => {
+    it("keeps approved and open attempts when the owner deletes a paid expense, still listing both for both parties", async () => {
       const { s, requestId } = await paidScenario();
       const approvedId = (await reversalPost(s.b, requestId, false)).body.reversal.id as string;
       expect((await decide(s.a, approvedId, "approve")).status).toBe(200);
@@ -545,15 +546,15 @@ describe("settlement hide and reversal", () => {
       expect((await approve(s, again)).status).toBe(200);
       const openId = (await reversalPost(s.b, again, false)).body.reversal.id as string;
 
-      expect((await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`))).status).toBe(204);
+      expect((await confirmed((confirm) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`).query(confirm ? { confirm } : {})))).status).toBe(204);
 
-      expect(await attempt(approvedId)).toMatchObject({ status: "approved", settlementRequestId: null, sharedExpenseTitle: "Dinner split", currency: expect.any(String) });
-      expect(await attempt(openId)).toMatchObject({ status: "voided", settlementRequestId: null, openSlot: null, resolvedByUserId: null });
+      expect(await attempt(approvedId)).toMatchObject({ status: "approved", settlementRequestId: expect.any(String) });
+      expect(await attempt(openId)).toMatchObject({ status: "requested", settlementRequestId: again });
       for (const user of [s.a, s.b]) {
         const list = await as(user, request(app).get("/settlement-reversals"));
         expect(list.body.reversals.map((r: { id: string }) => r.id).sort()).toEqual([approvedId, openId].sort());
       }
-      expect((await as(s.a, request(app).get("/settlement-reversals").query({ status: "voided" }))).body.reversals).toHaveLength(1);
+      expect((await as(s.a, request(app).get("/settlement-reversals").query({ status: "voided" }))).body.reversals).toHaveLength(0);
       expect((await as(s.c, request(app).get("/settlement-reversals"))).body.reversals).toEqual([]);
     });
   });

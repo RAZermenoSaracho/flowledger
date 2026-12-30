@@ -7,7 +7,7 @@ import { deleteTransaction, deleteTransactionInTx } from "../delete.service.js";
 function mockTx(found: unknown) {
   const tx = {
     notification: { deleteMany: vi.fn() },
-    sharedExpense: { update: vi.fn() },
+    sharedExpense: { update: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
     settlementRequest: { updateMany: vi.fn() },
     transactionCorrection: { create: vi.fn() },
     transaction: { findFirst: vi.fn().mockResolvedValue(found), delete: vi.fn() }

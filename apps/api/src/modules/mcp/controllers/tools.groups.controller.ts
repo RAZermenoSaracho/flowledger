@@ -330,7 +330,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "update_shared_expense",
     {
       description:
-        "Update a shared expense by id (owner only; any other id is not found): title, status or the full participant list. Changing participants or shares notifies the affected users and can drop their accepted shares back to proposed. Pass only the fields to change. Confirm with the user before calling.",
+        "Update a shared expense by id (owner only; any other id is not found): title, status or the full participant list. Changing participants or shares notifies the affected users and can drop their accepted shares back to proposed. Lowering or removing what others owe fails with `confirmation_required`: show the listed consequences to the user and resend with `confirm` only after they approve. Pass only the fields to change. Confirm with the user before calling.",
       inputSchema: updateSharedExpenseToolSchema.shape,
       annotations: { idempotentHint: true }
     },
@@ -505,14 +505,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "delete_shared_expense",
     {
       description:
-        "Delete a shared expense by id with its shares, payment history and settlements (owner only; any other id is not found). Affects other users: notifies every participant. Never creates, changes or deletes any transaction, the owner's included. Confirm with the user before calling.",
+        "Delete a shared expense by id (owner only; any other id is not found). Accepted or paid shares are cancelled and kept with their history; anything paid is owed back. Affects other users: notifies every participant. Never creates, changes or deletes any transaction, the owner's included. When others are affected the call fails with `confirmation_required`, listing the consequences and a `confirm` hash: show them to the user and resend with `confirm` only after they approve.",
       inputSchema: deleteSharedExpenseToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_shared_expense", args.id, async () => {
-        const { id } = deleteSharedExpenseToolSchema.parse(args);
-        await deleteSharedExpense(userId, id);
+        const { id, confirm } = deleteSharedExpenseToolSchema.parse(args);
+        await deleteSharedExpense(userId, id, confirm);
         return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );

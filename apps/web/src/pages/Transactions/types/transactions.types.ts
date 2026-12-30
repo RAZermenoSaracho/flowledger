@@ -18,6 +18,8 @@ export type ParticipantDraft = {
   draftId: string;
   id?: string;
   paidAmount?: string;
+  /** The owner corrected a manual participant's paid amount; only then is it sent. */
+  paidEdited?: boolean;
   status?: ParticipantStatus;
   acceptance?: ShareAcceptance;
   userId?: string | null;

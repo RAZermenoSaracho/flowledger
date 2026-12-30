@@ -309,7 +309,7 @@ describe("group write tools", () => {
     const expense = await run("delete_shared_expense", { id: "se1" });
 
     expect(hideSettlement).toHaveBeenCalledWith("u1", "sr1");
-    expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1");
+    expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1", undefined);
     expect(settlement.structuredContent).toMatchObject({ hidden: true, id: "sr1", debt: { id: "p1" } });
     expect(expense.structuredContent).toMatchObject({ deleted: true, id: "se1" });
   });

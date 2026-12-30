@@ -9,7 +9,9 @@ import {
   dateStringSchema,
   timeZoneSchema,
   decimalAmountSchema,
-  positiveDecimalAmountSchema
+  positiveDecimalAmountSchema,
+  confirmSchema,
+  nonNegativeDecimalAmountSchema
 } from "./common.js";
 import { sharedExpenseParticipantSchema } from "./sharedExpenses.js";
 
@@ -165,7 +167,8 @@ export const updateTransactionSharedExpenseSchema = z.discriminatedUnion("enable
             id: z.string().min(1).optional(),
             userId: z.string().min(1).optional(),
             manualName: z.string().trim().min(1).max(120).optional(),
-            share: positiveDecimalAmountSchema
+            share: positiveDecimalAmountSchema,
+            paidAmount: nonNegativeDecimalAmountSchema.optional()
           })
           .refine((p) => Boolean(p.userId) !== Boolean(p.manualName), {
             message: "Provide either userId or manualName"
@@ -182,7 +185,8 @@ export const updateTransactionSchema = baseTransactionSchema
     // null clears the stored fee; feeAmount and feeCurrency must then be cleared together (checked against the merged state by the API).
     feeAmount: decimalAmountSchema.nullable().optional(),
     feeCurrency: currencyCodeSchema.nullable().optional(),
-    sharedExpense: updateTransactionSharedExpenseSchema.optional()
+    sharedExpense: updateTransactionSharedExpenseSchema.optional(),
+    confirm: confirmSchema
   });
 
 // The /transactions and /transactions/summary endpoints accept a single
@@ -270,3 +274,9 @@ export type ImportedTransactionsQueryParam = z.infer<
 >;
 export type TransactionFilterType = z.infer<typeof transactionFilterTypeSchema>;
 export type Classification = z.infer<typeof classificationSchema>;
+
+/** Query of `DELETE /transactions/:id` for a shared record: cancel the shares (default) or only remove the caller's record. */
+export const deleteTransactionQuerySchema = z.object({
+  shares: z.enum(["cancel", "keep"]).default("cancel"),
+  confirm: confirmSchema
+});

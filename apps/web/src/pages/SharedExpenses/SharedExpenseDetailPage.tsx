@@ -14,6 +14,8 @@ import type { FormViewTab } from "../../types/common.types";
 import { formatSharedExpenseTotal, sharedExpenseOrigin } from "../../utils/sharedExpenseOrigin";
 import { SharedExpenseGeneralTab } from "./components/SharedExpenseGeneralTab";
 import { SharedExpenseParticipantsTab } from "./components/SharedExpenseParticipantsTab";
+import { ConsequenceList } from "../../components/ConsequenceList";
+import { confirmationOf } from "../../utils/confirmation";
 import { useDeleteSharedExpense } from "./hooks/useDeleteSharedExpense";
 import { useSharedExpenseForm } from "./hooks/useSharedExpenseForm";
 import { splitDirectionLabel } from "./utils/sharedExpenseDisplay";
@@ -116,7 +118,7 @@ export function SharedExpenseDetailPage() {
           ) : undefined
         }
       />
-      {deleteMutation.error ? (
+      {deleteMutation.error && !confirmationOf(deleteMutation.error) ? (
         <p role="alert" className="mt-3 text-sm text-coral dark:text-orange-300">
           {deleteMutation.error.message}
         </p>
@@ -124,16 +126,33 @@ export function SharedExpenseDetailPage() {
       {confirmingDelete ? (
         <ConfirmDialog
           title="Delete shared expense?"
-          body="This permanently removes the shared expense, its participants and shares, payment history and settlements for everyone, and notifies the participants. Every transaction stays as it is, including the original transaction and any settlement transactions."
+          body={
+            confirmationOf(deleteMutation.error) ? (
+              <>
+                <p>Other people are affected. Their shares are cancelled and anything they paid is owed back to them:</p>
+                <ConsequenceList consequences={confirmationOf(deleteMutation.error)!.consequences} />
+              </>
+            ) : (
+              "This removes the sharing for everyone and notifies the participants. Accepted or paid shares are cancelled and kept with their history. Every transaction stays as it is."
+            )
+          }
           confirmLabel="Delete shared expense"
+          focusCancel={Boolean(confirmationOf(deleteMutation.error))}
           requireText={sharedExpense.title}
           pending={deleteMutation.isPending}
-          onCancel={() => setConfirmingDelete(false)}
+          onCancel={() => {
+            setConfirmingDelete(false);
+            deleteMutation.reset();
+          }}
           onConfirm={() =>
-            deleteMutation.mutate(sharedExpense.id, {
-              onSuccess: () => navigate(listLink, { replace: true, state: recordBackState(location.state) }),
-              onSettled: () => setConfirmingDelete(false)
-            })
+            deleteMutation.mutate(
+              { id: sharedExpense.id, confirm: confirmationOf(deleteMutation.error)?.confirm },
+              {
+                onSuccess: () => navigate(listLink, { replace: true, state: recordBackState(location.state) }),
+                // Stays open only to ask about consequences.
+                onSettled: (_data, error) => setConfirmingDelete(Boolean(confirmationOf(error)))
+              }
+            )
           }
         />
       ) : null}

@@ -46,7 +46,7 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
       enabled: true,
       title: input.title,
       participants: input.participants ? legacyParticipantsToSharing(input.participants) : undefined
-    });
+    }, input.confirm);
     if (input.status && input.status !== existing.status) {
       return publicizeUsers(
         await tx.sharedExpense.update({

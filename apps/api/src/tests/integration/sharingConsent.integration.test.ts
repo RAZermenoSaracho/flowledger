@@ -2,6 +2,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test (needs Docker, see docs/development/testing.md): converting an existing transaction to shared,
@@ -180,13 +181,16 @@ describe("sharing conversion and consent", () => {
       participants: [{ userId: friend.user.id, participantName: "x", shareAmount: "40", paidAmount: "0", status: "pending" }]
     });
 
-    expect(removeParticipant.status).toBe(409);
-    for (const response of [lowerPaid, flip]) expect(response.status).toBe(400);
+    // Removing or lowering a paid share asks first; a type change is refused while the settlement stands.
+    for (const response of [removeParticipant, lowerPaid]) expect(response.body.code).toBe("confirmation_required");
+    expect(flip.status).toBe(400);
     expect(legacy.status).toBe(200);
     expect(await participantRow(transactionId, friend.user.id)).toMatchObject({ id, status: "paid", acceptance: "accepted" });
     expect(Number((await participantRow(transactionId, friend.user.id)).paidAmount)).toBe(40);
 
-    const deleteTransaction = await as(owner, request(app).delete(`/transactions/${transactionId}`));
+    const deleteTransaction = await confirmed((confirm) =>
+      as(owner, request(app).delete(`/transactions/${transactionId}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }))
+    );
     expect(deleteTransaction.status).toBe(204);
     expect(await prisma.sharedExpenseParticipant.findUnique({ where: { id } })).toMatchObject({ status: "paid" });
   });
@@ -201,13 +205,14 @@ describe("sharing conversion and consent", () => {
       await as(friend, request(app).post(`/shared-expenses/${sharedExpenseId}/accept`));
       expect((await as(owner, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(200);
 
-      const res =
+      const res = await confirmed((confirm) =>
         how === "unshare"
-          ? await share(owner, transactionId, { enabled: false })
-          : await as(owner, request(app).delete(`/shared-expenses/${sharedExpenseId}`));
+          ? as(owner, request(app).put(`/transactions/${transactionId}`)).send({ sharedExpense: { enabled: false }, confirm })
+          : as(owner, request(app).delete(`/shared-expenses/${sharedExpenseId}`).query(confirm ? { confirm } : {}))
+      );
 
       expect(res.status, JSON.stringify(res.body)).toBe(how === "unshare" ? 200 : 204);
-      expect(await prisma.sharedExpense.findUnique({ where: { id: sharedExpenseId } })).toBeNull();
+      expect(await prisma.sharedExpense.findUnique({ where: { id: sharedExpenseId } })).toMatchObject({ status: "cancelled" });
       expect(await prisma.transaction.count({ where: { id: transactionId } })).toBe(1);
     }
   });
@@ -218,7 +223,10 @@ describe("sharing conversion and consent", () => {
     const transactionId = await unsharedExpense(owner);
     await share(owner, transactionId, { enabled: true, participants: [{ userId: friend.user.id, share: "40" }] });
 
-    expect((await share(owner, transactionId, { enabled: false })).status).toBe(200);
+    const unshared = await confirmed((confirm) =>
+      as(owner, request(app).put(`/transactions/${transactionId}`)).send({ sharedExpense: { enabled: false }, confirm })
+    );
+    expect(unshared.status).toBe(200);
 
     expect(await prisma.sharedExpense.count({ where: { transactionId } })).toBe(0);
     expect(await prisma.transaction.count({ where: { id: transactionId } })).toBe(1);

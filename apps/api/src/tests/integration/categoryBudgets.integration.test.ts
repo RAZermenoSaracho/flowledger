@@ -7,6 +7,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Needs Docker (see docs/development/testing.md). Rates are fixed so the two figures under comparison cannot drift.
@@ -314,7 +315,9 @@ describe("category monthly budgets (real Postgres)", () => {
     const txId = await a.tx({ amount: "3000", accountId: mxn, categoryId: food, date });
     await a.setBudget(food, "5000");
     const edit = (participants: { userId?: string; manualName?: string; share: string }[], extra: object = {}) =>
-      request(app).put(`/transactions/${txId}`).set(a.auth).send({ ...extra, sharedExpense: { enabled: true, title: "Dinner", participants } });
+      confirmed((confirm) =>
+        request(app).put(`/transactions/${txId}`).set(a.auth).send({ ...extra, confirm, sharedExpense: { enabled: true, title: "Dinner", participants } })
+      );
     expect((await edit([{ userId: b.user.id, share: "1000" }, { userId: c.user.id, share: "1000" }])).status).toBe(200);
 
     const share = (who: typeof b) =>
@@ -388,7 +391,7 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
   };
   const unshare = async (d: Awaited<ReturnType<typeof dinner>>) =>
-    expect((await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false } })).status).toBe(200);
+    expect((await confirmed((confirm) => request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false }, confirm }))).status).toBe(200);
   const balances = async (who: Awaited<ReturnType<typeof actor>>) =>
     ((await request(app).get("/accounts").set(who.auth)).body.accounts as { id: string; currentBalance: unknown }[])
       .map((account) => [account.id, account.currentBalance]);
@@ -432,8 +435,8 @@ describe("category monthly budgets (real Postgres)", () => {
     await reverse(d, paid.requestId, false);
     await unshare(d);
     await d.figures(3000);
+    // Sharing again up to the accepted amount restores the cancelled share without asking them to accept again.
     expect((await d.edit([{ userId: d.b.user.id, share: "1000" }])).status).toBe(200);
-    await d.respond(d.b, "accept");
     await d.figures(2000);
   });
 
@@ -461,7 +464,7 @@ describe("category monthly budgets (real Postgres)", () => {
     const d = await dinner();
     await d.respond(d.b, "accept");
     await d.settle(d.b, "1000");
-    expect((await request(app).delete(`/transactions/${d.txId}`).set(d.a.auth)).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${d.txId}`).query(confirm ? { confirm } : {}).set(d.a.auth))).status).toBe(204);
     expect(await net(d.a)).toEqual([0, 0]);
     expect(await net(d.b)).toEqual([0, 0]);
     expect(await prisma.transaction.count({ where: { userId: { in: [d.a.user.id, d.b.user.id] }, isSettlement: true } })).toBe(2);
@@ -586,7 +589,7 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(batch.body.results?.map((r: { status: string }) => r.status), JSON.stringify(batch.body)).toEqual(["approved", "approved"]);
     await d.figures(1000);
 
-    expect((await request(app).delete(`/transactions/${d.txId}`).set(d.a.auth)).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${d.txId}`).query(confirm ? { confirm } : {}).set(d.a.auth))).status).toBe(204);
     // No expense and no share left, and the settlement incomes stay out.
     expect((await d.a.budgetOf(d.food))!.spent).toBe("0");
     expect(await net(d.a)).toEqual([0, 0]);
@@ -613,7 +616,7 @@ describe("category monthly budgets (real Postgres)", () => {
     const d = await dinner();
     await d.edit([{ manualName: "Nobody", share: "1" }]);
     await d.a.account("MXN");
-    expect((await request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false }, amount: "4000", accountAmount: "4000" })).status).toBe(200);
+    expect((await confirmed((confirm) => request(app).put(`/transactions/${d.txId}`).set(d.a.auth).send({ sharedExpense: { enabled: false }, amount: "4000", accountAmount: "4000", confirm }))).status).toBe(200);
     const income = await d.a.tx({ type: "income", amount: "1000", accountId: d.mxn, categoryId: d.salary, ...(refund ? { expenseOffsetCategoryId: d.food } : {}) });
     const shared = await request(app).put(`/transactions/${income}`).set(d.a.auth)
       .send({ sharedExpense: { enabled: true, title: "Split", participants: [{ userId: d.b.user.id, share: "500" }] } });

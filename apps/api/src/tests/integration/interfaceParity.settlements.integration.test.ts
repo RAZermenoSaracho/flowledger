@@ -410,7 +410,10 @@ describe("settlement and shared-expense interface parity", () => {
       const updated = await request(app).put(`/v1/transactions/${id}`).set(bearer(a.keys.write)).send({ sharedExpense: { enabled: true, title: "Lunch", participants: [{ userId: b.userId, share: "5" }] } });
       expect(updated.status, JSON.stringify(updated.body)).toBe(200);
       expect(await prisma.sharedExpenseParticipant.count({ where: { sharedExpense: { transactionId: id }, userId: b.userId } })).toBe(1);
-      const viaMcpUpdate = (await a.mcp.write.callTool({ name: "update_transaction", arguments: { id, sharedExpense: { enabled: false } } })) as Json;
+      const unshare = { id, sharedExpense: { enabled: false } };
+      const asked = (await a.mcp.write.callTool({ name: "update_transaction", arguments: unshare })) as Json;
+      const confirm = /"confirm":\s*"([a-f0-9]{64})"/.exec(asked.content![0]!.text)?.[1];
+      const viaMcpUpdate = (await a.mcp.write.callTool({ name: "update_transaction", arguments: { ...unshare, confirm } })) as Json;
       expect(viaMcpUpdate.isError, viaMcpUpdate.content?.[0]?.text).toBeUndefined();
 
       const settled = await newRequest("7");

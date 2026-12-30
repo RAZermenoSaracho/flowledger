@@ -177,7 +177,7 @@ describe("settleDebtDirectly", () => {
         expect.objectContaining({
           userId: "user-1",
           type: "settlement_payment_registration_needed",
-          message: expect.stringContaining("No transaction was created automatically and your account balances did not change")
+          message: expect.stringMatching(/No transaction was created automatically.*Settlement, not counted/)
         })
       ])
     );

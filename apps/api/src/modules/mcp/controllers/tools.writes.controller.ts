@@ -5,6 +5,7 @@ import {
   holdingsChangeSetSchema,
   deleteAccountToolSchema,
   setArchivedToolSchema,
+  deleteTransactionToolSchema,
   transactionIdToolSchema,
   updateAccountSchema,
   updateBillingPeriodSchema,
@@ -202,14 +203,14 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_transaction",
     {
       description:
-        "Permanently delete one of the user's transactions by id. Irreversible: removes only this transaction and the caller's own notifications about it. A linked shared expense stays visible to its participants, marked as having lost its original transaction, and settlements stay paid. Confirm with the user before calling.",
-      inputSchema: transactionIdToolSchema.shape,
+        "Permanently delete one of the user's transactions by id. Irreversible: the record cannot be restored. For a transaction with a shared expense, `shares` chooses `cancel` (default: participants stop owing, and anything they paid is owed back to them) or `keep` (only remove the user's record; what others owe is unchanged). When others are affected the call fails with `confirmation_required`, listing the consequences and a `confirm` hash: show them to the user and resend with `confirm` only after they approve.",
+      inputSchema: deleteTransactionToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_transaction", args.id, async () => {
-        const { id } = transactionIdToolSchema.parse(args);
-        await deleteTransaction(userId, id);
+        const { id, ...options } = deleteTransactionToolSchema.parse(args);
+        await deleteTransaction(userId, id, options);
         return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );

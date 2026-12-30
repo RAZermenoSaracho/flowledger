@@ -28,7 +28,7 @@ export function SharedExpenseGeneralTab({
   const facts: [string, string][] = [
     ["Transaction", transaction?.name ?? (sharedExpense.originTransactionDeleted ? "Original transaction deleted" : "-")],
     ["Amount", formatSharedExpenseTotal(sharedExpense)],
-    ["Date", transaction ? formatTransactionDate(transaction) : "-"],
+    ["Date", transaction ? formatTransactionDate(transaction) : sharedExpense.originDate ? formatTransactionDate({ date: sharedExpense.originDate }) : "Unknown"],
     ["Owner", sharedExpense.owner ? formatPublicUser(sharedExpense.owner) : "-"],
     ["Direction", splitDirectionLabel(sharedExpense, currentUserId)]
   ];

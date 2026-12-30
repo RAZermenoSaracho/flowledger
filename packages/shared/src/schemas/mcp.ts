@@ -1,3 +1,5 @@
+import { confirmSchema } from "./common.js";
+import { deleteTransactionQuerySchema } from "./transactions.js";
 import { z } from "zod";
 import { PROVIDER_IMPORTED_TRANSACTION_STATUSES, TRANSACTION_TYPES } from "../constants/index.js";
 import {
@@ -96,6 +98,9 @@ export const updateHoldingsToolSchema = z
 /** Input of the MCP `delete_transaction` tool: the target transaction `id` only. */
 export const transactionIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
+/** Input of the MCP `delete_transaction` tool: `id` plus the same choice and confirmation as the REST delete. */
+export const deleteTransactionToolSchema = deleteTransactionQuerySchema.extend({ id: z.string().min(1) }).strict();
+
 /** Input of the MCP `delete_account` tool: `id`, plus `confirm: true` to delete an account that transactions or holdings reference. */
 export const deleteAccountToolSchema = z
   .object({ id: z.string().min(1), confirm: z.literal(true).optional() })
@@ -105,7 +110,7 @@ export const deleteAccountToolSchema = z
 export const deleteSettlementToolSchema = z.object({ id: z.string().min(1) }).strict();
 
 /** Input of the MCP `delete_shared_expense` tool: the shared expense `id` only. */
-export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1) }).strict();
+export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1), confirm: confirmSchema }).strict();
 
 /** Input of the MCP `accept_shared_expense`/`reject_shared_expense` tools: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
 export const respondSharedExpenseToolSchema = z

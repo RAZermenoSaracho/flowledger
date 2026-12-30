@@ -1,4 +1,4 @@
-import type { ParticipantStatus, Prisma } from "@prisma/client";
+import { Prisma, type ParticipantStatus } from "@prisma/client";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
@@ -6,6 +6,7 @@ import { resolveAppliedAmounts } from "../../transactions/utils/appliedAmounts.j
 import { resolveTransactionCurrencyFields } from "../../transactions/utils/transactionCurrency.js";
 import { publicUserSelect } from "../../users/utils/publicUser.js";
 import type { SettlementApprovalChoices } from "../types/debts.types.js";
+import { acceptedCeiling } from "../../shared-expenses/utils/corrections.js";
 import { participantStatus, remainingToSettle, settlementNotes } from "../utils/debtCalculations.js";
 import { isSettlementDirectionCurrent, settlementSign } from "../utils/debtDirection.js";
 import { publicTransactionSelect } from "../utils/debtInclude.js";
@@ -124,7 +125,8 @@ export async function planSettlementApproval(
   }
 
   const sign = settlementSign(debt, request);
-  const outstanding = remainingToSettle(debt, sign);
+  // A payment requested before the share was lowered may still be approved, up to what had been accepted.
+  const outstanding = sign === 1 ? Prisma.Decimal.max(0, acceptedCeiling(debt).minus(debt.paidAmount)) : remainingToSettle(debt, sign);
   if (request.amount.gt(outstanding)) {
     throw new HttpError(400, exceedsBalanceMessage(outstanding, debt.currency));
   }

@@ -32,9 +32,21 @@ function row(overrides: Record<string, unknown> = {}) {
     paidAmount: D(0),
     status: "pending",
     acceptance: "accepted",
+    currency: "USD",
     settlementRequests: [],
     ...overrides
   };
+}
+
+/** Runs a correction, resending it with the hash when it asks for confirmation. */
+async function confirming<T>(run: (confirm?: string) => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    const confirm = (error as { details?: { confirm?: string } }).details?.confirm;
+    if (!confirm) throw error;
+    return run(confirm);
+  }
 }
 
 function existingSharedExpense(participants: unknown[]) {
@@ -170,50 +182,60 @@ describe("applySharedExpenseToTransaction - amount precision", () => {
 });
 
 describe("applySharedExpenseToTransaction - disable", () => {
-  it("removes the shared expense and notifies app-user participants", async () => {
+  const disable = (type = "expense") =>
+    confirming((confirm) =>
+      applySharedExpenseToTransaction(tx, "owner-1", transaction({ type }), "expense", type === "transfer" ? undefined : { enabled: false }, confirm)
+    );
+
+  it("asks before withdrawing an invitation, then removes the expense and tells the participant", async () => {
     existingSharedExpense([row({ acceptance: "proposed" })]);
+    await expect(
+      applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false })
+    ).rejects.toMatchObject({ statusCode: 409, details: { code: "confirmation_required" } });
+    expect(deleteDataMock).not.toHaveBeenCalled();
 
-    const result = await applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false });
+    expect(await disable()).toBeNull();
 
-    expect(result).toBeNull();
     expect(deleteDataMock).toHaveBeenCalled();
-    expect(sent()).toMatchObject([{ userId: "user-2", type: "shared_expense_updated" }]);
+    expect(sent()).toMatchObject([{ userId: "user-2", type: "shared_expense_updated", title: "Shared expense removed" }]);
   });
 
   it.each([
     ["an accepted share", {}],
     ["a payment", { paidAmount: D(5) }],
-    ["a pending request", { settlementRequests: [{ status: "pending", amount: D(5) }] }],
-    ["an approved request", { settlementRequests: [{ status: "approved", amount: D(5) }] }]
-  ])("is no longer blocked by %s and keeps the unshare wording", async (_label, overrides) => {
+    ["a pending request", { settlementRequests: [{ id: "sr", status: "pending", amount: D(5) }] }],
+    ["an approved request", { settlementRequests: [{ id: "sr", status: "approved", amount: D(5) }] }]
+  ])("cancels and keeps a share with %s", async (_label, overrides) => {
     existingSharedExpense([row(overrides)]);
 
-    await applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: false });
+    await disable();
 
-    expect(deleteDataMock).toHaveBeenCalled();
-    expect(sent()).toMatchObject([
-      { userId: "user-2", title: "Shared expense removed", message: "Dinner split is no longer shared.", metadata: { transactionId: "txn-1" } }
-    ]);
+    expect(deleteDataMock).not.toHaveBeenCalled();
+    expect(tx.sharedExpenseParticipant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "p1" }, data: expect.objectContaining({ shareAmount: D(0) }) })
+    );
+    expect(tx.sharedExpense.update).toHaveBeenCalledWith({ where: { id: "se-1" }, data: { status: "cancelled" } });
   });
 
-  it("removes sharing when the transaction becomes a transfer", async () => {
+  it("ends sharing when the transaction becomes a transfer", async () => {
     existingSharedExpense([row()]);
 
-    await applySharedExpenseToTransaction(tx, "owner-1", transaction({ type: "transfer" }), "expense");
+    await disable("transfer");
 
-    expect(deleteDataMock).toHaveBeenCalled();
+    expect(tx.sharedExpense.update).toHaveBeenCalledWith({ where: { id: "se-1" }, data: { status: "cancelled" } });
   });
 });
 
 describe("applySharedExpenseToTransaction - consent rules", () => {
   const edit = (participants: object[], extra: Partial<{ type: string; previous: string; title: string }> = {}) =>
-    applySharedExpenseToTransaction(
+    confirming((confirm) => applySharedExpenseToTransaction(
       tx,
       "owner-1",
       transaction({ type: extra.type ?? "expense" }),
       (extra.previous ?? "expense") as never,
-      { enabled: true, title: extra.title, participants: participants as never }
-    );
+      { enabled: true, title: extra.title, participants: participants as never },
+      confirm
+    ));
 
   it("re-proposes an accepted share when it is raised and notifies once", async () => {
     existingSharedExpense([row()]);
@@ -228,7 +250,7 @@ describe("applySharedExpenseToTransaction - consent rules", () => {
     await edit([{ id: "p1", userId: "user-2", share: "20" }]);
 
     expect(participantUpdate()?.data).toMatchObject({ acceptance: "accepted", status: "pending" });
-    expect(sent()).toHaveLength(0);
+    expect(sent()).toMatchObject([{ userId: "user-2", title: "Share corrected" }]);
   });
 
   it("keeps acceptance and writes no participant on a title-only change", async () => {
@@ -285,10 +307,9 @@ describe("applySharedExpenseToTransaction - consent rules", () => {
 
 describe("applySharedExpenseToTransaction - diff and guards", () => {
   const edit = (participants: object[]) =>
-    applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", {
-      enabled: true,
-      participants: participants as never
-    });
+    confirming((confirm) =>
+      applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: true, participants: participants as never }, confirm)
+    );
 
   it("adds a participant (proposed, invited) and removes an unpaid one in one save", async () => {
     tx.user.findMany.mockResolvedValue([{ id: "user-3", username: "newbie" }] as never);
@@ -309,30 +330,36 @@ describe("applySharedExpenseToTransaction - diff and guards", () => {
     ]);
   });
 
-  it("rejects lowering a share below paid plus pending requests", async () => {
-    existingSharedExpense([row({ paidAmount: D(10), settlementRequests: [{ status: "pending", amount: D(10) }] })]);
+  it("keeps an income share at or above paid plus pending requests", async () => {
+    existingSharedExpense([row({ paidAmount: D(10), settlementRequests: [{ id: "sr", status: "pending", amount: D(10) }] })]);
+    const lower = (share: string) =>
+      confirming((confirm) =>
+        applySharedExpenseToTransaction(tx, "owner-1", transaction({ type: "income" }), "income", { enabled: true, participants: [{ id: "p1", userId: "user-2", share }] as never }, confirm)
+      );
 
-    await expect(edit([{ id: "p1", userId: "user-2", share: "15" }])).rejects.toMatchObject({
+    await expect(lower("15")).rejects.toMatchObject({
       details: { issues: { fieldErrors: { "sharedExpense.participants.0.share": expect.any(Array) } } }
     });
-    await expect(edit([{ id: "p1", userId: "user-2", share: "20" }])).resolves.toBeDefined();
+    await expect(lower("20")).resolves.toBeDefined();
   });
 
-  it("locks a fully paid share", async () => {
+  it("does not raise a fully paid share", async () => {
     existingSharedExpense([row({ paidAmount: D(40), status: "paid" })]);
 
-    await expect(edit([{ id: "p1", userId: "user-2", share: "50" }])).rejects.toThrow("fully settled");
+    await expect(edit([{ id: "p1", userId: "user-2", share: "50" }])).rejects.toThrow("additional allocation");
   });
 
   it.each([
-    ["accepted their share", {}, 409],
-    ["has paid", { acceptance: "proposed", paidAmount: D(5) }, 400],
-    ["has a pending request", { acceptance: "proposed", settlementRequests: [{ status: "pending", amount: D(5) }] }, 400]
-  ])("blocks removing a participant who %s", async (_label, overrides, statusCode) => {
+    ["accepted their share", {}],
+    ["has paid", { acceptance: "proposed", paidAmount: D(5) }],
+    ["has a pending request", { acceptance: "proposed", settlementRequests: [{ id: "sr", status: "pending", amount: D(5) }] }]
+  ])("cancels instead of deleting a removed participant who %s", async (_label, overrides) => {
     existingSharedExpense([row(overrides), row({ id: "p2", userId: null, participantName: "Cash" })]);
 
-    await expect(edit([{ id: "p2", manualName: "Cash", share: "40" }])).rejects.toMatchObject({ statusCode });
+    await edit([{ id: "p2", manualName: "Cash", share: "40" }]);
+
     expect(tx.sharedExpenseParticipant.deleteMany).not.toHaveBeenCalled();
+    expect(participantUpdate()).toMatchObject({ where: { id: "p1" }, data: { shareAmount: D(0) } });
   });
 
   it("blocks an expense/income flip and a switch to transfer while a payment exists", async () => {
@@ -366,17 +393,16 @@ describe("applySharedExpenseToTransaction - diff and guards", () => {
     await edit([{ id: "p1", userId: "user-2", share: "30", paidAmount: "0", status: "pending" }]);
 
     const data = participantUpdate()?.data as Record<string, unknown>;
-    expect(data).not.toHaveProperty("paidAmount");
+    expect(data.paidAmount).toEqual(D(10));
     expect(data.status).toBe("partial");
   });
 });
 
 describe("applySharedExpenseToTransaction - allocation lines", () => {
   const edit = (participants: object[]) =>
-    applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", {
-      enabled: true,
-      participants: participants as never
-    });
+    confirming((confirm) =>
+      applySharedExpenseToTransaction(tx, "owner-1", transaction(), "expense", { enabled: true, participants: participants as never }, confirm)
+    );
   const paidLine = (overrides: Record<string, unknown> = {}) => row({ paidAmount: D(10), status: "partial", ...overrides });
   const created = () => tx.sharedExpenseParticipant.create.mock.calls.map((call) => call[0].data);
 
@@ -459,13 +485,11 @@ describe("applySharedExpenseToTransaction - allocation lines", () => {
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it("rejects a settled allocation being edited, removed or reassigned", async () => {
+  it("refuses to raise or reassign a settled allocation", async () => {
     existingSharedExpense([row({ paidAmount: D(40), status: "paid" }), row({ id: "p2", userId: null, participantName: "Cash" })]);
     await expect(edit([{ id: "p1", userId: "user-2", share: "41" }, { id: "p2", manualName: "Cash", share: "10" }])).rejects.toThrow(
-      "fully settled"
+      "additional allocation"
     );
-    await expect(edit([{ id: "p2", manualName: "Cash", share: "10" }])).rejects.toThrow("reverse them first");
-    expect(tx.sharedExpenseParticipant.deleteMany).not.toHaveBeenCalled();
   });
 
   it("refuses to raise a share that already has a payment", async () => {
@@ -493,6 +517,7 @@ describe("applySharedExpenseToTransaction - allocation lines", () => {
     expect(tx.sharedExpenseParticipant.updateMany.mock.calls[0]?.[0].where).toMatchObject({ id: "p1", paidAmount: D(0) });
 
     existingSharedExpense([row(), row({ id: "p2", userId: null, participantName: "Cash" })]);
+    tx.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 });
     tx.sharedExpenseParticipant.deleteMany.mockResolvedValue({ count: 0 });
     await expect(edit([{ id: "p1", userId: "user-2", share: "40" }])).rejects.toMatchObject({ statusCode: 409 });
     expect(tx.sharedExpenseParticipant.deleteMany.mock.calls[0]![0]!.where).toMatchObject({
@@ -515,42 +540,45 @@ describe("removeSharedExpense", () => {
     expect(order).toEqual(["void", "delete"]);
   });
 
-  const existing = {
-    id: "se-1",
-    title: "Dinner split",
-    transactionId: "txn-1",
-    participants: [
-      { id: "p1", userId: "user-2", paidAmount: D(40), settlementRequests: [{ id: "sr1" }, { id: "sr2" }] },
-      { id: "p2", userId: null, paidAmount: D(0), settlementRequests: [] },
-      { id: "p3", userId: "user-3", paidAmount: D(0), settlementRequests: [] }
-    ]
-  };
+  const row = (id: string, userId: string | null, overrides: Record<string, unknown> = {}) => ({
+    id,
+    userId,
+    participantName: id,
+    currency: "USD",
+    acceptance: "proposed",
+    shareAmount: D(40),
+    paidAmount: D(0),
+    settlementRequests: [],
+    ...overrides
+  });
+  const untouched = { id: "se-1", title: "Dinner split", transactionId: "txn-1", participants: [row("p1", "user-2")] };
 
-  it("on an explicit delete notifies every app-user participant with counts and no entity ids in the metadata", async () => {
-    await removeSharedExpense(tx, "owner-1", existing, { explicitDelete: true });
+  it("removes an expense nobody accepted or paid once the withdrawal is confirmed", async () => {
+    const error = await removeSharedExpense(tx, "owner-1", untouched, { explicitDelete: true }).catch((caught) => caught);
+    expect(error.details).toMatchObject({ code: "confirmation_required", consequences: [{ participantId: "p1", to: null }] });
+    expect(deleteDataMock).not.toHaveBeenCalled();
 
-    expect(deleteDataMock).toHaveBeenCalledWith(tx, "owner-1", existing);
-    expect(sent()).toHaveLength(2);
+    await removeSharedExpense(tx, "owner-1", untouched, { explicitDelete: true, confirm: error.details.confirm });
+
+    expect(deleteDataMock).toHaveBeenCalledWith(tx, "owner-1", untouched);
     expect(sent()).toEqual([
-      expect.objectContaining({
-        userId: "user-2",
-        senderUserId: "owner-1",
-        type: "shared_expense_updated",
-        message: expect.stringContaining("3 share(s), 2 settlement record(s) and 1 recorded payment(s)"),
-        metadata: {}
-      }),
-      expect.objectContaining({ userId: "user-3", metadata: {} })
+      expect.objectContaining({ userId: "user-2", message: "Dinner split was deleted by its owner.", metadata: {} })
     ]);
-    for (const notification of sent()) {
-      expect(notification.metadata).not.toHaveProperty("sharedExpenseId");
-      expect(notification.metadata).not.toHaveProperty("participantId");
-      expect(notification.metadata).not.toHaveProperty("transactionId");
-    }
   });
 
-  it("without explicitDelete keeps the unshare text and transaction metadata", async () => {
-    await removeSharedExpense(tx, "owner-1", existing);
+  it("cancels accepted shares and keeps the expense instead of deleting payments", async () => {
+    const paid = row("p2", "user-3", { acceptance: "accepted", paidAmount: D(40) });
+    const existing = { ...untouched, participants: [paid] };
+    const error = await removeSharedExpense(tx, "owner-1", existing).catch((caught) => caught);
 
-    expect(sent()[0]).toMatchObject({ message: "Dinner split is no longer shared.", metadata: { transactionId: "txn-1" } });
+    await removeSharedExpense(tx, "owner-1", existing, { confirm: error.details.confirm });
+
+    expect(deleteDataMock).not.toHaveBeenCalled();
+    expect(tx.sharedExpenseParticipant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "p2" }, data: expect.objectContaining({ shareAmount: D(0) }) })
+    );
+    expect(tx.sharedExpense.update).toHaveBeenCalledWith({ where: { id: "se-1" }, data: { status: "cancelled" } });
+    expect(sent()[0]!.message).toContain("is owed back to you");
   });
+
 });

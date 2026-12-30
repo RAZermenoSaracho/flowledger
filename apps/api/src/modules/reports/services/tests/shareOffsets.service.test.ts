@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 import type { DisplayConverter } from "../../../currencies/utils/displayConverter.js";
+import { createDisplayConverter } from "../../../currencies/utils/displayConverter.js";
 
 const { getAcceptedShareRows, shareAmounts } = await import("../shareOffsets.service.js");
 
@@ -27,7 +28,7 @@ describe("getAcceptedShareRows", () => {
       )
       .mockResolvedValueOnce([share("7", "expense", null)] as never);
 
-    const { expense, income } = await getAcceptedShareRows({ userId: "u", isSettlement: false });
+    const { expense, income } = await getAcceptedShareRows({ userId: "u", isSettlement: false }, createDisplayConverter("USD"));
 
     expect(expense.map((row) => [row.expenseOffsetCategoryId, row.executionCurrency, row._sum.amount.toFixed()])).toEqual([
       ["food", "MXN", "0.3"],
@@ -39,7 +40,10 @@ describe("getAcceptedShareRows", () => {
       acceptance: "accepted",
       userId: "u",
       categoryId: undefined,
-      sharedExpense: { ownerUserId: { not: "u" }, transaction: { is: expect.objectContaining({ isSettlement: false }) } }
+      OR: [
+        { sharedExpense: { ownerUserId: { not: "u" }, transaction: { is: expect.objectContaining({ isSettlement: false }) } } },
+        { sharedExpense: expect.objectContaining({ transactionId: null, ownerUserId: { not: "u" } }) }
+      ]
     });
   });
 });

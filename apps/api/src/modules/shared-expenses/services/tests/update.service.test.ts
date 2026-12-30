@@ -54,7 +54,7 @@ describe("updateSharedExpense", () => {
       enabled: true,
       title: "Renamed",
       participants: undefined
-    });
+    }, undefined);
   });
 
   it("returns the legacy status update with live participant labels", async () => {

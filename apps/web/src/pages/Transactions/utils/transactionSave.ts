@@ -98,7 +98,8 @@ export function buildSharedExpenseUpdate(draft: TransactionDraft): Record<string
       ...(participant.userId
         ? { userId: participant.userId }
         : { manualName: participant.participantName }),
-      share: participant.shareAmount.trim()
+      share: participant.shareAmount.trim(),
+      ...(participant.paidEdited ? { paidAmount: participant.paidAmount?.trim() || "0" } : {})
     }))
   };
 }
@@ -164,15 +165,18 @@ export function draftFieldForServerField(field: string): string {
 export async function saveTransactionDraft({
   draft,
   changedKeys,
-  original
+  original,
+  confirm
 }: {
   draft: TransactionDraft;
   changedKeys: string[];
   original: Transaction | null;
+  /** The hash of consequences the user already approved. */
+  confirm?: string;
 }): Promise<Transaction> {
   try {
     const response = original
-      ? await updateTransaction(original.id, buildUpdateBody(draft, changedKeys, original))
+      ? await updateTransaction(original.id, { ...buildUpdateBody(draft, changedKeys, original), ...(confirm ? { confirm } : {}) })
       : await createTransaction(buildCreateBody(draft));
     return response.transaction;
   } catch (error) {

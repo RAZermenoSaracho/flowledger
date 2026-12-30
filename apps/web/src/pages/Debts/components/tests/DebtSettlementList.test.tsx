@@ -157,6 +157,11 @@ describe("DebtSettlementList", () => {
     expect(screen.getByRole("button", { name: /^Request reversal of settlement/ })).toBeInTheDocument();
   });
 
+  it("tells whoever records the payment themselves to mark it as a settlement", () => {
+    renderWithProviders(<DebtSettlementList viewerUserId="creditor" debt={debt([settlement({ direct: true })])} />);
+    expect(screen.getByText(/tick “Settlement, not counted”/)).toBeInTheDocument();
+  });
+
   it("says who undid a settlement instead of naming an approver", () => {
     const undone = reversal({ status: "approved", resolvedByUserId: "creditor", requestedByUserId: "creditor" });
     renderWithProviders(

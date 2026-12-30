@@ -45,3 +45,5 @@ The MCP server exposes the REST model functionality, calling the same services (
 - `create`/`update` accept either `code` or visual `rules` (mutually exclusive). `rules` are converted with `generateNotificationCode`, the same call the web Form editor uses, so the saved code is byte-identical.
 - `create`/`update` also accept `notifyOnSuccess`, `notifyOnFailure` and `notifyOnSkip` (see [outcome notifications](../domains/notifications/notification-models.md#outcome-notifications)).
 - An installed copy starts with empty bindings; set them with `update_notification_model` using ids from `list_accounts` / `list_categories` / `list_groups`. `visibility: "private"` unpublishes.
+
+**Corrections.** `update_transaction`, `update_shared_expense`, `delete_transaction` and `delete_shared_expense` fail with `confirmation_required`, listing what changes for other people and a `confirm` hash. Show it to the user and resend with `confirm` only after they approve. `delete_transaction` takes `shares: "cancel" | "keep"`.

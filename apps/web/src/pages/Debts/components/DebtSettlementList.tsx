@@ -97,7 +97,7 @@ export function DebtSettlementList({
                   {isReturnSettlement(debt, request) && !(isDirectSettlementRequest(request) && request.note) ? " · Money returned" : ""}
                   {isDirectSettlementRequest(request) && request.note ? ` · ${request.note}` : ""}
                   {isDirectSettlementRequest(request) && !request.note
-                    ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
+                    ? " · Settled directly: no transactions were created and no balance changed. If you record the payment as a transaction in your own ledger, tick \u201cSettlement, not counted\u201d so it is not counted twice."
                     : ""}
                 </>
               )}

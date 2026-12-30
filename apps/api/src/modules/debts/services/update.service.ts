@@ -7,6 +7,7 @@ import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { balanceDebt, debtOutstanding } from "../utils/debtCalculations.js";
+import { appendCorrection } from "../../shared-expenses/utils/corrections.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { debtPosition } from "../utils/debtDirection.js";
@@ -74,7 +75,9 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
     if (!debt) throw notFound("Debt");
 
     const direction = debtPosition(debt);
-    if (!direction || direction.creditorUserId !== userId) throw notFound("Debt");
+    // A manual participant cannot act, so the owner also records what was returned to them.
+    const ownsManual = !debt.userId && debt.sharedExpense.ownerUserId === userId && debt.paidAmount.gt(debt.shareAmount);
+    if (!direction || (direction.creditorUserId !== userId && !ownsManual)) throw notFound("Debt");
 
     if (!isCountedShare(debt)) {
       throw new HttpError(400, "This share has not been accepted");
@@ -92,14 +95,20 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
     const returned = debt.paidAmount.gt(debt.shareAmount);
     const paidClaim = await tx.sharedExpenseParticipant.updateMany({
       where: { id: debt.id, paidAmount: debt.paidAmount },
-      data: { paidAmount: debt.shareAmount, status: "paid" }
+      data: {
+        paidAmount: debt.shareAmount,
+        status: "paid",
+        ...(ownsManual ? { corrections: appendCorrection(debt, debt.shareAmount, debt.shareAmount) } : {})
+      }
     });
     if (paidClaim.count !== 1) throw new HttpError(409, "The debt changed while settling; please retry");
-    if (direction.debtorUserId) {
+    // An owner settling for a manual participant is their own debtor: there is nobody to record a request with or tell.
+    const otherDebtorId = direction.debtorUserId === userId ? null : direction.debtorUserId;
+    if (otherDebtorId) {
       await tx.settlementRequest.create({
         data: {
           sharedExpenseParticipantId: debt.id,
-          debtorUserId: direction.debtorUserId,
+          debtorUserId: otherDebtorId,
           creditorUserId: userId,
           amount: outstandingAmount,
           status: "approved",
@@ -115,10 +124,10 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
     });
 
     const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
-    if (direction.debtorUserId && keep) {
+    if (otherDebtorId && keep) {
       await createNotifications(tx, [
         {
-          userId: direction.debtorUserId,
+          userId: otherDebtorId,
           senderUserId: userId,
           type: "settlement_approved",
           title: "Nothing to return",
@@ -126,10 +135,10 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
           metadata: { sharedExpenseId: debt.sharedExpenseId, participantId: debt.id, ...(groupId ? { groupId } : {}) }
         }
       ]);
-    } else if (direction.debtorUserId) {
+    } else if (otherDebtorId) {
       await createNotifications(tx, [
         {
-          userId: direction.debtorUserId,
+          userId: otherDebtorId,
           senderUserId: userId,
           type: "settlement_approved",
           title: returned ? "Return confirmed" : "Settlement approved",
@@ -143,11 +152,11 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
           }
         },
         {
-          userId: direction.debtorUserId,
+          userId: otherDebtorId,
           senderUserId: userId,
           type: "settlement_payment_registration_needed",
           title: "Register settlement payment",
-          message: `${returned ? `The money back for ${debt.sharedExpense.title} was confirmed.` : `Your settlement for ${debt.sharedExpense.title} was approved.`} No transaction was created automatically and your account balances did not change; record the payment as a transaction in your own ledger when you are ready.`,
+          message: `${returned ? `The money back for ${debt.sharedExpense.title} was confirmed.` : `Your settlement for ${debt.sharedExpense.title} was approved.`} No transaction was created automatically and your account balances did not change; if you record the payment as a transaction in your own ledger, tick "Settlement, not counted" so it is not counted twice.`,
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,

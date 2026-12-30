@@ -83,8 +83,8 @@ export function updateTransaction(
 }
 
 /** Deletes a transaction. */
-export function deleteTransaction(transactionId: string) {
-  return apiRequest<void>(`/transactions/${transactionId}`, {
+export function deleteTransaction(transactionId: string, options: { shares?: "cancel" | "keep"; confirm?: string } = {}) {
+  return apiRequest<void>(`/transactions/${transactionId}${queryString(options)}`, {
     method: "DELETE"
   });
 }
@@ -196,4 +196,10 @@ export function batchUnignoreImportedTransactions(
     "/transactions/imported/batch-unignore",
     { method: "POST", body: { selection } }
   );
+}
+
+/** `?a=b` for the set values, else nothing. */
+function queryString(values: Record<string, string | undefined>) {
+  const query = new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString();
+  return query ? `?${query}` : "";
 }

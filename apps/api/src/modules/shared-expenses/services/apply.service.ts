@@ -6,17 +6,25 @@ import { moneyText } from "../../notifications/utils/moneyText.js";
 import { participantStatus } from "../../debts/utils/debtCalculations.js";
 import { deleteSharedTransactionData } from "../../transactions/utils/sharedTransactionCleanup.js";
 import { voidOpenReversals } from "../../debts/services/reversal.service.js";
+import { pendingRequestAmount } from "../utils/shareGuards.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
 import { HttpError } from "../../../utils/httpError.js";
-import type { SharingInput } from "../types/sharedExpenses.types.js";
+import type { GuardParticipant, SharingInput } from "../types/sharedExpenses.types.js";
 import {
   assertAmountPrecision,
   assertShareableTransaction,
   validateSharedExpenseParticipants
 } from "../utils/assertions.js";
 import {
+  acceptedCeiling,
+  appendCorrection,
+  assertConfirmed,
+  consequenceOf,
+  isCancelled,
+  mustKeep
+} from "../utils/corrections.js";
+import {
   assertNotSettled,
-  assertRemovable,
   assertShareEditable,
   assertTypeChangeAllowed,
   fieldError,
@@ -49,6 +57,10 @@ export const sharedExpenseResponseInclude = {
  * manual always `accepted`, raised share or direction flip `accepted` -> `proposed`, changed rejected share ->
  * `proposed`) and sending de-duplicated notifications. Client payment fields never reach it.
  *
+ * Accepted or paid shares are never deleted: removing one lowers it to what an income-origin share already paid
+ * (0 for an expense) and keeps the row, its payments and its history. A change that reduces what another person owes
+ * or is owed answers 409 `confirmation_required` until `confirm` carries its hash.
+ *
  * `previousType` is the transaction type before the surrounding update. `input` undefined means "no structural
  * change" (the transaction's type or amount changed): direction flips still re-propose, and a transfer removes sharing.
  * @returns the shared expense with `transaction` and `participants`, or `null` when none remains.
@@ -58,7 +70,8 @@ export async function applySharedExpenseToTransaction(
   ownerUserId: string,
   transaction: SharedTransaction,
   previousType: SharedTransaction["type"],
-  input?: SharingInput
+  input?: SharingInput,
+  confirm?: string
 ) {
   const existing = await tx.sharedExpense.findUnique({
     where: { transactionId: transaction.id },
@@ -70,12 +83,12 @@ export async function applySharedExpenseToTransaction(
 
   if (transaction.type === "transfer") {
     if (input?.enabled) assertShareableTransaction(transaction);
-    if (existing) await removeSharedExpense(tx, ownerUserId, existing);
+    if (existing) await removeSharedExpense(tx, ownerUserId, existing, { confirm, type: previousType });
     return null;
   }
 
   if (input?.enabled === false) {
-    if (existing) await removeSharedExpense(tx, ownerUserId, existing);
+    if (existing) await removeSharedExpense(tx, ownerUserId, existing, { confirm, type: previousType });
     return null;
   }
 
@@ -176,7 +189,9 @@ export async function applySharedExpenseToTransaction(
     normalized.forEach((participant, index) => {
       let row = rowFor[index] ?? null;
       if (!row && participant.userId) {
-        const userRows = existing.participants.filter((candidate) => candidate.userId === participant.userId);
+        const allRows = existing.participants.filter((candidate) => candidate.userId === participant.userId);
+        const liveRows = allRows.filter((candidate) => !isCancelled(candidate));
+        const userRows = liveRows.length > 0 ? liveRows : allRows.slice(0, 1);
         if (userRows.length > 1 && !userRows.every((candidate) => matchedIds.has(candidate.id))) {
           throw fieldError(`sharedExpense.participants.${index}.id`, "participant id required");
         }
@@ -209,10 +224,19 @@ export async function applySharedExpenseToTransaction(
     );
   }
 
-  const removals = normalized ? existing.participants.filter((row) => !matchedIds.has(row.id)) : [];
+  const unmatched = normalized ? existing.participants.filter((row) => !matchedIds.has(row.id) && !isCancelled(row)) : [];
+  unmatched.filter(mustKeep).forEach((row) => desired.push({ row, input: null, share: lowestShare(row, transaction.type), index: -1 }));
+  const removals = unmatched.filter((row) => !mustKeep(row));
   validateSharedExpenseParticipants(
     transaction.amount,
     desired.map((entry) => ({ shareAmount: entry.share }))
+  );
+  assertConfirmed(
+    [
+      ...desired.map((entry) => (entry.row ? consequenceOf(entry.row, entry.share) : null)),
+      ...removals.map((row) => consequenceOf(row, null))
+    ],
+    confirm
   );
 
   const updatedMessage = (verb: string) => `${SENDER_PLACEHOLDER} ${verb} ${title}.`;
@@ -243,36 +267,40 @@ export async function applySharedExpenseToTransaction(
     }
 
     const { row } = entry;
-    const field = `sharedExpense.participants.${entry.index}.share`;
-    assertShareEditable(row, entry.share, field);
+    const manualPaid = !row.userId && entry.input?.paidAmount !== undefined ? new Prisma.Decimal(entry.input.paidAmount) : null;
+    const paidChanged = manualPaid !== null && !manualPaid.eq(row.paidAmount);
+    if (paidChanged) {
+      assertAmountPrecision(manualPaid, row.currency, `sharedExpense.participants.${entry.index}.paidAmount`);
+    }
+    const paidAmount = paidChanged ? manualPaid : row.paidAmount;
+    assertShareEditable({ ...row, paidAmount }, entry.share, `sharedExpense.participants.${entry.index}.share`, transaction.type);
     const amountChanged = !entry.share.eq(row.shareAmount);
-    const raised = entry.share.gt(row.shareAmount);
     let acceptance = row.acceptance;
     if (row.userId) {
-      if (row.acceptance === "accepted" && (raised || directionFlip)) acceptance = "proposed";
+      const flipped = directionFlip && !isCancelled(row);
+      if (row.acceptance === "accepted" && (entry.share.gt(acceptedCeiling(row)) || flipped)) acceptance = "proposed";
       else if (row.acceptance === "rejected" && amountChanged) acceptance = "proposed";
     }
-    if (amountChanged || acceptance !== row.acceptance) {
+    if (amountChanged || paidChanged || acceptance !== row.acceptance) {
+      const records = amountChanged ? row.acceptance === "accepted" || mustKeep(row) : paidChanged;
       const updated = await tx.sharedExpenseParticipant.updateMany({
         where: {
           id: row.id,
           paidAmount: row.paidAmount,
           acceptance: row.acceptance,
-          ...(amountChanged
-            ? {
-                settlementRequests: {
-                  none: {
-                    status: "pending",
-                    id: { notIn: row.settlementRequests.filter((request) => request.status === "pending").map((request) => request.id) }
-                  }
-                }
-              }
-            : {})
+          settlementRequests: {
+            none: {
+              status: "pending",
+              id: { notIn: row.settlementRequests.filter((request) => request.status === "pending").map((request) => request.id) }
+            }
+          }
         },
         data: {
           shareAmount: entry.share,
-          status: participantStatus(entry.share, row.paidAmount),
-          acceptance
+          paidAmount,
+          status: participantStatus(entry.share, paidAmount),
+          acceptance,
+          ...(records ? { corrections: appendCorrection(row, entry.share, paidChanged ? paidAmount : undefined) } : {})
         }
       });
       if (updated.count !== 1) throw changedWhileEditing();
@@ -286,10 +314,11 @@ export async function applySharedExpenseToTransaction(
         message: `${updatedMessage("changed the proposal for")} Your share is now ${moneyText(entry.share, transaction.executionCurrency)}; accept it again.`,
         metadata: base(existing.id, row.id)
       });
+    } else if (row.userId && acceptance === "accepted" && amountChanged) {
+      notifications.push(shareChanged(ownerUserId, row, entry.share, title, transaction.type, base(existing.id, row.id)));
     }
   }
 
-  removals.forEach((row, index) => assertRemovable(row, `sharedExpense.participants.removed.${index}`));
   if (removals.length > 0) {
     const remainingUserIds = new Set(
       desired.flatMap((entry) => {
@@ -331,6 +360,7 @@ export async function applySharedExpenseToTransaction(
     where: { id: existing.id },
     data: { title, totalAmount: transaction.amount }
   });
+  await reopenIfNeeded(tx, existing.id);
   await createDedupedNotifications(tx, notifications);
   return publicizeUsers(
     await tx.sharedExpense.findUniqueOrThrow({ where: { id: existing.id }, include: sharedExpenseResponseInclude })
@@ -341,11 +371,51 @@ function changedWhileEditing() {
   return new HttpError(409, "This shared expense changed while you were editing; please reload");
 }
 
+/** The floor a removed share is lowered to: an income-origin share never drops below what was paid plus requested. */
+export function lowestShare(row: GuardParticipant, type: string) {
+  return type === "income" ? row.paidAmount.plus(pendingRequestAmount(row)) : new Prisma.Decimal(0);
+}
+
+/** A settled or cancelled expense with something unpaid again is open. */
+async function reopenIfNeeded(tx: Prisma.TransactionClient, sharedExpenseId: string) {
+  const unpaid = await tx.sharedExpenseParticipant.count({ where: { sharedExpenseId, status: { not: "paid" } } });
+  const live = await tx.sharedExpenseParticipant.count({ where: { sharedExpenseId, shareAmount: { gt: 0 } } });
+  if (live === 0) return;
+  await tx.sharedExpense.updateMany({
+    where: { id: sharedExpenseId, status: { in: unpaid > 0 ? ["settled", "cancelled"] : ["cancelled"] } },
+    data: { status: "open" }
+  });
+}
+
+/** Tells an app user their accepted share was lowered, raised back or cancelled, and what is now owed back to them. */
+function shareChanged(
+  ownerUserId: string,
+  row: { userId: string | null; shareAmount: Prisma.Decimal; paidAmount: Prisma.Decimal; currency: string },
+  share: Prisma.Decimal,
+  title: string,
+  type: string,
+  metadata: NotificationInput["metadata"]
+): NotificationInput {
+  const money = (value: Prisma.Decimal) => moneyText(value, row.currency);
+  const change = share.isZero()
+    ? `cancelled your share of ${title}.`
+    : `changed your share of ${title} from ${money(row.shareAmount)} to ${money(share)}.`;
+  const back = type === "expense" && row.paidAmount.gt(share) ? ` ${money(row.paidAmount.minus(share))} is owed back to you.` : "";
+  return {
+    userId: row.userId!,
+    senderUserId: ownerUserId,
+    type: "shared_expense_updated",
+    title: share.isZero() ? "Share cancelled" : "Share corrected",
+    message: `${SENDER_PLACEHOLDER} ${change}${back}`,
+    metadata
+  };
+}
+
 /**
- * Deletes `existing` with the owner's notifications about it and tells each participant it is no longer shared. With
- * `explicitDelete` the participants instead hear that the shared expense was deleted, with counts of what was removed
- * and no `sharedExpenseId`/`participantId`/`transactionId` metadata, so the notification opens `/debts` without a dead id.
- * No transaction of any user is changed either way.
+ * Ends the sharing of `existing`. Shares that were accepted or paid, or have settlement records, are cancelled and the
+ * expense stays with status `cancelled`; an expense with none is removed with the owner's notifications about it. Open
+ * reversals stay on a kept expense. No transaction of any user is changed either way, and a change that affects others
+ * needs `confirm` (409 `confirmation_required`).
  */
 export async function removeSharedExpense(
   tx: Prisma.TransactionClient,
@@ -354,32 +424,64 @@ export async function removeSharedExpense(
     id: string;
     title: string;
     transactionId: string | null;
-    participants: { id: string; userId: string | null; paidAmount?: Prisma.Decimal; settlementRequests: { id: string }[] }[];
+    transaction?: { type: string } | null;
+    originType?: string | null;
+    participants: (GuardParticipant & { userId: string | null })[];
   },
-  options: { explicitDelete?: boolean } = {}
+  options: { explicitDelete?: boolean; confirm?: string; type?: string } = {}
 ) {
-  const recipients = existing.participants.flatMap((participant) => (participant.userId ? [participant.userId] : []));
-  await voidOpenReversals(tx, existing.id);
-  await deleteSharedTransactionData(tx, ownerUserId, existing);
-  await createDedupedNotifications(
-    tx,
-    recipients.map((userId) => ({
-      userId,
-      senderUserId: ownerUserId,
-      type: "shared_expense_updated" as const,
-      title: options.explicitDelete ? "Shared expense deleted" : "Shared expense removed",
-      message: options.explicitDelete ? deletedMessage(existing) : `${existing.title} is no longer shared.`,
-      metadata: options.explicitDelete ? {} : { transactionId: existing.transactionId }
-    }))
+  const type = options.type ?? existing.transaction?.type ?? existing.originType ?? "expense";
+  const live = existing.participants.filter((row) => !isCancelled(row));
+  const kept = existing.participants.filter(mustKeep);
+  assertConfirmed(
+    live.map((row) => consequenceOf(row, mustKeep(row) ? lowestShare(row, type) : null)),
+    options.confirm
   );
-}
+  const recipients = existing.participants.flatMap((participant) => (participant.userId ? [participant.userId] : []));
+  const notice = (userId: string, title: string, message: string): NotificationInput => ({
+    userId,
+    senderUserId: ownerUserId,
+    type: "shared_expense_updated",
+    title,
+    message,
+    metadata: options.explicitDelete ? {} : { transactionId: existing.transactionId }
+  });
 
-function deletedMessage(existing: {
-  title: string;
-  participants: { paidAmount?: Prisma.Decimal; settlementRequests: { id: string }[] }[];
-}) {
-  const shares = existing.participants.length;
-  const settlements = existing.participants.reduce((sum, participant) => sum + participant.settlementRequests.length, 0);
-  const paid = existing.participants.filter((participant) => participant.paidAmount?.gt(0)).length;
-  return `${existing.title} was deleted by its owner: ${shares} share(s), ${settlements} settlement record(s) and ${paid} recorded payment(s) were removed. Your transactions are unchanged.`;
+  if (kept.length === 0) {
+    await voidOpenReversals(tx, existing.id);
+    await deleteSharedTransactionData(tx, ownerUserId, existing);
+    await createDedupedNotifications(
+      tx,
+      recipients.map((userId) =>
+        notice(
+          userId,
+          options.explicitDelete ? "Shared expense deleted" : "Shared expense removed",
+          `${existing.title} ${options.explicitDelete ? "was deleted by its owner" : "is no longer shared"}.`
+        )
+      )
+    );
+    return;
+  }
+
+  const notifications: NotificationInput[] = [];
+  for (const row of existing.participants) {
+    if (!mustKeep(row)) {
+      await tx.sharedExpenseParticipant.delete({ where: { id: row.id } });
+      if (row.userId) notifications.push(notice(row.userId, "Shared expense removed", `${existing.title} is no longer shared.`));
+      continue;
+    }
+    const share = lowestShare(row, type);
+    if (share.eq(row.shareAmount)) continue;
+    await tx.sharedExpenseParticipant.update({
+      where: { id: row.id },
+      data: { shareAmount: share, status: participantStatus(share, row.paidAmount), corrections: appendCorrection(row, share) }
+    });
+    if (row.userId && row.acceptance === "accepted") {
+      notifications.push(
+        shareChanged(ownerUserId, row, share, existing.title, type, { sharedExpenseId: existing.id, participantId: row.id })
+      );
+    }
+  }
+  await tx.sharedExpense.update({ where: { id: existing.id }, data: { status: "cancelled" } });
+  await createDedupedNotifications(tx, notifications);
 }

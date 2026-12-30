@@ -3,6 +3,7 @@ import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
 import { formatFilterValue } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
+import { isNonZero } from "../../../utils/money";
 
 /** Participants tab of the Shared Expense Form View: a read-only list; the owner also gets a link to manage participants on the transaction's Sharing tab via `onManage`. Once the original transaction is deleted there is no link, only an "Original transaction deleted" indicator with the recorded deletion time (omitted when unknown). */
 export function SharedExpenseParticipantsTab({
@@ -37,8 +38,19 @@ export function SharedExpenseParticipantsTab({
           {
             key: "share",
             header: "Share",
-            cell: (participant) =>
-              formatMoney(participant.shareAmount, participant.currency)
+            cell: (participant) => (
+              <span>
+                {formatMoney(participant.shareAmount, participant.currency)}
+                {participant.corrections?.map((entry) => (
+                  <span key={entry.at} className="block text-xs text-slate-500 dark:text-slate-400">
+                    {formatFilterValue(entry.at)}: {formatMoney(entry.from, entry.currency)} → {formatMoney(entry.to, entry.currency)}
+                    {entry.paidTo !== undefined
+                      ? `, paid ${formatMoney(entry.paidFrom!, entry.currency)} → ${formatMoney(entry.paidTo, entry.currency)}`
+                      : ""}
+                  </span>
+                ))}
+              </span>
+            )
           },
           {
             key: "paid",
@@ -49,7 +61,7 @@ export function SharedExpenseParticipantsTab({
           {
             key: "status",
             header: "Status",
-            cell: (participant) => formatEnumLabel(participant.status)
+            cell: (participant) => (isNonZero(participant.shareAmount) ? formatEnumLabel(participant.status) : "Cancelled")
           },
           {
             key: "response",
@@ -62,6 +74,9 @@ export function SharedExpenseParticipantsTab({
       {sharedExpense.originTransactionDeleted ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Original transaction deleted
+          <span className="block">
+            Original date: {sharedExpense.originDate ? formatFilterValue(sharedExpense.originDate) : "unknown"}
+          </span>
           {sharedExpense.originTransactionDeletedAt ? (
             <span className="block">{formatFilterValue(sharedExpense.originTransactionDeletedAt)}</span>
           ) : null}

@@ -53,6 +53,6 @@ export function rejectSharedExpense(sharedExpenseId: string, participantId?: str
 }
 
 /** Deletes a shared expense the caller owns, with its shares and settlements; no transaction is deleted. */
-export function deleteSharedExpense(sharedExpenseId: string) {
-  return apiRequest<void>(`/shared-expenses/${encodeURIComponent(sharedExpenseId)}`, { method: "DELETE" });
+export function deleteSharedExpense(sharedExpenseId: string, confirm?: string) {
+  return apiRequest<void>(`/shared-expenses/${encodeURIComponent(sharedExpenseId)}${confirm ? `?confirm=${confirm}` : ""}`, { method: "DELETE" });
 }

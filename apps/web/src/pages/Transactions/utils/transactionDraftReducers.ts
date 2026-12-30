@@ -205,6 +205,16 @@ export function setParticipantShare(
   };
 }
 
+/** Corrects what a manual participant actually paid; only an edited value is sent. */
+export function setParticipantPaid(draft: TransactionDraft, draftId: string, paidAmount: string): TransactionDraft {
+  return {
+    ...draft,
+    participants: draft.participants.map((participant) =>
+      participant.draftId === draftId ? { ...participant, paidAmount, paidEdited: true } : participant
+    )
+  };
+}
+
 /** Removes one participant. */
 export function removeParticipant(draft: TransactionDraft, draftId: string): TransactionDraft {
   return {

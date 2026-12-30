@@ -158,7 +158,7 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
 
 /** Derives a "Settled" / "Settlement pending (partial|full)" / humanized status label for a debt, from the same pending request {@link requestCoverage} uses. */
 export function statusLabel(debt: Debt) {
-  if (!isPositive(debt.outstandingAmount, debt.currency)) return "Settled";
+  if (!isPositive(debt.outstandingAmount, debt.currency)) return isNonZero(debt.shareAmount) ? "Settled" : "Cancelled";
   const pending = pendingRequestFor(debt);
   if (pending) {
     return requestCoverage(debt, pending).full ? "Settlement pending (full)" : "Settlement pending (partial)";
@@ -177,7 +177,8 @@ export function pendingRequestFor(debt: Debt): SettlementRequest | undefined {
 
 /** Whether a debt can take a new settlement request: nothing pending and something still outstanding. */
 export function isRequestable(debt: Debt) {
-  return !pendingRequestFor(debt) && isNonZero(availableSettlementAmount(debt));
+  // Money owed back to a manual participant has nobody to approve a request: the owner records it instead.
+  return !(isOwedBack(debt) && !debt.userId) && !pendingRequestFor(debt) && isNonZero(availableSettlementAmount(debt));
 }
 
 /**

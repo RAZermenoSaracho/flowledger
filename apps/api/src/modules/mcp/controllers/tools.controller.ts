@@ -101,7 +101,7 @@ export function registerTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "update_transaction",
     {
-      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. `amountInPreferredCurrency` sets by hand the value in the preferred currency, for a transaction saved without a price. Financial edits are recorded in the correction history.",
+      description: "Update fields of one of the user's transactions by id. `date` is a datetime with Z or an offset, or YYYY-MM-DD, stored as 12:00 local on that date in `timeZone` (default: the profile time zone, else UTC); omit it to keep the stored time. Amounts are decimal strings; changing the amount, currency, type or an account of a cross-currency transaction requires restating `accountAmount`/`destinationAmount`. `amountInPreferredCurrency` sets by hand the value in the preferred currency, for a transaction saved without a price. Financial edits are recorded in the correction history. A change that lowers or removes what others owe fails with `confirmation_required`: show the listed consequences to the user and resend with `confirm` only after they approve.",
       inputSchema: updateTransactionToolSchema.shape,
       annotations: { idempotentHint: true }
     },

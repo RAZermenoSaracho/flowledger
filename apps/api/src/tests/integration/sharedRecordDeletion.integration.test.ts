@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { auditLog } from "../../utils/auditLog.js";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test (needs Docker, see CLAUDE.local.md): deleting a shared expense and direct
@@ -192,22 +193,19 @@ describe("shared record deletion", () => {
       expect((await as(s.c, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`))).status).toBe(404);
       expect(await expenseRow(s)).not.toBeNull();
 
-      const res = await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`));
+      const res = await confirmed((confirm) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`).query(confirm ? { confirm } : {})));
 
       expect(res.status, JSON.stringify(res.body)).toBe(204);
-      expect(await expenseRow(s)).toBeNull();
-      expect(await prisma.sharedExpenseParticipant.count({ where: { sharedExpenseId: s.sharedExpenseId } })).toBe(0);
-      expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: s.participantId } })).toBe(0);
+      // The paid shares are cancelled and keep their settlements.
+      expect(await expenseRow(s)).toMatchObject({ status: "cancelled" });
+      expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: s.participantId } })).toBeGreaterThan(0);
+      expect(Number((await participantRow(s)).shareAmount)).toBe(0);
       expect(await moneySnapshot(s)).toBe(before);
       for (const user of [s.b, d]) {
-        const notification = await prisma.notification.findFirstOrThrow({
-          where: { userId: user.user.id, type: "shared_expense_updated", title: "Shared expense deleted" }
-        });
-        expect(notification.metadata).toEqual({});
+        const notification = await prisma.notification.findFirstOrThrow({ where: { userId: user.user.id, type: "shared_expense_updated" } });
         expect(notification.message).toContain("Dinner split");
-        expect(notification.message).toContain("2 share(s)");
       }
-      expect(await prisma.notification.count({ where: { userId: s.c.user.id, title: "Shared expense deleted" } })).toBe(0);
+      expect(await prisma.notification.count({ where: { userId: s.c.user.id, title: "Share corrected" } })).toBe(0);
     });
   });
 
@@ -302,10 +300,10 @@ describe("shared record deletion", () => {
       expect(await expenseRow(s)).not.toBeNull();
 
       vi.mocked(auditLog).mockClear();
-      const res = await request(app).delete(`/v1/shared-expenses/${s.sharedExpenseId}`).set("Authorization", `Bearer ${owner.key}`);
+      const res = await confirmed((confirm) => request(app).delete(`/v1/shared-expenses/${s.sharedExpenseId}`).query(confirm ? { confirm } : {}).set("Authorization", `Bearer ${owner.key}`));
       expect(res.status, JSON.stringify(res.body)).toBe(204);
       expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ userId: s.a.user.id, op: "sharedExpense.delete", status: 204 }));
-      expect(await expenseRow(s)).toBeNull();
+      expect(await expenseRow(s)).toMatchObject({ status: "cancelled" });
       expect(await moneySnapshot(s)).toBe(before);
     });
 
@@ -330,9 +328,11 @@ describe("shared record deletion", () => {
       expect(settlement.isError, JSON.stringify(settlement)).toBeFalsy();
       expect((await participantRow(s)).status).toBe("paid");
       expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: requestId } })).toMatchObject({ hiddenByCreditorAt: expect.any(Date), hiddenByDebtorAt: null });
-      const expense = await callTool(owner.client, "delete_shared_expense", { id: s.sharedExpenseId });
+      const asked = await callTool(owner.client, "delete_shared_expense", { id: s.sharedExpenseId });
+      const confirm = /"confirm":\s*"([a-f0-9]{64})"/.exec(asked.content[0]!.text)?.[1];
+      const expense = await callTool(owner.client, "delete_shared_expense", { id: s.sharedExpenseId, confirm });
       expect(expense.isError, JSON.stringify(expense)).toBeFalsy();
-      expect(await expenseRow(s)).toBeNull();
+      expect(await expenseRow(s)).toMatchObject({ status: "cancelled" });
       expect(await moneySnapshot(s)).toBe(before);
     });
   });

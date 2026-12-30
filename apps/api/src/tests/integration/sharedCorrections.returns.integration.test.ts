@@ -229,7 +229,9 @@ describe("other shapes of money owed back", () => {
     expect((await as(a, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(200);
     await prisma.sharedExpenseParticipant.update({ where: { id }, data: { shareAmount: "10" } });
     expect((await debts(a)).iOwe).toMatchObject([{ id, outstandingAmount: "30" }]);
-    expect((await as(a, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(404);
+    // Nobody can approve a request for a manual participant, so the owner records the return.
+    expect((await as(a, request(app).post(`/debts/${id}/settle`)).send({})).status).toBe(200);
+    expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id } })).paidAmount)).toBe(10);
   });
 
   it("counts money owed back against the person holding it in net worth", async () => {

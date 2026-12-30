@@ -23,7 +23,7 @@ import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
 
 /** Updates a transaction's fields (a bare `date` becomes 12:00 local in the effective time zone: `input.timeZone`, else the profile zone, else UTC), re-validating relations, re-resolving applied amounts (a cross-currency edit must restate them, else 400) and currency fields when amount/currency/type/account change, appending a `TransactionCorrection` when a financial field changes, and applying `sharedExpense` (enable/edit/disable) atomically through `applySharedExpenseToTransaction`; a type change re-proposes or removes sharing under the same guards. An account or destination account equal to the stored one is not re-validated, so a link to an archived account survives unrelated edits (a changed one must be active). Removing the group clears the group-scoped category and expense-offset category unless new ones are supplied. Throws a 400 addressed to `amount` when the new amount is below the sum of existing participant shares. */
 export async function updateTransaction(userId: string, id: string, input: UpdateTransactionInput) {
-  const { sharedExpense: sharedExpenseInput, timeZone: requestTimeZone, ...body } = input;
+  const { sharedExpense: sharedExpenseInput, timeZone: requestTimeZone, confirm, ...body } = input;
   const existing = await prisma.transaction.findFirst({
     where: { id, userId },
     include: {
@@ -209,7 +209,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     : undefined;
 
   const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
-    sharedExpenseInput ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
+    sharedExpenseInput || existing.sharedExpense ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
   return run(async (tx) => {
     const updatedTransaction = await tx.transaction.update({
       where: { id: existing.id },
@@ -248,7 +248,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
 
     const typeChanged = updatedTransaction.type !== existing.type;
     if (sharedExpenseInput || (existing.sharedExpense && (typeChanged || body.amount !== undefined))) {
-      await applySharedExpenseToTransaction(tx, userId, updatedTransaction, existing.type, sharedExpenseInput);
+      await applySharedExpenseToTransaction(tx, userId, updatedTransaction, existing.type, sharedExpenseInput, confirm);
     }
 
     // Checked after the row is locked by the update above: a share may have been committed since `existing` was read.

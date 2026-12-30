@@ -121,6 +121,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const targetCurrency = await resolveReportCurrency(userId, filters);
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
+  const converter = createDisplayConverter(targetCurrency);
   const [incomeRows, netIncomeRows, expenseRows, offsetRows, shareRows] =
     await Promise.all([
       prisma.transaction.groupBy({
@@ -152,11 +153,10 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
         where: offsetWhere,
         _sum: { amount: true }
       }),
-      getAcceptedShareRows(baseWhere)
+      getAcceptedShareRows(baseWhere, converter)
     ]);
   const expenseReimbursementRows = [...offsetRows, ...shareRows.expense];
 
-  const converter = createDisplayConverter(targetCurrency);
   const [
     totalGrossIncome,
     ordinaryNetIncome,
@@ -231,7 +231,7 @@ export async function getCategoryTotals(
       where: offsetWhere,
       _sum: { amount: true }
     }),
-    getAcceptedShareRows(baseWhere),
+    getAcceptedShareRows(baseWhere, converter),
     prisma.transaction.groupBy({
       by: ["categoryId", "executionCurrency"],
       where: {

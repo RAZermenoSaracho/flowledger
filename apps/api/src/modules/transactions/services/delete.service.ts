@@ -3,18 +3,48 @@ import { notFound } from "../../../utils/httpError.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
+import { lowestShare, removeSharedExpense } from "../../shared-expenses/services/apply.service.js";
+import { assertConfirmed, consequenceOf, isCancelled, mustKeep } from "../../shared-expenses/utils/corrections.js";
 
 /**
  * Deletes a transaction owned by `userId` (404 otherwise) and nothing else of anyone else's, in one transaction.
- * A linked shared expense survives: its origin snapshot is written and the database detaches it (`SetNull`),
- * keeping every share, payment and settlement, and `originTransactionDeletedAt` records when. A settlement
- * request that referenced the transaction keeps its status and gets `linkedTransactionDeletedAt` set once.
- * Runs Serializable so the snapshot is taken from the row being deleted (a concurrent edit is a 409 "Please
- * retry"). Only the deleter's notifications about the transaction are removed, and a final
- * `TransactionCorrection` row outlives the transaction.
+ * A shared record's shares are cancelled first (see `removeSharedExpense`), or with `shares: "keep"` stay exactly as
+ * they are, detached: the origin snapshot and date are written and `originTransactionDeletedAt` records when. Either
+ * way a change that affects others, or keeping what they owe without the record, needs `confirm`
+ * (409 `confirmation_required`). A settlement request that referenced the transaction keeps its status and gets
+ * `linkedTransactionDeletedAt` set once. Runs Serializable so the snapshot is taken from the row being deleted
+ * (a concurrent edit is a 409 "Please retry"). Only the deleter's notifications about the transaction are removed,
+ * and a final `TransactionCorrection` row outlives the transaction.
  */
-export async function deleteTransaction(userId: string, id: string) {
-  await runSerializable((tx) => deleteTransactionInTx(tx, userId, id), SHARED_EXPENSE_RETRY_MESSAGE, { retry: true });
+export async function deleteTransaction(
+  userId: string,
+  id: string,
+  options: { shares?: "cancel" | "keep"; confirm?: string } = {}
+) {
+  await runSerializable(
+    async (tx) => {
+      const shared = await tx.sharedExpense.findFirst({
+        where: { transactionId: id, ownerUserId: userId },
+        include: { transaction: true, participants: { include: { settlementRequests: true } } }
+      });
+      if (shared) {
+        if (options.shares === "keep") {
+          const type = shared.transaction?.type ?? "expense";
+          assertConfirmed(
+            shared.participants
+              .filter((row) => !isCancelled(row))
+              .map((row) => consequenceOf(row, mustKeep(row) ? lowestShare(row, type) : null)),
+            options.confirm
+          );
+        } else {
+          await removeSharedExpense(tx, userId, shared, { explicitDelete: true, confirm: options.confirm });
+        }
+      }
+      await deleteTransactionInTx(tx, userId, id);
+    },
+    SHARED_EXPENSE_RETRY_MESSAGE,
+    { retry: true }
+  );
 }
 
 /**
@@ -36,6 +66,7 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
         originCurrency: existing.executionCurrency,
         originGroupId: existing.groupId,
         originCategoryId: existing.categoryId,
+        originDate: existing.date,
         originTransactionDeletedAt: new Date()
       }
     });

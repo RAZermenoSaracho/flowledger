@@ -13,6 +13,7 @@ export function sharedExpenseOrigin(sharedExpense: SharedExpenseOriginInput): Sh
       currency: transaction.executionCurrency ?? null,
       groupId: transaction.groupId ?? null,
       categoryId: transaction.categoryId ?? null,
+      date: transaction.date ?? null,
       deleted: false,
       deletedAt: null
     };
@@ -22,6 +23,7 @@ export function sharedExpenseOrigin(sharedExpense: SharedExpenseOriginInput): Sh
     currency: sharedExpense.originCurrency ?? null,
     groupId: sharedExpense.originGroupId ?? null,
     categoryId: sharedExpense.originCategoryId ?? null,
+    date: sharedExpense.originDate ?? null,
     deleted: true,
     deletedAt: sharedExpense.originTransactionDeletedAt ?? null
   };

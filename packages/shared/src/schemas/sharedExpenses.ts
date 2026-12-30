@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PARTICIPANT_STATUSES, SHARED_EXPENSE_STATUSES } from "../constants/index.js";
-import { idSchema, nonNegativeDecimalAmountSchema, positiveDecimalAmountSchema } from "./common.js";
+import { confirmSchema, idSchema, nonNegativeDecimalAmountSchema, positiveDecimalAmountSchema } from "./common.js";
 
 /** Route params of `DELETE /shared-expenses/:id`: the shared expense id. */
 export const sharedExpenseParamsSchema = z.object({ id: idSchema });
@@ -10,7 +10,8 @@ export const sharedExpenseParticipantSchema = z.object({
   userId: z.string().min(1).optional().nullable(),
   participantName: z.string().trim().min(1).max(120),
   shareAmount: positiveDecimalAmountSchema,
-  paidAmount: nonNegativeDecimalAmountSchema.default("0"),
+  /** Read only for a manual participant on update (the owner corrects what was paid); ignored for app users. */
+  paidAmount: nonNegativeDecimalAmountSchema.optional(),
   status: z.enum(PARTICIPANT_STATUSES).default("pending")
 });
 
@@ -29,8 +30,12 @@ export const updateSharedExpenseSchema = z.object({
   title: z.string().trim().min(1).max(160),
   status: sharedExpenseStatusSchema
 }).partial().extend({
-  participants: z.array(sharedExpenseParticipantSchema).optional()
+  participants: z.array(sharedExpenseParticipantSchema).optional(),
+  confirm: confirmSchema
 });
+
+/** Query of `DELETE /shared-expenses/:id`. */
+export const deleteSharedExpenseQuerySchema = z.object({ confirm: confirmSchema });
 
 /** Body of `POST /shared-expenses/:id/accept|reject`: `participantId` targets one allocation; omitted, every proposed allocation of the caller on that expense. */
 export const respondSharedExpenseSchema = z.object({ participantId: z.string().min(1).optional() }).strict().default({});

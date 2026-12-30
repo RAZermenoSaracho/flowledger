@@ -385,6 +385,32 @@ export type RateNotes = {
   partial: boolean;
   excluded: string[];
   disclosures: ("rates_missing" | "stale_prices")[];
+  /** Shares of removed records with no stored date, left out of these dated figures; they make it `partial`. */
+  undatedShares?: string[];
   /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
   pricesAsOf?: string;
+};
+
+/** What one correction does to another person, listed by a 409 `confirmation_required` response. */
+export type ShareConsequence = {
+  participantId: string;
+  participantName: string;
+  currency: string;
+  from: string;
+  /** `null` when an unanswered or unused share is withdrawn. */
+  to: string | null;
+  paid: string;
+  acceptance: string;
+  pendingRequestIds: string[];
+};
+
+/** One entry of a share's correction history. */
+export type ShareCorrection = {
+  at: string;
+  from: string;
+  to: string;
+  currency: string;
+  ceiling: string;
+  paidFrom?: string;
+  paidTo?: string;
 };

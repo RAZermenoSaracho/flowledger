@@ -1,3 +1,4 @@
+import type { ShareCorrection } from "@flowledger/shared";
 import type { PublicUser } from "./users.types";
 import type { SHARE_ACCEPTANCES, ParticipantStatus, SharedExpenseStatus, TransactionType } from "@flowledger/shared";
 import type { Transaction } from "./transactions.types";
@@ -15,6 +16,7 @@ export type SharedExpenseParticipant = {
   shareAmount: string;
   /** Exact decimal string in the share's `currency`. */
   paidAmount: string;
+  corrections?: ShareCorrection[] | null;
   status: ParticipantStatus;
   /** Consent state; manual participants are always `accepted`. Absent only in payloads that predate consent. */
   acceptance?: ShareAcceptance;
@@ -47,6 +49,8 @@ export type SharedExpense = {
   status: SharedExpenseStatus;
   transaction?: SharedExpenseTransaction | null;
   owner?: PublicUser;
+  /** The deleted original's date; `null` while it exists or when it was never stored. */
+  originDate?: string | null;
   participants: SharedExpenseParticipant[];
   createdAt: string;
   updatedAt: string;

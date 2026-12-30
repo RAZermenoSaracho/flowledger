@@ -550,6 +550,8 @@ model SharedExpense {
   originCurrency             String?
   originGroupId              String?
   originCategoryId           String?
+  /// The transaction's date, written only when it is deleted; null on records detached before it was stored.
+  originDate                 DateTime?
   originTransactionDeletedAt DateTime?
   ownerUserId                String
   title                      String
@@ -576,6 +578,8 @@ model SharedExpenseParticipant {
   acceptance         ShareAcceptance     @default(proposed)
   /// The participant's own category for this share, private to them: the client omits it unless selected.
   categoryId         String?
+  /// Append-only history of owner corrections (see `corrections.ts`); null when the share was never corrected.
+  corrections        Json?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   sharedExpense      SharedExpense       @relation(fields: [sharedExpenseId], references: [id], onDelete: Cascade)

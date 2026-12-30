@@ -11,6 +11,7 @@ import { valueInCurrency } from "./valuation.js";
 export function createDisplayConverter(to: string) {
   const rates = new Map<string, ReturnType<typeof getDisplayRate>>();
   const excluded = new Set<string>();
+  const undated = new Map<string, Prisma.Decimal>();
   let outdated = false;
   let oldest: string | undefined;
 
@@ -35,9 +36,14 @@ export function createDisplayConverter(to: string) {
       outdated = true;
       return { value, status: "outdated", asOf };
     },
+    /** Records an amount a dated figure had to leave out because its date is unknown. */
+    addUndated(amount: Prisma.Decimal, from: string) {
+      undated.set(from, undated.get(from)?.plus(amount) ?? amount);
+    },
     notes(): RateNotes {
       return {
-        partial: excluded.size > 0,
+        partial: excluded.size > 0 || undated.size > 0,
+        ...(undated.size ? { undatedShares: [...undated].map(([code, amount]) => `${amount.toFixed()} ${code}`).sort() } : {}),
         excluded: [...excluded].sort(),
         ...(oldest ? { pricesAsOf: oldest } : {}),
         disclosures: [

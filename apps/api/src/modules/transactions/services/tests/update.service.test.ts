@@ -343,7 +343,8 @@ describe("updateTransaction", () => {
         "user-1",
         expect.objectContaining({ id: "txn-1" }),
         "expense",
-        sharing
+        sharing,
+        undefined
       );
     });
 
@@ -366,7 +367,7 @@ describe("updateTransaction", () => {
 
       await updateTransaction("user-1", "txn-1", { amount: "75" });
 
-      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.anything(), "expense", undefined);
+      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.anything(), "expense", undefined, undefined);
     });
 
     it("re-applies sharing when the type of a shared transaction changes (flip or transfer)", async () => {
@@ -377,7 +378,7 @@ describe("updateTransaction", () => {
 
       await updateTransaction("user-1", "txn-1", { type: "transfer" });
 
-      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.objectContaining({ type: "transfer" }), "expense", undefined);
+      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.objectContaining({ type: "transfer" }), "expense", undefined, undefined);
     });
 
     it("skips the helper for an unrelated edit of a shared transaction", async () => {
