@@ -75,7 +75,7 @@ describe("getTransactions", () => {
 
     await getTransactions(mockRequest({ query: { query: "{}" } }), res);
 
-    expect(listTransactions).toHaveBeenCalledWith("user-1", "{}");
+    expect(listTransactions).toHaveBeenCalledWith("user-1", "{}", undefined);
     expect(res.json).toHaveBeenCalledWith({
       data: [{ id: "txn-1" }],
       meta: undefined

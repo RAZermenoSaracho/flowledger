@@ -43,12 +43,12 @@ type ShareRelations = Prisma.TransactionGetPayload<{ select: typeof shareSelect 
  * the converter.
  */
 export async function shareAmounts(row: ChargedRecord & Partial<ShareRelations>, converter: DisplayConverter) {
-  const converted = await Promise.all(
-    (row.sharedExpense?.participants ?? []).map((share) => {
-      const counted = prorate(share, row, converter.currency);
-      return converter.convert(counted.shareAmount, counted.currency);
-    })
-  );
+  const sums = new Map<string, Prisma.Decimal>();
+  for (const share of row.sharedExpense?.participants ?? []) {
+    const { currency, shareAmount } = prorate(share, row, converter.currency);
+    sums.set(currency, (sums.get(currency) ?? new Prisma.Decimal(0)).plus(shareAmount));
+  }
+  const converted = await Promise.all([...sums].map(([currency, sum]) => converter.convert(sum, currency)));
   return converted.reduce((total, { value }) => (value ? total.plus(value) : total), new Prisma.Decimal(0));
 }
 
@@ -220,36 +220,34 @@ export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, 
     share.own ? { ...share, shareAmount: share.shareAmount.negated() } : share
   );
 
-  const buckets = new Map<string, { type: string; categoryId: string | null; executionCurrency: string; amount: Prisma.Decimal }>();
+  const buckets = new Map<string, { type: string; categoryId: string | null; executionCurrency: string; amount: Prisma.Decimal; line: "others" | "own" }>();
   for (const { type, categoryId, currency: executionCurrency, shareAmount, own } of shares) {
     const key = `${type}:${categoryId}:${executionCurrency}:${own}`;
     const amount = (buckets.get(key)?.amount ?? new Prisma.Decimal(0)).plus(shareAmount);
-    buckets.set(key, { type, categoryId, executionCurrency, amount });
+    buckets.set(key, { type, categoryId, executionCurrency, amount, line: own ? "own" : "others" });
   }
   const rows = [...buckets.values()];
   return {
     expense: rows
       .filter((row) => row.type === "expense")
-      .map(({ categoryId, executionCurrency, amount }) => ({ expenseOffsetCategoryId: categoryId, executionCurrency, _sum: { amount } })),
+      .map(({ categoryId, executionCurrency, amount, line }) => ({ expenseOffsetCategoryId: categoryId, executionCurrency, line, _sum: { amount } })),
     income: rows
       .filter((row) => row.type === "income")
-      .map(({ categoryId, executionCurrency, amount }) => ({ categoryId, executionCurrency, _sum: { amount } }))
+      .map(({ categoryId, executionCurrency, amount, line }) => ({ categoryId, executionCurrency, line, _sum: { amount } }))
   };
 }
 
-/** The user's own accepted shares as cashflow rows: no gross amount, and a negative share that raises the net figure. */
-export async function getOwnShareCashflowRows(where: Prisma.TransactionWhereInput, converter: DisplayConverter) {
-  const rows = await Promise.all(
-    (await getOwnShares(where, converter)).map(async ({ type, date, categoryId, currency, shareAmount }) => {
-      // Cashflow is by month: an unknown date has no row.
-      if (!date) {
-        converter.addUndated(shareAmount, currency, categoryId);
-        return [];
-      }
-      const { value } = await converter.convert(shareAmount, currency);
-      if (!value) return [];
-      return [{ type, date, categoryId, currency, amount: new Prisma.Decimal(0), acceptedShares: value.negated() }];
-    })
-  );
-  return rows.flat();
+/**
+ * {@link getShareEntries} as cashflow rows: no amount of their own, only the accepted share, negative for the user's own
+ * share of another's record. A share with no stored date has no month, so the converter is told instead.
+ */
+export async function getShareCashflowRows(where: Prisma.TransactionWhereInput, converter: DisplayConverter) {
+  return (await getShareEntries(where, converter)).flatMap(({ type, categoryId, currency, shareAmount, own, record }) => {
+    if (!record.date) {
+      converter.addUndated(shareAmount, currency, categoryId);
+      return [];
+    }
+    const acceptedShares = own ? shareAmount.negated() : shareAmount;
+    return [{ type, date: record.date, categoryId, currency, amount: new Prisma.Decimal(0), acceptedShares, own }];
+  });
 }

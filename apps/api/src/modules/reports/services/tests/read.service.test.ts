@@ -154,7 +154,7 @@ describe("getSummaryReport", () => {
   it("uses net amounts for reportIncome/reportExpenses by default", async () => {
     groupByMock
       .mockResolvedValueOnce([groupByRow(1000)] as never)
-      .mockResolvedValueOnce([groupByRow(800)] as never)
+      .mockResolvedValueOnce([groupByRow(200)] as never) // offset income, off net income
       .mockResolvedValueOnce([groupByRow(400)] as never)
       .mockResolvedValueOnce([groupByRow(200)] as never)
       .mockResolvedValueOnce([] as never)
@@ -494,9 +494,9 @@ describe("credit-card reporting", () => {
     const incomeWheres = wheres.filter((w) => w.type === "income" && w.AND);
     expect(incomeWheres.length).toBe(2);
     const offset = wheres.find(
-      (w) => w.type === "income" && typeof w.expenseOffsetCategoryId === "object" && w.expenseOffsetCategoryId?.not === null
+      (w) => w.type === "income" && typeof w.expenseOffsetCategoryId === "object" && w.expenseOffsetCategoryId?.not === null && !w.AND
     );
-    expect(offset!.AND).toBeUndefined();
+    expect(offset).toBeDefined();
   });
 });
 
