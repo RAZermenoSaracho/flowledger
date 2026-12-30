@@ -27,7 +27,7 @@ Already right: category records (each line once), category and group budgets (fr
 
 Left alone:
 - Net worth, debt lists and person balances: they add per-record values that the screens list one by one; their lines must keep adding up to their total (step 6).
-- Totals the screen adds from several rounded rows (categories, months, recurring items): each row is its own figure, so their sum can differ from a once-converted total by a cent per part. Removing that needs unrounded API values or cent allocation: owner decision.
+- Totals the screen adds from several rounded rows (categories, months, recurring items): each row is its own figure, so their sum can differ from a once-converted total by a cent per part. Kept that way (see design.md).
 - Transaction list values and summary: stored values by design, not report rates.
 - Card periods, goals, reminders: the card's billing zone and the account's own currency by design.
 
