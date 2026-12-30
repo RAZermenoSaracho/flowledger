@@ -23,6 +23,15 @@ export type CategoryFormValues = {
   monthlyBudget?: string | null;
 };
 
+/** What is typed in a category form, held outside it so that it survives the form unmounting. */
+export type CategoryFormInput = {
+  name: string;
+  type: CategoryType;
+  color: string;
+  /** `null` until the budget is typed. */
+  budget: string | null;
+};
+
 /** Spent against a limit for the current month. `partial` means an amount had no exchange rate and is left out. */
 export type BudgetFigures = {
   currency: string;

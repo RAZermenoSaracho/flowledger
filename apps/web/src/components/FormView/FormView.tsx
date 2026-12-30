@@ -41,7 +41,8 @@ export function FormView({
   backLink,
   isNew,
   actions,
-  recordPager
+  recordPager,
+  unsaved
 }: {
   title: string;
   subtitle?: string;
@@ -54,6 +55,8 @@ export function FormView({
   isNew?: boolean;
   actions?: ReactNode;
   recordPager?: RecordPagerConfig;
+  /** Input the page holds outside `draft`; it shares this view's guard. `saving`: all of it is being saved. Needs `draft`. */
+  unsaved?: { dirty: boolean; saving: boolean };
 }) {
   const reasonId = useId();
   const location = useLocation();
@@ -147,7 +150,14 @@ export function FormView({
       {headerExtra}
       {tabs && tabs.length > 0 ? <UrlTabs tabs={tabs} /> : null}
       {children}
-      {draft ? <LeaveGuard when={draft.isDirty} saving={draft.isSaving} onDiscard={draft.cancel} /> : null}
+      {draft ? (
+        <LeaveGuard
+          when={draft.isDirty || Boolean(unsaved?.dirty)}
+          // Only when nothing unsaved is left out of a save.
+          saving={(!draft.isDirty || draft.isSaving) && (!unsaved?.dirty || unsaved.saving)}
+          onDiscard={draft.cancel}
+        />
+      ) : null}
     </div>
   );
 }

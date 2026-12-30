@@ -47,6 +47,7 @@ export function CategoriesPage() {
     null
   );
   const [isEditDirty, setIsEditDirty] = useState(false);
+  const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -145,6 +146,9 @@ export function CategoriesPage() {
     remove: deleteCategory
   });
 
+  const unsavedEdit = isEditingCard && isEditDirty;
+  const unsavedCreate = isFormOpen && isCreateDirty;
+
   return (
     <div className="grid gap-6">
       {isFormOpen ? (
@@ -164,6 +168,7 @@ export function CategoriesPage() {
               <CategoryForm
                 submitLabel="Save category"
                 pending={createCategory.isPending}
+                onDirtyChange={setIsCreateDirty}
                 onSubmit={async (values) => {
                   await createCategory.mutateAsync(values);
                 }}
@@ -238,9 +243,12 @@ export function CategoriesPage() {
       />
       {recordActions.dialog}
       <LeaveGuard
-        when={isEditingCard && isEditDirty}
-        saving={updateCategory.isPending}
-        onDiscard={() => setEditingCategoryId(null)}
+        when={unsavedEdit || unsavedCreate}
+        saving={(!unsavedEdit || updateCategory.isPending) && (!unsavedCreate || createCategory.isPending)}
+        onDiscard={() => {
+          setEditingCategoryId(null);
+          setIsFormOpen(false);
+        }}
       />
     </div>
   );
