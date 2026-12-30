@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ListView } from "../../components/ListView";
 import { RecordCard } from "../../components/RecordCard";
+import { removedRecordBackState } from "../useKeepListFocus";
 
 /** A list whose cards remove themselves, either at once or behind a confirmation shown outside the list. */
 function Harness({ ids = ["a", "b", "c"], confirm = false }: { ids?: string[]; confirm?: boolean }) {
@@ -99,10 +100,87 @@ describe("useKeepListFocus", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("leaves focus alone for a mouse user", async () => {
+  it("moves a mouse user's place too", async () => {
     const user = userEvent.setup();
     renderList();
     await user.click(screen.getByRole("button", { name: "Remove b" }));
+    expect(link("c")).toHaveFocus();
+  });
+
+  it("forgets the row once the user presses on something that takes no focus", () => {
+    renderList();
+    link("a").focus();
+    link("a").blur();
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "Things" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(document.body).toHaveFocus();
+  });
+
+  it("focuses the record that took the place of one deleted on its own page", () => {
+    removedRecordBackState("b", { from: "/", pager: { ids: ["a", "b", "c"] } });
+    renderList({ ids: ["a", "c"] });
+    expect(link("c")).toHaveFocus();
+  });
+
+  it("waits for a cached list to drop the deleted record", () => {
+    removedRecordBackState("a", { from: "/", pager: { ids: ["a", "b"] } });
+    renderList({ ids: ["a", "b"] });
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(link("b")).toHaveFocus();
+  });
+
+  it("drops the deleted record once the user does something else", () => {
+    removedRecordBackState("b", { from: "/", pager: { ids: ["a", "b", "c"] } });
+    fireEvent.keyDown(document, { key: "Tab" });
+    renderList({ ids: ["a", "c"] });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("ignores a record deleted from another list", () => {
+    removedRecordBackState("b", { from: "/debts?tab=balances", pager: { ids: ["a", "b", "c"] } });
+    renderList({ ids: ["a", "c"] });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("marks the restored focus until it moves on, so a ring is drawn", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole("button", { name: "Remove b" }));
+    expect(link("c")).toHaveAttribute("data-focus-restored");
+    screen.getByRole("button", { name: "Elsewhere" }).focus();
+    expect(link("c")).not.toHaveAttribute("data-focus-restored");
+  });
+
+  it("focuses the row rather than a button that acts on Enter", async () => {
+    const user = userEvent.setup();
+    function Requests() {
+      const [rows, setRows] = useState(["a", "b"]);
+      return (
+        <ListView
+          title="Requests"
+          items={rows}
+          rowKey={(id) => id}
+          emptyText="Nothing here"
+          renderItem={(id) => (
+            <button type="button" onClick={() => setRows(rows.filter((row) => row !== id))}>
+              Approve {id}
+            </button>
+          )}
+        />
+      );
+    }
+    render(<Requests />);
+    await user.click(screen.getByRole("button", { name: "Approve a" }));
+    expect(screen.getByRole("button", { name: "Approve b" }).closest("[data-list-row]")).toHaveFocus();
+  });
+
+  it("does not pull the page back once the user has scrolled", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    removedRecordBackState("b", { from: "/", pager: { ids: ["a", "b", "c"] } });
+    fireEvent.wheel(document);
+    renderList({ ids: ["a", "c"] });
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    focus.mockRestore();
   });
 });
