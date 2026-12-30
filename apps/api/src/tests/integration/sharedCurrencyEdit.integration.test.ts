@@ -186,6 +186,26 @@ describe("currency of a shared transaction", () => {
     ]);
   });
 
+  it("refuses an income share moved below what is recorded as paid in the new currency", async () => {
+    const s = await shared();
+    const created = await request(app).post("/transactions").set(s.auth)
+      .send({ name: "Gift", type: "income", amount: "200", executionCurrency: "USD", date: new Date().toISOString() });
+    const id = created.body.transaction.id as string;
+    const sam = (share: string, extra: object = {}) => ({
+      sharedExpense: { enabled: true, title: "Gift", participants: [{ manualName: "Sam", share, ...extra }] }
+    });
+    const edit = (body: object) => request(app).put(`/transactions/${id}`).set(s.auth).send(body);
+    expect((await edit(sam("40"))).status).toBe(200);
+    const move = (paidAmount: string) => edit({ executionCurrency: "MXN", amount: "3600", ...sam("360", { paidAmount }) });
+
+    const refused = await move("500");
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(refused.body.issues.fieldErrors["sharedExpense.participants.0.share"]).toEqual([
+      "Sam's share cannot be below what was paid plus pending settlement requests."
+    ]);
+    expect((await move("360")).status).toBe(200);
+  });
+
   it("leaves a cancelled, paid share in its currency and gives its user a new line in the new one", async () => {
     const s = await shared();
     await s.accept();

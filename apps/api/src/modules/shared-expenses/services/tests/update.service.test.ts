@@ -28,7 +28,6 @@ const existing = { id: "se-1", transactionId: "txn-1", status: "open", ownerUser
 
 describe("updateSharedExpense", () => {
   beforeEach(() => {
-    prismaMock.sharedExpense.findUniqueOrThrow.mockResolvedValue(existing as never);
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg) =>
       typeof arg === "function" ? (arg as (tx: unknown) => unknown)(prismaMock) : Promise.resolve(arg)
     );
@@ -53,8 +52,9 @@ describe("updateSharedExpense", () => {
 
   it("applies the record as it is inside the transaction, not as first read", async () => {
     const moved = { ...transaction, executionCurrency: "MXN" };
-    prismaMock.sharedExpense.findFirst.mockResolvedValue(existing as never);
-    prismaMock.sharedExpense.findUniqueOrThrow.mockResolvedValue({ ...existing, transaction: moved } as never);
+    prismaMock.sharedExpense.findFirst
+      .mockResolvedValueOnce(existing as never)
+      .mockResolvedValueOnce({ ...existing, transaction: moved } as never);
     applyMock.mockResolvedValue({ id: "se-1" } as never);
 
     await updateSharedExpense("owner-1", "se-1", { title: "Renamed" } as never);

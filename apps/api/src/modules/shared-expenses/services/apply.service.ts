@@ -262,8 +262,9 @@ export async function applySharedExpenseToTransaction(
     const paidAmount = paidOf(entry);
     const currency = movesCurrency(entry) ? transaction.executionCurrency : entry.row.currency;
     if (!paidAmount.eq(entry.row.paidAmount)) assertAmountPrecision(paidAmount, currency, `${field}.paidAmount`);
-    // A moved row has no money in its old currency, so there is nothing to compare the new share with.
-    if (!movesCurrency(entry)) assertShareEditable({ ...entry.row, paidAmount }, entry.share, `${field}.share`, transaction.type);
+    // A moved row has no money in its old currency: its new share is compared only with what is paid in the new one.
+    const shareAmount = movesCurrency(entry) ? Prisma.Decimal.max(entry.share, paidAmount) : entry.row.shareAmount;
+    assertShareEditable({ ...entry.row, shareAmount, paidAmount }, entry.share, `${field}.share`, transaction.type);
   }
   assertConfirmed(
     [
@@ -317,7 +318,7 @@ export async function applySharedExpenseToTransaction(
       else if (row.acceptance === "rejected" && (amountChanged || moved)) acceptance = "proposed";
     }
     if (amountChanged || paidChanged || moved || acceptance !== row.acceptance) {
-      const records = (amountChanged || moved) && (row.acceptance === "accepted" || mustKeep(row)) ? true : paidChanged;
+      const records = ((amountChanged || moved) && (row.acceptance === "accepted" || mustKeep(row))) || paidChanged;
       const updated = await tx.sharedExpenseParticipant.updateMany({
         where: {
           id: row.id,

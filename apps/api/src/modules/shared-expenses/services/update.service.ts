@@ -46,7 +46,11 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
 
   return runSerializable(async (tx) => {
     // Read again under the lock: a currency change since the read above must not be undone.
-    const current = await tx.sharedExpense.findUniqueOrThrow({ where: { id: existing.id }, include: { transaction: true } });
+    const current = await tx.sharedExpense.findFirst({
+      where: { id: existing.id, ownerUserId: userId },
+      include: { transaction: true }
+    });
+    if (!current) throw notFound("Shared expense");
     if (!current.transaction) throw conflict(RECORD_DELETED);
     const updated = await applySharedExpenseToTransaction(tx, userId, current.transaction, current.transaction.type, {
       enabled: true,
