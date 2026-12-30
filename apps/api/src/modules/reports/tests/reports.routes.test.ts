@@ -150,4 +150,102 @@ describe("/reports routes", () => {
       expect(theirs.body.netWorth).toMatchObject({ status: "ok", total: 0 });
     });
   });
+
+  it("reports holdings by kind for the owner only, without archived accounts", async () => {
+    const owner = await createAuthedUser(app);
+    const other = await createAuthedUser(app);
+    const { prisma } = await import("../../../db/prisma.js");
+
+    async function seedHolding(userId: string, price: string, extra: { isArchived?: boolean; kind?: "etf" | "crypto" } = {}) {
+      const account = await prisma.account.create({
+        data: { userId, name: `Broker ${price}`, type: "investment", currency: "USD", isArchived: extra.isArchived ?? false }
+      });
+      await prisma.holding.create({
+        data: {
+          userId,
+          accountId: account.id,
+          kind: extra.kind ?? "etf",
+          name: `Asset ${price}`,
+          quantity: "1",
+          manualUnitPrice: price,
+          manualPriceCurrency: "USD",
+          manualPricedAt: new Date()
+        }
+      });
+    }
+    await seedHolding(owner.user.id, "250");
+    await seedHolding(owner.user.id, "750", { kind: "crypto" });
+    await seedHolding(owner.user.id, "999", { isArchived: true });
+    await seedHolding(other.user.id, "5000");
+
+    const response = await request(app)
+      .get("/reports/asset-allocation")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ currency: "USD" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      total: 1000,
+      partial: false,
+      rows: [
+        { kind: "crypto", value: 750, percent: 75 },
+        { kind: "etf", value: 250, percent: 25 }
+      ]
+    });
+  });
+
+  it("lists monthly expenses at their full charge, without income, transfers or other users", async () => {
+    const owner = await createAuthedUser(app);
+    const other = await createAuthedUser(app);
+    const { prisma } = await import("../../../db/prisma.js");
+    const day = 86_400_000;
+
+    async function seed(userId: string, name: string, type: "expense" | "income" | "transfer", amount: string) {
+      const ids: string[] = [];
+      for (const age of [62, 32, 2]) {
+        const row = await prisma.transaction.create({
+          data: { userId, name, type, amount, accountAmount: amount, amountInPreferredCurrency: amount, date: new Date(Date.now() - age * day) }
+        });
+        ids.push(row.id);
+      }
+      return ids;
+    }
+    for (const transactionId of await seed(owner.user.id, "Rent", "expense", "1000")) {
+      await prisma.sharedExpense.create({
+        data: {
+          transactionId,
+          ownerUserId: owner.user.id,
+          title: "Rent",
+          totalAmount: "1000",
+          participants: { create: { participantName: "Ana", shareAmount: "400", acceptance: "accepted" } }
+        }
+      });
+    }
+    await seed(owner.user.id, "Gym", "expense", "50");
+    await seed(owner.user.id, "Salary", "income", "9000");
+    await seed(owner.user.id, "Gym", "income", "50"); // a refund never offsets or adds to the series
+    await seed(owner.user.id, "Card payment", "transfer", "300");
+    await seed(other.user.id, "Other rent", "expense", "700");
+
+    const response = await request(app)
+      .get("/reports/recurring-expenses")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ currency: "USD", timeZone: "UTC" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      partial: false,
+      monthlyEstimate: 1050,
+      items: [
+        { name: "Rent", amount: 1000, occurrences: 3 },
+        { name: "Gym", amount: 50, occurrences: 3 }
+      ]
+    });
+
+    const invalid = await request(app)
+      .get("/reports/recurring-expenses")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ timeZone: "Not/AZone" });
+    expect(invalid.status).toBe(400);
+  });
 });

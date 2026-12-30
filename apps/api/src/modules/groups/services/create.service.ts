@@ -32,12 +32,13 @@ export async function grantGroupCategoriesToUser(
 /** Creates a group owned by `userId`, seeding the owner as its first admin member. */
 export async function createGroup(
   userId: string,
-  input: { name: string; description?: string | null }
+  input: { name: string; description?: string | null; currency?: string }
 ) {
   return publicizeUsers(await prisma.group.create({
     data: {
       name: input.name,
       description: input.description ?? null,
+      currency: input.currency ?? null,
       ownerUserId: userId,
       members: {
         create: {

@@ -40,6 +40,7 @@ export function draftFromTransaction(transaction: Transaction): TransactionDraft
     creditCardKind: transaction.creditCardKind ?? "",
     groupId: transaction.groupId ?? "",
     notes: transaction.notes ?? "",
+    isSettlement: transaction.isSettlement ?? false,
     isShared: Boolean(shared),
     sharedTitle: shared?.title ?? "",
     participants: (shared?.participants ?? []).map(
@@ -82,6 +83,7 @@ export function newTransactionDraft(
     creditCardKind: "",
     groupId: "",
     notes: "",
+    isSettlement: false,
     isShared: false,
     sharedTitle: "",
     participants: [],

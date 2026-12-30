@@ -18,13 +18,18 @@ export type SharedExpenseParticipant = {
   status: ParticipantStatus;
   /** Consent state; manual participants are always `accepted`. Absent only in payloads that predate consent. */
   acceptance?: ShareAcceptance;
+  /** Sent only on the viewer's own rows: the category they filed the share under. */
+  categoryId?: string | null;
 };
 
 /** Transaction fields every viewer of a shared expense gets; the owner also receives the rest of the {@link Transaction}. */
 export type SharedExpenseTransaction = Pick<
   Transaction,
   "id" | "name" | "amount" | "executionCurrency" | "type" | "date" | "categoryId" | "groupId"
->;
+> & {
+  /** A refund's shares take expense categories; the owner's offset category itself is not always sent. */
+  isRefund?: boolean;
+};
 
 /** Shared expense record shape. */
 export type SharedExpense = {

@@ -15,7 +15,6 @@ export type SettlementApprovalDraft = {
   accountAmount: string;
   accountId: string;
   categoryId: string;
-  expenseOffsetCategoryId: string;
 };
 
 /** Which tab of the debts page is active. */

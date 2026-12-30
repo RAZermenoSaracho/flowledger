@@ -1,7 +1,7 @@
+import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
-import { assertAllowedQueryFields } from "../../../db/sieveFieldGuard.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { parseQueryParam } from "../../../utils/parseQueryParam.js";
 import type {
@@ -14,9 +14,30 @@ import { redactGroupForNonMembers } from "../utils/groupVisibility.js";
 import { withVisibleTransaction } from "../utils/transactionVisibility.js";
 import { assertNoBlockedInvitees } from "../../users/services/read.service.js";
 
-const sharedExpensesSieve = createSieve(prisma.sharedExpense);
-// Participants can list these rows, so a filter on `transaction.*` would reveal the owner's private fields.
-const QUERYABLE_FIELDS = new Set(["id", "title", "totalAmount", "status", "createdAt", "updatedAt"]);
+const sharedExpensesSieve = createSieve(prisma.sharedExpense, {
+  fields: LIST_QUERY_FIELDS.sharedExpenses,
+  include: {
+    transaction: true,
+    participants: { include: { user: { select: publicUserSelect } } },
+    owner: { select: publicUserSelect }
+  }
+});
+
+/** Adds `categoryId` to the viewer's own participant rows; it is private, so no other row ever carries it. */
+async function withOwnCategory<T extends object>(userId: string, expenses: T[]): Promise<T[]> {
+  const rowsOf = (expense: T) => (expense as { participants?: { id: string; userId: string | null }[] }).participants;
+  const ownIds = expenses.flatMap((expense) => (rowsOf(expense) ?? []).filter((row) => row.userId === userId).map((row) => row.id));
+  if (ownIds.length === 0) return expenses;
+  const own = await prisma.sharedExpenseParticipant.findMany({
+    where: { id: { in: ownIds }, userId },
+    select: { id: true, categoryId: true }
+  });
+  const categoryById = new Map(own.map((row) => [row.id, row.categoryId]));
+  return expenses.map((expense) => ({
+    ...expense,
+    participants: rowsOf(expense)?.map((row) => (categoryById.has(row.id) ? { ...row, categoryId: categoryById.get(row.id) } : row))
+  }));
+}
 
 /** Fetches a transaction owned by `userId`, or `null` if no `transactionId` was given; throws if `transactionId` was given but doesn't resolve. */
 export async function getOwnedTransaction(userId: string, transactionId?: string) {
@@ -116,7 +137,6 @@ export async function listSharedExpenses(
   rawQuery: string | undefined
 ) {
   const input = parseQueryParam<SharedExpensesQueryInput>(rawQuery, "shared-expenses");
-  assertAllowedQueryFields({ where: input.where, sort: input.sort }, QUERYABLE_FIELDS);
   const visibleIds = await getVisibleSharedExpenseIds(userId);
   const scopeCondition = { field: "id", op: "in" as const, value: visibleIds };
   const where = input.where
@@ -127,16 +147,11 @@ export async function listSharedExpenses(
     SharedExpenseListRecord & { transaction?: Record<string, unknown> | null }
   >({
     where,
-    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }],
-    include: {
-      transaction: true,
-      participants: { include: { user: { select: publicUserSelect } } },
-      owner: { select: publicUserSelect }
-    }
+    sort: input.sort ?? [{ field: "createdAt", direction: "desc" }]
   });
   return redactGroupForNonMembers(
     userId,
-    publicizeUsers(result.data.map((sharedExpense) => withVisibleTransaction(sharedExpense, userId)))
+    publicizeUsers(await withOwnCategory(userId, result.data.map((sharedExpense) => withVisibleTransaction(sharedExpense, userId))))
   );
 }
 
@@ -158,5 +173,6 @@ export async function getSharedExpenseById(userId: string, sharedExpenseId: stri
   });
   if (!sharedExpense) throw notFound("Shared expense");
 
-  return redactGroupForNonMembers(userId, publicizeUsers(withVisibleTransaction(sharedExpense, userId)));
+  const [own] = await withOwnCategory(userId, [withVisibleTransaction(sharedExpense, userId)]);
+  return redactGroupForNonMembers(userId, publicizeUsers(own!));
 }

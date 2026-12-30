@@ -16,7 +16,7 @@ export function createDisplayConverter(to: string) {
 
   return {
     currency: to,
-    async convert(amount: Prisma.Decimal, from: string): Promise<{ value: Prisma.Decimal | null; status?: RateStatus; asOf?: string }> {
+    async convert(amount: Prisma.Decimal, from: string): Promise<{ value: Prisma.Decimal | null; status?: RateStatus; asOf?: string; rate?: Prisma.Decimal.Value }> {
       if (from === to || amount.isZero()) return { value: amount };
       let pending = rates.get(from);
       if (!pending) {
@@ -31,9 +31,9 @@ export function createDisplayConverter(to: string) {
       const value = valueInCurrency(amount, found.rate, to);
       const asOf = found.asOf?.toISOString();
       if (asOf && (!oldest || asOf < oldest)) oldest = asOf;
-      if (!found.stale) return { value, asOf };
+      if (!found.stale) return { value, asOf, rate: found.rate };
       outdated = true;
-      return { value, status: "outdated", asOf };
+      return { value, status: "outdated", asOf, rate: found.rate };
     },
     notes(): RateNotes {
       return {

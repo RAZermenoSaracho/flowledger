@@ -2,7 +2,7 @@ import { listPaginationSchema, listSortSchema } from "@flowledger/shared";
 import { createDataSieve, OPERATORS, prismaAdapter } from "datasieve";
 import { badRequest } from "../utils/httpError.js";
 import { prisma } from "./prisma.js";
-import { assertSafeQueryFields } from "./sieveFieldGuard.js";
+import { assertAllowedQueryFields } from "./sieveFieldGuard.js";
 import type { Sieve } from "./sieve.types.js";
 
 /**
@@ -12,7 +12,8 @@ import type { Sieve } from "./sieve.types.js";
  * - `caseInsensitiveMode: true` — FlowLedger always runs on Postgres,
  *   where Prisma's `mode: "insensitive"` is supported (the adapter
  *   defaults this off since SQLite rejects it outright).
- * - Rejects queries reaching another user's record or a stored hash through a relation path, see {@link assertSafeQueryFields}.
+ * - Accepts `where`, `sort`, `pagination`, `groupBy` and `aggregations` only, naming listed fields only (400 otherwise).
+ * - `include` is fixed here, so a query can't carry its own.
  * - No `defaultPageSize` — a query that omits `pagination` runs fully
  *   unpaginated rather than being silently capped.
  *
@@ -22,34 +23,42 @@ import type { Sieve } from "./sieve.types.js";
  * with no sort) so rows sharing a sort value never move between pages.
  *
  * @param delegate - A Prisma model delegate, e.g. `prisma.transaction`.
+ * @param options.fields - Every field path a query may name, matched exactly; see `LIST_QUERY_FIELDS`.
+ * @param options.include - The relations every result of this sieve loads.
  * @param options.maxPageSize - Upper bound for a requested page size; unbounded when omitted.
  *
  * @example
  * ```ts
- * export const transactionsSieve = createSieve(prisma.transaction);
+ * export const groupsSieve = createSieve(prisma.group, { fields: LIST_QUERY_FIELDS.groups });
  * ```
  */
 export function createSieve<TDelegate>(
   delegate: TDelegate,
-  options: { maxPageSize?: number } = {}
+  options: { fields: readonly string[]; include?: object; maxPageSize?: number }
 ): Sieve {
+  const fields: ReadonlySet<string> = new Set(options.fields);
   const engine = createDataSieve<TDelegate>({
     adapter: prismaAdapter(prisma, { caseInsensitiveMode: true })
   });
 
   return {
     async query<T>(query: unknown) {
-      assertSafeQueryFields(query);
+      const { where, sort, pagination: _pagination, groupBy, aggregations, ...rest } = query as Record<string, unknown>;
+      const unknownKey = Object.keys(rest)[0];
+      if (unknownKey) throw badRequest(`Query key ${unknownKey} isn't supported`);
       assertKnownOperators(query);
+      const bounded = boundPaginatedQuery(query, options.maxPageSize) as object;
+      assertAllowedQueryFields({ where, sort, groupBy, aggregations }, fields);
       return engine.query<T>({
         resource: delegate,
-        query: boundPaginatedQuery(query, options.maxPageSize)
+        query: options.include ? { ...bounded, include: options.include } : bounded
       });
     }
   };
 }
 
-function boundPaginatedQuery(query: unknown, maxPageSize?: number): unknown {
+/** Validates a query's `sort` and `pagination` (400), clamps the page size to `maxPageSize` and appends the `id` sort key. */
+export function boundPaginatedQuery(query: unknown, maxPageSize?: number): unknown {
   const raw = query as { pagination?: unknown; sort?: unknown };
   if (!raw || typeof raw !== "object") return query;
   if (raw.sort !== undefined && !listSortSchema.safeParse(raw.sort).success)

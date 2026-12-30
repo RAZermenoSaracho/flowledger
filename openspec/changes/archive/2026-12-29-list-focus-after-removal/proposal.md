@@ -5,7 +5,7 @@ When a card leaves its list after archive, delete or leave, keyboard focus falls
 ## What Changes
 
 - The shared list view moves focus to the card that took the removed one's place, else the previous card, else the list heading.
-- Mouse and touch users see no change.
+- The same applies after mouse and touch use, with a visible ring, and after deleting a record on its own page (owner acceptance on staging).
 
 ## Capabilities
 
@@ -19,4 +19,4 @@ None.
 
 ## Impact
 
-Web only: `ListView` and one new hook. No API or data change.
+Web only: `ListView`, one hook and the record pages' delete handlers. No API or data change.

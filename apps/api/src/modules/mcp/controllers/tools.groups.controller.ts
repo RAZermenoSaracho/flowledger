@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import {
   addGroupMemberToolSchema,
   approveSettlementReversalSchema,
@@ -18,6 +19,7 @@ import {
   settlementIdToolSchema,
   updateSharedExpenseSchema,
   updateSharedExpenseToolSchema,
+  acceptSharedExpenseToolSchema,
   respondSharedExpenseToolSchema,
   createGroupCategoryToolSchema,
   deleteSettlementToolSchema,
@@ -166,12 +168,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   const userId = auth.extra.userId;
 
   for (const [name, acceptance] of [["accept_shared_expense", "accepted"], ["reject_shared_expense", "rejected"]] as const) {
+    const schema = acceptance === "accepted" ? acceptSharedExpenseToolSchema : respondSharedExpenseToolSchema;
     server.registerTool(name, {
-      description: `${acceptance === "accepted" ? "Accept" : "Reject"} the caller's proposed share by shared expense id; pass participantId to answer one allocation only, otherwise every proposed allocation of the caller on it. Affects another user: notifies the owner.`,
-      inputSchema: respondSharedExpenseToolSchema.shape
+      description: `${acceptance === "accepted" ? "Accept" : "Reject"} the caller's proposed share by shared expense id; pass participantId to answer one allocation only, otherwise every proposed allocation of the caller on it.${acceptance === "accepted" ? " categoryId files the share under one of the caller's categories of the record's type (personal or Group); on an accepted share it only changes the category, null clears it." : ""} Affects another user: notifies the owner.`,
+      inputSchema: schema.shape
     }, (args) => runWrite(auth, `mcp.${name}`, args.id, async () => {
-      const { id, participantId } = respondSharedExpenseToolSchema.parse(args);
-      const sharedExpense = await respondToSharedExpense(userId, id, acceptance, participantId);
+      // The reject schema has no `categoryId`, so it is stripped there.
+      const { id, participantId, categoryId }: z.infer<typeof acceptSharedExpenseToolSchema> = schema.parse(args);
+      const sharedExpense = await respondToSharedExpense(userId, id, acceptance, participantId, categoryId);
       return { data: { sharedExpense }, resourceId: id, status: 200 };
     }));
   }
@@ -209,7 +213,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "update_group",
     {
       description:
-        "Rename or re-describe a group by id. Group admins only. Affects every member of the group, who see the new name.",
+        "Rename or re-describe a group by id, or set its currency (used for group budgets and group reports; no amount is converted, and budget limits stored in another currency stop counting until set again). Group admins only. Affects every member of the group.",
       inputSchema: updateGroupToolSchema.shape,
       annotations: { idempotentHint: true }
     },

@@ -293,9 +293,6 @@ export function DebtsPage() {
         approvalDraftFor={workflow.approvalDraftFor}
         onApprovalDraftChange={workflow.updateApprovalDraft}
         incomeCategoryOptionsFor={workflow.incomeCategoryOptionsFor}
-        expenseOffsetCategoryOptionsFor={
-          workflow.expenseOffsetCategoryOptionsFor
-        }
         onApproveSettlement={(event, request) => {
           event.preventDefault();
           workflow.approveSettlement.mutate({

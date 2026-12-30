@@ -58,6 +58,7 @@ export function changeType(
     expenseOffsetCategoryId: "",
     creditCardKind: "",
     groupId: "",
+    isSettlement: false,
     isShared: false,
     sharedTitle: "",
     participants: [],

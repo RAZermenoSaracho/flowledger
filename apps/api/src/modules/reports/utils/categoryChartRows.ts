@@ -34,7 +34,7 @@ export function prepareCategoryChartRows(
       if (row.type !== type) return false;
       if (type === "expense") {
         if (amountMode === "gross") return row.grossExpenseTotal > 0;
-        return row.grossExpenseTotal > 0 || row.reimbursementTotal > 0;
+        return row.grossExpenseTotal > 0 || row.reimbursementTotal !== 0;
       }
       if (amountMode === "gross") {
         return row.grossIncomeTotal > 0;

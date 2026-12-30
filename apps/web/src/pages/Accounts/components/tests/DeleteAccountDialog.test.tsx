@@ -20,6 +20,11 @@ describe("DeleteAccountDialog", () => {
     expect(screen.getByText("Notification models that use it need a new choice.")).toBeInTheDocument();
   });
 
+  it("says that a card's income stays a card credit", () => {
+    render(<DeleteAccountDialog accountName="Visa" transactionCount={2} holdingCount={0} isCreditCard onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText(/stay card credits and are not counted as income/)).toBeInTheDocument();
+  });
+
   it("enables delete only after the account name is typed", async () => {
     const { onConfirm } = setup();
     const user = userEvent.setup();

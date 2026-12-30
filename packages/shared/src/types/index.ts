@@ -63,6 +63,8 @@ export type SummaryReport = {
   totalIncome: number;
   totalGrossIncome: number;
   totalNetIncome: number;
+  /** Gross income that is not net income. */
+  totalIncomeOffsets: number;
   totalExpenses: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;
@@ -382,7 +384,7 @@ export type RateStatus = "outdated" | "unavailable";
 export type RateNotes = {
   partial: boolean;
   excluded: string[];
-  disclosures: ("rates_missing" | "stale_prices")[];
+  disclosures: ("rates_missing" | "stale_prices" | "deleted_account_currency_unknown")[];
   /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
   pricesAsOf?: string;
 };

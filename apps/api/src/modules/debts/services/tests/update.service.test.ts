@@ -14,7 +14,6 @@ vi.mock("../../../transactions/utils/transactionCurrency.js", () => ({
 vi.mock("../settlementValidation.service.js", () => ({
   assertSettlementAccount: vi.fn(),
   assertSettlementCategory: vi.fn(),
-  resolveSettlementExpenseOffsetCategoryId: vi.fn()
 }));
 
 const { createNotifications } = await import(
@@ -26,16 +25,12 @@ const { resolveTransactionCurrencyFields } = await import(
 const {
   assertSettlementAccount,
   assertSettlementCategory,
-  resolveSettlementExpenseOffsetCategoryId
 } = await import("../settlementValidation.service.js");
 
 const createNotificationsMock = vi.mocked(createNotifications);
 const resolveTransactionCurrencyFieldsMock = vi.mocked(resolveTransactionCurrencyFields);
 const assertSettlementAccountMock = vi.mocked(assertSettlementAccount);
 const assertSettlementCategoryMock = vi.mocked(assertSettlementCategory);
-const resolveSettlementExpenseOffsetCategoryIdMock = vi.mocked(
-  resolveSettlementExpenseOffsetCategoryId
-);
 
 const {
   approveBatchSettlements,
@@ -347,12 +342,12 @@ function arrangeApproval(options: { debtCurrency?: string; accounts?: { debtor: 
     .mockResolvedValueOnce({ currency: accounts.debtor } as never)
     .mockResolvedValueOnce({ currency: accounts.creditor } as never);
   assertSettlementCategoryMock.mockResolvedValue(undefined as never);
-  resolveSettlementExpenseOffsetCategoryIdMock.mockResolvedValue(null);
   prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
   resolveTransactionCurrencyFieldsMock.mockResolvedValue({
     executionCurrency: debtCurrency,
     exchangeRate: 1,
-    amountInPreferredCurrency: new Prisma.Decimal("50")
+    amountInPreferredCurrency: new Prisma.Decimal("50"),
+    valueCurrency: "USD"
   });
   prismaMock.transaction.create
     .mockResolvedValueOnce({ id: "debtor-txn" } as never)
@@ -488,7 +483,7 @@ describe("approveSettlement", () => {
     const order: string[] = [];
     resolveTransactionCurrencyFieldsMock.mockImplementation(async () => {
       order.push("rate");
-      return { executionCurrency: "USD", exchangeRate: 1, amountInPreferredCurrency: new Prisma.Decimal("50") };
+      return { executionCurrency: "USD", exchangeRate: 1, amountInPreferredCurrency: new Prisma.Decimal("50"), valueCurrency: "USD" };
     });
     const realTransaction = prismaMock.$transaction.getMockImplementation();
     prismaMock.$transaction.mockImplementation(((cb: never, ...rest: never[]) => {

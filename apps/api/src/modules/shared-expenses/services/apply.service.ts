@@ -112,6 +112,12 @@ export async function applySharedExpenseToTransaction(
       transaction.amount,
       participants.map((participant) => ({ shareAmount: participant.share }))
     );
+    // Locks the record so sharing and marking it as a settlement cannot both succeed.
+    const locked = await tx.transaction.updateMany({
+      where: { id: transaction.id, isSettlement: false },
+      data: { isSettlement: false }
+    });
+    if (locked.count === 0) throw fieldError("isSettlement", "A settlement payment cannot be shared");
     const created = await tx.sharedExpense.create({
       data: {
         transactionId: transaction.id,

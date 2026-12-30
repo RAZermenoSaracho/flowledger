@@ -1,4 +1,8 @@
 /** Mirrors the Prisma `PaymentDueRule` enum. */
+/** Shown wherever a member files an expense in a group category and on the group budget. */
+export const GROUP_TOTALS_NOTICE =
+  "Expenses filed in a group category count toward group totals that all members can see. Names, descriptions and dates of your transactions are not shown.";
+
 export const PAYMENT_DUE_RULES = [
   "day_of_next_month",
   "days_after_closing"
@@ -171,3 +175,139 @@ export const ACCOUNT_DELETE_CONFIRMATION_REQUIRED_MESSAGE =
 /** 409 text for removing, demoting or leaving as the only remaining admin of a group. */
 export const LAST_GROUP_ADMIN_MESSAGE =
   "A group needs at least one admin. Promote another member to admin first, or archive or delete the group instead.";
+
+/**
+ * Every field path each list accepts in `where` and `sort`; the API refuses any other path.
+ * A relation path is listed only when the related record belongs to the caller.
+ */
+export const LIST_QUERY_FIELDS = {
+  transactions: [
+    "id",
+    "userId",
+    "name",
+    "notes",
+    "amount",
+    "accountAmount",
+    "destinationAmount",
+    "feeAmount",
+    "feeCurrency",
+    "executionCurrency",
+    "exchangeRate",
+    "amountInPreferredCurrency",
+    "isSettlement",
+    "valueCurrency",
+    "type",
+    "date",
+    "categoryId",
+    "expenseOffsetCategoryId",
+    "groupId",
+    "accountId",
+    "transferToAccountId",
+    "creditCardKind",
+    "fromDeletedCard",
+    "createdAt",
+    "updatedAt",
+    "account.type"
+  ],
+  importedTransactions: [
+    "id",
+    "userId",
+    "status",
+    "provider",
+    "providerUserId",
+    "providerCredentialId",
+    "providerAccountId",
+    "providerTransactionId",
+    "providerAccountRefId",
+    "providerAccount.accountId",
+    "connectionId",
+    "transactionId",
+    "categoryId",
+    "description",
+    "amount",
+    "currency",
+    "transactionDate",
+    "refreshDate",
+    "errorMessage",
+    "createdAt",
+    "updatedAt"
+  ],
+  accounts: [
+    "id",
+    "userId",
+    "name",
+    "identifier",
+    "currency",
+    "initialBalance",
+    "type",
+    "creditLimit",
+    "statementClosingDay",
+    "paymentDueRule",
+    "paymentDueValue",
+    "billingTimeZone",
+    "annualInterestRate",
+    "goalAmount",
+    "goalDate",
+    "isArchived",
+    "archivedAt",
+    "createdAt",
+    "updatedAt",
+    "providerAccounts"
+  ],
+  categories: [
+    "id",
+    "groupId",
+    "name",
+    "type",
+    "color",
+    "isArchived",
+    "archivedAt",
+    "createdAt",
+    "updatedAt"
+  ],
+  groups: [
+    "id",
+    "name",
+    "description",
+    "ownerUserId",
+    "isArchived",
+    "archivedAt",
+    "createdAt",
+    "updatedAt"
+  ],
+  sharedExpenses: [
+    "id",
+    "title",
+    "totalAmount",
+    "status",
+    "createdAt",
+    "updatedAt"
+  ],
+  notificationModels: [
+    "id",
+    "userId",
+    "name",
+    "description",
+    "code",
+    "isActive",
+    "visibility",
+    "sourceVersionId",
+    "notifyOnSuccess",
+    "notifyOnFailure",
+    "notifyOnSkip",
+    "createdAt",
+    "updatedAt"
+  ],
+  notificationRuns: [
+    "id",
+    "modelId",
+    "userId",
+    "status",
+    "text",
+    "reason",
+    "transactionId",
+    "receivedAt",
+    "startedAt",
+    "finishedAt"
+  ]
+} as const;

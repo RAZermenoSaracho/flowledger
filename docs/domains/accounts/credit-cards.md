@@ -49,6 +49,12 @@ currentPeriodAmount = -balance - remaining(latest closed)  (signed, never clampe
 
 Card income and transfers into cards are excluded from income totals (`nonCardIncomeWhere` in `reports/utils/reportFilters.ts`) in the summary, category, cashflow, financial-overview savings-rate and `/transactions/summary` reports, so a card payment is not income. `offsetReportWhere` is unchanged, so a classified card refund still lowers Net Expenses. The report summary adds `creditCardCredits` (card repayments and card income with a per-kind breakdown), identical in Gross and Net modes. Users without cards see unchanged totals. Net worth treats card debt as a liability; the credit limit is never wealth.
 
+The group page summary (REST, `/v1` and MCP group detail) follows the same rule: card income tagged to a group is not group income. Every reimbursement filed there (income with `expenseOffsetCategoryId`, on a card or any other account) reduces the group's net expenses and is not group income.
+
+## Deleting a card
+
+Deletion unlinks the card's transactions. Its income rows and the transfers into it are marked `fromDeletedCard` (rows of a settlement keep their `updatedAt`), and every income total treats an unlinked row with that mark, or with a `creditCardKind`, as a card credit, not income. The kind stays while the row has no account; assigning it an account (for a transfer, a destination) or changing its type clears the mark and makes it follow that account's rules. Marked rows stay in `creditCardCredits`. Deleting any account also keeps its currency on the rows (see [Reports](../reports.md)). Rows of other users and account balances do not change. Card income unlinked before this rule existed is recognised only when it had a kind: a row without one cannot be told apart from ordinary unlinked income and is left as it is. Transfers into a card deleted before the mark existed cannot be told apart from other transfers and stay out of `creditCardCredits`.
+
 ## Syncfy lifecycle
 
 Syncfy accounts are typed by `normalizeAccountType`, which matches debit before card, so a "Debit Card" is never a credit card. A synced credit card needs the cycle fields configured by the user before billing appears. Provider rows stay pending until booked; booking a card credit creates income on the card with no category, a card charge creates an expense.

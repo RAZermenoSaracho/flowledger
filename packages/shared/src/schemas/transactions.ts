@@ -31,6 +31,8 @@ export const baseTransactionSchema =z.object({
   accountAmount: decimalAmountSchema.optional(),
   /** Value in the preferred currency entered by hand; omitted, the server uses the current price or leaves it empty. */
   amountInPreferredCurrency: decimalAmountSchema.optional(),
+  /** Currency of a hand-entered `amountInPreferredCurrency`; omitted, the preferred currency. Ignored without one. */
+  valueCurrency: currencyCodeSchema.optional(),
   destinationAmount: decimalAmountSchema.optional(),
   feeAmount: decimalAmountSchema.optional(),
   feeCurrency: currencyCodeSchema.optional(),
@@ -46,7 +48,9 @@ export const baseTransactionSchema =z.object({
   transferToAccountId: z.string().min(1).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
   creditCardKind: z.enum(CREDIT_CARD_KINDS).optional().nullable(),
-  sharedExpense: transactionSharedExpenseSchema.optional()
+  sharedExpense: transactionSharedExpenseSchema.optional(),
+  /** Money moving between people (a settlement payment): kept out of every income and expense figure. */
+  isSettlement: z.boolean().optional()
 });
 
 /** Adds an issue unless `feeAmount` and `feeCurrency` are both present or both absent. */
@@ -66,6 +70,13 @@ function requireFeePair(
 export const transactionSchema = baseTransactionSchema.superRefine(
   (transaction, ctx) => {
     requireFeePair(transaction, ctx);
+    if (transaction.isSettlement && (transaction.type === "transfer" || transaction.sharedExpense)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["isSettlement"],
+        message: "Only an income or expense that is not shared can be a settlement"
+      });
+    }
     if (transaction.type === "transfer" && transaction.sharedExpense) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

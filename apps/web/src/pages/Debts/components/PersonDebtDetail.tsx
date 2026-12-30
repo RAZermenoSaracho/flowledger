@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { RateNotice } from "../../../components/RateNotice";
 import { Tabs } from "../../../components/Tabs";
 import { Button } from "../../../components/Button";
@@ -7,6 +8,7 @@ import { SelectField, TextInput } from "../../../components/FormField";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { Debt, PersonBalance } from "../../../types/debts.types";
+import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
 import { sum } from "../../../utils/money";
 import type { BulkSettleResult, SettlementDraft } from "../types/debts.types";
@@ -184,6 +186,14 @@ export function PersonDebtDetail({
                           ? `, ${bulkSettleResult.failures.length} failed`
                           : ". No transactions were created."}
                       </p>
+                      {bulkSettleResult.settledIds.length > 0 ? (
+                        <p className="mt-1">
+                          Recorded the money yourself?{" "}
+                          <Link className="font-semibold text-pine underline dark:text-emerald-300" to={`${routes.newTransaction}?type=income&settlement=1`}>
+                            Add it as "Settlement, not counted"
+                          </Link>
+                        </p>
+                      ) : null}
                       {bulkSettleResult.failures.length > 0 ? (
                         <ul className="mt-1 list-disc pl-5 text-coral dark:text-red-400">
                           {bulkSettleResult.failures.map((failure) => (
