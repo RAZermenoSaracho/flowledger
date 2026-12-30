@@ -63,7 +63,8 @@ export type CashflowRow = {
 export type CategoryRecord = {
   id: string;
   name: string;
-  date: string;
+  /** `null` for a share whose removed record never stored its date. */
+  date: string | null;
   amount: string;
   currency: string;
   counted: string | null;
@@ -75,7 +76,6 @@ export type CategoryRecord = {
   sharedExpenseId?: string;
 };
 
-/** The four lines that add up to a category's net expense. */
 /** What a "Show records" panel has open, so returning to its page reopens it. */
 export type RecordsView = {
   open: boolean;
@@ -84,15 +84,23 @@ export type RecordsView = {
   lines: CategoryRecords["lines"][number]["key"][];
 };
 
+/** The lines that add up to one category figure: a budget's, or a report's expense or income. */
 export type CategoryRecords = RateNotes & {
+  /** Whose records the figure counts: only the user's, or every group member's. */
+  scope: "you" | "group";
+  /** What the shown subtotals lack to add up to the shown total. */
+  rounding: string;
   currency: string;
   /** `null` when nothing could be converted; with `partial`, only the known part. */
   total: string | null;
   lines: {
-    key: "expenses" | "refunds" | "othersShares" | "ownShares";
+    key: "expenses" | "income" | "refunds" | "incomeRefunds" | "othersShares" | "ownShares" | "otherMembers";
     subtotal: string | null;
     partial: boolean;
-    count: number;
+    /** What the shown rows lack to add up to the shown subtotal. */
+    rounding: string;
+    /** `null` when the records are not listed: other members'. */
+    count: number | null;
     rows: CategoryRecord[];
   }[];
 };

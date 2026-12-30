@@ -134,7 +134,7 @@ async function groupSpending(userId: string, currency: string, totals: Totals) {
 }
 
 /** The local month of `timeZone` as report filters. */
-function currentMonth(timeZone: string) {
+export function currentMonth(timeZone: string) {
   const today = localDateOf(new Date(), timeZone);
   const month = `${today.y}-${String(today.m).padStart(2, "0")}`;
   const lastDay = new Date(Date.UTC(today.y, today.m, 0)).getUTCDate();
@@ -146,7 +146,7 @@ function currentMonth(timeZone: string) {
  * The one zone a group's month follows for every viewer: the profile zone of its earliest admin who has one (the creator
  * while still an admin), else UTC.
  */
-async function groupTimeZone(groupId: string) {
+export async function groupTimeZone(groupId: string) {
   const admin = await prisma.groupMember.findFirst({
     where: { groupId, role: "admin", user: { timeZone: { not: null } } },
     orderBy: { createdAt: "asc" },

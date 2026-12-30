@@ -60,7 +60,14 @@ Net expense = gross expense - reimbursements. Net income = gross income - income
 
 ## Category records
 
-`GET /reports/category-records` (also `/v1` and MCP `get_report` type `category_records`) lists what an expense category's net figure is made of, for the category report's "Show records" and the budgets'. Four lines, each with its records: your expenses, refunds, others' accepted shares, and shares you accepted. Their signed subtotals add up to the total, which equals the report's and the budget's net figure. Each subtotal sums its records per currency and converts each sum once, so records converted one by one can differ from it by rounding. A sum with no exchange rate is never shown as zero: its line is `partial`, with the known part as `subtotal` or `null` when nothing converted (`total` likewise), and the response names the missing currencies and the date of outdated rates. `limit` (default 20) caps the records returned per line, never a subtotal or `count`. Rows link to your own transaction or to a shared expense you can already open; nobody else's category or account appears. Omitting `categoryId` explains Uncategorized.
+`GET /reports/category-records` (also `/v1` and MCP `get_report` type `category_records`) lists what one category figure is made of, behind "How is this calculated?" on personal budgets, group budgets and the report's categories.
+
+- **Net expense** (default): your expenses, refunds, others' accepted shares, shares you accepted.
+- **Net income** (`recordType=income`): your income, the refunds in it (they count against expenses), others' accepted shares, shares you accepted.
+- `amountMode=gross` keeps the first line only. Omitting `categoryId` explains Uncategorized.
+- **Group budget** (`scope=group`): the group's own month and currency. Your own expenses and refunds with their records, plus one "Other members' records" amount with no records, names or currencies. The total is the budget's own calculation, and `404` unless you are a member of the category's group.
+
+Signed subtotals add up to the total, which equals the figure explained. Each subtotal sums its records per currency and converts each sum once. Every amount is shown rounded, so `rounding` (per line, and for the total) names what the shown rows or subtotals lack to add up; nothing is reallocated between records. A sum with no exchange rate is never shown as zero: its line is `partial`, with the known part as `subtotal` or `null` when nothing converted (`total` likewise), and the response names your missing currencies and the date of outdated rates. `limit` (default 20) caps the records returned per line, never a subtotal, `rounding` or `count`. Rows link to your own transaction or to a shared expense you can already open; nobody else's category or account appears.
 
 ## Monthly cashflow
 

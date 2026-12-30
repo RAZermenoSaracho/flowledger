@@ -29,9 +29,13 @@ export type ReportFilters = z.infer<typeof reportFiltersSchema>;
 
 /**
  * Query for `GET /reports/category-records`: the report filters, with `categoryId` naming the category explained
- * (omitted: Uncategorized) and `limit` capping the rows returned per line.
+ * (omitted: Uncategorized) and `limit` capping the rows returned per line. `recordType` picks the expense (default) or
+ * income figure; `scope: "group"` explains a group category's budget for the whole group, in the group's own month and
+ * currency (the other filters are ignored).
  */
 export const categoryRecordsQuerySchema = reportFiltersSchema.extend({
+  recordType: z.enum(["expense", "income"]).optional(),
+  scope: z.enum(["group"]).optional(),
   limit: z.coerce.number().int().min(1).max(10000).optional()
 });
 

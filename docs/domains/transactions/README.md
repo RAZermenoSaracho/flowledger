@@ -63,5 +63,5 @@ The Transactions page shows the totals of every record its filters match, not on
 
 A link opens the page with filters applied: `/transactions?filters=` followed by URL-encoded JSON, a list of `[field, operator, value]` conditions that all apply, where `{"any": [...]}` holds alternatives (`apps/web/src/pages/Transactions/utils/transactionLink.ts`). Only conditions the filter panel offers are applied; others are ignored. The API scopes every query to the signed-in user, so another user's id matches nothing. A search changed on the page is kept in its history entry and wins over the link.
 
-Reports keeps its filters, amount mode, currency, open "Show records" panels and scroll position when you return to it with Back.
+Reports keeps its filters, amount mode, currency, open "How is this calculated?" panels and scroll position when you return to it with Back.
 

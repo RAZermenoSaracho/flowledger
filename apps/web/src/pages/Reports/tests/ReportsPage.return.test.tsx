@@ -13,7 +13,7 @@ const API_URL = "http://localhost:4000";
 
 function mockReports() {
   const json = (path: string, body: object) => http.get(`${API_URL}${path}`, () => HttpResponse.json(body));
-  const empty = { subtotal: "0", partial: false, count: 0, rows: [] };
+  const empty = { subtotal: "0", partial: false, rounding: "0", count: 0, rows: [] };
   server.use(
     http.post(`${API_URL}/auth/refresh`, () => new HttpResponse(null, { status: 401 })),
     json("/categories", { categories: [] }),
@@ -31,6 +31,8 @@ function mockReports() {
     json("/reports/asset-allocation", { currency: "USD", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null }),
     json("/reports/recurring-expenses", { currency: "USD", monthlyEstimate: 0, partial: false, truncated: false, items: [] }),
     json("/reports/category-records", {
+      scope: "you",
+      rounding: "0",
       currency: "USD",
       total: "5",
       partial: false,
@@ -40,6 +42,7 @@ function mockReports() {
           subtotal: "5",
           partial: false,
           count: 1,
+          rounding: "0",
           rows: [{ id: "t1", name: "Dinner", date: "2026-12-01T18:00:00.000Z", amount: "5", currency: "USD", counted: "5", applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "t1" }]
         },
         { key: "refunds", ...empty },
@@ -66,7 +69,7 @@ async function openRecords() {
       </AuthProvider>
     </QueryClientProvider>
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Show records for Food" }));
+  await userEvent.click(await screen.findByRole("button", { name: "How is Food calculated?" }));
   await userEvent.click(await screen.findByText("Your expenses:", { exact: false }));
   // The history entry is written after the line opens; a link clicked sooner would carry the panel as it was.
   await waitFor(() => expect(JSON.stringify(router.state.location.state)).toContain('"lines":["expenses"]'));
@@ -76,7 +79,7 @@ async function openRecords() {
 }
 
 const reopened = async () => {
-  expect(await screen.findByRole("button", { name: "Hide records for Food" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Hide how Food is calculated" })).toBeInTheDocument();
   expect((await screen.findByRole("link", { name: "Dinner" })).closest("details")).toHaveAttribute("open");
 };
 

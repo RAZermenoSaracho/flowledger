@@ -79,6 +79,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
+  ["GET", /^\/reports\/category-records$/, () => J({ categoryId: "c", scope: "group", currency: "MXN", total: "98765432109.76", rounding: "0.01", partial: true, excluded: ["SHIB"], disclosures: ["rates_missing"], lines: [
+    { key: "expenses", subtotal: "123456789.75", partial: true, rounding: "-0.01", count: 1, rows: [{ id: "t", name: "A very long dinner name that must wrap on a narrow phone screen without scrolling", date: null, amount: "123456789012.123456", currency: "USD", counted: null, applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "tx-long" }] },
+    { key: "otherMembers", subtotal: "98641975320.01", partial: true, rounding: "0", count: null, rows: [] }] })],
   ["GET", /^\/transactions\/summary$/, (c) => J({ currency: "MXN", income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99,
     byCurrency: none(c) ? [] : [{ currency: "MXN", income: 45000, expenses: 987654321.99 }, { currency: "USD", income: 123456789012.5, expenses: 98765432109.75 }],
     estimated: !none(c), partial: !none(c), excluded: none(c) ? [] : ["XMR", "DAI", "SHIB"], disclosures: none(c) ? [] : ["rates_missing"] })],

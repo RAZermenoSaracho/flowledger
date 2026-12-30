@@ -35,6 +35,8 @@ describe("getCategoryRecords", () => {
     const [expenses] = result.lines;
     expect(expenses!.rows.map((row) => row.counted)).toEqual(["6.11", "6.11"]);
     expect(expenses!.subtotal).toBe("12.21");
+    // 6.11 + 6.11 is listed; the difference is named, not hidden.
+    expect([expenses!.rounding, result.rounding]).toEqual(["-0.01", "0"]);
     expect(result.total).toBe("12.21");
   });
 

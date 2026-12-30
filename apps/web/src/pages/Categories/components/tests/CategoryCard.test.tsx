@@ -1,4 +1,7 @@
 import { render, screen } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { server } from "../../../../tests/mocks/server";
+import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Category } from "../../../../types/categories.types";
@@ -102,5 +105,23 @@ describe("CategoryCard", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancelEdit).toHaveBeenCalled();
+  });
+
+  it("asks for the whole group's calculation on a group budget, leaving month and currency to the server", async () => {
+    let asked: URL | undefined;
+    server.use(
+      http.get("http://localhost:4000/reports/category-records", ({ request }) => {
+        asked = new URL(request.url);
+        return HttpResponse.json({ scope: "group", currency: "MXN", total: "0", rounding: "0", partial: false, lines: [] });
+      })
+    );
+    renderWithProviders(
+      <CategoryCard category={makeCategory({ groupId: "g1" })} budget={{ categoryId: "cat-1", name: "Groceries", currency: "MXN", limit: "10", spent: "0", remaining: "10", percent: 0, partial: false }} />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^How is .* calculated\?$/ }));
+
+    expect(await screen.findByText(/Counts the whole group/)).toBeInTheDocument();
+    expect([asked!.searchParams.get("scope"), asked!.searchParams.get("dateFrom")]).toEqual(["group", null]);
   });
 });

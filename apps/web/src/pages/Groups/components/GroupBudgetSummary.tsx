@@ -36,6 +36,7 @@ export function GroupBudgetSummary({
   return (
     <Card className="mb-4 break-words">
       <h2 className="text-lg font-semibold">Group budget this month</h2>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Whole group: every member&apos;s expenses, less refunds.</p>
       <RateNotice notes={[data]} />
       {currency === null ? (
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">

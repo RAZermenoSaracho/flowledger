@@ -191,6 +191,17 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group categories: how a budget is calculated",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("button", { name: /^How is Food.* calculated\?$/ }).first().click();
+      await page.getByText(/^Your expenses:/).click();
+      await page.getByText(/^Other members' records:/).waitFor();
+      await page.getByText("Unknown date").first().waitFor();
+    }
+  },
+  {
     name: "group general: currency change warning",
     url: "/groups/grp-1",
     open: async (page) => {

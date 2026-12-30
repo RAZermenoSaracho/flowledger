@@ -88,6 +88,8 @@ export function ReportsPage() {
   const totalExpenses = summary?.reportExpenses ?? 0;
   const reportBalance = summary?.reportBalance ?? 0;
   const cashflowRows = cashflowQuery.data?.cashflow ?? [];
+  const setRecords = (categoryKey: string, records: RecordsView) =>
+    setView((previous) => ({ ...previous, records: { ...previous.records, [categoryKey]: records } }));
   const reportModeLabel = reportAmountMode === "gross" ? "Gross" : "Net";
   useReturnScroll("reports", { returning, ready: Boolean(summary && categoryQuery.data && cashflowQuery.data) });
 
@@ -127,12 +129,9 @@ export function ReportsPage() {
           emptyText="No expense categories yet."
           type="expense"
           currency={currency}
-          // The breakdown explains net figures, so gross mode offers none.
-          recordsQuery={reportAmountMode === "net" ? reportQuery : undefined}
+          recordsQuery={reportQuery}
           records={view.records}
-          onRecordsChange={(categoryKey, records) =>
-            setView((previous) => ({ ...previous, records: { ...previous.records, [categoryKey]: records } }))
-          }
+          onRecordsChange={setRecords}
         />
         <CategoryBreakdown
           title="Income by category"
@@ -140,6 +139,9 @@ export function ReportsPage() {
           emptyText="No income categories yet."
           type="income"
           currency={currency}
+          recordsQuery={reportQuery}
+          records={view.records}
+          onRecordsChange={setRecords}
         />
       </section>
 
