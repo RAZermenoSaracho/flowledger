@@ -19,6 +19,13 @@ export const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
 
 beforeEach(() => {
   mockReset(prismaMock);
+  // Every balance reads these; an account with no bank snapshot or edit has none.
+  prismaMock.providerImportedTransaction.findMany.mockResolvedValue([]);
+  prismaMock.transactionCorrection.findMany.mockResolvedValue([]);
+
+  // Every category and summary total also reads accepted shares; a test with none needs no setup.
+  prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([]);
+  prismaMock.settlementRequest.findMany.mockResolvedValue([]);
 
   // datasieve's Prisma adapter (used by every module's `createSieve()`-based
   // read.service.ts) drives both non-paginated and offset-paginated queries

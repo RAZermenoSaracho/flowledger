@@ -247,6 +247,18 @@ Many-to-many join between Category and User. A user must be linked to a category
 
 ---
 
+### GroupCategoryBudget
+
+The shared monthly limit of a group category, apart from `Category` so no category include carries it. Deleted with the category.
+
+| Field | Notes |
+|---|---|
+| `categoryId` | PK, FK → Category |
+| `amount` | Decimal(38, 18) |
+| `currency` | The group currency when it was saved |
+
+---
+
 ### Transaction
 
 A financial transaction. The core financial record.
@@ -263,6 +275,7 @@ A financial transaction. The core financial record.
 | `executionCurrency` | String | ISO 4217 code, default `"USD"`; the currency the transaction was recorded in |
 | `exchangeRate` | Decimal(20,8) | Default `1`; rate from `executionCurrency` to the owner's `preferredCurrency` at creation/edit time |
 | `amountInPreferredCurrency` | Decimal(38,18) | `amount * exchangeRate`, snapshotted at creation/edit time — not re-converted if the user's `preferredCurrency` changes later |
+| `valueCurrency` | String? | Currency of `amountInPreferredCurrency`; null with a value means unknown |
 | `type` | TransactionType | `income`, `expense`, `transfer` |
 | `date` | DateTime | Transaction date |
 | `categoryId` | String? | FK → Category |
@@ -271,7 +284,9 @@ A financial transaction. The core financial record.
 | `accountId` | String? | FK → Account (source account) |
 | `transferToAccountId` | String? | FK → Account (destination, transfers only) |
 | `notes` | String? | User notes |
-| `creditCardKind` | CreditCardKind? | Only on credit-card transactions: `payment`, `refund`, `cashback`, or `interest`; validated server-side |
+| `creditCardKind` | CreditCardKind? | `payment`, `refund`, `cashback`, or `interest`; set on credit-card transactions and validated server-side. Income keeps it after its card is deleted |
+| `fromDeletedCard` | Boolean | Default `false`; card income, or a transfer into a card, whose card was deleted: a card credit, not earned income. Set by account deletion only |
+| `deletedAccountCurrency` | String? | Currency of a deleted account: of `accountAmount` on income and expense, of `destinationAmount` on a transfer into a card. Set by account deletion only; `null` for accounts deleted earlier |
 
 Key constraints:
 - Transfer transactions: `accountId` and `transferToAccountId` required, no category or group.
@@ -320,6 +335,7 @@ A shared group (replaces old "Household" concept). Groups own categories and con
 | `name` | String | Group name |
 | `description` | String? | Optional description |
 | `ownerUserId` | String | FK → User (creator / admin) |
+| `currency` | String? | Currency of group budgets and group figures; null until an admin sets it |
 | `isArchived` | Boolean | Soft delete |
 | `archivedAt` | DateTime? | When archived |
 
@@ -431,7 +447,7 @@ Deleting a user deletes the reversal rows they are a party of (cascade on both u
 
 ### TransactionCorrection
 
-Append-only history of financial edits and deletions. Forward-only: nothing is backfilled and creation writes no row.
+Append-only history of financial edits and deletions. Changes of an account's `initialBalance` are stored here too, with the account id as `transactionId`, `previous` `{initialBalance}` and `corrected` `{initialBalance, reason, transactionIds}` (`bank_link`, `manual_edit`, `historical_import`, `transaction_edit`, `transaction_delete`). Forward-only: nothing is backfilled and creation writes no row.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -516,6 +532,7 @@ A bank account imported from a provider. Links to a user's FlowLedger Account on
 | `providerAccountId` | String | Provider's account ID |
 | `institutionMetadata` | Json? | Raw institution data |
 | `accountMetadata` | Json? | `{name, type, currency, balance}` |
+| `balanceAsOf` | DateTime? | When we fetched the bank balance behind the linked account; set on confirming a link, `null` when unknown ([Accounts](../domains/accounts/README.md#bank-balance-snapshot)) |
 | `status` | String | `active`, `sync_failed`, `reconnect_required` |
 | `failureReason` | String? | Error message if failed |
 | `requiresManualReconnect` | Boolean | True when connection requires re-auth |

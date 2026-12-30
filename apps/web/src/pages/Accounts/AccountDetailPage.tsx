@@ -18,7 +18,8 @@ import {
 } from "../../components/EditableField";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
@@ -27,6 +28,7 @@ import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
 import { AccountGoalSection } from "./components/AccountGoalSection";
+import { OpeningBalanceHistory } from "./components/OpeningBalanceHistory";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -90,7 +92,7 @@ export function AccountDetailPage() {
       ? {
           currency: auth.user?.preferredCurrency || "USD",
           onCreated: (created) => {
-            if (isMounted()) navigate(routes.account(created.id), { replace: true });
+            if (isMounted()) navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) });
           }
         }
       : undefined,
@@ -98,7 +100,7 @@ export function AccountDetailPage() {
   );
   const recordActions = useAccountRecordActions({
     onDeleted: () => {
-      if (isMounted()) navigate(routes.accounts, { replace: true, state: recordBackState(location.state) });
+      if (isMounted()) navigate(routes.accounts, { replace: true, state: discardState(location.pathname, removedRecordBackState(id!, location.state)) });
     }
   });
   const sync = useAccountProviderSync();
@@ -259,6 +261,8 @@ export function AccountDetailPage() {
               </EditableField>
             )}
           </div>
+
+          {account ? <OpeningBalanceHistory account={account} /> : null}
 
           <AccountTypeSections type={values.type} draft={draft} />
 

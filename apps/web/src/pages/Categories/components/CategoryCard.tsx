@@ -1,6 +1,17 @@
-import type { Category, CategoryBudget, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
+import type { MutableRefObject } from "react";
+import type {
+  Category,
+  CategoryBudget,
+  CategoryCardActions,
+  CategoryFormInput,
+  CategoryFormValues,
+  PendingBudget
+} from "../../../types/categories.types";
+import { formatMoney } from "../../../utils/currency";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { BudgetProgress } from "./BudgetProgress";
+import { ShowRecords } from "../../../components/ShowRecords";
+import { monthDays } from "../../../utils/dateTime";
 import { CategoryForm } from "./CategoryForm";
 import { ActionError } from "../../../components/ActionMenu";
 import { RecordCard, type RecordCardAction } from "../../../components/RecordCard";
@@ -10,6 +21,7 @@ import { RecordCard, type RecordCardAction } from "../../../components/RecordCar
  * by clicking the card and to offer Archive-or-Restore / Delete from its three-dot menu; omit it for a read-only card. While `isEditing` the card
  * is replaced in place by a `CategoryForm` (Save changes / Cancel) wired to `onSave` / `onCancelEdit`.
  * `budget` shows this month's progress; `budgetCurrency` offers the budget field while editing an active category.
+ * `pendingBudget` is a group limit in another currency, shown as not counted and offered for saving again.
  */
 export function CategoryCard({
   category,
@@ -18,8 +30,12 @@ export function CategoryCard({
   savePending,
   onSave,
   onCancelEdit,
+  onDirtyChange,
+  inputRef,
   budget,
   budgetCurrency,
+  pendingBudget,
+  budgetMonth,
   error
 }: {
   category: Category;
@@ -28,8 +44,13 @@ export function CategoryCard({
   savePending?: boolean;
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  inputRef?: MutableRefObject<CategoryFormInput | undefined>;
   budget?: CategoryBudget;
   budgetCurrency?: string;
+  pendingBudget?: PendingBudget;
+  /** The budget's `YYYY-MM` month, so its spent figure can show the records behind it. */
+  budgetMonth?: string;
   /** The server's refusal of the last card action. */
   error?: string;
 }) {
@@ -41,14 +62,16 @@ export function CategoryCard({
             name: category.name,
             type: category.type,
             color: category.color ?? "#176b52",
-            monthlyBudget: budget ? budget.limit : ""
+            monthlyBudget: budget?.limit ?? pendingBudget?.limit ?? ""
           }}
           budgetCurrency={category.isArchived ? undefined : budgetCurrency}
-          currentBudgetCurrency={budget?.currency}
+          currentBudgetCurrency={budget?.currency ?? pendingBudget?.currency}
           submitLabel="Save changes"
           pending={savePending}
           onSubmit={onSave}
           onCancel={onCancelEdit}
+          onDirtyChange={onDirtyChange}
+          inputRef={inputRef}
         />
       </div>
     );
@@ -106,6 +129,16 @@ export function CategoryCard({
       actionsLabel={`Actions for ${category.name}`}
     >
       {budget ? <BudgetProgress label={`${category.name} budget`} figures={budget} /> : null}
+      {pendingBudget ? (
+        <p className="mt-2 break-words text-sm text-amber-700 dark:text-amber-400">
+          Limit {formatMoney(pendingBudget.limit, pendingBudget.currency)} is not counted until it is set again in the group currency.
+        </p>
+      ) : null}
+      {budget && budgetMonth ? (
+        <div className="relative z-10 mt-2">
+          <ShowRecords scope="category-budgets" label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
+        </div>
+      ) : null}
       <ActionError message={error} />
     </RecordCard>
   );

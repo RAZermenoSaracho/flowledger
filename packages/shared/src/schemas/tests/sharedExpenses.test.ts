@@ -11,11 +11,10 @@ import {
 describe("sharedExpenseParticipantSchema", () => {
   const valid = { participantName: "Sam", shareAmount: "25" };
 
-  it("accepts a valid participant, defaulting paidAmount and status", () => {
+  it("accepts a valid participant, defaulting status but never a paid amount", () => {
     expect(sharedExpenseParticipantSchema.parse(valid)).toEqual({
       participantName: "Sam",
       shareAmount: "25",
-      paidAmount: "0",
       status: "pending"
     });
   });

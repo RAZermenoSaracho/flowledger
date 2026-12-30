@@ -1,3 +1,4 @@
+import type { DirectSettlementInput } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { prisma } from "../../../db/prisma.js";
@@ -6,14 +7,17 @@ import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { createNotifications } from "../../notifications/services/create.service.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { balanceDebt, debtOutstanding } from "../utils/debtCalculations.js";
+import { appendCorrection } from "../../shared-expenses/utils/corrections.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
-import { getDebtDirection } from "../utils/debtDirection.js";
+import { debtPosition } from "../utils/debtDirection.js";
 import { withDebtSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
 import { loadApprovableSettlementRequest, planSettlementApproval, resolveSettlementCurrencyFields } from "./settlementPlan.service.js";
 import { publicUserSelect, publicizeUsers } from "../../users/utils/publicUser.js";
+
+const KEPT_NOTE = "Kept by the person who was owed it; nothing was returned";
 
 const approvedRequestInclude = {
   debtor: { select: publicUserSelect },
@@ -54,10 +58,12 @@ export async function settleSharedExpenseIfComplete(
 /**
  * Marks a debt fully paid by its creditor, bypassing the settlement-request approval flow. For an app-user debtor it also
  * records an approved settlement for the outstanding amount (null accounts and transactions) so the payment can be deleted later.
+ * When money is owed back (more was paid than the share) the creditor is whoever paid, and this records it as already
+ * returned, or with `keep` as kept by them.
  * Runs Serializable, including the expense's `settled` update; a concurrent writer makes it answer 409 "please retry".
  * Pending requests stay pending and no transaction is written; a manual (user-less) debtor has no row because requests require a debtor user.
  */
-export async function settleDebtDirectly(userId: string, debtId: string) {
+export async function settleDebtDirectly(userId: string, debtId: string, { keep }: Pick<DirectSettlementInput, "keep"> = {}) {
   const result = await runSerializable(async (tx) => {
     const debt = await tx.sharedExpenseParticipant.findFirst({
       where: {
@@ -68,8 +74,10 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     });
     if (!debt) throw notFound("Debt");
 
-    const direction = getDebtDirection(debt);
-    if (!direction || direction.creditorUserId !== userId) throw notFound("Debt");
+    const direction = debtPosition(debt);
+    // A manual participant cannot act, so the owner also records what was returned to them.
+    const ownsManual = !debt.userId && debt.sharedExpense.ownerUserId === userId && debt.paidAmount.gt(debt.shareAmount);
+    if (!direction || (direction.creditorUserId !== userId && !ownsManual)) throw notFound("Debt");
 
     if (!isCountedShare(debt)) {
       throw new HttpError(400, "This share has not been accepted");
@@ -80,20 +88,33 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
       throw new HttpError(400, "Debt is already settled");
     }
 
+    if (keep && !debt.paidAmount.gt(debt.shareAmount)) {
+      throw new HttpError(400, "Only money that is owed back can be kept");
+    }
+
+    const returned = debt.paidAmount.gt(debt.shareAmount);
     const paidClaim = await tx.sharedExpenseParticipant.updateMany({
       where: { id: debt.id, paidAmount: debt.paidAmount },
-      data: { paidAmount: debt.shareAmount, status: "paid" }
+      data: {
+        paidAmount: debt.shareAmount,
+        status: "paid",
+        // Keeping the excess lowers what the owner may restore without asking to the share that is left.
+        ...(ownsManual || keep ? { corrections: appendCorrection(debt, debt.shareAmount, debt.shareAmount, keep) } : {})
+      }
     });
     if (paidClaim.count !== 1) throw new HttpError(409, "The debt changed while settling; please retry");
-    if (direction.debtorUserId) {
+    // An owner settling for a manual participant is their own debtor: there is nobody to record a request with or tell.
+    const otherDebtorId = direction.debtorUserId === userId ? null : direction.debtorUserId;
+    if (otherDebtorId) {
       await tx.settlementRequest.create({
         data: {
           sharedExpenseParticipantId: debt.id,
-          debtorUserId: direction.debtorUserId,
+          debtorUserId: otherDebtorId,
           creditorUserId: userId,
           amount: outstandingAmount,
           status: "approved",
-          approvedAt: new Date()
+          approvedAt: new Date(),
+          ...(keep ? { note: KEPT_NOTE } : {})
         }
       });
     }
@@ -104,14 +125,27 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
     });
 
     const { groupId } = sharedExpenseOrigin(debt.sharedExpense);
-    if (direction.debtorUserId) {
+    if (otherDebtorId && keep) {
       await createNotifications(tx, [
         {
-          userId: direction.debtorUserId,
+          userId: otherDebtorId,
           senderUserId: userId,
           type: "settlement_approved",
-          title: "Settlement approved",
-          message: `Your settlement for ${debt.sharedExpense.title} was approved.`,
+          title: "Nothing to return",
+          message: `${SENDER_PLACEHOLDER} kept the money for ${debt.sharedExpense.title}. You no longer owe it.`,
+          metadata: { sharedExpenseId: debt.sharedExpenseId, participantId: debt.id, ...(groupId ? { groupId } : {}) }
+        }
+      ]);
+    } else if (otherDebtorId) {
+      await createNotifications(tx, [
+        {
+          userId: otherDebtorId,
+          senderUserId: userId,
+          type: "settlement_approved",
+          title: returned ? "Return confirmed" : "Settlement approved",
+          message: returned
+            ? `${SENDER_PLACEHOLDER} confirmed getting the money back for ${debt.sharedExpense.title}. You no longer owe it.`
+            : `Your settlement for ${debt.sharedExpense.title} was approved.`,
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,
@@ -119,11 +153,11 @@ export async function settleDebtDirectly(userId: string, debtId: string) {
           }
         },
         {
-          userId: direction.debtorUserId,
+          userId: otherDebtorId,
           senderUserId: userId,
           type: "settlement_payment_registration_needed",
           title: "Register settlement payment",
-          message: `Your settlement for ${debt.sharedExpense.title} was approved. No transaction was created automatically and your account balances did not change; record the payment as a transaction in your own ledger when you are ready.`,
+          message: `${returned ? `The money back for ${debt.sharedExpense.title} was confirmed.` : `Your settlement for ${debt.sharedExpense.title} was approved.`} No transaction was created automatically and your account balances did not change; if you record the payment as a transaction in your own ledger, tick "Settlement, not counted" so it is not counted twice.`,
           metadata: {
             sharedExpenseId: debt.sharedExpenseId,
             participantId: debt.id,
@@ -183,6 +217,7 @@ export async function approveSettlement(
         ...currencyFields.debtor,
         ...plan.debtorApplied,
         type: "expense",
+        isSettlement: true,
         date: approvedAt,
         accountId: request.debtorAccountId!,
         categoryId: request.debtorCategoryId!,
@@ -198,11 +233,11 @@ export async function approveSettlement(
         ...currencyFields.creditor,
         ...plan.creditorApplied,
         type: "income",
+        isSettlement: true,
         accountId: plan.accountId,
         categoryId: plan.categoryId,
         date: approvedAt,
         groupId: origin.groupId,
-        expenseOffsetCategoryId: plan.expenseOffsetCategoryId,
         notes: plan.notes || null
       }
     });

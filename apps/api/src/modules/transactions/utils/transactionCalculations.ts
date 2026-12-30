@@ -20,6 +20,13 @@ type CashflowTransaction = {
   categoryId?: string | null;
   expenseOffsetCategoryId?: string | null;
   accountType?: string | null;
+  /**
+   * Accepted shares taken off this row's net figure, in the row's month and category: others' shares of an expense or a
+   * shared income, negative for the user's own share of someone else's.
+   */
+  acceptedShares?: AmountValue;
+  creditCardKind?: string | null;
+  fromDeletedCard?: boolean;
 };
 
 export const REPORT_TRANSACTION_TYPES = ["income", "expense"] as const;
@@ -128,7 +135,7 @@ export function withAccountBalances<
 
 /**
  * Aggregates transactions into per-month cashflow buckets, optionally narrowed by category.
- * Income on a `credit_card` account (`accountType`) is a debt credit, not income: it is skipped for income totals but still counts as an expense reimbursement when it has an offset category.
+ * Income on a `credit_card` account (`accountType`), or unlinked from a deleted card (`fromDeletedCard`, or a `creditCardKind`), is a debt credit, not income: it is skipped for income totals but still counts as an expense reimbursement when it has an offset category.
  * Months are bucketed in `timeZone` (an IANA name), defaulting to UTC. Sums are exact `Decimal`s; the returned figures are numbers.
  */
 export function calculateMonthlyCashflow(
@@ -196,7 +203,8 @@ export function calculateMonthlyCashflow(
         : false);
 
     const isCardIncome =
-      transaction.type === "income" && transaction.accountType === "credit_card";
+      transaction.type === "income" &&
+      (transaction.accountType === "credit_card" || (!transaction.accountType && Boolean(transaction.fromDeletedCard || transaction.creditCardKind)));
 
     if (transaction.type === "income" && matchesCategory && !isCardIncome) {
       row.income = row.income.plus(amount);
@@ -207,19 +215,16 @@ export function calculateMonthlyCashflow(
       transaction.expenseOffsetCategoryId &&
       matchesOffsetCategory
     ) {
-      row.expenseReimbursements = row.expenseReimbursements.plus(amount);
+      // Shares of a refund give part of the reimbursement to the participants; it was never income.
+      row.expenseReimbursements = row.expenseReimbursements.plus(amount).minus(transaction.acceptedShares ?? 0);
     }
-    if (
-      transaction.type === "income" &&
-      transaction.expenseOffsetCategoryId &&
-      matchesCategory &&
-      !isCardIncome
-    ) {
-      row.incomeOffsets = row.incomeOffsets.plus(amount);
+    if (transaction.type === "income" && matchesCategory && !isCardIncome) {
+      row.incomeOffsets = row.incomeOffsets.plus(transaction.expenseOffsetCategoryId ? amount : (transaction.acceptedShares ?? 0));
     }
     if (transaction.type === "expense" && matchesCategory) {
       row.expenses = row.expenses.plus(amount);
       row.grossExpenses = row.grossExpenses.plus(amount);
+      row.expenseReimbursements = row.expenseReimbursements.plus(transaction.acceptedShares ?? 0);
     }
 
     row.netExpenses = row.grossExpenses.minus(row.expenseReimbursements);

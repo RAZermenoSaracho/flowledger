@@ -132,3 +132,18 @@ describe("serialize with holdings responses", () => {
   });
 });
 
+
+describe("share fields", () => {
+  it("returns the latest 100 corrections with the total, and never where the owner's income was booked", () => {
+    const corrections = Array.from({ length: 120 }, (_, index) => ({ at: String(index), ceiling: "1" }));
+
+    const result = serialize({ originCardIncome: true, participants: [{ corrections }] }) as never as {
+      participants: { corrections: { at: string }[]; correctionsCount: number }[];
+    };
+
+    expect(result).not.toHaveProperty("originCardIncome");
+    expect(result.participants[0]!.corrections).toHaveLength(100);
+    expect(result.participants[0]!.corrections[0]!.at).toBe("20");
+    expect(result.participants[0]!.correctionsCount).toBe(120);
+  });
+});

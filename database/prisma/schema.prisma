@@ -412,9 +412,19 @@ model Category {
   transactions                 Transaction[]                 @relation("TransactionCategory")
   expenseOffsetTransactions    Transaction[]                 @relation("TransactionExpenseOffsetCategory")
   providerImportedTransactions ProviderImportedTransaction[]
+  groupBudget                  GroupCategoryBudget?
+  sharedExpenseShares          SharedExpenseParticipant[]
 
   @@index([groupId])
   @@index([groupId, isArchived])
+}
+
+/// The shared monthly limit of a group category, kept apart from `Category` so no category include carries it.
+model GroupCategoryBudget {
+  categoryId String   @id
+  amount     Decimal  @db.Decimal(38, 18)
+  currency   String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 }
 
 model CategoryUser {
@@ -445,6 +455,8 @@ model Transaction {
   /// `null` with `amountInPreferredCurrency` when no price was available at save time.
   exchangeRate                Decimal?                     @db.Decimal(38, 18)
   amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
+  /// Currency of `amountInPreferredCurrency`; `null` with a value means unknown (saved before the column existed).
+  valueCurrency               String?
   type                        TransactionType
   date                        DateTime
   categoryId                  String?
@@ -454,6 +466,12 @@ model Transaction {
   transferToAccountId         String?
   notes                       String?
   creditCardKind              CreditCardKind?
+  /// Money moving between people (a settlement payment): counts in no income or expense figure.
+  isSettlement                Boolean                      @default(false)
+  /// Card income whose card was deleted; it stays a card credit while it has no account.
+  fromDeletedCard          Boolean                      @default(false)
+  /// Currency of a deleted account's applied amount: `accountAmount` for income and expense, `destinationAmount` for a transfer into a deleted card.
+  deletedAccountCurrency     String?
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   user                        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -518,6 +536,8 @@ model Group {
   ownerUserId  String
   isArchived   Boolean       @default(false)
   archivedAt   DateTime?
+  /// Currency of group budgets and group figures; null until an admin chooses one.
+  currency     String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   owner        User          @relation("OwnedGroups", fields: [ownerUserId], references: [id], onDelete: Cascade)
@@ -563,6 +583,10 @@ model SharedExpense {
   originCurrency             String?
   originGroupId              String?
   originCategoryId           String?
+  /// The transaction's date, written only when it is deleted; null on records detached before it was stored.
+  originDate                 DateTime?
+  /// Whether the removed record was income on a credit card, which no one counts; written only when it is deleted.
+  originCardIncome           Boolean?
   originTransactionDeletedAt DateTime?
   ownerUserId                String
   title                      String
@@ -587,14 +611,20 @@ model SharedExpenseParticipant {
   paidAmount         Decimal             @default(0) @db.Decimal(38, 18)
   status             ParticipantStatus   @default(pending)
   acceptance         ShareAcceptance     @default(proposed)
+  /// The participant's own category for this share, private to them: the client omits it unless selected.
+  categoryId         String?
+  /// Append-only history of owner corrections (see `corrections.ts`); null when the share was never corrected.
+  corrections        Json?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   sharedExpense      SharedExpense       @relation(fields: [sharedExpenseId], references: [id], onDelete: Cascade)
   user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  category           Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   settlementRequests SettlementRequest[]
 
   @@index([sharedExpenseId])
   @@index([userId])
+  @@index([categoryId])
 }
 
 model SettlementRequest {
@@ -759,6 +789,8 @@ model ProviderAccount {
   lastSyncAt              DateTime?
   lastSyncSuccessAt       DateTime?
   lastSyncFailureAt       DateTime?
+  /// When the bank balance that the linked account's `initialBalance` rests on was read; null when unknown.
+  balanceAsOf             DateTime?
   rawData                 Json?
   createdAt               DateTime                      @default(now())
   updatedAt               DateTime                      @updatedAt

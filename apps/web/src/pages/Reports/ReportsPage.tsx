@@ -6,8 +6,10 @@ import { useAuth } from "../../hooks/useAuth";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
 import * as reportsClient from "../../services/reports.client";
+import { AssetAllocationSection } from "./components/AssetAllocationSection";
 import { CategoryBreakdown } from "./components/CategoryBreakdown";
 import { MonthlyCashflowChart } from "./components/MonthlyCashflowChart";
+import { RecurringExpensesSection } from "./components/RecurringExpensesSection";
 import {
   emptyReportFilters,
   ReportFiltersCard
@@ -22,9 +24,17 @@ export function ReportsPage() {
   const [reportAmountMode, setReportAmountMode] =
     useState<ReportAmountMode>("net");
   const [filters, setFilters] = useState<ReportFilters>(emptyReportFilters);
-  const [currency, setCurrency] = useState(
-    auth.user?.preferredCurrency || "USD"
-  );
+  const [pickedCurrency, setCurrency] = useState<string | null>(null);
+  const groupsQuery = useQuery({
+    queryKey: ["groups"],
+    queryFn: async () => (await listGroups()).groups
+  });
+  // The API's default, applied here because this page always names a currency.
+  const groupCurrency =
+    filters.groupIds.length === 1
+      ? groupsQuery.data?.find((group) => group.id === filters.groupIds[0])?.currency
+      : undefined;
+  const currency = pickedCurrency ?? groupCurrency ?? (auth.user?.preferredCurrency || "USD");
   const reportQuery = {
     ...filters,
     dateFrom: filters.dateFrom && filterBoundInstant(filters.dateFrom, "lower"),
@@ -35,10 +45,6 @@ export function ReportsPage() {
   const allCategoriesQuery = useQuery({
     queryKey: ["categories", "all"],
     queryFn: async () => (await listCategories({ scope: "all" })).categories
-  });
-  const groupsQuery = useQuery({
-    queryKey: ["groups"],
-    queryFn: async () => (await listGroups()).groups
   });
   const summaryQuery = useQuery({
     queryKey: ["summary", reportQuery],
@@ -99,6 +105,7 @@ export function ReportsPage() {
         totalGrossIncome={summary?.totalGrossIncome ?? 0}
         totalGrossExpenses={summary?.totalGrossExpenses ?? 0}
         totalExpenseReimbursements={summary?.totalExpenseReimbursements ?? 0}
+        totalIncomeOffsets={summary?.totalIncomeOffsets ?? 0}
         creditCardCredits={summary?.creditCardCredits}
       />
 
@@ -109,6 +116,8 @@ export function ReportsPage() {
           emptyText="No expense categories yet."
           type="expense"
           currency={currency}
+          // The breakdown explains net figures, so gross mode offers none.
+          recordsQuery={reportAmountMode === "net" ? reportQuery : undefined}
         />
         <CategoryBreakdown
           title="Income by category"
@@ -125,6 +134,9 @@ export function ReportsPage() {
         currency={currency}
         reportModeLabel={reportModeLabel}
       />
+
+      <AssetAllocationSection currency={currency} />
+      <RecurringExpensesSection currency={currency} />
     </div>
   );
 }

@@ -3,7 +3,6 @@ import type { Transaction } from "../../../../types/transactions.types";
 import {
   draftFromTransaction,
   newTransactionDraft,
-  canRemoveParticipant,
   isShareLocked,
   sumParticipantShares
 } from "../transactionDraft";
@@ -47,6 +46,7 @@ describe("transaction draft helpers", () => {
       expenseOffsetCategoryId: "",
       creditCardKind: "",
       groupId: "",
+      isSettlement: false,
       notes: "",
       isShared: false,
       sharedTitle: "",
@@ -167,7 +167,18 @@ describe("transaction draft helpers", () => {
       false
     );
     expect(isShareLocked(row)).toBe(false);
-    expect(canRemoveParticipant({ ...row, paidAmount: "4" })).toBe(false);
-    expect(canRemoveParticipant(row)).toBe(true);
   });
+
+  it("leaves cancelled shares out, so they are not listed or sent again", () => {
+    const participant = { id: "p", userId: "u", participantName: "@bea", paidAmount: "5", status: "partial" };
+    const shared = (...amounts: string[]) =>
+      draftFromTransaction({
+        ...transaction,
+        sharedExpense: { title: "T", participants: amounts.map((shareAmount, i) => ({ ...participant, id: `p${i}`, shareAmount })) }
+      } as never);
+
+    expect(shared("0", "10").participants.map((row) => row.shareAmount)).toEqual(["10"]);
+    expect(shared("0").isShared).toBe(false);
+  });
+
 });

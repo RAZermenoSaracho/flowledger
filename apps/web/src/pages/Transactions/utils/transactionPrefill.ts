@@ -17,18 +17,20 @@ export type TransactionPrefill = Partial<
     | "name"
     | "date"
     | "isShared"
+    | "isSettlement"
   >
 >;
 
 /**
  * Reads the whitelisted `/transactions/new` query params (`type`, `amount`, `currency`, `accountId`,
- * `transferToAccountId`, `creditCardKind`, `categoryId`, `groupId`, `description`, `date`, `shared`). Unknown params and invalid values are ignored,
+ * `transferToAccountId`, `creditCardKind`, `categoryId`, `groupId`, `description`, `date`, `shared`, `settlement`). Unknown params and invalid values are ignored,
  * so the form opens with its default for them. `date` accepts what `dateStringSchema` accepts.
  */
 export function parseTransactionPrefill(params: URLSearchParams): TransactionPrefill {
   const prefill: TransactionPrefill = {};
 
   if (params.get("shared") === "1") prefill.isShared = true;
+  if (params.get("settlement") === "1") prefill.isSettlement = true;
 
   const type = params.get("type");
   const knownType = TRANSACTION_TYPES.find((item) => item === type);

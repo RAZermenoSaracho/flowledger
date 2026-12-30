@@ -81,11 +81,12 @@ describe("validateTransactionDraft", () => {
       );
       expect(errors["participants.0.shareAmount"]).toBeUndefined();
       expect(errors["participants.1.shareAmount"]).toBeDefined();
+      // Lowering below what was paid is a correction: the excess is owed back.
       expect(
         validateTransactionDraft(valid({ isShared: true, participants: [line("a", "5", "10")] }))[
           "participants.0.shareAmount"
         ]
-      ).toMatch(/lower than what was paid/);
+      ).toBeUndefined();
     });
 
     it("needs positive shares", () => {

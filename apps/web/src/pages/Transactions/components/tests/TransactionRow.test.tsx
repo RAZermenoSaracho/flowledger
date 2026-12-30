@@ -13,6 +13,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2024-01-15T00:00:00.000Z",
     accountId: "acc-1",
@@ -203,5 +204,13 @@ describe("TransactionRow", () => {
       ).toBeInTheDocument();
       expect(screen.getByText(/^(GMT-6|CST)$/)).toBeInTheDocument();
     });
+  });
+});
+
+describe("TransactionRow settlement mark", () => {
+  it("says a marked record is not counted", () => {
+    renderWithProviders(<TransactionRow transaction={makeTransaction({ isSettlement: true })} isDeleting={false} onDelete={vi.fn()} />);
+
+    expect(screen.getByText(/Settlement, not counted/)).toBeInTheDocument();
   });
 });

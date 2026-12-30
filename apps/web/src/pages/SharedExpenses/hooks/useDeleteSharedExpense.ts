@@ -8,7 +8,7 @@ import { deleteSharedExpense } from "../../../services/sharedExpenses.client";
 export function useDeleteSharedExpense() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sharedExpenseId: string) => deleteSharedExpense(sharedExpenseId),
+    mutationFn: ({ id, confirm }: { id: string; confirm?: string }) => deleteSharedExpense(id, confirm),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["shared-expenses"] }),

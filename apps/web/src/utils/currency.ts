@@ -63,3 +63,9 @@ export function suggestAmount(amount: string, rate: number, currency: string): s
     ? result.replace(/\.?0+$/, "")
     : result;
 }
+
+/** A figure that is never shown as zero for amounts that have no rate: `null` is unknown, `partial` only the known part. */
+export function formatKnownMoney(value: string | null, currency: string, partial = false) {
+  if (value === null) return "Unknown";
+  return `${formatMoney(value, currency)}${partial ? " (incomplete)" : ""}`;
+}

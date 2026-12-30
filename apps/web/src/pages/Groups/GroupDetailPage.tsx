@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
@@ -6,7 +7,8 @@ import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
-import { recordBackState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -38,10 +40,11 @@ export function GroupDetailPage() {
   const group = groupQuery.data ?? null;
 
   const draft = useGroupForm(group);
+  const [categoryDirty, setCategoryDirty] = useState({ edit: false, create: false });
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: (removed) => {
-      if (isMounted()) navigate(routes.groups, { replace: removed, state: recordBackState(location.state) });
+      if (isMounted()) navigate(routes.groups, { replace: removed, state: discardState(location.pathname, removedRecordBackState(id, location.state)) });
     }
   });
   const recordActions = useGroupRecordActions({
@@ -52,6 +55,10 @@ export function GroupDetailPage() {
     selectedGroupId: id,
     refreshSelectedGroup: management.refreshSelectedGroup
   });
+
+  // The section reports only while its tab is shown, so a form closed since then no longer counts.
+  const unsavedEdit = categoryDirty.edit && categoryManagement.editingCategoryId !== null;
+  const unsavedCreate = categoryDirty.create && categoryManagement.isCreateOpen;
 
   if (groupQuery.isLoading) {
     return <Card>Loading...</Card>;
@@ -82,7 +89,7 @@ export function GroupDetailPage() {
             summary={
               group.summary ?? { totalIncome: 0, totalExpenses: 0, balance: 0 }
             }
-            currency={auth.user?.preferredCurrency || "USD"}
+            currency={group.summary?.currency ?? group.currency ?? auth.user?.preferredCurrency ?? "USD"}
           />
         </div>
       )
@@ -107,6 +114,7 @@ export function GroupDetailPage() {
           groupId={group.id}
           canManageActive={canManageActive}
           categoryManagement={categoryManagement}
+          onDirtyChange={setCategoryDirty}
         />
       )
     },
@@ -132,6 +140,12 @@ export function GroupDetailPage() {
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
         recordPager={recordPager}
+        unsaved={{
+          dirty: unsavedEdit || unsavedCreate,
+          saving:
+            (!unsavedEdit || categoryManagement.updateCategory.isPending) &&
+            (!unsavedCreate || categoryManagement.addCategory.isPending)
+        }}
         actions={actionMenuItems(recordActions.actionsFor(group))}
       />
       <ActionError message={recordActions.errorFor(group.id)} />

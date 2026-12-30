@@ -13,7 +13,8 @@ const base = {
   feeAmount: null,
   feeCurrency: null,
   date: new Date("2026-11-05T00:00:00.000Z"),
-  amountInPreferredCurrency: null
+  amountInPreferredCurrency: null,
+  valueCurrency: null
 };
 
 describe("financialSnapshot", () => {
@@ -36,7 +37,9 @@ describe("financialSnapshot", () => {
       feeAmount: null,
       feeCurrency: null,
       date: "2026-11-05T00:00:00.000Z",
-      amountInPreferredCurrency: null
+      amountInPreferredCurrency: null,
+      valueCurrency: null,
+      isSettlement: null
     });
   });
 

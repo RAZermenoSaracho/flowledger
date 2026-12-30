@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import { ModalDialog } from "./ModalDialog";
 
@@ -6,6 +6,8 @@ import { ModalDialog } from "./ModalDialog";
  * Confirmation modal for a destructive action; Escape or Cancel dismisses it. With `requireText`, Confirm stays
  * disabled until the user types that exact text into the input, for actions that deserve a deliberate check.
  * `body` may be rich content; `secondaryAction` adds a safer alternative button (e.g. "Archive instead") beside Cancel.
+ * `focusCancel` puts the focus on Cancel, also when the body changes while open, so Enter cannot confirm unread
+ * consequences.
  * Omit `onConfirm` when the action is not allowed: no Confirm button or typed input is shown.
  */
 export function ConfirmDialog({
@@ -15,6 +17,7 @@ export function ConfirmDialog({
   pending,
   requireText,
   secondaryAction,
+  focusCancel,
   onConfirm,
   onCancel
 }: {
@@ -24,17 +27,25 @@ export function ConfirmDialog({
   pending?: boolean;
   requireText?: string;
   secondaryAction?: { label: string; onClick: () => void };
+  focusCancel?: boolean;
   onConfirm?: () => void;
   onCancel: () => void;
 }) {
   const titleId = useId();
   const inputId = useId();
+  const bodyId = useId();
+  const actions = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState("");
   const blocked = requireText !== undefined && typed !== requireText;
 
+  // Runs after ModalDialog's effect has opened the dialog; Cancel is the last button.
+  useEffect(() => {
+    if (focusCancel) (actions.current?.lastElementChild as HTMLElement | null)?.focus();
+  }, [focusCancel]);
+
   return (
-    <ModalDialog titleId={titleId} title={title} onCancel={onCancel}>
-      <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</div>
+    <ModalDialog titleId={titleId} title={title} descriptionId={bodyId} onCancel={onCancel}>
+      <div id={bodyId} className="mt-1 text-sm text-slate-500 dark:text-slate-400">{body}</div>
       {onConfirm && requireText !== undefined ? (
         <div className="mt-3">
           <label htmlFor={inputId} className="block text-sm [overflow-wrap:anywhere]">
@@ -50,7 +61,7 @@ export function ConfirmDialog({
           />
         </div>
       ) : null}
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div ref={actions} className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {onConfirm ? (
           <Button type="button" variant="danger" className="min-h-11" disabled={pending || blocked} onClick={onConfirm}>
             {confirmLabel}

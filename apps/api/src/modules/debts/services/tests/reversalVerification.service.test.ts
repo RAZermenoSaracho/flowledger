@@ -29,6 +29,7 @@ describe("verifyReversalTransaction", () => {
     const tx = arrange({ categoryId: "dc", updatedAt: consentAt, sharedExpense: null });
     const result = await verifyReversalTransaction(tx, base, "debtor", { consented: true, consentTxUpdatedAt: consentAt });
     expect(tx.transaction.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "dt", userId: "debtor" } }));
+    expect(tx.transactionCorrection.count).toHaveBeenCalledWith({ where: { transactionId: "dt", userId: "debtor" } });
     expect(result).toEqual({ outcome: "removed", keepReason: null, transactionId: "dt" });
   });
 

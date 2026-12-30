@@ -23,7 +23,8 @@ interface Actor {
 }
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const readPaths = ["/v1/debts", "/v1/reports/summary", "/v1/reports/by-category",
-  "/v1/reports/monthly-cashflow", "/v1/currencies", "/v1/currencies/rate?from=USD&to=USD",
+  "/v1/reports/monthly-cashflow", "/v1/reports/asset-allocation?currency=USD",
+  "/v1/reports/recurring-expenses?currency=USD", "/v1/currencies", "/v1/currencies/rate?from=USD&to=USD",
   "/v1/notifications", "/v1/imported-transactions"];
 
 async function mintKey(jwt: string, allowWrite: boolean) {
@@ -335,7 +336,9 @@ describe("/v1 CRUD integration", () => {
         { participantId: participant.id }, { settlementRequestId: settlement.id }
       ].map((metadata) => prisma.notification.create({ data: {
         userId: b.userId, type: "settlement_requested", title: "Shared", message: "Shared", metadata } })));
-      await write(a, "delete", `/v1/transactions/${tx.id}`, {}, 204);
+      // "Only remove my record": every share, request and notification stays.
+      const asked = await write(a, "delete", `/v1/transactions/${tx.id}?shares=keep`, {}, 409);
+      await write(a, "delete", `/v1/transactions/${tx.id}?shares=keep&confirm=${asked.body.confirm}`, {}, 204);
       expect(await prisma.transaction.findUnique({ where: { id: tx.id } })).toBeNull();
       expect(await prisma.sharedExpense.findUnique({ where: { id: expense.id } })).toMatchObject({ transactionId: null, originType: "expense" });
       expect(await prisma.sharedExpenseParticipant.findUnique({ where: { id: participant.id } })).not.toBeNull();

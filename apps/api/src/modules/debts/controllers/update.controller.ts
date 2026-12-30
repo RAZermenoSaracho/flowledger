@@ -1,3 +1,4 @@
+import type { DirectSettlementInput } from "@flowledger/shared";
 import type { ApproveSettlementReversalInput, BatchSettlementApprovalInput } from "@flowledger/shared";
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
@@ -16,7 +17,7 @@ import {
 
 /** Settles a debt directly, without a separate approval step from the counterparty. */
 export async function postSettle(req: Request, res: Response) {
-  const result = await settleDebtDirectly(req.user!.id, req.params.id!);
+  const result = await settleDebtDirectly(req.user!.id, req.params.id!, req.body as DirectSettlementInput);
   res.json(serialize(result));
 }
 

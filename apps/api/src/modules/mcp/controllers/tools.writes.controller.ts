@@ -5,6 +5,7 @@ import {
   holdingsChangeSetSchema,
   deleteAccountToolSchema,
   setArchivedToolSchema,
+  deleteTransactionToolSchema,
   transactionIdToolSchema,
   updateAccountSchema,
   updateBillingPeriodSchema,
@@ -138,7 +139,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "update_category",
     {
       description:
-        "Update the name, type or color of one of the user's categories by id, or set its monthly budget (`monthlyBudget`, a decimal string in the preferred currency; null clears it; active personal expense categories only).",
+        "Update the name, type or color of one of the user's categories by id, or set its monthly budget (`monthlyBudget`, a decimal string; null clears it; active expense categories only). A personal limit is in the preferred currency; a group category limit is shared, in the group currency, set by group admins only, and needs `monthlyBudgetCurrency` (that group currency); a mismatch is refused.",
       inputSchema: updateCategoryToolSchema.shape,
       annotations: { idempotentHint: true }
     },
@@ -170,7 +171,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_account",
     {
       description:
-        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. You MUST obtain explicit user confirmation before calling. An account that has transactions or holdings is NOT deleted unless you pass confirm: true, which permanently detaches its transactions and deletes its holdings; prefer set_account_archived instead.",
+        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. Its currency is kept as deletedAccountCurrency, so reports keep counting the same amounts. Income on, and transfers into, a deleted credit card are marked fromDeletedCard: they stay card credits and are not counted as income. You MUST obtain explicit user confirmation before calling. An account that has transactions or holdings is NOT deleted unless you pass confirm: true, which permanently detaches its transactions and deletes its holdings; prefer set_account_archived instead.",
       inputSchema: deleteAccountToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
@@ -202,14 +203,14 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_transaction",
     {
       description:
-        "Permanently delete one of the user's transactions by id. Irreversible: removes only this transaction and the caller's own notifications about it. A linked shared expense stays visible to its participants, marked as having lost its original transaction, and settlements stay paid. Confirm with the user before calling.",
-      inputSchema: transactionIdToolSchema.shape,
+        "Permanently delete one of the user's transactions by id. Irreversible: the record cannot be restored. For a transaction with a shared expense, `shares` chooses `cancel` (default: participants stop owing, and anything they paid is owed back to them) or `keep` (only remove the user's record; what others owe is unchanged). When others are affected the call fails with `confirmation_required`, listing the consequences and a `confirm` hash: show them to the user and resend with `confirm` only after they approve.",
+      inputSchema: deleteTransactionToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_transaction", args.id, async () => {
-        const { id } = transactionIdToolSchema.parse(args);
-        await deleteTransaction(userId, id);
+        const { id, ...options } = deleteTransactionToolSchema.parse(args);
+        await deleteTransaction(userId, id, options);
         return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );

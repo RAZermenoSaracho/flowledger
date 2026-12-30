@@ -6,11 +6,11 @@ import { groupInclude } from "../utils/groupInclude.js";
 import { assertNotLastAdmin } from "../utils/lastAdmin.js";
 import { getGroupAdmin } from "./read.service.js";
 
-/** Updates a group's name/description; requires `userId` to be a group admin. */
+/** Updates a group's name, description or currency; stored amounts are never converted. Requires `userId` to be a group admin. */
 export async function updateGroup(
   userId: string,
   groupId: string,
-  input: { name?: string; description?: string | null }
+  input: { name?: string; description?: string | null; currency?: string }
 ) {
   await getGroupAdmin(userId, groupId);
 
@@ -20,7 +20,8 @@ export async function updateGroup(
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined
         ? { description: input.description ?? null }
-        : {})
+        : {}),
+      ...(input.currency !== undefined ? { currency: input.currency } : {})
     },
     include: groupInclude(userId)
   }));

@@ -1,3 +1,4 @@
+import type { RateNotes } from "@flowledger/shared";
 import type { CategoryType, CreditCardCredits, TransactionType } from "@flowledger/shared";
 
 /** Income/expense/balance summary totals, both gross and net. */
@@ -5,6 +6,7 @@ export type Summary = {
   totalIncome: number;
   totalGrossIncome: number;
   totalNetIncome: number;
+  totalIncomeOffsets: number;
   totalExpenses: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;
@@ -55,4 +57,34 @@ export type CashflowRow = {
   balance: number;
   reportIncome: number;
   reportExpenses: number;
+};
+
+/** One record behind a category figure; `counted` is its signed contribution, `null` when no rate exists. */
+export type CategoryRecord = {
+  id: string;
+  name: string;
+  date: string;
+  amount: string;
+  currency: string;
+  counted: string | null;
+  applied: boolean;
+  rate: string | null;
+  rateAsOf: string | null;
+  outdated: boolean;
+  transactionId?: string;
+  sharedExpenseId?: string;
+};
+
+/** The four lines that add up to a category's net expense. */
+export type CategoryRecords = RateNotes & {
+  currency: string;
+  /** `null` when nothing could be converted; with `partial`, only the known part. */
+  total: string | null;
+  lines: {
+    key: "expenses" | "refunds" | "othersShares" | "ownShares";
+    subtotal: string | null;
+    partial: boolean;
+    count: number;
+    rows: CategoryRecord[];
+  }[];
 };

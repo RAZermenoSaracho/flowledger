@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { OTHER_USERS_CATEGORY_RECORDS_MESSAGE } from "@flowledger/shared";
+import { GROUP_TOTALS_NOTICE, OTHER_USERS_CATEGORY_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -50,8 +50,13 @@ function renderSection(canManageActive = true) {
   );
 }
 
-function mockCategories(categories: Category[]) {
-  server.use(http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })));
+const noBudgets = { month: "2026-12", timeZone: "UTC", currency: "MXN", budgets: [], total: null, unbudgeted: null, spending: null, pending: [] };
+
+function mockCategories(categories: Category[], budgets: object = noBudgets) {
+  server.use(
+    http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })),
+    http.get(`${API_URL}/categories/budgets`, () => HttpResponse.json(budgets))
+  );
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
@@ -335,23 +340,22 @@ describe("GroupCategoriesSection", () => {
 
   it("closes a pristine modal without confirming, and confirms before discarding input", async () => {
     mockCategories([]);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     renderSection();
 
     await user.click(await screen.findByRole("button", { name: "Add category" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add category" }));
     await user.type(screen.getByLabelText("Name"), "Rent");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved changes?");
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const confirm = within(screen.getByRole("dialog", { name: "Discard unsaved changes?" }));
+    await user.click(confirm.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Rent");
 
-    confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -362,5 +366,60 @@ describe("GroupCategoriesSection", () => {
     await screen.findByText("Groceries");
     expect(screen.queryByRole("button", { name: "Add category" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for Groceries" })).not.toBeInTheDocument();
+  });
+
+  const figures = { limit: "8000", spent: "5000", remaining: "3000", percent: 62.5, partial: false };
+  const spending = { currency: "MXN", spent: "250", partial: false };
+
+  it("shows the summed budget, spending outside it, the notice and each card's progress", async () => {
+    mockCategories([makeCategory()], {
+      ...noBudgets,
+      budgets: [{ ...figures, limit: "5000", spent: "4000", remaining: "1000", percent: 80, categoryId: "cat-1", name: "Groceries", currency: "MXN" }],
+      total: { ...figures, currency: "MXN" },
+      unbudgeted: spending,
+      spending: { ...spending, spent: "5250" }
+    });
+    renderSection(false);
+
+    expect(await screen.findByRole("progressbar", { name: "Group budget used" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Groceries budget used" })).toBeInTheDocument();
+    expect(screen.getByText(/62\.5%/)).toBeInTheDocument();
+    expect(screen.getByText(/Outside budget limits:/)).toHaveTextContent("250");
+    expect(screen.getByText(/All group spending:/)).toHaveTextContent("5,250");
+    expect(screen.getByText(GROUP_TOTALS_NOTICE)).toBeInTheDocument();
+  });
+
+  it("shows a limit in another currency as not counted and saves it again in the group currency", async () => {
+    mockCategories([makeCategory()], {
+      ...noBudgets,
+      currency: "USD",
+      pending: [{ categoryId: "cat-1", name: "Groceries", limit: "5000", currency: "MXN" }]
+    });
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.put(`${API_URL}/categories/cat-1`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ category: makeCategory() });
+      })
+    );
+    const user = userEvent.setup();
+    renderSection();
+
+    expect(await screen.findByText(/is not counted until it is set again/)).toBeInTheDocument();
+    expect(screen.getByText(/Incomplete: no limit counts/)).toBeInTheDocument();
+    await user.click(screen.getByText("Groceries"));
+    const field = await screen.findByLabelText("Monthly budget (USD)");
+    await user.clear(field);
+    await user.type(field, "300");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(body).toMatchObject({ monthlyBudget: "300", monthlyBudgetCurrency: "USD" }));
+  });
+
+  it("asks for a group currency before any budget", async () => {
+    mockCategories([], { ...noBudgets, currency: null });
+    renderSection();
+
+    expect(await screen.findByText("Set the group currency on the General tab to add budgets.")).toBeInTheDocument();
   });
 });

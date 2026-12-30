@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test (needs Docker, see docs/development/testing.md): settled allocations are immutable, extra amounts
@@ -33,8 +34,8 @@ async function mintWriteKey(user: Actor) {
   return res.body.key as string;
 }
 
-const putSharing = (owner: Actor, transactionId: string, participants: object[]) =>
-  as(owner, request(app).put(`/transactions/${transactionId}`)).send({ sharedExpense: { enabled: true, participants } });
+const putSharing = (owner: Actor, transactionId: string, participants: object[], confirm?: string) =>
+  as(owner, request(app).put(`/transactions/${transactionId}`)).send({ sharedExpense: { enabled: true, participants }, ...(confirm ? { confirm } : {}) });
 
 const rows = (sharedExpenseId: string, userId: string) =>
   prisma.sharedExpenseParticipant.findMany({ where: { sharedExpenseId, userId }, orderBy: { createdAt: "asc" } });
@@ -108,21 +109,20 @@ describe("settled allocations and additional allocation lines", () => {
     expect(await rows(sharedExpenseId, ana.user.id)).toMatchObject([{ acceptance: "accepted", status: "paid" }]);
   });
 
-  it("refuses to edit or remove the settled allocation but lets Carlos's share change", async () => {
+  it("refuses to raise the settled allocation, asks before removing it and lets Carlos's share change", async () => {
     const edit = await putSharing(owner, transactionId, [
       { id: anaLine1, userId: ana.user.id, share: "1300" },
       { id: carlosLine, userId: carlos.user.id, share: "800" }
     ]);
     expect(edit.status).toBe(400);
-    expect(edit.body.message ?? JSON.stringify(edit.body)).toContain("fully settled");
+    expect(edit.body.message ?? JSON.stringify(edit.body)).toContain("additional allocation");
 
     const removal = await putSharing(owner, transactionId, [{ id: carlosLine, userId: carlos.user.id, share: "800" }]);
     expect(removal.status).toBe(409);
 
-    const carlosEdit = await putSharing(owner, transactionId, [
-      { id: anaLine1, userId: ana.user.id, share: "1200" },
-      { id: carlosLine, userId: carlos.user.id, share: "700" }
-    ]);
+    const carlosEdit = await confirmed((confirm) =>
+      putSharing(owner, transactionId, [{ id: anaLine1, userId: ana.user.id, share: "1200" }, { id: carlosLine, userId: carlos.user.id, share: "700" }], confirm)
+    );
     expect(carlosEdit.status).toBe(200);
     expect((await rows(sharedExpenseId, carlos.user.id))[0]).toMatchObject({ acceptance: "accepted" });
     expect(Number((await rows(sharedExpenseId, ana.user.id))[0]!.shareAmount)).toBe(1200);

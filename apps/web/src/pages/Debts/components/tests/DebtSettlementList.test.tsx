@@ -147,4 +147,42 @@ describe("DebtSettlementList", () => {
       "A reversal is already pending"
     );
   });
+
+  it("offers one-step undo only to the creditor of a direct settlement", () => {
+    const direct = settlement({ direct: true });
+    const { unmount } = renderWithProviders(<DebtSettlementList viewerUserId="creditor" debt={debt([direct])} />);
+    expect(screen.getByRole("button", { name: /^Undo settlement of/ })).toHaveTextContent("Undo");
+    unmount();
+    renderWithProviders(<DebtSettlementList viewerUserId="debtor" debt={debt([direct])} />);
+    expect(screen.getByRole("button", { name: /^Request reversal of settlement/ })).toBeInTheDocument();
+  });
+
+  it("tells whoever records the payment themselves to mark it as a settlement", () => {
+    renderWithProviders(<DebtSettlementList viewerUserId="creditor" debt={debt([settlement({ direct: true })])} />);
+    expect(screen.getByText(/tick “Settlement, not counted”/)).toBeInTheDocument();
+  });
+
+  it("says who undid a settlement instead of naming an approver", () => {
+    const undone = reversal({ status: "approved", resolvedByUserId: "creditor", requestedByUserId: "creditor" });
+    renderWithProviders(
+      <DebtSettlementList viewerUserId="debtor" debt={debt([settlement({ status: "reversed", reversals: [undone] })])} />
+    );
+    expect(screen.getByText(/^Undone by/)).toBeInTheDocument();
+    expect(screen.queryByText(/Approved by/)).not.toBeInTheDocument();
+  });
+
+  it("asks for approval instead of undoing when money is owed back to the other person", async () => {
+    renderWithProviders(
+      <DebtSettlementList viewerUserId="creditor" debt={{ ...debt([settlement({ direct: true })]), shareAmount: "0" }} />
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Request reversal of settlement/ }));
+    expect(within(screen.getByRole("dialog")).getByText(/Nothing changes until/)).toBeInTheDocument();
+  });
+
+  it("does not call kept money returned", () => {
+    const kept = settlement({ direct: true, debtorUserId: "creditor", creditorUserId: "debtor", note: "Kept by the person who was owed it; nothing was returned" });
+    renderWithProviders(<DebtSettlementList viewerUserId="debtor" debt={debt([kept])} />);
+    expect(screen.getByText(/Kept by the person/)).toBeInTheDocument();
+    expect(screen.queryByText(/Money returned/)).not.toBeInTheDocument();
+  });
 });

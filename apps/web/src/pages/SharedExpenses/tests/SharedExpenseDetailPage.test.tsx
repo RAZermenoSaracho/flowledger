@@ -183,6 +183,18 @@ describe("SharedExpenseDetailPage", () => {
     expect(screen.getByText("Accepted")).toBeInTheDocument();
   });
 
+  it("says when older corrections are not shown", async () => {
+    const entry = { at: "2024-01-02T00:00:00.000Z", from: "60", to: "50", currency: "USD", ceiling: "60" };
+    mock("user-1", true, { ...sharedExpense, participants: [{ ...sharedExpense.participants[0]!, corrections: [entry], correctionsCount: 140 }] });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByLabelText("Title");
+    await user.click(screen.getByRole("tab", { name: "Participants" }));
+
+    expect(screen.getByText("Showing the latest 1 of 140 changes; older ones are kept.")).toBeInTheDocument();
+  });
+
   it("renders read-only for a participant, with no Save and no actions", async () => {
     mock("user-2");
     renderPage();

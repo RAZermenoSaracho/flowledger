@@ -61,6 +61,14 @@ function mockBaseline() {
     http.get(`${API_URL}/reports/monthly-cashflow`, () =>
       HttpResponse.json({ cashflow: [], currency: "USD" })
     ),
+    http.get(`${API_URL}/reports/asset-allocation`, () =>
+      HttpResponse.json({
+        currency: "USD", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null
+      })
+    ),
+    http.get(`${API_URL}/reports/recurring-expenses`, () =>
+      HttpResponse.json({ currency: "USD", monthlyEstimate: 0, partial: false, truncated: false, items: [] })
+    ),
     http.get(`${API_URL}/currencies`, () =>
       HttpResponse.json({
         currencies: [{ code: "USD", name: "US Dollar" }],
@@ -115,6 +123,28 @@ describe("ReportsPage", () => {
     expect(
       screen.getByRole("checkbox", { name: "Groceries" })
     ).toBeInTheDocument();
+  });
+
+  it("renders in the group currency while exactly one group with a currency is selected", async () => {
+    mockBaseline();
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(`${API_URL}/groups`, () =>
+        HttpResponse.json({ groups: [{ id: "group-1", name: "Roommates", currency: "MXN", categories: [], members: [] }] })
+      ),
+      http.get(`${API_URL}/reports/summary`, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("currency"));
+        return HttpResponse.json({ summary: {}, currency: "USD" });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<ReportsPage />, { withAuth: true });
+
+    await waitFor(() => expect(asked.at(-1)).toBe("USD"));
+    await user.click(screen.getByRole("button", { name: "Groups All groups" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Roommates" }));
+
+    await waitFor(() => expect(asked.at(-1)).toBe("MXN"));
   });
 
   it("shows 'Reset filters' once a filter is active", async () => {

@@ -24,6 +24,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2024-01-15T00:00:00.000Z",
     accountId: "acc-1",
@@ -117,8 +118,7 @@ function mockBaseline({
   );
 }
 
-const DELETE_MESSAGE =
-  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
+const DELETE_MESSAGE = "cannot be restored";
 
 describe("TransactionsPage", () => {
   it("defaults to the Transactions tab, listing transactions", async () => {

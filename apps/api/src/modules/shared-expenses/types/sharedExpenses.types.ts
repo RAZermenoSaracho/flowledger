@@ -1,4 +1,6 @@
-import type { SharedExpenseInput } from "@flowledger/shared";
+import type { ShareConsequence, ShareCorrection, SharedExpenseInput } from "@flowledger/shared";
+
+export type { ShareConsequence, ShareCorrection };
 import type { Prisma, SharedExpenseStatus, TransactionType } from "@prisma/client";
 import type { DataSieveQuery } from "datasieve";
 import type { RawWhereNode } from "../../../db/sieve.types.js";
@@ -36,6 +38,8 @@ export type SharingParticipantInput = {
   userId?: string | null;
   manualName?: string;
   share: string;
+  /** Manual participants only: the owner corrects what was actually paid. Ignored for app users. */
+  paidAmount?: string;
 };
 
 /** What {@link import("../services/apply.service.js").applySharedExpenseToTransaction} applies: disable sharing, or enable/edit it (omit `participants` to leave them untouched). */
@@ -51,7 +55,9 @@ export type GuardParticipant = {
   acceptance: string;
   shareAmount: Prisma.Decimal;
   paidAmount: Prisma.Decimal;
-  settlementRequests: { status: string; amount: Prisma.Decimal }[];
+  settlementRequests: { id: string; status: string; amount: Prisma.Decimal }[];
+  currency: string;
+  corrections?: Prisma.JsonValue;
 };
 
 /** Fields of a shared expense that {@link sharedExpenseOrigin} reads: the attached transaction, else the detach-time snapshot columns. */
@@ -61,12 +67,14 @@ export type SharedExpenseOriginInput = {
     executionCurrency?: string;
     groupId?: string | null;
     categoryId?: string | null;
+    date?: Date;
   } | null;
   originType?: TransactionType | null;
   originCurrency?: string | null;
   originGroupId?: string | null;
   originCategoryId?: string | null;
   originTransactionDeletedAt?: Date | null;
+  originDate?: Date | null;
 };
 
 /** Type, currency, group and category of a shared expense's original transaction; `deleted` when only the snapshot remains. */
@@ -75,6 +83,8 @@ export type SharedExpenseOrigin = {
   currency: string | null;
   groupId: string | null;
   categoryId: string | null;
+  /** The original's current date while it exists, else the date stored when it was removed; never fabricated. */
+  date: Date | null;
   deleted: boolean;
   /** When the original was deleted; `null` while attached and for expenses detached before the timestamp existed. */
   deletedAt: Date | null;

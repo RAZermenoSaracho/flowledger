@@ -145,7 +145,7 @@ describe("account asset rules", () => {
 describe("migration data statements", () => {
   const sql = readFileSync(
     new URL(
-      "../../../../../database/prisma/migrations/20261229000000_account_asset_capabilities/migration.sql",
+      "../../../../../database/prisma/migrations/20261231000000_account_asset_capabilities/migration.sql",
       import.meta.url
     ),
     "utf8"

@@ -1,9 +1,14 @@
+import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
+  debtPosition,
   getDebtDirection,
   isDebtRelevantToUser,
-  isSettlementDirectionCurrent
+  isSettlementDirectionCurrent,
+  settlementSign
 } from "../debtDirection.js";
+
+const unpaid = { shareAmount: new Prisma.Decimal(40), paidAmount: new Prisma.Decimal(0) };
 
 const expenseDebt = {
   userId: "participant-1",
@@ -104,7 +109,7 @@ describe("isDebtRelevantToUser", () => {
 describe("isSettlementDirectionCurrent", () => {
   it("is true when the settlement's debtor/creditor match the current direction", () => {
     expect(
-      isSettlementDirectionCurrent(incomeDebt, {
+      isSettlementDirectionCurrent({ ...incomeDebt, ...unpaid }, {
         debtorUserId: "owner-1",
         creditorUserId: "participant-1"
       })
@@ -113,7 +118,7 @@ describe("isSettlementDirectionCurrent", () => {
 
   it("is false when the settlement's direction is reversed from current", () => {
     expect(
-      isSettlementDirectionCurrent(incomeDebt, {
+      isSettlementDirectionCurrent({ ...incomeDebt, ...unpaid }, {
         debtorUserId: "participant-1",
         creditorUserId: "owner-1"
       })
@@ -122,11 +127,32 @@ describe("isSettlementDirectionCurrent", () => {
 
   it("is false when the debt has no direction (transfer)", () => {
     expect(
-      isSettlementDirectionCurrent(transferDebt, {
+      isSettlementDirectionCurrent({ ...transferDebt, ...unpaid }, {
         debtorUserId: "owner-1",
         creditorUserId: "participant-1"
       })
     ).toBe(false);
+  });
+});
+
+describe("a debt paid beyond its share", () => {
+  const overpaid = { ...expenseDebt, shareAmount: new Prisma.Decimal(10), paidAmount: new Prisma.Decimal(40) };
+  const payment = { debtorUserId: "participant-1", creditorUserId: "owner-1" };
+  const back = { debtorUserId: "owner-1", creditorUserId: "participant-1" };
+
+  it("swaps who owes whom", () => {
+    expect(debtPosition(overpaid)).toEqual(back);
+    expect(debtPosition({ ...expenseDebt, ...unpaid })).toEqual(payment);
+  });
+
+  it("signs a return -1 and a payment 1", () => {
+    expect(settlementSign(overpaid, back)).toBe(-1);
+    expect(settlementSign(overpaid, payment)).toBe(1);
+  });
+
+  it("accepts a return only while money is owed back", () => {
+    expect(isSettlementDirectionCurrent(overpaid, back)).toBe(true);
+    expect(isSettlementDirectionCurrent({ ...expenseDebt, ...unpaid }, back)).toBe(false);
   });
 });
 

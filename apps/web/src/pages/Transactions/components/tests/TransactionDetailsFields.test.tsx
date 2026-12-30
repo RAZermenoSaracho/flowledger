@@ -1,3 +1,4 @@
+import { GROUP_TOTALS_NOTICE } from "@flowledger/shared";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -190,11 +191,25 @@ describe("TransactionDetailsFields", () => {
       screen.queryByRole("option", { name: "Pay" })
     ).not.toBeInTheDocument();
 
+    expect(screen.queryByText(GROUP_TOTALS_NOTICE)).not.toBeInTheDocument();
+
     await user.selectOptions(screen.getByLabelText("Group"), "g1");
+    expect(screen.getByText(GROUP_TOTALS_NOTICE)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Rent" })).toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: "Food" })
     ).not.toBeInTheDocument();
+  });
+
+  it.each(["a1", "card"])("shows the group totals notice on a group refund into %s", (accountId) => {
+    mockCurrencies();
+    renderWithProviders(
+      <Harness
+        initial={{ ...initial(), type: "income", accountId, groupId: "g1", expenseOffsetCategoryId: "gc1", creditCardKind: accountId === "card" ? "refund" : "" }}
+      />
+    );
+
+    expect(screen.getByText(GROUP_TOTALS_NOTICE)).toBeInTheDocument();
   });
 
   describe("archived categories", () => {
@@ -399,7 +414,8 @@ describe("TransactionDetailsFields", () => {
     mockCurrencies();
     const tx = {
       executionCurrency: "EUR",
-      amountInPreferredCurrency: 46
+      amountInPreferredCurrency: 46,
+      valueCurrency: "USD"
     } as Transaction;
     const { unmount } = renderWithProviders(
       <Harness
@@ -420,9 +436,9 @@ describe("TransactionDetailsFields", () => {
         preferredCurrency="EUR"
       />
     );
-    expect(
-      screen.queryByLabelText(/^Value in /)
-    ).not.toBeInTheDocument();
+    // A new preference never relabels the stored value.
+    expect(screen.getByLabelText("Value in USD")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Value in EUR")).not.toBeInTheDocument();
   });
 
   it("shows the provider import date for an imported transaction only", () => {
@@ -507,5 +523,32 @@ describe("TransactionDetailsFields", () => {
       expect(screen.queryByLabelText("Card entry")).not.toBeInTheDocument();
       expect(values().creditCardKind).toBe("");
     });
+  });
+});
+
+describe("TransactionDetailsFields settlement mark", () => {
+  it("lets the owner set the mark on an unshared record", async () => {
+    renderWithProviders(<Harness initial={newTransactionDraft("USD", "2026-01-01T10:00")} />);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Settlement, not counted" }));
+
+    expect(screen.getByTestId("values")).toHaveTextContent('"isSettlement":true');
+  });
+
+  it("disables a mark set by a settlement and links to it", () => {
+    const transaction = { id: "t1", settlementMarkLocked: true } as Transaction;
+    renderWithProviders(
+      <Harness initial={{ ...newTransactionDraft("USD", "2026-01-01T10:00"), isSettlement: true }} isNew={false} transaction={transaction} />
+    );
+
+    expect(screen.getByRole("checkbox", { name: "Settlement, not counted" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "View the settlement" })).toBeInTheDocument();
+  });
+
+  it("does not let a marked record become a transfer, and says why", () => {
+    mockCurrencies();
+    renderWithProviders(<Harness initial={initial({ isSettlement: true })} />);
+    expect(screen.getByRole("option", { name: "Transfer" })).toBeDisabled();
+    expect(screen.getByText(/Unmark it to make it a transfer\./)).toBeInTheDocument();
   });
 });

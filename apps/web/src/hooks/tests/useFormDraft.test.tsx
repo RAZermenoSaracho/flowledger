@@ -177,19 +177,6 @@ describe("useFormDraft", () => {
     expect(hook.result.current.isDirty).toBe(false);
   });
 
-  it("registers beforeunload only while dirty", () => {
-    const add = vi.spyOn(window, "addEventListener");
-    const remove = vi.spyOn(window, "removeEventListener");
-    const { result } = setup();
-    expect(add.mock.calls.some(([t]) => t === "beforeunload")).toBe(false);
-    act(() => result.current.setField("qty", 2));
-    expect(add.mock.calls.some(([t]) => t === "beforeunload")).toBe(true);
-    act(() => result.current.cancel());
-    expect(remove.mock.calls.some(([t]) => t === "beforeunload")).toBe(true);
-    add.mockRestore();
-    remove.mockRestore();
-  });
-
   it("keeps only the user's edited keys when initial changes under a dirty draft", () => {
     const { result, rerender } = setup();
     act(() => result.current.setField("title", "Mine"));

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import {
   addGroupMemberToolSchema,
   approveSettlementReversalSchema,
@@ -18,6 +19,7 @@ import {
   settlementIdToolSchema,
   updateSharedExpenseSchema,
   updateSharedExpenseToolSchema,
+  acceptSharedExpenseToolSchema,
   respondSharedExpenseToolSchema,
   createGroupCategoryToolSchema,
   deleteSettlementToolSchema,
@@ -166,12 +168,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   const userId = auth.extra.userId;
 
   for (const [name, acceptance] of [["accept_shared_expense", "accepted"], ["reject_shared_expense", "rejected"]] as const) {
+    const schema = acceptance === "accepted" ? acceptSharedExpenseToolSchema : respondSharedExpenseToolSchema;
     server.registerTool(name, {
-      description: `${acceptance === "accepted" ? "Accept" : "Reject"} the caller's proposed share by shared expense id; pass participantId to answer one allocation only, otherwise every proposed allocation of the caller on it. Affects another user: notifies the owner.`,
-      inputSchema: respondSharedExpenseToolSchema.shape
+      description: `${acceptance === "accepted" ? "Accept" : "Reject"} the caller's proposed share by shared expense id; pass participantId to answer one allocation only, otherwise every proposed allocation of the caller on it.${acceptance === "accepted" ? " categoryId files the share under one of the caller's categories of the record's type (personal or Group); on an accepted share it only changes the category, null clears it." : ""} Affects another user: notifies the owner.`,
+      inputSchema: schema.shape
     }, (args) => runWrite(auth, `mcp.${name}`, args.id, async () => {
-      const { id, participantId } = respondSharedExpenseToolSchema.parse(args);
-      const sharedExpense = await respondToSharedExpense(userId, id, acceptance, participantId);
+      // The reject schema has no `categoryId`, so it is stripped there.
+      const { id, participantId, categoryId }: z.infer<typeof acceptSharedExpenseToolSchema> = schema.parse(args);
+      const sharedExpense = await respondToSharedExpense(userId, id, acceptance, participantId, categoryId);
       return { data: { sharedExpense }, resourceId: id, status: 200 };
     }));
   }
@@ -209,7 +213,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "update_group",
     {
       description:
-        "Rename or re-describe a group by id. Group admins only. Affects every member of the group, who see the new name.",
+        "Rename or re-describe a group by id, or set its currency (used for group budgets and group reports; no amount is converted, and budget limits stored in another currency stop counting until set again). Group admins only. Affects every member of the group.",
       inputSchema: updateGroupToolSchema.shape,
       annotations: { idempotentHint: true }
     },
@@ -330,7 +334,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "update_shared_expense",
     {
       description:
-        "Update a shared expense by id (owner only; any other id is not found): title, status or the full participant list. Changing participants or shares notifies the affected users and can drop their accepted shares back to proposed. Pass only the fields to change. Confirm with the user before calling.",
+        "Update a shared expense by id (owner only; any other id is not found): title, status or the full participant list. Changing participants or shares notifies the affected users and can drop their accepted shares back to proposed. Lowering or removing what others owe fails with `confirmation_required`: show the listed consequences to the user and resend with `confirm` only after they approve. Pass only the fields to change. Confirm with the user before calling.",
       inputSchema: updateSharedExpenseToolSchema.shape,
       annotations: { idempotentHint: true }
     },
@@ -423,15 +427,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "settle_debt_directly",
     {
       description:
-        "Mark a debt owed to the user as fully paid without a request from the debtor (creditor only; any other id is not found). Affects another user: the debtor is notified and no transaction is created in either ledger. Confirm with the user before calling.",
+        "Mark a debt owed to the user as fully paid without a request from the debtor (creditor only; any other id is not found). If more was paid than the share, whoever paid is the creditor: this records the money as already returned, or with keep=true as kept by the user. Affects another user: the debtor is notified and no transaction is created in either ledger. Confirm with the user before calling.",
       inputSchema: settleDebtDirectlyToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.settle_debt_directly", args.debtId, async () => {
         const { debtId, ...rest } = settleDebtDirectlyToolSchema.parse(args);
-        directSettlementSchema.parse(rest);
-        const result = await settleDebtDirectly(userId, debtId);
+        const result = await settleDebtDirectly(userId, debtId, directSettlementSchema.parse(rest));
         return { data: { ...result }, resourceId: debtId, status: 200 };
       })
   );
@@ -455,8 +458,9 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
   server.registerTool(
     "request_settlement_reversal",
     {
-      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). Nothing changes until the other person approves; if approved the debt is owed again and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
-      inputSchema: requestSettlementReversalToolSchema.shape
+      description: `Ask the other party to reverse an applied settlement the user is a party of (debtor or creditor). The creditor of a direct settlement reverses it at once, without approval: a destructive, immediate change (unless money is owed back to the other person, which needs their approval). Otherwise nothing changes until the other person approves; once reversed the debt balance is restored and the settlement is marked reversed. Set removeMyTransaction=true only if the user wants their own settlement transaction deleted too (it is removed only if it is still untouched). Notifies the other party. Confirm the choice with the user before calling.${RETRY_NOTE}`,
+      inputSchema: requestSettlementReversalToolSchema.shape,
+      annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.request_settlement_reversal", args.id, async () => {
@@ -470,7 +474,7 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "approve_settlement_reversal",
     {
       description:
-        "Approve a pending settlement reversal request addressed to the user (counterparty only; any other id is not found, including the requester's own). Affects another user and the ledger: the settlement becomes reversed, the debt is owed again, and transactions are removed only when verified untouched and consented. removeMyTransaction chooses whether the user's own settlement transaction is also deleted; when true, ownTransactionUpdatedAt (the transaction's updatedAt the user was shown) is required. Confirm the choice with the user before calling.",
+        "Approve a pending settlement reversal request addressed to the user (counterparty only; any other id is not found, including the requester's own). Affects another user and the ledger: the settlement becomes reversed, the debt balance is restored, and transactions are removed only when verified untouched and consented. removeMyTransaction chooses whether the user's own settlement transaction is also deleted; when true, ownTransactionUpdatedAt (the transaction's updatedAt the user was shown) is required. Confirm the choice with the user before calling.",
       inputSchema: approveSettlementReversalToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
@@ -505,14 +509,14 @@ export function registerGroupWriteTools(server: McpServer, auth: McpAuth) {
     "delete_shared_expense",
     {
       description:
-        "Delete a shared expense by id with its shares, payment history and settlements (owner only; any other id is not found). Affects other users: notifies every participant. Never creates, changes or deletes any transaction, the owner's included. Confirm with the user before calling.",
+        "Delete a shared expense by id (owner only; any other id is not found). Accepted or paid shares are cancelled and kept with their history; anything paid is owed back. Affects other users: notifies every participant. Never creates, changes or deletes any transaction, the owner's included. When others are affected the call fails with `confirmation_required`, listing the consequences and a `confirm` hash: show them to the user and resend with `confirm` only after they approve.",
       inputSchema: deleteSharedExpenseToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },
     async (args) =>
       runWrite(auth, "mcp.delete_shared_expense", args.id, async () => {
-        const { id } = deleteSharedExpenseToolSchema.parse(args);
-        await deleteSharedExpense(userId, id);
+        const { id, confirm } = deleteSharedExpenseToolSchema.parse(args);
+        await deleteSharedExpense(userId, id, confirm);
         return { data: { deleted: true, id }, resourceId: id, status: 200 };
       })
   );

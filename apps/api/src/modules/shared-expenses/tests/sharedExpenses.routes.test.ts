@@ -6,6 +6,7 @@ import {
   startTestDatabase,
   stopTestDatabase
 } from "../../../tests/helpers/testDatabase.js";
+import { confirmed } from "../../../tests/helpers/confirmed.js";
 
 // NOT run in this sandbox (no Docker) — see docs/development/testing.md.
 let app: Express;
@@ -75,9 +76,7 @@ describe("/shared-expenses routes", () => {
       "Dinner split (renamed)"
     );
 
-    const deleteResponse = await auth(
-      request(app).delete(`/shared-expenses/${sharedExpenseId}`)
-    );
+    const deleteResponse = await confirmed((confirm) => auth(request(app).delete(`/shared-expenses/${sharedExpenseId}`).query(confirm ? { confirm } : {})));
     expect(deleteResponse.status).toBe(204);
   });
 });

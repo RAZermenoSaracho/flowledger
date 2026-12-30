@@ -229,7 +229,7 @@ describe("registerPersonalWriteTools", () => {
     vi.mocked(deleteTransaction).mockResolvedValue(undefined as never);
     const result = await run("delete_transaction", { id: "t1" });
 
-    expect(deleteTransaction).toHaveBeenCalledWith("u1", "t1");
+    expect(deleteTransaction).toHaveBeenCalledWith("u1", "t1", { shares: "cancel" });
     expect(result.structuredContent).toEqual({ deleted: true, id: "t1" });
     expect(auditLog).toHaveBeenCalledTimes(1);
   });

@@ -1,9 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
-import { balanceDebt, debtOutstanding, participantStatus } from "../utils/debtCalculations.js";
+import { balanceDebt, participantStatus, remainingToSettle } from "../utils/debtCalculations.js";
 import { debtInclude, publicTransactionSelect } from "../utils/debtInclude.js";
-import { isDebtRelevantToUser } from "../utils/debtDirection.js";
+import { isDebtRelevantToUser, settlementSign } from "../utils/debtDirection.js";
 import { isCountedShare } from "../utils/shareAcceptance.js";
 import { withDebtSettlementDeletionFlags, withSettlementDeletionFlags } from "../utils/settlementDeletion.js";
 import { projectDebtForViewer } from "../utils/settlementPrivacy.js";
@@ -34,6 +34,15 @@ async function withPreferredCurrencyOutstandingAmounts<
       };
     })
   );
+}
+
+/** Adds the viewer's earlier category choice to their own invitations (a raised share is asked again). */
+async function withOwnCategory<T extends { id: string; userId: string | null }>(userId: string, debts: T[]) {
+  const ids = debts.filter((debt) => debt.userId === userId).map((debt) => debt.id);
+  if (ids.length === 0) return debts;
+  const rows = await prisma.sharedExpenseParticipant.findMany({ where: { id: { in: ids }, userId }, select: { id: true, categoryId: true } });
+  const chosen = new Map(rows.map((row) => [row.id, row.categoryId]));
+  return debts.map((debt) => (chosen.has(debt.id) ? { ...debt, categoryId: chosen.get(debt.id) } : debt));
 }
 
 /**
@@ -123,7 +132,7 @@ export async function listDebts(userId: string) {
   const payload = {
     iOwe,
     owedToMe,
-    awaitingAcceptance: withBalances.filter((debt) => debt.acceptance === "proposed"),
+    awaitingAcceptance: await withOwnCategory(userId, withBalances.filter((debt) => debt.acceptance === "proposed")),
     rejectedShares: withBalances.filter(
       (debt) => debt.acceptance === "rejected" && debt.sharedExpense.ownerUserId === userId
     ),
@@ -187,8 +196,9 @@ export async function getSettlementApprovalPreview(
 ) {
   const request = await loadApprovableSettlementRequest(prisma, userId, settlementRequestId);
   const debt = request.sharedExpenseParticipant;
-  const outstandingBefore = debtOutstanding(debt);
-  const paidAfter = debt.paidAmount.plus(request.amount);
+  const sign = settlementSign(debt, request);
+  const outstandingBefore = remainingToSettle(debt, sign);
+  const paidAfter = debt.paidAmount.plus(request.amount.times(sign));
   const base = {
     settlementRequestId: request.id,
     amount: request.amount,
@@ -203,7 +213,7 @@ export async function getSettlementApprovalPreview(
     },
     debt: {
       outstandingBefore,
-      outstandingAfter: Prisma.Decimal.max(0, debt.shareAmount.minus(paidAfter)),
+      outstandingAfter: remainingToSettle({ shareAmount: debt.shareAmount, paidAmount: paidAfter }, sign),
       statusAfter: participantStatus(debt.shareAmount, paidAfter)
     }
   };
@@ -211,7 +221,7 @@ export async function getSettlementApprovalPreview(
   const blocked = (blocker: SettlementBlocker) => ({ ...base, own: null, blockers: [blocker] });
   try {
     const plan = await planSettlementApproval(prisma, userId, settlementRequestId, choices);
-    const categoryIds = [plan.categoryId, plan.expenseOffsetCategoryId].filter((id): id is string => Boolean(id));
+    const categoryIds = [plan.categoryId];
     const categories = await prisma.category.findMany({
       where: { id: { in: categoryIds } },
       select: { id: true, name: true }
@@ -231,7 +241,6 @@ export async function getSettlementApprovalPreview(
         account: { id: plan.creditorAccount.id, name: plan.creditorAccount.name, currency: plan.creditorAccount.currency },
         accountAmount: plan.creditorApplied.accountAmount,
         category: categoryRef(plan.categoryId),
-        expenseOffsetCategory: categoryRef(plan.expenseOffsetCategoryId),
         notes: plan.notes || null
       },
       blockers: [] as SettlementBlocker[]

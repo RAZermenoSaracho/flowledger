@@ -137,6 +137,16 @@ describe("useDebtSettlementWorkflow — drafts", () => {
     expect(result.current.draftFor(debt).categoryId).toBe("cat-group-expense");
   });
 
+  it("draftFor never takes a shared income's category, live or removed", () => {
+    const group = { id: "group-1", categories: [makeCategory({ id: "cat-first", type: "expense" }), makeCategory({ id: "cat-offset", type: "expense" })] } as Group;
+    const { result } = renderWorkflow({ groupById: new Map([["group-1", group]]) });
+    const draftOf = (sharedExpense: object) =>
+      result.current.draftFor(makeDebt({ sharedExpense: { ...makeDebt().sharedExpense, ...sharedExpense } })).categoryId;
+
+    expect(draftOf({ transaction: { type: "income", groupId: "group-1", categoryId: "cat-salary" } })).toBe("cat-first");
+    expect(draftOf({ transaction: null, originType: "income", originGroupId: "group-1", originCategoryId: "cat-offset" })).toBe("cat-first");
+  });
+
   it("updateDraft merges a field into the current draft", () => {
     const { result } = renderWorkflow();
     const debt = makeDebt();
@@ -195,29 +205,12 @@ describe("useDebtSettlementWorkflow — drafts", () => {
 });
 
 describe("useDebtSettlementWorkflow — approval drafts", () => {
-  it("approvalDraftFor defaults to the first account/income category, no expense offset by default", () => {
+  it("approvalDraftFor defaults to the first account/income category", () => {
     const { result } = renderWorkflow();
     const draft = result.current.approvalDraftFor(makeRequest());
 
     expect(draft.accountId).toBe("acc-1");
     expect(draft.categoryId).toBe("cat-private-income");
-    expect(draft.expenseOffsetCategoryId).toBe("");
-  });
-
-  it("approvalDraftFor pre-selects the expense-offset category when the original category is a valid expense option", () => {
-    const request = makeRequest({
-      sharedExpenseParticipant: makeDebt({
-        sharedExpense: {
-          ...makeDebt().sharedExpense,
-          transaction: { categoryId: "cat-private-expense" } as Debt["sharedExpense"]["transaction"]
-        }
-      })
-    });
-    const { result } = renderWorkflow();
-
-    expect(result.current.approvalDraftFor(request).expenseOffsetCategoryId).toBe(
-      "cat-private-expense"
-    );
   });
 
   it("updateApprovalDraft merges a field into the current approval draft", () => {

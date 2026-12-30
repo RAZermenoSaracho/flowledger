@@ -15,6 +15,7 @@ function renderCards(mode: "Gross" | "Net", creditCardCredits?: typeof credits) 
       totalGrossIncome={1000}
       totalGrossExpenses={400}
       totalExpenseReimbursements={0}
+      totalIncomeOffsets={0}
       creditCardCredits={creditCardCredits}
     />
   );
@@ -35,5 +36,15 @@ describe("ReportSummaryCards", () => {
     expect(screen.queryByText("Credit card credits")).not.toBeInTheDocument();
     renderCards("Net");
     expect(screen.queryByText("Credit card credits")).not.toBeInTheDocument();
+  });
+
+  it("shows the expense offset and the income offset separately", () => {
+    render(
+      <ReportSummaryCards currency="MXN" totalIncome={1000} totalExpenses={1000} reportBalance={0} reportModeLabel="Net"
+        totalGrossIncome={1000} totalGrossExpenses={3000} totalExpenseReimbursements={2000} totalIncomeOffsets={0} />
+    );
+
+    expect(screen.getByText("Net expenses", { normalizer: (text) => text.replace(/\s+/g, " ").trim() }).parentElement).toHaveTextContent("Offset -MX$2,000.00");
+    expect(screen.getByText("Income").parentElement).not.toHaveTextContent("Offset");
   });
 });

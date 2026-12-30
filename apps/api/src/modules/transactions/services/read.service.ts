@@ -16,7 +16,9 @@ import type {
 import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletion.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
-import { buildTransactionsWhere } from "./transactionWhere.service.js";
+import { buildTransactionsWhere, isSettlementLinked } from "./transactionWhere.service.js";
+import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
+import { listByValue, valueTargetCurrency } from "./valueCurrency.service.js";
 
 const transactionInclude = {
   account: true,
@@ -26,6 +28,13 @@ const transactionInclude = {
   group: true,
   providerImportedTransaction: { select: { transactionDate: true } }
 } as const;
+
+/** A member who left still lists their records; done here because the query engine drops Prisma's `omit`. */
+function withoutGroupCurrency(row: TransactionRecord & { group?: { currency?: string | null } | null }): TransactionRecord {
+  if (!row.group) return row;
+  const { currency: _currency, ...group } = row.group as NonNullable<TransactionRecord["group"]> & { currency?: string | null };
+  return { ...row, group };
+}
 
 const transactionsSieve = createSieve(prisma.transaction, {
   fields: LIST_QUERY_FIELDS.transactions,
@@ -42,15 +51,16 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
 
   // No fallback for sort: an omission reaches datasieve as an omission, and the
   // frontend supplies its own default (e.g. date desc) when building the request.
-  const result = await transactionsSieve.query<TransactionRecord>({
-    where,
-    // Records saved without a value sort last in both directions.
-    sort: input.sort?.map((entry) => (entry.field === "amountInPreferredCurrency" ? { ...entry, nulls: "last" as const } : entry)),
-    pagination: boundedPagination(input.pagination)
-  });
+  const pagination = boundedPagination(input.pagination);
+  const query = { where, sort: input.sort, pagination };
+  const result =
+    Array.isArray(input.sort) && input.sort.some((key) => key?.field === "amountInPreferredCurrency")
+      ? await listByValue(userId, query, transactionsSieve)
+      : await transactionsSieve.query<TransactionRecord>(query);
 
   return {
     ...result,
+    data: result.data.map(withoutGroupCurrency),
     meta: {
       ...result.meta,
       truncated: !input.pagination && (result.meta.total ?? 0) > MAX_TRANSACTION_PAGE_SIZE
@@ -58,30 +68,46 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
   };
 }
 
-/** Returns income/expense/balance totals for `userId`'s transactions matching the DSQL expression in `rawQuery`. Records saved without a value are left out, which `partial`, `excluded` (their currencies) and `disclosures` say. */
+/**
+ * Income/expense/balance totals of `userId`'s transactions matching the DSQL expression in `rawQuery`, in `currency` (the preferred
+ * one, USD without it). Values are summed per currency and converted once at the current rate; a value of unknown currency is
+ * replaced by the original amount. `estimated` says a conversion was needed. Records without a value or a rate are left out, which
+ * `partial`, `excluded` (their currencies) and `disclosures` say; `disclosures` also says when a rate is outdated, and `pricesAsOf`
+ * when the oldest one used was fetched.
+ */
 export async function getTransactionsSummary(
   userId: string,
   rawQuery: string | undefined
 ) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
-  const where = await buildTransactionsWhere(userId, input);
+  const [where, currency] = await Promise.all([buildTransactionsWhere(userId, input), valueTargetCurrency(userId)]);
 
   const totalsQuery = (queryWhere: WhereInput<TransactionRecord>) =>
     totalsSieve.query<TransactionRecord>({
-      where: queryWhere,
-      groupBy: { fields: ["type"] },
-      aggregations: [{ fn: "sum", field: "amountInPreferredCurrency", alias: "total" }]
+      where: { and: [queryWhere, { field: "amountInPreferredCurrency", op: "isNotNull" }] },
+      groupBy: { fields: ["type", "valueCurrency", "executionCurrency"] },
+      aggregations: [
+        { fn: "sum", field: "amountInPreferredCurrency", alias: "total" },
+        { fn: "sum", field: "amount", alias: "original" }
+      ]
     });
-  // Income on a credit-card account is a debt credit, not income; unlinked income still counts.
+  // Income on a credit-card account, or unlinked from a deleted one, is a debt credit, not income.
+  const counted: WhereInput<TransactionRecord> = { and: [where, { field: "isSettlement", op: "=", value: false }] };
   const [result, incomeResult, unpricedResult] = await Promise.all([
-    totalsQuery(where),
+    totalsQuery(counted),
     totalsQuery({
       and: [
-        where,
+        counted,
         { field: "type", op: "=", value: "income" },
         {
           or: [
-            { field: "accountId", op: "isNull" },
+            {
+              and: [
+                { field: "accountId", op: "isNull" },
+                { field: "creditCardKind", op: "isNull" },
+                { field: "fromDeletedCard", op: "=", value: false }
+              ]
+            },
             { field: "account.type", op: "!=", value: "credit_card" }
           ]
         }
@@ -90,7 +116,7 @@ export async function getTransactionsSummary(
     totalsSieve.query<TransactionRecord>({
       where: {
         and: [
-          where,
+          counted,
           { field: "amountInPreferredCurrency", op: "isNull" },
           { field: "type", op: "!=", value: "transfer" }
         ]
@@ -101,29 +127,55 @@ export async function getTransactionsSummary(
   ]);
 
   // Not serialize(): its JSON replacer never sees Decimal (toJSON runs first); sums are rebuilt exactly below.
-  const rows = result.data as unknown as {
+  type Row = {
     type: "income" | "expense" | "transfer";
+    valueCurrency: string | null;
+    executionCurrency: string;
     total: unknown;
-  }[];
-  const incomeRows = incomeResult.data as unknown as typeof rows;
-  const income = new Prisma.Decimal(
-    String(incomeRows.find((row) => row.type === "income")?.total ?? 0)
-  );
-  const expenses = new Prisma.Decimal(
-    String(rows.find((row) => row.type === "expense")?.total ?? 0)
-  );
+    original: unknown;
+  };
+  const converter = createDisplayConverter(currency);
+  let estimated = false;
+  const totalOf = async (rows: Row[], type: Row["type"]) => {
+    const perCurrency = new Map<string, Prisma.Decimal>();
+    for (const row of rows.filter((candidate) => candidate.type === type)) {
+      const from = row.valueCurrency ?? row.executionCurrency;
+      const sum = new Prisma.Decimal(String((row.valueCurrency ? row.total : row.original) ?? 0));
+      perCurrency.set(from, sum.plus(perCurrency.get(from) ?? 0));
+    }
+    let total = new Prisma.Decimal(0);
+    for (const [from, sum] of perCurrency) {
+      const { value } = await converter.convert(sum, from);
+      if (value === null) continue;
+      if (from !== currency && !sum.isZero()) estimated = true;
+      total = total.plus(value);
+    }
+    return total;
+  };
+  const income = await totalOf(incomeResult.data as unknown as Row[], "income");
+  const expenses = await totalOf(result.data as unknown as Row[], "expense");
 
-  const excluded = (unpricedResult.data as unknown as { executionCurrency: string }[])
-    .map((row) => row.executionCurrency)
-    .sort();
+  const notes = converter.notes();
+  const excluded = [
+    ...new Set([
+      ...(unpricedResult.data as unknown as { executionCurrency: string }[]).map((row) => row.executionCurrency),
+      ...notes.excluded
+    ])
+  ].sort();
 
   return {
+    currency,
     income: income.toNumber(),
     expenses: expenses.toNumber(),
     balance: income.minus(expenses).toNumber(),
+    estimated,
     partial: excluded.length > 0,
     excluded,
-    disclosures: excluded.length ? (["rates_missing"] as const) : []
+    ...(notes.pricesAsOf ? { pricesAsOf: notes.pricesAsOf } : {}),
+    disclosures: [
+      ...(excluded.length ? (["rates_missing"] as const) : []),
+      ...notes.disclosures.filter((disclosure) => disclosure === "stale_prices")
+    ]
   };
 }
 
@@ -136,14 +188,18 @@ export async function getTransactionById(userId: string, id: string) {
       transferToAccount: true,
       category: true,
       expenseOffsetCategory: true,
-      group: true,
+      group: { omit: { currency: true } },
       providerImportedTransaction: { select: { transactionDate: true } },
       sharedExpense: { include: { participants: { include: { user: { select: publicUserSelect } } } } }
     }
   });
 
   if (!transaction) throw notFound("Transaction");
-  return publicizeUsers({ ...transaction, ...(await loadRelatedTransactions(userId, id)) });
+  return publicizeUsers({
+    ...transaction,
+    settlementMarkLocked: await isSettlementLinked(userId, id),
+    ...(await loadRelatedTransactions(userId, id))
+  });
 }
 
 const relatedTransactionSelect = {

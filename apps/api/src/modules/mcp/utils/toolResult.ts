@@ -21,6 +21,9 @@ export function fail(error: unknown): CallToolResult {
     error instanceof QueryValidationError
   ) {
     message = error.message;
+    const details = error instanceof HttpError ? (error.details as { code?: string } | undefined) : undefined;
+    // The caller needs the listed consequences and the hash to confirm.
+    if (details?.code === "confirmation_required") message = `${message} ${JSON.stringify(details)}`;
   } else if (error instanceof ZodError) {
     message = `Validation failed: ${JSON.stringify(error.flatten())}`;
   } else {

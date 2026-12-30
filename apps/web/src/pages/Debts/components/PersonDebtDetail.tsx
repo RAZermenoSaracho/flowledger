@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { RateNotice } from "../../../components/RateNotice";
 import { Tabs } from "../../../components/Tabs";
 import { Button } from "../../../components/Button";
@@ -7,6 +8,7 @@ import { SelectField, TextInput } from "../../../components/FormField";
 import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { Debt, PersonBalance } from "../../../types/debts.types";
+import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
 import { sum } from "../../../utils/money";
 import type { BulkSettleResult, SettlementDraft } from "../types/debts.types";
@@ -16,6 +18,7 @@ import {
   canSettleDirectly,
   debtTitle,
   displayPerson,
+  isOwedBack,
   isRequestable,
   pendingRequestFor,
   requestCoverage
@@ -74,11 +77,12 @@ export function PersonDebtDetail({
   onSubmitSettlement: (event: FormEvent, debt: Debt) => Promise<void>;
   onSubmitBatchSettlement: (event: FormEvent) => Promise<void>;
   /** Records the debts as paid directly (creditor only), one call each; resolves once every call finished, per-debt failures are reported through `bulkSettleResult`. */
-  onSettleSelected: (debts: Debt[]) => Promise<void>;
+  onSettleSelected: (debts: Debt[], keep?: boolean) => Promise<void>;
   /** Called when the active tab changes so the caller can clear selection and stale run results. */
   onTabChange: () => void;
 }) {
   const [confirmingSettle, setConfirmingSettle] = useState(false);
+  const [returning, setReturning] = useState<{ debt: Debt; keep: boolean } | null>(null);
   const [activeTab, setActiveTab] = useState(
     balance.theyOweMe.length > 0 || balance.iOweThem.length === 0
       ? "theyOweMe"
@@ -108,6 +112,29 @@ export function PersonDebtDetail({
     selectedIOweThem.length > 0 && !selectedDraftsComplete
       ? "Complete amount, account, and category for every selected debt before requesting settlement."
       : "";
+
+  /** "Already returned" and "keep it" for money owed back, both confirmed first. */
+  function returnActions(debt: Debt) {
+    // For a manual participant the owner records it on their behalf.
+    const manual = !debt.userId && debt.creditorUserId !== viewerUserId;
+    const labels = manual ? ["I returned it", "They let me keep it"] : ["I got it back", "Keep it"];
+    return (
+      <div className="flex flex-wrap gap-2">
+        {[false, true].map((keep) => (
+          <Button
+            key={String(keep)}
+            type="button"
+            variant="secondary"
+            disabled={isActing}
+            aria-label={`${labels[Number(keep)]}: ${debtTitle(debt)}`}
+            onClick={() => setReturning({ debt, keep })}
+          >
+            {labels[Number(keep)]}
+          </Button>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0 break-words">
@@ -184,6 +211,14 @@ export function PersonDebtDetail({
                           ? `, ${bulkSettleResult.failures.length} failed`
                           : ". No transactions were created."}
                       </p>
+                      {bulkSettleResult.settledIds.length > 0 && !bulkSettleResult.kept ? (
+                        <p className="mt-1">
+                          Recorded the money yourself?{" "}
+                          <Link className="font-semibold text-pine underline dark:text-emerald-300" to={`${routes.newTransaction}?type=income&settlement=1`}>
+                            Add it as "Settlement, not counted"
+                          </Link>
+                        </p>
+                      ) : null}
                       {bulkSettleResult.failures.length > 0 ? (
                         <ul className="mt-1 list-disc pl-5 text-coral dark:text-red-400">
                           {bulkSettleResult.failures.map((failure) => (
@@ -239,6 +274,11 @@ export function PersonDebtDetail({
                     highlightedDebtId={highlightedDebtId}
                     emptyText="This person does not owe you on any open debt records."
                     selectableDebts={selectableTheyOweMe}
+                    renderAction={
+                      balance.theyOweMe.some(isOwedBack)
+                        ? (debt) => (isOwedBack(debt) && canSettleDirectly(debt, viewerUserId) ? returnActions(debt) : null)
+                        : undefined
+                    }
                   />
                   {confirmingSettle ? (
                     <ConfirmDialog
@@ -335,6 +375,8 @@ export function PersonDebtDetail({
                     emptyText="You do not owe this person on any open debt records."
                     selectableDebts={selectableIOweThem}
                     renderAction={(debt) => {
+                      // A manual participant cannot approve a request, so the owner records what was returned.
+                      if (isOwedBack(debt) && !debt.userId) return returnActions(debt);
                       const draft = draftFor(debt);
                       const availableAmount = availableSettlementAmount(debt);
                       const settlementCategoryOptions =
@@ -468,6 +510,26 @@ export function PersonDebtDetail({
           ]}
         />
       </div>
+      {returning ? (
+        <ConfirmDialog
+          title={returning.keep ? "Keep this money?" : "Already returned?"}
+          body={`${formatMoney(returning.debt.outstandingAmount, returning.debt.currency)} of ${debtTitle(returning.debt)} ${
+            returning.debt.creditorUserId !== viewerUserId
+              ? `is recorded as ${returning.keep ? "kept by you, as they agreed" : "returned to them"}. No transactions are created.`
+              : returning.keep
+                ? "stops being owed to you. It is recorded as kept and the other person is notified."
+                : "is recorded as returned to you. No transactions are created."
+          }`}
+          confirmLabel={returning.keep ? "Keep it" : "Confirm"}
+          pending={isActing}
+          onCancel={() => setReturning(null)}
+          onConfirm={() =>
+            void (
+              returning.keep ? onSettleSelected([returning.debt], true) : onSettleSelected([returning.debt])
+            ).finally(() => setReturning(null))
+          }
+        />
+      ) : null}
     </div>
   );
 }

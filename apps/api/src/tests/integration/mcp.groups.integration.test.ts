@@ -5,6 +5,7 @@ import type { Server } from "node:http";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
 
@@ -196,8 +197,8 @@ describe("MCP group tools", () => {
     expect(awaiting.awaitingAcceptance).toHaveLength(1);
     expect(awaiting.iOwe).toHaveLength(0);
     expect((await call(c.write, "reject_shared_expense", { id: personalShareId })).isError).toBeFalsy();
-    await request(app).delete(`/shared-expenses/${personalShareId}`).set(bearer(a.jwt)).expect(204);
-    await request(app).delete(`/transactions/${personal.id}`).set(bearer(a.jwt)).expect(204);
+    expect((await confirmed((confirm) => request(app).delete(`/shared-expenses/${personalShareId}`).query(confirm ? { confirm } : {}).set(bearer(a.jwt)))).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${personal.id}`).query(confirm ? { confirm } : {}).set(bearer(a.jwt)))).status).toBe(204);
     await prisma.notification.deleteMany({ where: { userId: c.userId } });
     const before = await counts();
 
@@ -239,8 +240,8 @@ describe("MCP group tools", () => {
     expect(visible.transaction.accountId).toBeUndefined();
     expect(visible.owner).toMatchObject({ id: a.userId, username: expect.any(String), nickname: null, displayName: null });
     expect((await request(app).get(`/v1/groups/${groupId}`).set(bearer(c.readKey))).status).toBe(404);
-    await request(app).delete(`/shared-expenses/${shared.id}`).set(bearer(a.jwt)).expect(204);
-    await request(app).delete(`/transactions/${tx.id}`).set(bearer(a.jwt)).expect(204);
+    expect((await confirmed((confirm) => request(app).delete(`/shared-expenses/${shared.id}`).query(confirm ? { confirm } : {}).set(bearer(a.jwt)))).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${tx.id}`).query(confirm ? { confirm } : {}).set(bearer(a.jwt)))).status).toBe(204);
     const profile = (await call(a.read, "get_profile")).structuredContent!;
     expect(profile).toEqual((await request(app).get("/v1/me").set(bearer(a.readKey))).body);
     expect(profile.user).toMatchObject({ username: expect.any(String), identityVisibility: "username_only", email: expect.any(String) });

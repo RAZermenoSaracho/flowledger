@@ -189,16 +189,17 @@ describe("getGroupById", () => {
     groupByMock.mockResolvedValue([
       { type: "income", executionCurrency: "USD", _sum: { amount: new Prisma.Decimal("1000") } },
       { type: "income", executionCurrency: "BTC", _sum: { amount: new Prisma.Decimal("0.01") } },
-      { type: "expense", executionCurrency: "MXN", _sum: { amount: new Prisma.Decimal("8000") } }
+      { type: "expense", executionCurrency: "MXN", _sum: { amount: new Prisma.Decimal("8000") } },
+      { type: "income", expenseOffsetCategoryId: "food", executionCurrency: "USD", _sum: { amount: new Prisma.Decimal("100") } }
     ] as never);
 
     const result = await getGroupById("user-1", "group-1");
 
     expect(result.summary).toEqual({
       totalIncome: 1600,
-      totalExpenses: 400,
+      totalExpenses: 300,
       currency: "USD",
-      balance: 1200,
+      balance: 1300,
       partial: false,
       excluded: [],
       disclosures: []

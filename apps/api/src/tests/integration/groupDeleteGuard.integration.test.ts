@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test: needs Docker (see CLAUDE.local.md). Two real users (A admin, B member) and a
@@ -193,7 +194,7 @@ describe("group and group category delete guards", () => {
     expect(shared.status, JSON.stringify(shared.body)).toBe(200);
     const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: a.userId, sharedExpense: { transactionId: tx.body.transaction.id } } });
     expect((await request(app).post(`/shared-expenses/${share.sharedExpenseId}/accept`).set(bearer(a.jwt))).status).toBe(200);
-    expect((await request(app).delete(`/transactions/${tx.body.transaction.id}`).set(bearer(b.jwt))).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${tx.body.transaction.id}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }).set(bearer(b.jwt)))).status).toBe(204);
     const detached = await prisma.sharedExpense.findUniqueOrThrow({ where: { id: share.sharedExpenseId } });
     expect(detached).toMatchObject({ transactionId: null, ownerUserId: b.userId, originGroupId: groupId, originCategoryId: categoryId });
 
@@ -219,7 +220,7 @@ describe("group and group category delete guards", () => {
     expect(shared.status, JSON.stringify(shared.body)).toBe(200);
     const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: b.userId, sharedExpense: { transactionId: tx.body.transaction.id } } });
     expect((await request(app).post(`/shared-expenses/${share.sharedExpenseId}/accept`).set(bearer(b.jwt))).status).toBe(200);
-    expect((await request(app).delete(`/transactions/${tx.body.transaction.id}`).set(bearer(a.jwt))).status).toBe(204);
+    expect((await confirmed((confirm) => request(app).delete(`/transactions/${tx.body.transaction.id}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }).set(bearer(a.jwt)))).status).toBe(204);
     const detached = await prisma.sharedExpense.findUniqueOrThrow({ where: { id: share.sharedExpenseId } });
     expect(detached).toMatchObject({ transactionId: null, ownerUserId: a.userId, originGroupId: groupId, originCategoryId: categoryId });
 

@@ -1,6 +1,8 @@
 import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
+import { chargedSums } from "../../reports/services/chargedAmount.service.js";
+import { reportNotes } from "../../reports/services/read.service.js";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
@@ -8,6 +10,7 @@ import { parseQueryParam } from "../../../utils/parseQueryParam.js";
 import type { GroupListRecord, GroupsQueryInput } from "../types/groups.types.js";
 import { publicizeUsers } from "../../users/utils/publicUser.js";
 import { groupInclude, groupListInclude } from "../utils/groupInclude.js";
+import { nonCardIncomeWhere } from "../../reports/utils/reportFilters.js";
 
 const groupsSieve = createSieve(prisma.group, {
   fields: LIST_QUERY_FIELDS.groups,
@@ -121,7 +124,7 @@ export async function getGroupById(userId: string, groupId: string) {
   const member = await prisma.groupMember.findFirst({ where: { groupId, userId }, select: { id: true } });
   if (!member) throw notFound("Group");
 
-  const [group, transactionTotals, viewer] = await Promise.all([
+  const [group, viewer] = await Promise.all([
     prisma.group.findUnique({
       where: { id: groupId },
       include: {
@@ -138,27 +141,32 @@ export async function getGroupById(userId: string, groupId: string) {
         }
       }
     }),
-    prisma.transaction.groupBy({
-      by: ["type", "executionCurrency"],
-      where: {
-        userId,
-        groupId,
-        type: { in: ["income", "expense"] }
-      },
-      _sum: { amount: true }
-    }),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferredCurrency: true } })
   ]);
 
   if (!group) throw notFound("Group");
 
-  const currency = viewer.preferredCurrency ?? "USD";
+  const currency = group.currency ?? viewer.preferredCurrency ?? "USD";
+  const where: Prisma.TransactionWhereInput = {
+    userId,
+    groupId,
+    isSettlement: false,
+    // The rule personal reports use: refunds and other offset income reduce expense; card credits are not income.
+    OR: [
+      { type: "expense" },
+      { type: "income", expenseOffsetCategoryId: { not: null } },
+      { type: "income", AND: [nonCardIncomeWhere] }
+    ]
+  };
+  const transactionTotals = await chargedSums(userId, ["type", "expenseOffsetCategoryId"], where, currency);
   const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
   const converter = createDisplayConverter(currency);
   for (const row of transactionTotals) {
     if (row.type !== "income" && row.type !== "expense") continue;
     const { value } = await converter.convert(row._sum.amount ?? new Prisma.Decimal(0), row.executionCurrency);
-    if (value) totals[row.type] = totals[row.type].plus(value);
+    if (!value) continue;
+    if (row.expenseOffsetCategoryId) totals.expense = totals.expense.minus(value);
+    else totals[row.type] = totals[row.type].plus(value);
   }
   const summary = { totalIncome: totals.income.toNumber(), totalExpenses: totals.expense.toNumber() };
 
@@ -168,7 +176,7 @@ export async function getGroupById(userId: string, groupId: string) {
       ...summary,
       currency,
       balance: totals.income.minus(totals.expense).toNumber(),
-      ...converter.notes()
+      ...(await reportNotes(converter, where))
     }
   };
 }

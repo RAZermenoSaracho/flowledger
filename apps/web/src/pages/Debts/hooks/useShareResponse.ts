@@ -2,11 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { acceptSharedExpense, rejectSharedExpense } from "../../../services/sharedExpenses.client";
 import { blockUser } from "../../../services/users.client";
 
-const INVALIDATED = ["debts", "notifications", "shared-expenses", "blocks"];
+const INVALIDATED = ["debts", "notifications", "shared-expenses", "shared-expense", "blocks", "summary", "cashflow", "category-budgets", "category-report"];
 
 /** The three ways a participant answers a proposed share. */
 export type ShareResponse =
-  | { kind: "accept"; sharedExpenseId: string; participantId?: string }
+  | { kind: "accept"; sharedExpenseId: string; participantId?: string; categoryId?: string | null }
   | { kind: "reject"; sharedExpenseId: string; participantId?: string }
   | { kind: "rejectAndBlock"; sharedExpenseId: string; ownerUserId: string; participantId?: string };
 
@@ -20,7 +20,7 @@ export function useShareResponse() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (response: ShareResponse) => {
-      if (response.kind === "accept") await acceptSharedExpense(response.sharedExpenseId, response.participantId);
+      if (response.kind === "accept") await acceptSharedExpense(response.sharedExpenseId, response.participantId, response.categoryId);
       else {
         await rejectSharedExpense(response.sharedExpenseId, response.participantId);
         if (response.kind === "rejectAndBlock") await blockUser(response.ownerUserId);

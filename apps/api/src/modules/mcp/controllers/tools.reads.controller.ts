@@ -1,4 +1,6 @@
+import { getCategoryRecords } from "../../reports/services/categoryRecords.service.js";
 import {
+  GROUP_TOTALS_NOTICE,
   categoryBudgetsQuerySchema,
   exchangeRateToolSchema,
   getCreditCardToolSchema,
@@ -16,11 +18,13 @@ import { capDebtLists } from "../../debts/utils/capDebtLists.js";
 import { searchSecurities } from "../../currencies/providers/twelveData/services/search.service.js";
 import { getExchangeRate, listCurrencies } from "../../currencies/services/read.service.js";
 import { countUnreadNotifications, listNotifications } from "../../notifications/services/read.service.js";
+import { getAssetAllocationReport } from "../../reports/services/assetAllocation.service.js";
 import {
   getByCategoryReport,
   getMonthlyCashflowReport,
   getSummaryReport
 } from "../../reports/services/read.service.js";
+import { getRecurringExpensesReport } from "../../reports/services/recurringExpenses.service.js";
 import { getTransactionById } from "../../transactions/services/read.service.js";
 import { listImportedTransactions } from "../../transactions/services/importedTransactionRead.service.js";
 import { getCurrentUser } from "../../users/services/read.service.js";
@@ -50,7 +54,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown) or `monthly_cashflow`. Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow`, `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20), `recurring_expenses` (estimate of expenses that look monthly, from the last 12 months; only `currency` and `timeZone` apply; items with `inEstimate: false` have no rate) or `asset_allocation` (current holdings value per asset kind, holdings only; only `currency` applies; `excluded` names what a partial total leaves out, `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
@@ -58,7 +62,10 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
       runRead(async () => {
         const { type, ...filters } = args;
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
+        if (type === "category_records") return { ...(await getCategoryRecords(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };
+        if (type === "recurring_expenses") return { ...(await getRecurringExpensesReport(userId, filters)) };
+        if (type === "asset_allocation") return { ...(await getAssetAllocationReport(userId, filters)) };
         const cashflow = await getMonthlyCashflowReport(userId, filters);
         return cashflow.partial && !cashflow.excluded.length
           ? {
@@ -73,11 +80,11 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "list_budgets",
     {
       description:
-        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. Amounts are decimal strings. `partial` means an amount had no exchange rate and is missing from the figure, and `note` says so (it also says when an outdated price was used); `total` is null when budgets use different currencies.",
+        "List the user's monthly category budgets with this month's spent, remaining and percent. `spent` equals the category report's net expense for the month. Amounts are decimal strings. `partial` means an amount had no exchange rate and is missing from the figure, and `note` says so (it also says when an outdated price was used); `spent` is `null`, with `remaining` and `percent`, when nothing could be converted (unknown, not zero); `disclosures` has `deleted_account_currency_unknown` when a figure converted a record of an account deleted before its currency was kept; `total` is null when budgets use different currencies. With `groupId` (members only) it returns that group's shared budgets: every member's spending filed in the group, once in full, minus expense offsets and without settlement transactions, in the group currency; `unbudgeted` is the spending outside counted limits, `spending` all of it and `pending` lists limits in another currency, which are not counted until set again. The month follows one time zone for the whole group (`timeZone` in the result: its earliest admin's profile zone, else UTC), and the `timeZone` argument is ignored. No transaction details are returned. " + GROUP_TOTALS_NOTICE,
       inputSchema: categoryBudgetsQuerySchema.shape,
       annotations: READ_ONLY
     },
-    ({ timeZone }) => runRead(async () => serialize(await listCategoryBudgets(userId, timeZone)))
+    ({ timeZone, groupId }) => runRead(async () => serialize(await listCategoryBudgets(userId, timeZone, groupId)))
   );
 
   server.registerTool(

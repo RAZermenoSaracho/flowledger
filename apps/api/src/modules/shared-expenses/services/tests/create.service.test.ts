@@ -38,7 +38,7 @@ describe("createSharedExpenseForTransaction", () => {
     ).rejects.toThrow("Shared transactions are only supported for income and expense transactions");
   });
 
-  it("maps legacy participants to the sharing shape and drops payment fields", async () => {
+  it("maps legacy participants to the sharing shape keeping only a manual paid amount", async () => {
     applyMock.mockResolvedValue({ id: "se-1" } as never);
 
     await createSharedExpenseForTransaction({} as never, "owner-1", transactionRow as never, {
@@ -55,7 +55,7 @@ describe("createSharedExpenseForTransaction", () => {
       title: "Dinner split",
       participants: [
         { userId: "user-2", share: "50" },
-        { manualName: "Cash Friend", share: "10" }
+        { manualName: "Cash Friend", share: "10", paidAmount: "0" }
       ]
     });
   });

@@ -9,7 +9,8 @@ describe("sharedExpenseOrigin", () => {
         originType: "income",
         originCurrency: "USD"
       })
-    ).toEqual({ type: "expense", currency: "MXN", groupId: "g1", categoryId: "c1", deleted: false, deletedAt: null });
+    ).toEqual({ type: "expense", currency: "MXN", groupId: "g1", categoryId: "c1", date: null,
+      deleted: false, deletedAt: null });
   });
 
   it("falls back to the snapshot once the transaction is gone", () => {
@@ -27,6 +28,7 @@ describe("sharedExpenseOrigin", () => {
       currency: "EUR",
       groupId: "g2",
       categoryId: "c2",
+      date: null,
       deleted: true,
       deletedAt: new Date("2026-11-28T15:30:00.000Z")
     });
@@ -38,6 +40,7 @@ describe("sharedExpenseOrigin", () => {
       currency: null,
       groupId: null,
       categoryId: null,
+      date: null,
       deleted: true,
       deletedAt: null
     });
@@ -49,6 +52,7 @@ describe("sharedExpenseOrigin", () => {
       currency: null,
       groupId: null,
       categoryId: null,
+      date: null,
       deleted: false
     });
   });

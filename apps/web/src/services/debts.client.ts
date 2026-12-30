@@ -40,11 +40,11 @@ export function createBatchSettlementRequests(
   );
 }
 
-/** Settles a debt directly, bypassing the settlement-request approval flow. */
-export function settleDebtDirectly(debtId: string, note?: string | null) {
+/** Settles a debt as its creditor without creating transactions; `keep` records money owed back as kept instead of returned. */
+export function settleDebtDirectly(debtId: string, keep?: boolean) {
   return apiRequest<{ debt: Debt }>(`/debts/${debtId}/settle`, {
     method: "POST",
-    body: { note }
+    body: keep ? { keep } : {}
   });
 }
 
@@ -54,7 +54,6 @@ export function approveSettlement(
   body: {
     accountId: string;
     categoryId: string;
-    expenseOffsetCategoryId?: string | null;
   }
 ) {
   return apiRequest(`/settlements/${settlementId}/approve`, {
@@ -69,7 +68,6 @@ export function approveBatchSettlements(
     settlementRequestId: string;
     accountId: string;
     categoryId: string;
-    expenseOffsetCategoryId?: string | null;
   }[]
 ) {
   return apiRequest<{ results: BatchApprovalResult[] }>("/settlements/approve/batch", {
@@ -81,7 +79,7 @@ export function approveBatchSettlements(
 /** Previews the two transactions approving a pending request would create (creditor only; read-only). */
 export function getApprovalPreview(
   settlementId: string,
-  choices: { accountId?: string; accountAmount?: string; categoryId?: string; expenseOffsetCategoryId?: string }
+  choices: { accountId?: string; accountAmount?: string; categoryId?: string }
 ) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(choices)) if (value) query.set(key, value);

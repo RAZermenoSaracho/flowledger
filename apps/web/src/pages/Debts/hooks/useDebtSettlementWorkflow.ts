@@ -69,8 +69,7 @@ export function useDebtSettlementWorkflow({
         ? { accountAmount: draft.accountAmount.trim() }
         : {}),
       accountId: draft.accountId,
-      categoryId: draft.categoryId,
-      expenseOffsetCategoryId: draft.expenseOffsetCategoryId || null
+      categoryId: draft.categoryId
     };
   }
 
@@ -125,12 +124,12 @@ export function useDebtSettlementWorkflow({
     onError: refreshDebts
   });
   const settleDirectlyBatch = useMutation({
-    mutationFn: async (debts: Debt[]): Promise<BulkSettleResult> => {
+    mutationFn: async ({ debts, keep }: { debts: Debt[]; keep?: boolean }): Promise<BulkSettleResult> => {
       const settledIds: string[] = [];
       const failures: BulkSettleResult["failures"] = [];
       for (const debt of debts) {
         try {
-          await debtsClient.settleDebtDirectly(debt.id);
+          await (keep ? debtsClient.settleDebtDirectly(debt.id, true) : debtsClient.settleDebtDirectly(debt.id));
           settledIds.push(debt.id);
         } catch (error) {
           failures.push({
@@ -143,7 +142,7 @@ export function useDebtSettlementWorkflow({
           });
         }
       }
-      return { settledIds, failures };
+      return { settledIds, failures, kept: keep };
     },
     onSuccess: async (result) => {
       debtSelection.setWindow(result.settledIds, false);
@@ -231,41 +230,16 @@ export function useDebtSettlementWorkflow({
       : privateIncomeCategories;
   }
 
-  function expenseOffsetCategoryOptionsFor(request: SettlementRequest) {
-    const originalGroupId = originGroupIdOf(request);
-    const originalGroup = originalGroupId
-      ? groupById.get(originalGroupId)
-      : undefined;
-    return originalGroup
-      ? originalGroup.categories.filter(
-          (category) => category.type === "expense"
-        )
-      : privateExpenseCategories;
-  }
-
   function defaultApprovalDraftFor(
     request?: SettlementRequest
   ): SettlementApprovalDraft {
     const incomeCategories = request
       ? incomeCategoryOptionsFor(request)
       : privateIncomeCategories;
-    const expenseOffsetCategories = request
-      ? expenseOffsetCategoryOptionsFor(request)
-      : privateExpenseCategories;
-    const originalCategoryId = request?.sharedExpenseParticipant
-      ? (sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense)
-          .categoryId ?? "")
-      : "";
-
     return {
       accountAmount: "",
       accountId: accounts[0]?.id ?? "",
-      categoryId: incomeCategories[0]?.id ?? "",
-      expenseOffsetCategoryId: expenseOffsetCategories.some(
-        (category) => category.id === originalCategoryId
-      )
-        ? originalCategoryId
-        : ""
+      categoryId: incomeCategories[0]?.id ?? ""
     };
   }
 
@@ -290,13 +264,14 @@ export function useDebtSettlementWorkflow({
 
   function defaultDraftFor(debt: Debt): SettlementDraft {
     const origin = sharedExpenseOrigin(debt.sharedExpense);
+    // An income's category (or a removed refund's offset category) is not what the debtor's payment is filed under.
     const originalCategoryId =
-      origin.groupId && origin.categoryId ? origin.categoryId : "";
+      origin.type !== "income" && origin.groupId && origin.categoryId ? origin.categoryId : "";
     return {
       amount: availableSettlementAmount(debt),
       accountAmount: "",
       accountId: accounts[0]?.id ?? "",
-      categoryId: originalCategoryId || (privateExpenseCategories[0]?.id ?? ""),
+      categoryId: originalCategoryId || (categoryOptionsFor(debt)[0]?.id ?? ""),
       note: "",
       paymentInfo: ""
     };
@@ -371,12 +346,12 @@ export function useDebtSettlementWorkflow({
   }
 
   /** Settles each debt in order, one atomic server call at a time; a failure never stops the rest and failed debts stay selected. */
-  async function submitSettleDirectlyBatch(debts: Debt[]) {
+  async function submitSettleDirectlyBatch(debts: Debt[], keep?: boolean) {
     setRequestMessage(null);
     setBulkRun(null);
     requestSettlement.reset();
     requestBatchSettlement.reset();
-    await settleDirectlyBatch.mutateAsync(debts);
+    await settleDirectlyBatch.mutateAsync({ debts, keep });
   }
 
   async function submitBatchApproval(requests: SettlementRequest[]) {
@@ -427,7 +402,6 @@ export function useDebtSettlementWorkflow({
     updateDraft,
     categoryOptionsFor,
     incomeCategoryOptionsFor,
-    expenseOffsetCategoryOptionsFor,
     approvalDraftFor,
     updateApprovalDraft,
     submitSettlement,

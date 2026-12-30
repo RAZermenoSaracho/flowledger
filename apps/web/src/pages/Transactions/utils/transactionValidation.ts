@@ -2,7 +2,7 @@ import { decimalAmountSchema, transactionSchema } from "@flowledger/shared";
 import type { Account } from "../../../types/accounts.types";
 import type { FormErrors } from "../../../types/common.types";
 import { amountPrecisionError, formatMoney } from "../../../utils/currency";
-import { compare, isNonZero, isPositive, parseUnits, subtract, sum } from "../../../utils/money";
+import { compare, isPositive, parseUnits, subtract, sum } from "../../../utils/money";
 import type { TransactionDraft } from "../types/transactions.types";
 import { sumParticipantShares } from "./transactionDraft";
 import { differingCurrency, destinationAccountId, feeApplies } from "./transactionCurrencies";
@@ -108,11 +108,6 @@ export function validateTransactionDraft(
         errors[key] = precision;
       } else if (!isPositive(participant.shareAmount, currency)) {
         errors[key] = "Enter a share above 0";
-      } else if (
-        isNonZero(participant.paidAmount) &&
-        compare(participant.shareAmount, participant.paidAmount!, currency) < 0
-      ) {
-        errors[key] = "A share cannot be lower than what was paid";
       }
     });
     if (parseUnits(draft.amount, currency) !== null) {

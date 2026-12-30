@@ -30,7 +30,7 @@ Full standard: [`docs/development/code-style.md`](../../docs/development/code-st
 
 ## App entry point
 
-`src/main.tsx` sets up the provider tree: `QueryClientProvider` → `ThemeProvider` → `AuthProvider` → `BrowserRouter` → routes.
+`src/main.tsx` sets up the provider tree: `QueryClientProvider` → `ThemeProvider` → `AuthProvider` → `RouterProvider`, over a data router with one catch-all route that renders `src/App.tsx`, where the routes are declared. A data router is required by `useBlocker` (the unsaved-changes guard).
 
 ---
 
@@ -256,7 +256,7 @@ Current shared components living in `src/components/`: `Card`, `Button`, `FormFi
 
 ### Shared Form View
 
-Editable record views (Profile now; Accounts, Transactions, Groups next) use `src/hooks/useFormDraft.ts` (the only draft/dirty/validate/batch-save/`beforeunload` state machine), `src/components/FormView/` (public `FormView` via `index.ts`, with private `FormViewHeader` for header layout; draft-aware compact Save/Cancel, inline save error, Ctrl/Cmd+S, URL-driven tabs), `src/components/EditableField.tsx` (an always-rendered control with a dirty marker, plus a read-only variant) and `src/components/RelatedList.tsx` (table at `sm`+, stacked rows below, render-prop cells). Their types live in `src/types/common.types.ts`. Rules: there is no Edit button or edit mode (the input is the field), Save/Discard live in the `FormView` header (no bottom bar), and shared files name no model and import nothing from `pages/`. A new editable record view must adopt these instead of hand-writing draft state; its page-local hook is only an adapter supplying `initial`, `validate` and `save`. `AppLayout` remounts the routed page on every pathname change, so a draft never survives a move to another record; query changes (tabs) keep it.
+Editable record views (Profile now; Accounts, Transactions, Groups next) use `src/hooks/useFormDraft.ts` (the only draft/dirty/validate/batch-save state machine), `src/components/FormView/` (public `FormView` via `index.ts`, with private `FormViewHeader` for header layout; draft-aware compact Save/Cancel, inline save error, Ctrl/Cmd+S, URL-driven tabs), `src/components/EditableField.tsx` (an always-rendered control with a dirty marker, plus a read-only variant) and `src/components/RelatedList.tsx` (table at `sm`+, stacked rows below, render-prop cells). Their types live in `src/types/common.types.ts`. Rules: there is no Edit button or edit mode (the input is the field), Save/Discard live in the `FormView` header (no bottom bar), and shared files name no model and import nothing from `pages/`. A new editable record view must adopt these instead of hand-writing draft state; its page-local hook is only an adapter supplying `initial`, `validate` and `save`. Leaving a dirty Form View for another path (links, the back arrow, browser Back/Forward, the record pager, notification clicks) asks once, through `LeaveGuard` (the only one: add no other dirty check), which also owns the reload and tab-close prompt; `FormView` mounts it, and an editor outside it mounts its own with `when={dirty}`. A page has at most one guard (a router supports one blocker): forms inside a `FormView` page that are not part of its draft report to it through `FormView`'s `unsaved` prop. Query changes and the redirect to sign-in do not ask; a redirect after a create, delete or leave must pass `state: discardState(location.pathname, state)` (`utils/discardState.ts`) or it will ask. Tests that dirty a form need a data router (`tests/utils/TestRouter.tsx`). `AppLayout` remounts the routed page on every pathname change, so a draft never survives a move to another record; query changes (tabs) keep it.
 
 Previous/next: a list links its records with `recordLinkState(location, displayedIds, id, page?)` (`utils/recordPager.ts`) and keeps its search and window with `useListView` / `useRememberListView`; the detail page passes `recordPager={{ id, path, fetchWindow? }}` to `FormView` (and renders `RecordPager` on its not-found card). A same-record navigation on a detail page (tab, query change) must pass `location.state` on, or the controls are lost.
 
@@ -264,7 +264,7 @@ Previous/next: a list links its records with `recordLinkState(location, displaye
 
 1. Create `src/pages/<Name>/<Name>Page.tsx` with a named export
 2. Add a route constant to `src/constants/routes.ts`
-3. Add the `<Route>` in `src/main.tsx` (inside the `<ProtectedRoute>` wrapper if auth-required), importing from `./pages/<Name>/<Name>Page`
+3. Add the `<Route>` in `src/App.tsx` (inside the `<ProtectedRoute>` wrapper if auth-required), importing from `./pages/<Name>/<Name>Page`
 4. If auth-required: it will render inside `AppLayout` automatically
 5. If the page needs backend data, add the calls to the relevant `services/<module>.client.ts` (create the file if the module doesn't have one yet) rather than calling `apiRequest` inline
 
@@ -322,7 +322,8 @@ See the [Development guide](../../docs/development/README.md#commands). The app 
 
 | File | Why |
 |---|---|
-| `src/main.tsx` | Router setup, provider tree, all route-to-page mappings |
+| `src/main.tsx` | Data router and provider tree |
+| `src/App.tsx` | All route-to-page mappings |
 | `src/services/api.client.ts` | `apiRequest`, `tokenStore`, `ApiError` — the only fetch layer, wrapped by every other `<module>.client.ts` |
 | `src/services/` | The per-module client files — check here first for existing request-building logic before adding new `apiRequest` usage |
 | `src/hooks/useAuth.tsx` | Auth context shape and how token/user state is managed |

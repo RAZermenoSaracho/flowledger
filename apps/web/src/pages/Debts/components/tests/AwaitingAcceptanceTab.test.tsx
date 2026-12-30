@@ -117,6 +117,61 @@ describe("AwaitingAcceptanceTab", () => {
     await waitFor(() => expect(calls).toEqual(["accept:p1"]));
   });
 
+  it("offers personal and group categories of the share's type and sends the chosen one", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${API_URL}/categories`, () =>
+        HttpResponse.json({
+          categories: [
+            { id: "cat-food", name: "Food", type: "expense" },
+            { id: "cat-old", name: "Old", type: "expense", isArchived: true },
+            { id: "cat-pay", name: "Pay", type: "income" },
+            { id: "cat-trip", name: "Hotel", type: "expense", groupId: "g1" }
+          ]
+        })
+      ),
+      http.get(`${API_URL}/groups`, () => HttpResponse.json({ groups: [{ id: "g1", name: "Trip" }] })),
+      http.post(`${API_URL}/shared-expenses/se-1/accept`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({});
+      })
+    );
+    renderTab({ awaiting: [shareOfType("expense")] });
+    expect(await screen.findByRole("option", { name: "Trip · Hotel" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Old" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Pay" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Your category" })).toHaveValue("");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Your category" }), "Trip · Hotel");
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Dinner" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Accept" }));
+    await waitFor(() => expect(bodies).toEqual([{ participantId: "p1", categoryId: "cat-trip" }]));
+  });
+
+  it("starts on the earlier choice, keeps it unsent and clears it when Uncategorized is picked", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories: [{ id: "cat-food", name: "Food", type: "expense" }] })),
+      http.get(`${API_URL}/groups`, () => HttpResponse.json({ groups: [] })),
+      http.post(`${API_URL}/shared-expenses/se-1/accept`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({});
+      })
+    );
+    renderTab({ awaiting: [{ ...shareOfType("expense"), categoryId: "cat-food" }] });
+    await screen.findByRole("option", { name: "Food" });
+    const select = screen.getByRole("combobox", { name: "Your category" });
+    expect(select).toHaveValue("cat-food");
+    const accept = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Actions for Dinner" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Accept" }));
+    };
+    await accept();
+    await waitFor(() => expect(bodies).toEqual([{ participantId: "p1" }]));
+    await userEvent.selectOptions(select, "Uncategorized");
+    await accept();
+    await waitFor(() => expect(bodies.at(-1)).toEqual({ participantId: "p1", categoryId: null }));
+  });
+
   it("answers only the line whose card was clicked when a user has two proposed lines", async () => {
     const calls = trackCalls();
     renderTab({ awaiting: [makeDebt({ id: "p1" }), makeDebt({ id: "p2" })] });

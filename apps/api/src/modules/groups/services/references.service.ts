@@ -7,7 +7,7 @@ import { detachedOriginReferenceWhere } from "../../shared-expenses/utils/shared
 /**
  * Throws a 409 (group text when `scope.groupId` is given, category text otherwise) when a record owned by a user other than `userId` references the group or any of
  * the category ids: a transaction (group, category or offset category), an imported transaction
- * category, a settlement request category on the other party's side, or a detached shared expense
+ * category, a shared expense share's category, a settlement request category on the other party's side, or a detached shared expense
  * whose stored origin points at them and that is owned by, or shared with, another user. The caller's own
  * references are ignored.
  */
@@ -24,13 +24,17 @@ export async function assertNoOtherUserReferences(
   ];
   if (groupId) transactionRefs.push({ groupId });
 
-  const [transaction, imported, settlement, detachedExpense] = await Promise.all([
+  const [transaction, imported, share, settlement, detachedExpense] = await Promise.all([
     tx.transaction.findFirst({
       where: { ...other, OR: transactionRefs },
       select: { id: true }
     }),
     tx.providerImportedTransaction.findFirst({
       where: { ...other, categoryId: { in: categoryIds } },
+      select: { id: true }
+    }),
+    tx.sharedExpenseParticipant.findFirst({
+      where: { categoryId: { in: categoryIds }, userId: { not: userId } },
       select: { id: true }
     }),
     tx.settlementRequest.findFirst({
@@ -57,7 +61,7 @@ export async function assertNoOtherUserReferences(
     })
   ]);
 
-  if (transaction || imported || settlement || detachedExpense) {
+  if (transaction || imported || share || settlement || detachedExpense) {
     throw conflict(groupId ? OTHER_USERS_GROUP_RECORDS_MESSAGE : OTHER_USERS_CATEGORY_RECORDS_MESSAGE);
   }
 }
