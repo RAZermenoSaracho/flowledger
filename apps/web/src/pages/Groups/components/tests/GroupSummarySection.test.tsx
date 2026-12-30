@@ -22,6 +22,14 @@ describe("GroupSummarySection", () => {
     expect(screen.getByText("-$300.00")).toHaveClass("text-coral");
   });
 
+  it("shows net expenses, negative when refunds exceed expenses", () => {
+    renderWithProviders(
+      <GroupSummarySection summary={{ totalIncome: 0, totalExpenses: -200, balance: 200 }} currency="USD" />
+    );
+
+    expect(screen.getByText("Net expenses").nextElementSibling).toHaveTextContent("-$200.00");
+  });
+
   it("formats in the given currency", () => {
     renderWithProviders(
       <GroupSummarySection summary={{ totalIncome: 1000, totalExpenses: 400, balance: 600 }} currency="MXN" />

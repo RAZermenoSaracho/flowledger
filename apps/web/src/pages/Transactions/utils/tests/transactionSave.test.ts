@@ -72,6 +72,20 @@ describe("transaction save", () => {
       expect(buildUpdateBody(draft({ name: "Renamed" }), ["name"], stored)).not.toHaveProperty("categoryId");
     });
 
+    it.each([
+      ["the stored currency", "EUR", "EUR"],
+      ["the preferred currency when none is stored", null, "MXN"]
+    ])("saves a typed value in %s, the one its field names, even when the currency changes", (_, valueCurrency, named) => {
+      const body = buildUpdateBody(
+        draft({ executionCurrency: "GBP", amountInPreferredCurrency: "100" }),
+        ["executionCurrency", "amountInPreferredCurrency"],
+        { ...stored, valueCurrency },
+        "MXN"
+      );
+
+      expect(body).toMatchObject({ amountInPreferredCurrency: "100", valueCurrency: named });
+    });
+
     it("sends only changed fields and leaves date out when untouched", () => {
       expect(buildUpdateBody(draft({ notes: "hi" }), ["notes"], stored)).toEqual({ notes: "hi" });
     });
@@ -340,5 +354,17 @@ describe("transaction save", () => {
       expect(error).toMatchObject({ message: "Conflict", status: 409 });
       expect(error).not.toBeInstanceOf(TransactionSaveError);
     });
+  });
+});
+
+describe("settlement mark", () => {
+  const base = newTransactionDraft("USD", "2026-01-01T10:00");
+
+  it("is sent on create only when set, and on update only when changed", () => {
+    expect(buildCreateBody(base)).not.toHaveProperty("isSettlement");
+    expect(buildCreateBody({ ...base, isSettlement: true })).toMatchObject({ isSettlement: true });
+    const original = { date: "2026-01-01T10:00:00.000Z", feeAmount: null, valueCurrency: null };
+    expect(buildUpdateBody(base, ["name"], original)).not.toHaveProperty("isSettlement");
+    expect(buildUpdateBody(base, ["isSettlement"], original)).toEqual({ isSettlement: false });
   });
 });

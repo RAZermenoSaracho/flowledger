@@ -5,7 +5,6 @@ import type { Account } from "../../../types/accounts.types";
 import type { Category } from "../../../types/categories.types";
 import type { SettlementRequest } from "../../../types/debts.types";
 import { formatPublicUser } from "../../../utils/publicUser";
-import { sharedExpenseOrigin } from "../../../utils/sharedExpenseOrigin";
 import type { SettlementApprovalDraft } from "../types/debts.types";
 import { useApprovalPreview } from "../hooks/useApprovalPreview";
 import { AccountAmountField } from "./AccountAmountField";
@@ -16,7 +15,6 @@ export function ApprovalActions({
   request,
   accounts,
   incomeCategories,
-  expenseOffsetCategories,
   draft,
   isActing,
   error,
@@ -27,7 +25,6 @@ export function ApprovalActions({
   request: SettlementRequest;
   accounts: Account[];
   incomeCategories: Category[];
-  expenseOffsetCategories: Category[];
   draft: SettlementApprovalDraft;
   isActing: boolean;
   /** Server message from the last failed approval of this request, such as the remaining balance. */
@@ -36,10 +33,6 @@ export function ApprovalActions({
   onApprove: (event: FormEvent) => void;
   onReject: () => void;
 }) {
-  const originalType = request.sharedExpenseParticipant
-    ? sharedExpenseOrigin(request.sharedExpenseParticipant.sharedExpense).type
-    : undefined;
-
   const preview = useApprovalPreview(request.id, draft);
   const hasBlockers = (preview.data?.blockers.length ?? 0) > 0;
   const previewPending = Boolean(draft.accountId && draft.categoryId) && preview.isFetching;
@@ -81,21 +74,6 @@ export function ApprovalActions({
       >
         <option value="">Select category</option>
         {incomeCategories.map((category) => (
-          <option key={category.id} value={category.id}>
-            {category.name}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        label="Offset category"
-        value={draft.expenseOffsetCategoryId}
-        onChange={(event) =>
-          onDraftChange("expenseOffsetCategoryId", event.target.value)
-        }
-        disabled={originalType !== "expense"}
-      >
-        <option value="">No offset</option>
-        {expenseOffsetCategories.map((category) => (
           <option key={category.id} value={category.id}>
             {category.name}
           </option>

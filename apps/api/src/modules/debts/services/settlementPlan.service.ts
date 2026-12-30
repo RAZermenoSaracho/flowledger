@@ -1,4 +1,4 @@
-import type { ParticipantStatus, Prisma } from "@prisma/client";
+import { Prisma, type ParticipantStatus } from "@prisma/client";
 import { HttpError, conflict, notFound } from "../../../utils/httpError.js";
 import { moneyText } from "../../notifications/utils/moneyText.js";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
@@ -6,14 +6,14 @@ import { resolveAppliedAmounts } from "../../transactions/utils/appliedAmounts.j
 import { resolveTransactionCurrencyFields } from "../../transactions/utils/transactionCurrency.js";
 import { publicUserSelect } from "../../users/utils/publicUser.js";
 import type { SettlementApprovalChoices } from "../types/debts.types.js";
-import { debtOutstanding, participantStatus, settlementNotes } from "../utils/debtCalculations.js";
-import { isSettlementDirectionCurrent } from "../utils/debtDirection.js";
+import { acceptedCeiling } from "../../shared-expenses/utils/corrections.js";
+import { participantStatus, remainingToSettle, settlementNotes } from "../utils/debtCalculations.js";
+import { isSettlementDirectionCurrent, settlementSign } from "../utils/debtDirection.js";
 import { publicTransactionSelect } from "../utils/debtInclude.js";
 import { SettlementPlanError } from "../utils/settlementPlanError.js";
 import {
   assertSettlementAccount,
-  assertSettlementCategory,
-  resolveSettlementExpenseOffsetCategoryId
+  assertSettlementCategory
 } from "./settlementValidation.service.js";
 
 type Client = Prisma.TransactionClient;
@@ -124,15 +124,14 @@ export async function planSettlementApproval(
     throw new HttpError(400, "Settlement request does not match the current debt direction");
   }
 
-  const outstanding = debtOutstanding(debt);
+  const sign = settlementSign(debt, request);
+  // A payment requested before the share was lowered may still be approved, up to what had been accepted.
+  const outstanding = sign === 1 ? Prisma.Decimal.max(0, acceptedCeiling(debt).minus(debt.paidAmount)) : remainingToSettle(debt, sign);
   if (request.amount.gt(outstanding)) {
     throw new HttpError(400, exceedsBalanceMessage(outstanding, debt.currency));
   }
-  const paidAmount = debt.paidAmount.plus(request.amount);
+  const paidAmount = debt.paidAmount.plus(request.amount.times(sign));
   const status: ParticipantStatus = participantStatus(debt.shareAmount, paidAmount);
-  if (paidAmount.gt(debt.shareAmount)) {
-    throw new HttpError(400, exceedsBalanceMessage(outstanding, debt.currency));
-  }
 
   if (!request.debtorAccountId) {
     throw new SettlementPlanError("requester", REQUESTER_ACCOUNT_MESSAGE);
@@ -157,15 +156,6 @@ export async function planSettlementApproval(
   await asSide("you", null, () =>
     assertSettlementCategory(client, request.creditorUserId, categoryId, "income", origin.groupId)
   );
-  const expenseOffsetCategoryId = await asSide("you", null, () =>
-    resolveSettlementExpenseOffsetCategoryId(client, {
-      userId: request.creditorUserId,
-      requestedCategoryId: origin.type === "expense" ? choices.expenseOffsetCategoryId : null,
-      defaultCategoryId: origin.type === "expense" ? origin.categoryId : null,
-      groupId: origin.groupId
-    })
-  );
-
   const settlementAmount = request.amount.toFixed();
   const debtorApplied = resolveAppliedAmounts({
     type: "expense",
@@ -195,7 +185,6 @@ export async function planSettlementApproval(
     creditorAccount,
     accountId,
     categoryId,
-    expenseOffsetCategoryId,
     debtorApplied,
     creditorApplied,
     transactionName: `Settlement: ${debt.sharedExpense.title}`,

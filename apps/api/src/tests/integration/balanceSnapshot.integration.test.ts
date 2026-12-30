@@ -54,7 +54,7 @@ async function session() {
     (await send("get", "/accounts")).accounts.find((row: Json) => row.id === id) as Json;
   const manual = async (initialBalance: string) =>
     (await send("post", "/accounts", { name: "Mine", type: "checking", currency: "USD", initialBalance })).account.id as string;
-  const raw = (method: "post" | "put", url: string, body: object) =>
+  const raw = (method: "post" | "put" | "delete", url: string, body?: object) =>
     request(app)[method](url).set({ Authorization: `Bearer ${token}` }).send(body);
   const changes = async (id: string) =>
     ((await account(id)).openingBalance.changes as Json[]).map((change) => [change.reason, change.before, change.after]);
@@ -283,5 +283,80 @@ describe("bank balance snapshot", () => {
     const after = await account(id);
     expect(after.currentBalance).toBe("950");
     expect(after.openingBalance).toMatchObject({ balanceAsOf: READ_AT.toISOString(), historyMayBeCountedTwice: true });
+  });
+
+  /** A linked bank at 1000 with one imported 100 expense it already contains. */
+  async function containedExpense() {
+    const owner = await session();
+    const bank = await owner.link("a", 1000);
+    const id = (await owner.confirm(bank.id)).accounts[0].linkedAccountId as string;
+    await owner.importRow(bank.id, "old", -100, "2026-03-01T00:00:00Z");
+    const txId = (await prisma.transaction.findFirstOrThrow({ where: { accountId: id } })).id;
+    const corrections = async () =>
+      (await prisma.transactionCorrection.findMany({ where: { transactionId: txId }, orderBy: { createdAt: "asc" } }))
+        .map((row) => row.action);
+    const remove = async (query: string) => {
+      const url = `/transactions/${txId}?${query}`;
+      const asked = await owner.raw("delete", url);
+      if (asked.status !== 409) return expect(asked.status, JSON.stringify(asked.body)).toBe(204);
+      const res = await owner.raw("delete", `${url}&confirm=${asked.body.confirm}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(204);
+    };
+    return { ...owner, id, txId, corrections, remove };
+  }
+
+  it.each(["", "shares=keep"])("edits and deletes a shared imported expense, adjusting the opening balance once each (%s)", async (query) => {
+    const { raw, changes, account, id, txId, corrections, remove } = await containedExpense();
+    const other = await session();
+    const { user } = await other.send("get", "/auth/me");
+    const share = (amount: string) => ({
+      sharedExpense: { enabled: true, title: "Shared", participants: [{ userId: user.id, share: amount }] }
+    });
+    expect((await raw("put", `/transactions/${txId}`, share("40"))).status).toBe(200);
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: user.id } });
+    await other.send("post", `/shared-expenses/${row.sharedExpenseId}/accept`);
+
+    const edit = { amount: "30", ...share("30") };
+    const asked = await raw("put", `/transactions/${txId}`, edit);
+    expect(asked.body.code, JSON.stringify(asked.body)).toBe("confirmation_required");
+    // The refused edit rolled back its opening-balance adjustment with it.
+    expect(await changes(id)).toEqual([["historical_import", "1000", "1100"]]);
+    expect((await account(id)).currentBalance).toBe("1000");
+
+    expect((await raw("put", `/transactions/${txId}`, { ...edit, confirm: asked.body.confirm })).status).toBe(200);
+    expect((await account(id)).currentBalance).toBe("1000");
+    await remove(query);
+
+    expect((await account(id)).currentBalance).toBe("1000");
+    expect(await changes(id)).toEqual([
+      ["historical_import", "1000", "1100"],
+      ["transaction_edit", "1100", "1030"],
+      ["transaction_delete", "1030", "1000"]
+    ]);
+    // Sharing and editing are not both financial changes: only the amount edit and the deletion are corrections.
+    expect(await corrections()).toEqual(["update", "delete"]);
+  });
+
+  it("keeps the fetched balance through a settlement-marked imported payment's currency correction and deletion", async () => {
+    const { raw, changes, account, id, txId, corrections, remove } = await containedExpense();
+    const put = async (body: object) => {
+      const res = await raw("put", `/transactions/${txId}`, body);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect((await account(id)).currentBalance).toBe("1000");
+    };
+
+    await put({ isSettlement: true });
+    await put({ executionCurrency: "EUR", amount: "90", accountAmount: "100" });
+    expect(await changes(id)).toHaveLength(1);
+    await put({ accountAmount: "120" });
+    await remove("");
+
+    expect((await account(id)).currentBalance).toBe("1000");
+    expect(await changes(id)).toEqual([
+      ["historical_import", "1000", "1100"],
+      ["transaction_edit", "1100", "1120"],
+      ["transaction_delete", "1120", "1000"]
+    ]);
+    expect((await corrections()).at(-1)).toBe("delete");
   });
 });

@@ -11,16 +11,18 @@ import type { RawWhereNode } from "../../../db/sieve.types.js";
 import type { TransactionRecord, TransactionsQueryInput } from "../types/transactions.types.js";
 import { localizeBareDateCondition } from "../utils/dateConditions.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { valueCondition } from "./valueCurrency.service.js";
 
 // The one facet DSQL can't express yet: "does this transaction have a
 // related-transaction row of type settlement_payment" needs a to-many
 // relation filtered by a nested condition, which DSQL has no quantifier
 // for (see @razsdev/datasieve-prisma's README "known limitations"). This
-// stays a narrow, unexported raw-Prisma precompute confined to this
+// stays a narrow raw-Prisma precompute confined to this
 // service — its result (a plain transaction-id list) is folded back into
 // the DSQL `where` tree as an ordinary `id in/notIn` condition, so the
 // actual query execution still flows entirely through datasieve.
-const settlementTransactionWhere: Prisma.TransactionWhereInput = {
+/** Records a settlement request or `settlement_payment` relation names: their settlement mark is locked. */
+export const settlementTransactionWhere: Prisma.TransactionWhereInput = {
   OR: [
     { debtorSettlementRequest: { isNot: null } },
     { creditorSettlementRequest: { isNot: null } },
@@ -28,6 +30,11 @@ const settlementTransactionWhere: Prisma.TransactionWhereInput = {
     { relatedBy: { some: { relationType: "settlement_payment" } } }
   ]
 };
+
+/** Whether `id`, a record of `userId`, is named by a settlement, which locks its settlement mark. */
+export async function isSettlementLinked(userId: string, id: string) {
+  return (await prisma.transaction.count({ where: { id, userId, ...settlementTransactionWhere } })) > 0;
+}
 
 async function getSettlementTransactionIds(userId: string) {
   const rows = await prisma.transaction.findMany({
@@ -182,6 +189,10 @@ async function expandVirtualConditions(
       transactionFilterTypeSchema.parse(node.value),
       cache
     );
+  }
+
+  if (node.field === "amountInPreferredCurrency") {
+    return valueCondition(userId, node as { field: string; op: string; value?: unknown });
   }
 
   const localized = localizeBareDateCondition(node, timeZone);

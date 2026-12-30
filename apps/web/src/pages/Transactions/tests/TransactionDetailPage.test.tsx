@@ -28,6 +28,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2026-05-31T21:33:15.979Z",
     accountId: "acc-1",
@@ -265,8 +266,7 @@ async function loaded() {
   );
 }
 
-const DELETE_MESSAGE =
-  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
+const DELETE_MESSAGE = "cannot be restored";
 
 describe("TransactionDetailPage (existing transaction)", () => {
   const originalTz = process.env.TZ;
@@ -586,7 +586,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
   });
 
   it("offers to enter the value by hand for a transaction saved without a price", async () => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, valueCurrency: null, accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -603,14 +603,30 @@ describe("TransactionDetailPage (existing transaction)", () => {
     await user.click(saveButton());
 
     await waitFor(() => expect(put.calls).toBe(1));
-    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
+    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5", valueCurrency: "USD" });
+  });
+
+  it("says that a stored value has an unknown currency instead of assuming the preferred one", async () => {
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 199.58, valueCurrency: null, accountId: null, account: null });
+    mockBaseline({ transaction });
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "tok", user: { id: "user-1", name: "Jane", email: "jane@example.com", preferredCurrency: "USD" } })
+      )
+    );
+    renderPage();
+    await loaded();
+
+    await waitFor(() => expect(screen.getByLabelText("Value (unknown currency)")).toHaveValue(199.58));
+    expect(screen.getByText(/currency of this value was not recorded/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Value in /)).not.toBeInTheDocument();
   });
 
   it.each([
-    ["sends a corrected value", /^Value in /, "60", { amountInPreferredCurrency: "60" }],
+    ["sends a corrected value in the stored currency", "Value in MXN", "60", { amountInPreferredCurrency: "60", valueCurrency: "MXN" }],
     ["does not resend the value when another field changes", "Notes", "n", { notes: "n" }]
   ])("keeps the stored value editable and %s", async (_, label, text, body) => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, valueCurrency: "MXN", accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -622,7 +638,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
     renderPage();
     await loaded();
 
-    await waitFor(() => expect(screen.getByLabelText(/^Value in /)).toHaveValue(46));
+    await waitFor(() => expect(screen.getByLabelText("Value in MXN")).toHaveValue(46));
     expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText(label));
     await user.type(screen.getByLabelText(label), text);
@@ -1097,7 +1113,7 @@ describe("TransactionDetailPage (sharing an existing transaction)", () => {
 
     await user.clear(screen.getAllByLabelText("Share")[0]!);
     await user.type(screen.getAllByLabelText("Share")[0]!, "25");
-    await user.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Remove" })[1]!);
     await user.click(saveButton());
 
     await waitFor(() => expect(put.calls).toBe(1));
@@ -1177,16 +1193,34 @@ describe("TransactionDetailPage (sharing an existing transaction)", () => {
     expect(put.body).toEqual({ sharedExpense: { enabled: false } });
   });
 
-  it("locks the toggle and explains why while a participant has paid", async () => {
+  it("lists what a correction changes and saves it only after confirmation", async () => {
     mockBaseline({ transaction: sharedTransaction() });
-    await openSharing();
+    const put = mockPut(() =>
+      put.calls === 1
+        ? HttpResponse.json(
+            {
+              message: "Confirm it",
+              code: "confirmation_required",
+              confirm: "hash-1",
+              consequences: [
+                { participantId: "p1", participantName: "@kim", currency: "USD", from: "30", to: "10", paid: "0", acceptance: "accepted", pendingRequestIds: [] }
+              ]
+            },
+            { status: 409 }
+          )
+        : HttpResponse.json({ transaction: sharedTransaction() })
+    );
+    const user = await openSharing();
 
-    expect(
-      screen.getByRole("checkbox", { name: "Shared transaction" })
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/cannot be turned off while a participant has paid/)
-    ).toBeInTheDocument();
+    await user.clear(screen.getAllByLabelText("Share")[0]!);
+    await user.type(screen.getAllByLabelText("Share")[0]!, "10");
+    await user.click(saveButton());
+    const dialog = await screen.findByRole("dialog", { name: "Save this correction?" });
+    expect(dialog).toHaveTextContent("@kim");
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+
+    await waitFor(() => expect(put.calls).toBe(2));
+    expect(put.body).toMatchObject({ confirm: "hash-1" });
   });
 
   it("keeps the draft and marks the offending row on a 400 guard error", async () => {

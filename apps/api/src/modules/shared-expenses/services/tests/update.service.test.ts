@@ -27,6 +27,12 @@ const transaction = { id: "txn-1", type: "expense", groupId: null, executionCurr
 const existing = { id: "se-1", transactionId: "txn-1", status: "open", ownerUserId: "owner-1", transaction };
 
 describe("updateSharedExpense", () => {
+  beforeEach(() => {
+    (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(prismaMock) : Promise.resolve(arg)
+    );
+  });
+
   it("throws a 404 when not owned by the user", async () => {
     prismaMock.sharedExpense.findFirst.mockResolvedValue(null);
 
@@ -44,6 +50,18 @@ describe("updateSharedExpense", () => {
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it("applies the record as it is inside the transaction, not as first read", async () => {
+    const moved = { ...transaction, executionCurrency: "MXN" };
+    prismaMock.sharedExpense.findFirst
+      .mockResolvedValueOnce(existing as never)
+      .mockResolvedValueOnce({ ...existing, transaction: moved } as never);
+    applyMock.mockResolvedValue({ id: "se-1" } as never);
+
+    await updateSharedExpense("owner-1", "se-1", { title: "Renamed" } as never);
+
+    expect(applyMock.mock.calls.at(-1)![2]).toBe(moved);
+  });
+
   it("leaves participants untouched when none are given", async () => {
     prismaMock.sharedExpense.findFirst.mockResolvedValue(existing as never);
     applyMock.mockResolvedValue({ id: "se-1" } as never);
@@ -54,7 +72,7 @@ describe("updateSharedExpense", () => {
       enabled: true,
       title: "Renamed",
       participants: undefined
-    });
+    }, undefined);
   });
 
   it("returns the legacy status update with live participant labels", async () => {

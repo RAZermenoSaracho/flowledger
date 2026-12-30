@@ -12,9 +12,9 @@ const getExchangeRateMock = vi.mocked(getExchangeRate);
 vi.mock("../settlementValidation.service.js", () => ({
   assertSettlementAccount: vi.fn(),
   assertSettlementCategory: vi.fn(),
-  resolveSettlementExpenseOffsetCategoryId: vi.fn()
 }));
-const { assertSettlementAccount, assertSettlementCategory, resolveSettlementExpenseOffsetCategoryId } = await import(
+
+const { assertSettlementAccount, assertSettlementCategory } = await import(
   "../settlementValidation.service.js"
 );
 
@@ -374,7 +374,6 @@ describe("getSettlementApprovalPreview", () => {
       .mockResolvedValueOnce({ id: "debtor-acc", name: "SECRET DEBTOR ACCOUNT", currency: "MXN" } as never)
       .mockResolvedValueOnce({ id: "c-acc", name: "Checking", currency: "USD" } as never);
     vi.mocked(assertSettlementCategory).mockResolvedValue(undefined as never);
-    vi.mocked(resolveSettlementExpenseOffsetCategoryId).mockResolvedValue("cat-orig");
     prismaMock.category.findMany.mockResolvedValue([
       { id: "c-cat", name: "Income" },
       { id: "cat-orig", name: "Food" }
@@ -391,7 +390,6 @@ describe("getSettlementApprovalPreview", () => {
       type: "income",
       account: { name: "Checking", currency: "USD" },
       category: { name: "Income" },
-      expenseOffsetCategory: { name: "Food" },
       dateRule: "at_approval"
     });
     expect(preview.counterparty).toMatchObject({ role: "debtor", type: "expense", currency: "USD" });

@@ -1,8 +1,10 @@
 import { Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { GroupBudgetSummary } from "./GroupBudgetSummary";
 import { CategoryCard } from "../../Categories/components/CategoryCard";
 import { CategoryForm } from "../../Categories/components/CategoryForm";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { ListView } from "../../../components/ListView";
 import { ModalDialog } from "../../../components/ModalDialog";
 import { SearchBar, type SearchBarQuery } from "../../../components/SearchBar";
@@ -28,20 +30,24 @@ const initialGroupCategoryDomain = {
  * Card grid of a group's shared categories with its own search/filter controls (a query scoped
  * to this group). Managers get a "+" that opens a create modal and a per-card menu with in-place
  * edit; every change saves on its own through `categoryManagement` and never touches the Group
- * draft. Closing the create modal with unsaved input asks for confirmation first.
+ * draft. Closing the create modal with unsaved input asks for confirmation first; `onDirtyChange`
+ * reports which forms hold unsaved input, for the page's leave guard.
  */
 export function GroupCategoriesSection({
   groupId,
   canManageActive,
-  categoryManagement
+  categoryManagement,
+  onDirtyChange
 }: {
   groupId: string;
   canManageActive: boolean;
   categoryManagement: ReturnType<typeof useGroupCategoryManagement>;
+  onDirtyChange?: (dirty: { edit: boolean; create: boolean }) => void;
 }) {
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isConfirmingClose, setIsConfirmingClose] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
 
   const groupCategoriesQuery = useQuery({
@@ -56,6 +62,13 @@ export function GroupCategoriesSection({
       ).categories
   });
 
+  const budgetsQuery = useQuery({
+    queryKey: ["category-budgets", groupId],
+    queryFn: () => categoriesClient.listGroupBudgets(groupId)
+  });
+  const budgetById = new Map(budgetsQuery.data?.budgets.map((budget) => [budget.categoryId, budget]));
+  const pendingById = new Map(budgetsQuery.data?.pending.map((budget) => [budget.categoryId, budget]));
+
   const recordActions = useCategoryRecordActions({
     archive: categoryManagement.archiveCategory,
     restore: categoryManagement.restoreCategory,
@@ -63,18 +76,31 @@ export function GroupCategoriesSection({
   });
 
   const categories = groupCategoriesQuery.data ?? [];
-  const { editingCategoryId } = categoryManagement;
+  const { editingCategoryId, isCreateOpen, closeCategoryCreateForm } = categoryManagement;
   // Opening another card would discard the unsaved form; a card a search has hidden no longer has one.
   const isEditingCard = categories.some((category) => category.id === editingCategoryId);
 
-  function requestCloseCreate() {
-    if (createDirty && !window.confirm("Discard unsaved changes?")) return;
-    setIsCreateOpen(false);
+  // Not reset on unmount: a tab switch keeps the input, so it stays unsaved.
+  const unsavedEdit = isEditingCard && editDirty;
+  const unsavedCreate = isCreateOpen && createDirty;
+  useEffect(() => {
+    onDirtyChange?.({ edit: unsavedEdit, create: unsavedCreate });
+  }, [unsavedEdit, unsavedCreate, onDirtyChange]);
+
+  function closeCreate() {
+    setIsConfirmingClose(false);
     setCreateDirty(false);
+    closeCategoryCreateForm();
+  }
+
+  function requestCloseCreate() {
+    if (createDirty) setIsConfirmingClose(true);
+    else closeCreate();
   }
 
   return (
     <>
+      <GroupBudgetSummary data={budgetsQuery.data} failed={budgetsQuery.isError} canManage={canManageActive} />
       <ListView
         title="Group categories"
         actions={
@@ -83,7 +109,7 @@ export function GroupCategoriesSection({
               type="button"
               aria-label="Add category"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-pine text-white transition hover:bg-pine/90 focus:outline-none focus:ring-2 focus:ring-pine focus:ring-offset-2 dark:bg-emerald-700 dark:hover:bg-emerald-600 dark:focus:ring-offset-slate-950"
-              onClick={() => setIsCreateOpen(true)}
+              onClick={categoryManagement.openCategoryCreateForm}
             >
               <Plus className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -106,6 +132,9 @@ export function GroupCategoriesSection({
         renderItem={(category) => (
           <CategoryCard
             category={category}
+            budget={budgetById.get(category.id)}
+            pendingBudget={pendingById.get(category.id)}
+            budgetCurrency={canManageActive ? (budgetsQuery.data?.currency ?? undefined) : undefined}
             isEditing={editingCategoryId === category.id}
             savePending={categoryManagement.updateCategory.isPending}
             onSave={(values) =>
@@ -115,6 +144,8 @@ export function GroupCategoriesSection({
               })
             }
             onCancelEdit={categoryManagement.closeCategoryEditForm}
+            onDirtyChange={setEditDirty}
+            inputRef={categoryManagement.editInput}
             actions={
               canManageActive
                 ? recordActions.actionsFor(
@@ -144,14 +175,23 @@ export function GroupCategoriesSection({
             submitLabel="Add category"
             pending={categoryManagement.addCategory.isPending}
             onDirtyChange={setCreateDirty}
+            inputRef={categoryManagement.createInput}
             onCancel={requestCloseCreate}
             onSubmit={async (values) => {
               await categoryManagement.addCategory.mutateAsync(values);
-              setIsCreateOpen(false);
-              setCreateDirty(false);
+              closeCreate();
             }}
           />
         </ModalDialog>
+      ) : null}
+      {isCreateOpen && isConfirmingClose ? (
+        <ConfirmDialog
+          title="Discard unsaved changes?"
+          body="Your edits will be lost."
+          confirmLabel="Discard changes"
+          onConfirm={closeCreate}
+          onCancel={() => setIsConfirmingClose(false)}
+        />
       ) : null}
     </>
   );

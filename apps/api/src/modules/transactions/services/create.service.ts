@@ -12,7 +12,8 @@ const createdTransactionInclude = {
   transferToAccount: true,
   category: true,
   expenseOffsetCategory: true,
-  group: true,
+  // Members who left still read their own records, so the group's settings stay out.
+  group: { omit: { currency: true } },
   sharedExpense: { include: { participants: true } }
 } satisfies Prisma.TransactionInclude;
 

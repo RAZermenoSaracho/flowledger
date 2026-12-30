@@ -19,7 +19,6 @@ import type {
 } from "../types/transactions.types";
 import {
   canAddAllocation,
-  canRemoveParticipant,
   isShareLocked,
   sumParticipantShares
 } from "../utils/transactionDraft";
@@ -28,6 +27,7 @@ import {
   addManualParticipant,
   addUserParticipant,
   removeParticipant,
+  setParticipantPaid,
   setParticipantShare,
   setShared,
   splitAmongGroup,
@@ -51,8 +51,8 @@ function responseLabel(participant: ParticipantDraft) {
  * or a manual name), editable shares, an equal-split helper and allocated/owner/unallocated
  * totals; nothing is sent until Save, which carries it with the other fields. For an existing
  * transaction (`transaction` set) rows also show what was paid and the participant's response;
- * a fully paid share is locked, a participant with a payment cannot be removed, and sharing
- * cannot be turned off while anyone has paid.
+ * shares can be lowered or removed even when paid (the server asks to confirm and the excess is owed back), and a
+ * manual participant's paid amount can be corrected.
  */
 export function TransactionSharingTab({
   draft,
@@ -93,11 +93,6 @@ export function TransactionSharingTab({
   const unallocated = overAllocated ? subtract(amount, allocated, currency) : "0";
   const money = (value: string) => formatMoney(value, currency);
   const eligibleUsers = usersQuery.data ?? [];
-  const hasPayments = values.participants.some(
-    (participant) => isNonZero(participant.paidAmount)
-  );
-  const unshareLocked =
-    Boolean(transaction?.sharedExpense) && values.isShared && hasPayments;
   const participantsError = draft.fieldErrors.participants;
 
   return (
@@ -107,22 +102,20 @@ export function TransactionSharingTab({
           type="checkbox"
           className="h-4 w-4 accent-pine"
           checked={values.isShared}
-          disabled={unshareLocked}
-          aria-describedby={unshareLocked ? "unshare-locked" : undefined}
           onChange={(event) =>
             draft.update((current) => setShared(current, event.target.checked))
           }
         />
         Shared transaction
       </label>
-      {unshareLocked ? (
-        <p id="unshare-locked" className={mutedClassName}>
-          Sharing cannot be turned off while a participant has paid. Settle or
-          reverse the payments first.
-        </p>
-      ) : null}
       {values.isShared ? (
         <>
+          {values.shareReset ? (
+            <p role="status" className={mutedClassName}>
+              The currency changed, so shares are now in {currency}. Equal shares were recalculated from the total; other
+              amounts must be entered again.
+            </p>
+          ) : null}
           <EditableField label="Shared transaction title">
             <input
               className={editableControlClassName}
@@ -241,7 +234,6 @@ export function TransactionSharingTab({
             rows={values.participants}
             rowKey={(participant) => participant.draftId}
             emptyText="Add an app user or manual participant to create a shared transaction split."
-            canRemove={canRemoveParticipant}
             onRemove={(participant) =>
               draft.update((current) =>
                 removeParticipant(current, participant.draftId)
@@ -300,12 +292,6 @@ export function TransactionSharingTab({
                 align: "right",
                 cell: (participant) => {
                   const index = values.participants.indexOf(participant);
-                  const settled = isShareLocked(participant);
-                  const hasPaid = isNonZero(participant.paidAmount);
-                  const original =
-                    transaction?.sharedExpense?.participants.find(
-                      (stored) => stored.id === participant.id
-                    );
                   return (
                     <>
                       <EditableField
@@ -319,13 +305,6 @@ export function TransactionSharingTab({
                           className={editableControlClassName}
                           type="number"
                           step="any"
-                          min={hasPaid ? participant.paidAmount : undefined}
-                          max={
-                            hasPaid && original
-                              ? original.shareAmount
-                              : undefined
-                          }
-                          disabled={settled}
                           value={participant.shareAmount}
                           onChange={(event) =>
                             draft.update((current) =>
@@ -338,16 +317,6 @@ export function TransactionSharingTab({
                           }
                         />
                       </EditableField>
-                      {settled ? (
-                        <span className={`block ${mutedClassName}`}>
-                          Fully settled — add an additional allocation to change
-                          the amount.
-                        </span>
-                      ) : hasPaid ? (
-                        <span className={`block ${mutedClassName}`}>
-                          Can be lowered to the paid amount, not increased.
-                        </span>
-                      ) : null}
                     </>
                   );
                 }
@@ -359,12 +328,23 @@ export function TransactionSharingTab({
                       header: "Paid",
                       align: "right" as const,
                       cell: (participant: ParticipantDraft) =>
-                        participant.id
-                          ? formatMoney(
-                              participant.paidAmount ?? "0",
-                              values.executionCurrency
-                            )
-                          : "-"
+                        !participant.id ? (
+                          "-"
+                        ) : participant.source === "manual" ? (
+                          <input
+                            className={editableControlClassName}
+                            type="number"
+                            step="any"
+                            min="0"
+                            aria-label={`Paid by ${participant.participantName}`}
+                            value={participant.paidAmount ?? ""}
+                            onChange={(event) =>
+                              draft.update((current) => setParticipantPaid(current, participant.draftId, event.target.value))
+                            }
+                          />
+                        ) : (
+                          formatMoney(participant.paidAmount ?? "0", values.executionCurrency)
+                        )
                     },
                     {
                       key: "response",

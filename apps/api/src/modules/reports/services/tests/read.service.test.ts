@@ -20,7 +20,7 @@ vi.mock("../../../currencies/services/read.service.js", async () =>
 const { getExchangeRate } = await import("../../../currencies/services/read.service.js");
 const getExchangeRateMock = vi.mocked(getExchangeRate);
 
-const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getMonthlyCashflowReport, getSummaryReport } =
+const { MAX_CASHFLOW_TRANSACTIONS, getByCategoryReport, getGroupCategoryTotals, getMonthlyCashflowReport, getSummaryReport } =
   await import("../read.service.js");
 
 function groupByRow(
@@ -30,6 +30,52 @@ function groupByRow(
 ) {
   return { _sum: { amount: new Prisma.Decimal(amount) }, executionCurrency, ...extra };
 }
+
+describe("report currency with a group filter", () => {
+  const report = async (filters: object, groupCurrency: string | null = "EUR") => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "mxn" } as never);
+    prismaMock.group.findFirst.mockResolvedValue({ currency: groupCurrency } as never);
+    groupByMock.mockResolvedValue([]);
+    return (await getSummaryReport("user-1", filters)).currency;
+  };
+
+  it("uses the currency of the one selected group the caller belongs to", async () => {
+    expect(await report({ groupIds: ["g"] })).toBe("EUR");
+    expect(prismaMock.group.findFirst).toHaveBeenCalledWith({
+      where: { id: "g", members: { some: { userId: "user-1" } } },
+      select: { currency: true }
+    });
+  });
+
+  it("keeps the preference for several groups, no group or a group without a currency", async () => {
+    expect(await report({ groupIds: ["g", "h"] })).toBe("MXN");
+    expect(await report({})).toBe("MXN");
+    expect(await report({ groupId: "g" }, null)).toBe("MXN");
+    expect(await report({ groupId: "g", currency: "USD" })).toBe("USD");
+  });
+});
+
+describe("getGroupCategoryTotals", () => {
+  it("reads every member's rows of the group and leaves records marked as settlements out", async () => {
+    groupByMock
+      .mockResolvedValueOnce([groupByRow(3000, "MXN", { categoryId: "food" })])
+      .mockResolvedValueOnce([groupByRow(100, "MXN", { expenseOffsetCategoryId: "food" })]);
+    const converter = { currency: "MXN", convert: async (value: Prisma.Decimal) => ({ value }) } as never;
+
+    const result = await getGroupCategoryTotals("user-1", "g", {}, converter);
+    const scope = { groupId: "g", group: { members: { some: { userId: "user-1" } } }, isSettlement: false };
+
+    const calls = (prismaMock.transaction.groupBy as unknown as { mock: { calls: [{ where: object }][] } }).mock.calls;
+    const wheres = calls.map(([args]) => args.where);
+    expect(wheres).toEqual([
+      { ...scope, type: "expense" },
+      { ...scope, type: "income", expenseOffsetCategoryId: { not: null } }
+    ]);
+    expect(result.rowTotals.get("expense:food")?.toFixed()).toBe("3000");
+    expect(result.reimbursementsByCategoryId.get("food")?.toFixed()).toBe("100");
+    expect(prismaMock.sharedExpenseParticipant.findMany).not.toHaveBeenCalled();
+  });
+});
 
 describe("getSummaryReport", () => {
   it("uses the user's preferred currency when no explicit filter currency is set", async () => {
@@ -330,8 +376,7 @@ describe("getMonthlyCashflowReport", () => {
 interface SeedWhere {
   type?: string;
   AND?: unknown;
-  transferToAccount?: unknown;
-  account?: { type?: string };
+  OR?: { transferToAccount?: unknown; account?: { type?: string } }[];
   expenseOffsetCategoryId?: { not?: null } | string | null;
 }
 
@@ -367,8 +412,8 @@ describe("credit-card reporting", () => {
       };
       const isCard = (r: Row) => r.account === "card";
       let hit = rows;
-      if (w.transferToAccount) hit = rows.filter((r) => r.type === "transfer" && r.toCard);
-      else if (w.account?.type === "credit_card") hit = rows.filter((r) => r.type === "income" && isCard(r));
+      if (w.OR?.[0]?.transferToAccount) hit = rows.filter((r) => r.type === "transfer" && r.toCard);
+      else if (w.OR?.[0]?.account?.type === "credit_card") hit = rows.filter((r) => r.type === "income" && isCard(r));
       else if (w.expenseOffsetCategoryId) hit = rows.filter((r) => r.type === "income" && r.offset);
       else if (w.type === "income") {
         hit = rows.filter((r) => r.type === "income" && !isCard(r));

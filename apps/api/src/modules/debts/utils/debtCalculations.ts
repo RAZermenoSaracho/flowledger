@@ -1,19 +1,26 @@
 import { Prisma } from "@prisma/client";
-import { getDebtDirection, isSettlementDirectionCurrent } from "./debtDirection.js";
+import { debtPosition, matchesDirection } from "./debtDirection.js";
 import type { SharedExpenseOriginInput } from "../../shared-expenses/types/sharedExpenses.types.js";
 import type { debtInclude } from "./debtInclude.js";
 
-/** Remaining unpaid amount on a debt in its own currency, floored at 0 (exact `Decimal`). */
+/** Amount still owed on a debt in its own currency, whichever way it runs (see `debtPosition`); exact `Decimal`. */
 export function debtOutstanding(debt: {
   shareAmount: Prisma.Decimal;
   paidAmount: Prisma.Decimal;
 }) {
-  return Prisma.Decimal.max(0, debt.shareAmount.minus(debt.paidAmount));
+  return debt.shareAmount.minus(debt.paidAmount).abs();
+}
+
+/** What a settlement with `sign` (see `settlementSign`) may still move on a debt, floored at 0. */
+export function remainingToSettle(debt: { shareAmount: Prisma.Decimal; paidAmount: Prisma.Decimal }, sign: 1 | -1) {
+  return Prisma.Decimal.max(0, debt.shareAmount.minus(debt.paidAmount).times(sign));
 }
 
 /** Sums a debt's pending settlement requests that still match its current debtor/creditor direction. */
 export function pendingSettlementTotal(debt: {
   userId: string | null;
+  shareAmount: Prisma.Decimal;
+  paidAmount: Prisma.Decimal;
   sharedExpense: SharedExpenseOriginInput & { ownerUserId: string };
   settlementRequests: {
     status: string;
@@ -22,15 +29,11 @@ export function pendingSettlementTotal(debt: {
     creditorUserId: string;
   }[];
 }) {
-  const direction = getDebtDirection(debt);
+  const direction = debtPosition(debt);
   if (!direction) return new Prisma.Decimal(0);
 
   return debt.settlementRequests
-    .filter(
-      (request) =>
-        request.status === "pending" &&
-        isSettlementDirectionCurrent(debt, request)
-    )
+    .filter((request) => request.status === "pending" && matchesDirection(direction, request))
     .reduce((sum, request) => sum.plus(request.amount), new Prisma.Decimal(0));
 }
 
@@ -40,7 +43,7 @@ export function balanceDebt(
     include: typeof debtInclude;
   }>
 ) {
-  const direction = getDebtDirection(debt);
+  const direction = debtPosition(debt);
   return {
     ...debt,
     debtorUserId: direction?.debtorUserId,
@@ -50,10 +53,10 @@ export function balanceDebt(
   };
 }
 
-/** Derives a participant's paid status by comparing `paidAmount` against `shareAmount`. */
+/** Derives a participant's paid status; more paid than the share is `partial`, since the excess is still owed back. */
 export function participantStatus(shareAmount: Prisma.Decimal.Value, paidAmount: Prisma.Decimal.Value) {
   const paid = new Prisma.Decimal(paidAmount);
-  if (paid.gte(shareAmount)) return "paid";
+  if (paid.eq(shareAmount)) return "paid";
   if (paid.gt(0)) return "partial";
   return "pending";
 }

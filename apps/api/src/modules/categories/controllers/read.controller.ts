@@ -14,7 +14,8 @@ export async function getCategories(req: Request, res: Response) {
   res.json({ categories });
 }
 
-/** Returns the authenticated user's category budgets with this month's progress. */
+/** Returns this month's budget progress: the authenticated user's own, or a group's with `groupId`. */
 export async function getCategoryBudgets(req: Request, res: Response) {
-  res.json(serialize(await listCategoryBudgets(req.user!.id, req.query.timeZone as string | undefined)));
+  const { timeZone, groupId } = req.query as { timeZone?: string; groupId?: string };
+  res.json(serialize(await listCategoryBudgets(req.user!.id, timeZone, groupId)));
 }

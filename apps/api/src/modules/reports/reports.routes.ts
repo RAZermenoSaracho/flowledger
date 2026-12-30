@@ -1,5 +1,6 @@
 import {
   assetAllocationQuerySchema,
+  categoryRecordsQuerySchema,
   financialOverviewQuerySchema,
   recurringExpensesQuerySchema,
   reportFiltersSchema
@@ -10,6 +11,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import {
   getAssetAllocation,
   getByCategory,
+  getCategoryRecordsHandler,
   getFinancialOverviewHandler,
   getMonthlyCashflow,
   getRecurringExpenses,
@@ -29,6 +31,12 @@ reportsRouter.get(
   "/by-category",
   validate(reportFiltersSchema, "query"),
   asyncHandler(getByCategory)
+);
+
+reportsRouter.get(
+  "/category-records",
+  validate(categoryRecordsQuerySchema, "query"),
+  asyncHandler(getCategoryRecordsHandler)
 );
 
 reportsRouter.get(

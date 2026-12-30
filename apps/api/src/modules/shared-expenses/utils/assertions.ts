@@ -6,10 +6,11 @@ import { Prisma, type Transaction } from "@prisma/client";
 import { HttpError } from "../../../utils/httpError.js";
 import { fieldError } from "./shareGuards.js";
 
-/** Throws if `transaction` is a transfer — only income and expense transactions can be shared. */
+/** Throws if `transaction` is a transfer or a settlement payment — only other income and expense can be shared. */
 export function assertShareableTransaction(
-  transaction: Pick<Transaction, "type">
+  transaction: Pick<Transaction, "type"> & { isSettlement?: boolean }
 ) {
+  if (transaction.isSettlement) throw fieldError("isSettlement", "A settlement payment cannot be shared");
   if (transaction.type === "transfer") {
     throw new HttpError(
       400,

@@ -6,6 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
 import { loopbackOrigin } from "../helpers/loopback.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test (needs Docker, see CLAUDE.local.md): deleting the original transaction, a settlement
@@ -28,7 +29,6 @@ const OPEN: State[] = ["proposed", "rejected"];
 
 const as = (u: Pick<Actor, "token">, req: request.Test) => req.set("Authorization", `Bearer ${u.token}`);
 const message = (res: request.Response) => String(res.body.message ?? res.body.error ?? "");
-const noIds = (text: string) => expect(text).not.toMatch(/c[a-z0-9]{24}/);
 
 async function actor(): Promise<Actor> {
   const user = await createAuthedUser(app);
@@ -64,6 +64,10 @@ async function requestSettlement(s: Pick<Scenario, "b" | "participantId">, amoun
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.settlementRequest.id as string;
 }
+
+/** The owner's "Only remove my record", confirmed when the server asks. */
+const removeRecord = (s: Scenario) =>
+  confirmed((confirm) => as(s.a, request(app).delete(`/transactions/${s.transactionId}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) })));
 
 async function approve(s: Pick<Scenario, "a">, requestId: string) {
   return as(s.a, request(app).post(`/settlements/${requestId}/approve`)).send({
@@ -176,7 +180,7 @@ describe("financial record independence", () => {
       expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
 
       const deleteStartedAt = Date.now();
-      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+      expect((await removeRecord(s)).status).toBe(204);
 
       expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(0);
       const detachedRow = await sharedExpenseRow(s.sharedExpenseId);
@@ -201,13 +205,13 @@ describe("financial record independence", () => {
       const outsiderDetail = await as(s.c, request(app).get(`/shared-expenses/${s.sharedExpenseId}`));
       expect(outsiderDetail.status).toBe(404);
       expect(JSON.stringify(outsiderDetail.body)).not.toContain("originTransactionDeletedAt");
-      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(404);
+      expect((await removeRecord(s)).status).toBe(404);
       expect(await prisma.transactionCorrection.count({ where: { transactionId: s.transactionId, action: "delete" } })).toBe(1);
     });
 
     it("keeps a pending request approvable from the snapshot and creates both settlement transactions", async () => {
       const s = await scenario("pending");
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       const approved = await approve(s, s.requestId!);
 
@@ -220,7 +224,7 @@ describe("financial record independence", () => {
 
     it("lets a proposed share on a detached expense still be accepted or rejected", async () => {
       const s = await scenario("proposed");
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       expect((await as(s.b, request(app).post(`/shared-expenses/${s.sharedExpenseId}/accept`))).status).toBe(200);
 
@@ -230,7 +234,7 @@ describe("financial record independence", () => {
 
     it("rejects participant and type edits on a detached expense with an id-free 409 but still allows a title change", async () => {
       const s = await scenario("proposed");
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       const edit = await as(s.a, request(app).put(`/shared-expenses/${s.sharedExpenseId}`)).send({
         participants: [{ userId: s.b.user.id, participantName: "x", shareAmount: "30" }]
@@ -253,7 +257,7 @@ describe("financial record independence", () => {
         data: [s.a, s.b].map((u) => ({ userId: u.user.id, type: "shared_expense_updated" as const, title: "t", message: "m", metadata }))
       });
 
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       expect([await countFor(s.a.user.id), await countFor(s.b.user.id)]).toEqual([0, bBefore + 1]);
     });
@@ -261,7 +265,7 @@ describe("financial record independence", () => {
     it("shows a participant the Original transaction deleted summary on their settlement transaction", async () => {
       const s = await scenario("paid");
       const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } });
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       const detail = await as(s.b, request(app).get(`/transactions/${row.debtorTransactionId}`));
 
@@ -279,7 +283,7 @@ describe("financial record independence", () => {
         }
       });
 
-      await as(s.a, request(app).delete(`/transactions/${s.transactionId}`));
+      await removeRecord(s);
 
       expect(await prisma.providerImportedTransaction.findUniqueOrThrow({ where: { id: imported.id } })).toMatchObject({
         status: "processed",
@@ -311,7 +315,8 @@ describe("financial record independence", () => {
 
       expect((await as(s.c, request(app).delete(`/transactions/${ids.debtor}`))).status).toBe(404);
       for (const step of order) {
-        expect((await as(owners[step], request(app).delete(`/transactions/${ids[step]}`))).status).toBe(204);
+        const deleted = step === "origin" ? await removeRecord(s) : await as(owners[step], request(app).delete(`/transactions/${ids[step]}`));
+        expect(deleted.status).toBe(204);
       }
 
       const row = await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } });
@@ -407,7 +412,7 @@ describe("financial record independence", () => {
         const ids = { debtor: row.debtorTransactionId!, creditor: row.creditorTransactionId! };
         const owners = { debtor: s.b, creditor: s.a };
         for (const side of order) expect((await as(owners[side], request(app).delete(`/transactions/${ids[side]}`))).status).toBe(204);
-        expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+        expect((await removeRecord(s)).status).toBe(204);
 
         expect(await both(s)).toEqual([{ debtor: true, creditor: true }, { debtor: true, creditor: true }]);
         expect((await persisted(s)).share).toMatchObject({ status: "paid" });
@@ -416,7 +421,7 @@ describe("financial record independence", () => {
 
     it("leaves a pending request without any indicator when its original is deleted", async () => {
       const s = await scenario("pending");
-      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+      expect((await removeRecord(s)).status).toBe(204);
       const row = (await persisted(s)).row;
       expect(row).toMatchObject({ status: "pending", linkedTransactionDeletedAt: null, debtorTransactionId: null });
       expect(await both(s)).toEqual([{ debtor: false, creditor: false }, { debtor: false, creditor: false }]);
@@ -430,7 +435,7 @@ describe("financial record independence", () => {
       for (const user of [s.a, s.b]) {
         expect(flagsOf(await debtsBody(user), row.id)).toEqual({ debtor: false, creditor: false });
       }
-      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(204);
+      expect((await removeRecord(s)).status).toBe(204);
       expect(flagsOf(await debtsBody(s.b), row.id)).toEqual({ debtor: false, creditor: false });
     });
 
@@ -449,13 +454,15 @@ describe("financial record independence", () => {
   });
 
   describe("direct shared-expense delete, unshare and participant removal", () => {
-    const share = (s: Scenario, sharedExpense: object) => as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ sharedExpense });
+    const share = (s: Scenario, sharedExpense: object, confirm?: string) =>
+      as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ sharedExpense, ...(confirm ? { confirm } : {}) });
 
     const ALWAYS_ALLOWED: [string, (s: Scenario) => Promise<request.Response>, number][] = [
-      ["delete the shared expense", (s) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`)), 204],
-      ["unshare", (s) => share(s, { enabled: false }), 200]
+      ["delete the shared expense", (s) => confirmed((confirm) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`).query(confirm ? { confirm } : {}))), 204],
+      ["unshare", (s) => confirmed((confirm) => share(s, { enabled: false }, confirm)), 200]
     ];
-    const removeParticipant = (s: Scenario) => share(s, { enabled: true, participants: [{ manualName: "Cash", share: "10" }] });
+    const removeParticipant = (s: Scenario, confirm?: string) =>
+      share(s, { enabled: true, participants: [{ manualName: "Cash", share: "10" }] }, confirm);
 
     for (const [label, run, okStatus] of ALWAYS_ALLOWED) {
       it.each(STATES)(`${label} succeeds, notifies the participant and keeps every transaction when the share is %s`, async (state) => {
@@ -465,31 +472,35 @@ describe("financial record independence", () => {
         const res = await run(s);
 
         expect(res.status, JSON.stringify(res.body)).toBe(okStatus);
-        expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
-        expect(await prisma.sharedExpenseParticipant.count({ where: { id: s.participantId } })).toBe(0);
-        expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: s.participantId } })).toBe(0);
+        // Accepted shares are cancelled and keep their settlements; an unanswered or rejected one is removed.
+        if (state === "proposed" || state === "rejected") {
+          expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
+        } else {
+          expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ status: "cancelled" });
+          expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).shareAmount)).toBe(0);
+        }
         expect(await prisma.notification.count({ where: { userId: s.b.user.id, type: "shared_expense_updated" } })).toBeGreaterThan(0);
         expect(await prisma.transaction.findMany({ where: { userId: { in: [s.a.user.id, s.b.user.id] } }, orderBy: { id: "asc" } })).toEqual(transactionsBefore);
       });
     }
 
-    it.each(BLOCKED)("remove the participant is a 409 without ids and changes nothing when the share is %s", async (state) => {
+    it.each(BLOCKED)("removing the participant asks first, then cancels their share when it is %s", async (state) => {
       const s = await scenario(state);
       const before = await othersSnapshot(s);
 
-      const res = await removeParticipant(s);
+      const asked = await removeParticipant(s);
 
-      expect(res.status, JSON.stringify(res.body)).toBe(409);
-      expect(message(res)).toContain("reverse them first");
-      noIds(message(res));
+      expect(asked.status, JSON.stringify(asked.body)).toBe(409);
+      expect(asked.body.code).toBe("confirmation_required");
       expect(await othersSnapshot(s)).toBe(before);
-      expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: s.transactionId });
+      expect((await confirmed((confirm) => removeParticipant(s, confirm))).status).toBe(200);
+      expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).shareAmount)).toBe(0);
     });
 
     it.each(OPEN)("remove the participant succeeds and notifies the participant when the share is %s", async (state) => {
       const s = await scenario(state);
 
-      const res = await removeParticipant(s);
+      const res = await confirmed((confirm) => removeParticipant(s, confirm));
 
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(await prisma.sharedExpenseParticipant.count({ where: { id: s.participantId } })).toBe(0);
@@ -517,9 +528,11 @@ describe("financial record independence", () => {
 
     it.each([0, 1, 2])("never loses to a concurrent accept: delete versus accept, round %i", async () => {
       const s = await scenario("proposed");
+      const path = `/shared-expenses/${s.sharedExpenseId}`;
+      const { confirm } = (await as(s.a, request(app).delete(path))).body;
 
       const [del, accept] = await Promise.all([
-        as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`)),
+        as(s.a, request(app).delete(path).query({ confirm })),
         as(s.b, request(app).post(`/shared-expenses/${s.sharedExpenseId}/accept`))
       ]);
 
@@ -537,6 +550,7 @@ describe("financial record independence", () => {
 
     it("loses deterministically to an accept that commits between the guard read and the delete", async () => {
       const s = await scenario("proposed");
+      const { confirm } = (await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`))).body;
       const original = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
       let armed = true;
       let acceptStatus = 0;
@@ -559,7 +573,7 @@ describe("financial record independence", () => {
         }, options);
       }) as never);
 
-      const del = await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`));
+      const del = await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`).query({ confirm }));
       spy.mockRestore();
 
       expect(acceptStatus).toBe(200);
@@ -575,8 +589,9 @@ describe("financial record independence", () => {
     it.each([0, 1, 2])("never loses to a concurrent accept: unshare versus accept, round %i", async () => {
       const s = await scenario("proposed");
 
+      const { confirm } = (await share(s, { enabled: false })).body;
       const [unshare, accept] = await Promise.all([
-        share(s, { enabled: false }),
+        share(s, { enabled: false }, confirm),
         as(s.b, request(app).post(`/shared-expenses/${s.sharedExpenseId}/accept`))
       ]);
 
@@ -594,12 +609,15 @@ describe("financial record independence", () => {
     it.each([0, 1, 2])("keeps the settlement approvable when the original delete races an approve, round %i", async () => {
       const s = await scenario("pending");
 
+      const path = `/transactions/${s.transactionId}`;
+      const { confirm } = (await as(s.a, request(app).delete(path).query({ shares: "keep" }))).body;
       const [del, approved] = await Promise.all([
-        as(s.a, request(app).delete(`/transactions/${s.transactionId}`)),
+        as(s.a, request(app).delete(path).query({ shares: "keep", confirm })),
         approve(s, s.requestId!)
       ]);
 
-      expect(del.status).toBe(204);
+      // An approval that commits first changes what was confirmed, so the delete asks again.
+      expect(del.status === 409 ? (await removeRecord(s)).status : del.status).toBe(204);
       expect(approved.status, JSON.stringify(approved.body)).toBe(200);
       expect(await prisma.settlementRequest.findUniqueOrThrow({ where: { id: s.requestId! } })).toMatchObject({ status: "approved" });
       expect(await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: s.participantId } })).toMatchObject({ status: "paid" });
@@ -631,7 +649,7 @@ describe("financial record independence", () => {
       const aNotifications = () => prisma.notification.count({ where: { userId: s.a.user.id, metadata: { path: ["transactionId"], equals: s.transactionId } } });
       const aBefore = await aNotifications();
 
-      expect((await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status).toBe(500);
+      expect((await removeRecord(s)).status).toBe(500);
 
       expect(await sharedExpenseRow(s.sharedExpenseId)).toEqual(expenseBefore);
       expect(await othersSnapshot(s)).toBe(before);
@@ -656,7 +674,7 @@ describe("financial record independence", () => {
       await prisma.sharedExpense.update({ where: { id: s.sharedExpenseId }, data: { title: "boom" } });
       await prisma.notification.create({ data: { userId: s.a.user.id, type: "shared_expense_updated", title: "t", message: "m", metadata: { sharedExpenseId: s.sharedExpenseId } } });
 
-      expect((await as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`))).status).toBe(500);
+      expect((await confirmed((confirm) => as(s.a, request(app).delete(`/shared-expenses/${s.sharedExpenseId}`).query(confirm ? { confirm } : {})))).status).toBe(500);
 
       expect(await sharedExpenseRow(s.sharedExpenseId)).not.toBeNull();
       expect(await prisma.sharedExpenseParticipant.count({ where: { sharedExpenseId: s.sharedExpenseId } })).toBe(1);
@@ -700,7 +718,10 @@ describe("financial record independence", () => {
       const expense = await prisma.sharedExpense.findFirstOrThrow({ where: { transactionId: tx.id } });
       for (const user of [member, outsider]) await as(user, request(app).post(`/shared-expenses/${expense.id}/accept`));
 
-      expect((await as(a, request(app).delete(`/transactions/${tx.id}`))).status).toBe(204);
+      const removed = await confirmed((confirm) =>
+        as(a, request(app).delete(`/transactions/${tx.id}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }))
+      );
+      expect(removed.status).toBe(204);
 
       const outsiderViews = [
         await as(outsider, request(app).get(`/shared-expenses/${expense.id}`)),
@@ -740,6 +761,13 @@ describe("financial record independence", () => {
       }
     };
 
+    /** {@link confirmed} for an MCP tool, whose refusal carries the hash in its error text. */
+    async function confirmedTool(client: Parameters<typeof callTool>[0], name: string, args: Record<string, unknown>) {
+      const first = await callTool(client, name, args);
+      const confirm = first.isError ? /"confirm":\s*"([a-f0-9]{64})"/.exec(first.content[0]!.text)?.[1] : undefined;
+      return confirm ? callTool(client, name, { ...args, confirm }) : first;
+    }
+
     it("deletes the original with the same detach on REST, /v1 and MCP and 404s a foreign id on each", async () => {
       const shape = async (s: Scenario) =>
         JSON.stringify({
@@ -760,10 +788,10 @@ describe("financial record independence", () => {
         expect(foreignRes).toBe(404);
         const ownRes =
           surface === "rest"
-            ? (await as(s.a, request(app).delete(`/transactions/${s.transactionId}`))).status
+            ? (await removeRecord(s)).status
             : surface === "v1"
-              ? (await request(app).delete(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`)).status
-              : ((await callTool(client, "delete_transaction", { id: s.transactionId })).isError ? 500 : 204);
+              ? (await confirmed((confirm) => request(app).delete(`/v1/transactions/${s.transactionId}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }).set("Authorization", `Bearer ${key}`))).status
+              : ((await confirmedTool(client, "delete_transaction", { id: s.transactionId, shares: "keep" })).isError ? 500 : 204);
         expect(ownRes).toBe(204);
         results.push(await shape(s));
         expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ transactionId: null, originType: "expense", originTransactionDeletedAt: expect.any(Date) });
@@ -802,12 +830,12 @@ describe("financial record independence", () => {
         const body = { sharedExpense: { enabled: false } };
         const status =
           surface === "rest"
-            ? (await as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send(body)).status
+            ? (await confirmed((confirm) => as(s.a, request(app).put(`/transactions/${s.transactionId}`)).send({ ...body, confirm }))).status
             : surface === "v1"
-              ? (await request(app).put(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`).send(body)).status
-              : ((await callTool(client, "update_transaction", { id: s.transactionId, ...body })).isError ? 500 : 200);
+              ? (await confirmed((confirm) => request(app).put(`/v1/transactions/${s.transactionId}`).set("Authorization", `Bearer ${key}`).send({ ...body, confirm }))).status
+              : ((await confirmedTool(client, "update_transaction", { id: s.transactionId, ...body })).isError ? 500 : 200);
         results.push(status);
-        expect(await sharedExpenseRow(s.sharedExpenseId)).toBeNull();
+        expect(await sharedExpenseRow(s.sharedExpenseId)).toMatchObject({ status: "cancelled" });
         expect(await prisma.transaction.count({ where: { id: s.transactionId } })).toBe(1);
       }
       expect(results).toEqual([200, 200, 200]);

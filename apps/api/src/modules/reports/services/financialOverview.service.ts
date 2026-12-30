@@ -16,6 +16,8 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
+import { getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { chargedAmount } from "./chargedAmount.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -189,43 +191,63 @@ async function computeSavingsRate(
   // Two-day padding on each side covers every UTC offset; rows are then bucketed exactly by month in the user's zone.
   const from = new Date(Date.UTC(year, monthNumber - 1, 1) - 2 * 86_400_000);
   const to = new Date(Date.UTC(year, monthNumber, 1) + 2 * 86_400_000);
+  const inMonth = (row: { date: Date }) => monthOf(row.date, timeZone) === month;
+  const where = { userId, isSettlement: false, date: { gte: from, lt: to } };
+  const converter = createDisplayConverter(currency);
+  const shareRows = (await getOwnShareCashflowRows(where, converter)).filter(inMonth);
   const rows = (
     await prisma.transaction.findMany({
-      where: { userId, type: { in: ["income", "expense"] }, date: { gte: from, lt: to } },
+      where: { ...where, type: { in: ["income", "expense"] } },
       select: {
         date: true,
         type: true,
         amount: true,
+        accountAmount: true,
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
-        account: { select: { type: true } }
+        creditCardKind: true,
+        fromDeletedCard: true,
+        deletedAccountCurrency: true,
+        accountId: true,
+        account: { select: { type: true, currency: true } },
+        ...shareSelect
       }
     })
-  ).filter((row) => monthOf(row.date, timeZone) === month);
+  ).filter(inMonth);
 
-  if (rows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
+  if (rows.length === 0 && shareRows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
 
-  const disclosures: FinancialOverviewDisclosure[] = rows.some(
-    (row) => row.executionCurrency !== currency
+  const charged = rows.map((row) => chargedAmount(row, currency));
+  const disclosures: FinancialOverviewDisclosure[] = [...charged.map(({ from }) => from), ...shareRows.map((share) => share.currency)].some(
+    (code) => code !== currency
   )
     ? ["past_month_current_rates"]
     : [];
-  const converter = createDisplayConverter(currency);
+  const lost = rows.some(
+    (row) =>
+      !row.accountId &&
+      !row.deletedAccountCurrency &&
+      row.executionCurrency !== currency &&
+      row.accountAmount &&
+      !row.accountAmount.equals(row.amount)
+  );
+  if (lost) disclosures.push("deleted_account_currency_unknown");
   const converted = await Promise.allSettled(
-    rows.map((row) => convert(converter, row.amount, row.executionCurrency))
+    rows.map(async ({ account, accountAmount, sharedExpense, ...row }, index) => {
+      const amount = await convert(converter, charged[index]!.amount, charged[index]!.from);
+      const acceptedShares = await shareAmounts({ ...row, account, accountAmount, sharedExpense }, converter);
+      return { ...row, accountType: account?.type ?? null, amount, acceptedShares };
+    })
   );
   if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
-  if (converted.some((result) => result.status === "rejected")) {
+  // A share or settled amount without a rate is not rejected above, only recorded by the converter.
+  if (converted.some((result) => result.status === "rejected") || converter.notes().partial) {
     return { value: { status: "unavailable_rate", month }, disclosures };
   }
 
   const cashflow = calculateMonthlyCashflow(
-    rows.map(({ account, ...row }, index) => ({
-      ...row,
-      accountType: account?.type ?? null,
-      amount: (converted[index] as PromiseFulfilledResult<Prisma.Decimal>).value
-    })),
+    [...converted.map((result) => (result as Exclude<typeof result, PromiseRejectedResult>).value), ...shareRows],
     {},
     timeZone
   ).find((row) => row.month === month);

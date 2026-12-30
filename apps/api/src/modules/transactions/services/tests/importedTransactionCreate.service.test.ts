@@ -143,7 +143,8 @@ describe("importProviderImportedTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "MXN",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("6000")
+      amountInPreferredCurrency: new Prisma.Decimal("6000"),
+      valueCurrency: "USD"
     });
     const tx = useImportTx([sourceRow("it-1", "6000", "Payment", "card-1")]);
 
@@ -188,7 +189,8 @@ describe("importProviderImportedTransaction", () => {
       resolveTransactionCurrencyFieldsMock.mockResolvedValue({
         executionCurrency: rowCurrency,
         exchangeRate: 1,
-        amountInPreferredCurrency: new Prisma.Decimal("10")
+        amountInPreferredCurrency: new Prisma.Decimal("10"),
+        valueCurrency: "USD"
       });
       const tx = useImportTx([sourceRow("it-1", "-10", "Coffee", "acc-1")]);
       return tx;
@@ -245,7 +247,8 @@ describe("importProviderImportedTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("10")
+      amountInPreferredCurrency: new Prisma.Decimal("10"),
+      valueCurrency: "USD"
     });
 
     const tx = useImportTx([sourceRow("it-1", "-10", "Coffee", "acc-1")]);
@@ -288,7 +291,8 @@ describe("importing a date-only provider row", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("10")
+      amountInPreferredCurrency: new Prisma.Decimal("10"),
+      valueCurrency: "USD"
     });
     const row = {
       ...sourceRow("it-1", "-10", "Coffee", "acc-1"),
@@ -317,7 +321,8 @@ describe("importing a date-only provider row", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("10")
+      amountInPreferredCurrency: new Prisma.Decimal("10"),
+      valueCurrency: "USD"
     });
     const row = {
       ...sourceRow("it-1", "-10", "Coffee", "acc-1"),
@@ -430,7 +435,8 @@ describe("batchImportProviderImportedTransactions", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "MXN",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("50")
+      amountInPreferredCurrency: new Prisma.Decimal("50"),
+      valueCurrency: "USD"
     });
     const tx = useImportTx([sourceRow("it-1", "50")]);
 
@@ -474,7 +480,8 @@ describe("batchImportProviderImportedTransactions", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("1")
+      amountInPreferredCurrency: new Prisma.Decimal("1"),
+      valueCurrency: "USD"
     });
   }
 

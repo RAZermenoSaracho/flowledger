@@ -11,6 +11,7 @@ import {
   holdingsChangeSetSchema,
   importedTransactionsQueryParamSchema,
   notificationIngestSchema,
+  categoryRecordsQuerySchema,
   assetAllocationQuerySchema,
   recurringExpensesQuerySchema,
   reportFiltersSchema,
@@ -53,6 +54,7 @@ import { getNotifications } from "../notifications/controllers/read.controller.j
 import {
   getAssetAllocation,
   getByCategory,
+  getCategoryRecordsHandler,
   getMonthlyCashflow,
   getRecurringExpenses,
   getSummary
@@ -177,6 +179,12 @@ v1Router.get(
   requireScope("read"),
   validate(reportFiltersSchema, "query"),
   asyncHandler(getByCategory)
+);
+v1Router.get(
+  "/reports/category-records",
+  requireScope("read"),
+  validate(categoryRecordsQuerySchema, "query"),
+  asyncHandler(getCategoryRecordsHandler)
 );
 v1Router.get(
   "/reports/monthly-cashflow",

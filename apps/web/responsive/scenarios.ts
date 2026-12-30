@@ -182,6 +182,35 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group categories: budget summary, over budget, partial and a limit in another currency",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("progressbar", { name: "Group budget used" }).waitFor();
+      await page.getByText(/is not counted until it is set again/).waitFor();
+    }
+  },
+  {
+    name: "group general: currency change warning",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("combobox", { name: "Currency" }).click();
+      await page.getByRole("option", { name: /USD/ }).click();
+      await page.getByRole("status").filter({ hasText: "will not count" }).waitFor();
+    }
+  },
+  {
+    name: "group category: unsaved changes dialog over an edited card",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("button", { name: /^Food/ }).first().click();
+      await page.getByLabel("Name", { exact: true }).fill("Edited");
+      await page.getByRole("link", { name: "Back to groups" }).click();
+      await page.getByRole("dialog", { name: "Discard unsaved changes?" }).waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {
@@ -195,6 +224,21 @@ export const scenarios: Scenario[] = [
     open: async (page) => {
       await page.locator("a[href='/transactions/tx-long']").click();
       await page.getByRole("button", { name: "Next record" }).waitFor();
+    }
+  },
+  {
+    name: "shared transaction: delete dialog with a long list of consequences",
+    url: "/transactions/tx-long",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Record actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const dialog = page.getByRole("dialog", { name: "Delete transaction?" });
+      await dialog.getByRole("button", { name: "Delete transaction" }).click();
+      await dialog.getByRole("button", { name: "Only remove my record" }).waitFor();
+      for (const button of await dialog.getByRole("button").all()) {
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
     }
   },
   {

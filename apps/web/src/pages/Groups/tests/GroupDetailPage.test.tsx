@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
+import { createTestRouter } from "../../../tests/utils/TestRouter";
 import { server } from "../../../tests/mocks/server";
 import type { Group } from "../../../types/groups.types";
 import { GroupDetailPage } from "../GroupDetailPage";
@@ -59,7 +60,10 @@ function LocationProbe() {
   return <p data-testid="location">{useLocation().pathname}</p>;
 }
 
-function mock(group: Group | null) {
+function mock(
+  group: Group | null,
+  budgets: object = { month: "2026-12", currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [] }
+) {
   server.use(
     http.post(`${API_URL}/auth/refresh`, () =>
       HttpResponse.json({ token: "tok", user: authedUser })
@@ -74,7 +78,8 @@ function mock(group: Group | null) {
     ),
     http.get(`${API_URL}/categories`, () =>
       HttpResponse.json({ categories: [] })
-    )
+    ),
+    http.get(`${API_URL}/categories/budgets`, () => HttpResponse.json(budgets))
   );
 }
 
@@ -238,6 +243,42 @@ describe("GroupDetailPage", () => {
     await waitFor(() => expect(body).toMatchObject({ name: "Flat" }));
   });
 
+  it("says which limits stop counting before an admin saves another currency", async () => {
+    const limit = { categoryId: "c", name: "Food", currency: "MXN", limit: "5000", spent: "0", remaining: "5000", percent: 0, partial: false };
+    mock(makeGroup("admin", { currency: "MXN" }), {
+      month: "2026-12",
+      currency: "MXN",
+      budgets: [limit],
+      total: null,
+      unbudgeted: null,
+      spending: null,
+      pending: []
+    });
+    server.use(http.get(`${API_URL}/currencies`, () => HttpResponse.json({ fiat: [{ code: "USD", name: "US Dollar" }, { code: "MXN", name: "Peso" }], crypto: [] })));
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+    await user.click(await screen.findByRole("option", { name: /USD/ }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("1 budget limit in MXN will not count until set again in USD");
+  });
+
+  it("still warns about another currency when the limits cannot be loaded", async () => {
+    mock(makeGroup("admin", { currency: "MXN" }));
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () => new HttpResponse(null, { status: 500 })),
+      http.get(`${API_URL}/currencies`, () => HttpResponse.json({ fiat: [{ code: "USD", name: "US Dollar" }], crypto: [] }))
+    );
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+    await user.click(await screen.findByRole("option", { name: /USD/ }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Any budget limits in MXN will not count until set again in USD");
+  });
+
   it("keeps an unsaved name when a member is added", async () => {
     mock(makeGroup());
     server.use(
@@ -328,5 +369,122 @@ describe("GroupDetailPage", () => {
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/)
     );
+  });
+});
+
+describe("GroupDetailPage unsaved category forms", () => {
+  async function openCategories(user: ReturnType<typeof userEvent.setup>, categories: { name: string }[]) {
+    mock(makeGroup());
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        const searched = decodeURIComponent(request.url).includes("zzz");
+        return HttpResponse.json({ categories: searched ? [] : categories });
+      })
+    );
+    const router = createTestRouter(["/groups", "/groups/group-1?tab=categories"]);
+    renderWithProviders(
+      <>
+        <Link to="/groups">Elsewhere</Link>
+        <Routes>
+          <Route path="/groups" element={<LocationProbe />} />
+          <Route path="/groups/:id" element={<GroupDetailPage />} />
+        </Routes>
+      </>,
+      { withAuth: true, router }
+    );
+    await screen.findByText("Group categories");
+    return router;
+  }
+
+  const rent = { id: "cat-1", groupId: "group-1", name: "Rent", type: "expense", color: "#176b52", isArchived: false };
+  const unloadPrevented = () => {
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    return unload.defaultPrevented;
+  };
+
+  it("asks before leaving an edited category card, and not once it is cancelled", async () => {
+    const user = userEvent.setup();
+    await openCategories(user, [rent]);
+    await user.click(await screen.findByRole("button", { name: /^Rent/ }));
+    await user.type(screen.getByLabelText("Name"), " more");
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+    expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Rent more");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(unloadPrevented()).toBe(false);
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/groups");
+  });
+
+  it("asks before leaving a filled create form, and not once it is closed", async () => {
+    const user = userEvent.setup();
+    const router = await openCategories(user, []);
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    await user.type(screen.getByLabelText("Name"), "Food");
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(unloadPrevented()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("");
+    await user.type(screen.getByLabelText("Name"), "Food");
+    await act(() => router.navigate(-1));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/groups");
+  });
+
+  const editRent = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: /^Rent/ }));
+    await user.type(screen.getByLabelText("Name"), " more");
+  };
+
+  it("keeps an edited card and a new category across tab switches, still guarded", async () => {
+    const user = userEvent.setup();
+    const router = await openCategories(user, [rent]);
+    await editRent(user);
+    await user.click(screen.getByRole("tab", { name: "General" }));
+    expect(unloadPrevented()).toBe(true);
+    await user.click(screen.getByRole("tab", { name: "Categories" }));
+    expect(await screen.findByDisplayValue("Rent more")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    await user.type(within(screen.getByRole("dialog")).getByLabelText("Name"), "Food");
+    await act(() => router.navigate("/groups/group-1?tab=general", { replace: true }));
+    await act(() => router.navigate("/groups/group-1?tab=categories", { replace: true }));
+    expect(within(await screen.findByRole("dialog")).getByLabelText("Name")).toHaveValue("Food");
+  });
+
+  it("asks once when the group form and a category form are both dirty, and says the rename is lost", async () => {
+    const user = userEvent.setup();
+    await openCategories(user, [rent]);
+    server.use(http.put(`${API_URL}/categories/cat-1`, () => new Promise<never>(() => {})));
+    await user.click(screen.getByRole("tab", { name: "General" }));
+    await user.type(await screen.findByLabelText("Name"), " 2");
+    await user.click(screen.getByRole("tab", { name: "Categories" }));
+    await editRent(user);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Your edits will be lost.");
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/groups");
+  });
+
+  it("stops asking while a search hides the edited card", async () => {
+    const user = userEvent.setup();
+    await openCategories(user, [rent]);
+    await editRent(user);
+    await user.type(screen.getByRole("searchbox"), "zzz{Enter}");
+    await screen.findByText("No group categories found.");
+    expect(unloadPrevented()).toBe(false);
   });
 });

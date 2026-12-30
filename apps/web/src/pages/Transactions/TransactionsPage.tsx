@@ -6,6 +6,7 @@ import { Tabs } from "../../components/Tabs";
 import { ListView } from "../../components/ListView";
 import { groupByFields } from "../../utils/groupByFields";
 import { SearchBar } from "../../components/SearchBar";
+import { confirmationOf } from "../../utils/confirmation";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { ImportedTransactionsTab } from "./components/ImportedTransactionsTab";
 import { TransactionRow } from "./components/TransactionRow";
@@ -140,8 +141,8 @@ export function TransactionsPage() {
   const pendingImportedCount = imported.pendingCount;
 
   const deleteTransaction = useMutation({
-    mutationFn: (transactionId: string) =>
-      transactionsClient.deleteTransaction(transactionId),
+    mutationFn: ({ id, ...options }: { id: string; shares?: "cancel" | "keep"; confirm?: string }) =>
+      transactionsClient.deleteTransaction(id, options),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["transactions"] });
       await queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -252,6 +253,13 @@ export function TransactionsPage() {
         <DeleteTransactionDialog
           pending={deleteTransaction.isPending}
           error={deleteTransaction.error?.message}
+          confirmation={confirmationOf(deleteTransaction.error)}
+          onKeep={() =>
+            deleteTransaction.mutate(
+              { id: transactionToDelete.id, shares: "keep", confirm: confirmationOf(deleteTransaction.error)?.confirm },
+              { onSuccess: () => setTransactionToDelete(null) }
+            )
+          }
           onCancel={() => {
             // Dismissing mid-request would leave a rejection with nowhere to be reported.
             if (deleteTransaction.isPending) return;
@@ -259,9 +267,10 @@ export function TransactionsPage() {
             setTransactionToDelete(null);
           }}
           onConfirm={() =>
-            deleteTransaction.mutate(transactionToDelete.id, {
-              onSuccess: () => setTransactionToDelete(null)
-            })
+            deleteTransaction.mutate(
+              { id: transactionToDelete.id, confirm: confirmationOf(deleteTransaction.error)?.confirm },
+              { onSuccess: () => setTransactionToDelete(null) }
+            )
           }
         />
       ) : null}

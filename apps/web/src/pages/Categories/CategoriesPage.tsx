@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { RateNotice } from "../../components/RateNotice";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { monthDays } from "../../utils/dateTime";
+import { ShowRecords } from "../../components/ShowRecords";
 import { LeaveGuard } from "../../components/FormView/LeaveGuard";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
@@ -14,6 +17,7 @@ import {
   createConditionWithValue,
   createEmptyGroup
 } from "../../utils/searchDomain";
+import { formatKnownMoney } from "../../utils/currency";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
 import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
@@ -46,6 +50,7 @@ export function CategoriesPage() {
     null
   );
   const [isEditDirty, setIsEditDirty] = useState(false);
+  const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -93,8 +98,11 @@ export function CategoriesPage() {
         name: category.name,
         type: category.type,
         color: category.color,
-        monthlyBudget: category.monthlyBudget
+        monthlyBudget: category.monthlyBudget,
+        monthlyBudgetCurrency: category.monthlyBudgetCurrency
       }),
+    // A refused limit usually means the preferred currency changed, so the form's label has to be read again.
+    onError: () => void refreshBudgets(),
     onSuccess: async () => {
       await refreshBudgets();
       setEditingCategoryId(null);
@@ -144,6 +152,9 @@ export function CategoriesPage() {
     remove: deleteCategory
   });
 
+  const unsavedEdit = isEditingCard && isEditDirty;
+  const unsavedCreate = isFormOpen && isCreateDirty;
+
   return (
     <div className="grid gap-6">
       {isFormOpen ? (
@@ -163,6 +174,7 @@ export function CategoriesPage() {
               <CategoryForm
                 submitLabel="Save category"
                 pending={createCategory.isPending}
+                onDirtyChange={setIsCreateDirty}
                 onSubmit={async (values) => {
                   await createCategory.mutateAsync(values);
                 }}
@@ -175,6 +187,7 @@ export function CategoriesPage() {
           Budget progress is unavailable.
         </p>
       ) : null}
+      <RateNotice notes={[budgetsQuery.data]} />
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
@@ -185,6 +198,30 @@ export function CategoriesPage() {
               Your budgets use different currencies, so there is no total.
             </p>
           )}
+        </Card>
+      ) : null}
+      {budgetsQuery.data?.groupSpending?.length ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Group categories this month</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Your net expense; no personal limit.</p>
+          <ul className="mt-2 grid gap-2 text-sm">
+            {budgetsQuery.data.groupSpending.map((line) => (
+              <li key={line.categoryId} className="flex flex-wrap justify-between gap-x-4">
+                <span className="min-w-0 break-words">
+                  {line.groupName ? `${line.groupName} · ${line.name}` : line.name}
+                </span>
+                <span className="break-all font-semibold">{formatKnownMoney(line.spent, line.currency)}</span>
+                {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
+                <div className="w-full">
+                  <ShowRecords
+                    scope="category-budgets"
+                    label={line.groupName ? `${line.groupName} · ${line.name}` : line.name}
+                    query={{ categoryId: line.categoryId, currency: line.currency, ...monthDays(budgetsQuery.data!.month) }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
         </Card>
       ) : null}
       <ListView
@@ -215,6 +252,7 @@ export function CategoriesPage() {
           <CategoryCard
             category={category}
             budget={budgetById.get(category.id)}
+            budgetMonth={budgetsQuery.data?.month}
             budgetCurrency={category.groupId ? undefined : budgetsQuery.data?.currency}
             isEditing={editingCategoryId === category.id}
             savePending={updateCategory.isPending}
@@ -236,9 +274,12 @@ export function CategoriesPage() {
       />
       {recordActions.dialog}
       <LeaveGuard
-        when={isEditingCard && isEditDirty}
-        saving={updateCategory.isPending}
-        onDiscard={() => setEditingCategoryId(null)}
+        when={unsavedEdit || unsavedCreate}
+        saving={(!unsavedEdit || updateCategory.isPending) && (!unsavedCreate || createCategory.isPending)}
+        onDiscard={() => {
+          setEditingCategoryId(null);
+          setIsFormOpen(false);
+        }}
       />
     </div>
   );

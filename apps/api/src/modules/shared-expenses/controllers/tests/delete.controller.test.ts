@@ -13,9 +13,9 @@ describe("deleteSharedExpenseController", () => {
     vi.mocked(deleteSharedExpense).mockResolvedValue(undefined);
     const res = mockResponse();
 
-    await deleteSharedExpenseController(mockRequest({ params: { id: "se-1" } }), res);
+    await deleteSharedExpenseController(mockRequest({ params: { id: "se-1" }, query: {} }), res);
 
-    expect(deleteSharedExpense).toHaveBeenCalledWith("user-1", "se-1");
+    expect(deleteSharedExpense).toHaveBeenCalledWith("user-1", "se-1", undefined);
     expect(res.status).toHaveBeenCalledWith(204);
   });
 });

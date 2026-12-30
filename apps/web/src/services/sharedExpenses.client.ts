@@ -36,11 +36,11 @@ export function updateSharedExpense(
   );
 }
 
-/** Accepts the caller's proposed share of a shared expense: the single line `participantId`, or every proposed line when omitted. */
-export function acceptSharedExpense(sharedExpenseId: string, participantId?: string) {
+/** Accepts the caller's proposed share of a shared expense: the single line `participantId`, or every proposed line when omitted. `categoryId` is the caller's own expense category for it. */
+export function acceptSharedExpense(sharedExpenseId: string, participantId?: string, categoryId?: string | null) {
   return apiRequest<unknown>(`/shared-expenses/${encodeURIComponent(sharedExpenseId)}/accept`, {
     method: "POST",
-    ...(participantId ? { body: { participantId } } : {})
+    ...(participantId || categoryId ? { body: { participantId, categoryId } } : {})
   });
 }
 
@@ -53,6 +53,6 @@ export function rejectSharedExpense(sharedExpenseId: string, participantId?: str
 }
 
 /** Deletes a shared expense the caller owns, with its shares and settlements; no transaction is deleted. */
-export function deleteSharedExpense(sharedExpenseId: string) {
-  return apiRequest<void>(`/shared-expenses/${encodeURIComponent(sharedExpenseId)}`, { method: "DELETE" });
+export function deleteSharedExpense(sharedExpenseId: string, confirm?: string) {
+  return apiRequest<void>(`/shared-expenses/${encodeURIComponent(sharedExpenseId)}${confirm ? `?confirm=${confirm}` : ""}`, { method: "DELETE" });
 }

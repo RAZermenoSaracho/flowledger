@@ -11,6 +11,10 @@ Groups are the multi-user collaboration unit in FlowLedger. They replace the old
 - Delete guard: deleting a group or a group category returns 409 ("Other users have records in this group. Archive it instead." for a group, "Other users have records using this category. Archive it instead." for a category) while another user's transaction, imported transaction or settlement request references the group or category. The check and delete run in one Serializable transaction (a concurrent conflict is a 409 retry). Archive is the supported alternative on web, `/v1` and MCP; personal categories and the deleter's own references are unaffected.
 - Delete and archive in the web app: accounts, groups and categories (personal and group) share one dialog on list cards and record views. It states the consequences (the transaction count covers only the viewer's own transactions, and is left out while unknown), requires the typed name and offers Archive instead unless the record is already archived. A delete guard refusal stays in the dialog, which then offers only Archive instead and Cancel. A failed delete refreshes the list behind the dialog, and a record that no longer exists leaves only Cancel. A refused archive or restore from a category card shows on the card. A pending settlement request whose sender deletes its category can no longer be approved (400); the recipient has to reject it before a new one can be sent.
 
+## Group currency
+
+A group has an optional currency (`Group.currency`), set by group admins on the General tab, `POST`/`PUT /groups` (and `/v1`) or MCP `create_group`/`update_group`. It starts unset, can be changed but not unset, and changing it converts or rewrites nothing. It is used for [group budgets](../transactions/categories.md#group-budgets), the Group summary, and reports filtered to exactly that group. Debts and settlements keep their own currencies.
+
 ## Membership rules
 - Only group members can access group categories or create group-scoped transactions.
 - The `getGroupMembership()` helper in `groups/services/read.service.ts` enforces this in transaction and category operations.

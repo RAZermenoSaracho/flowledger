@@ -1,6 +1,6 @@
 import type { SortDirection, WhereNode } from "../utils/searchDomain";
 import { apiRequest } from "./api.client";
-import type { Category, CategoryBudgetsResponse } from "../types/categories.types";
+import type { Category, CategoryBudgetsResponse, GroupBudgetsResponse } from "../types/categories.types";
 import { activeTimeZone } from "../utils/dateTime";
 import type { CategoryType } from "@flowledger/shared";
 
@@ -32,6 +32,13 @@ export function listCategoryBudgets() {
   });
 }
 
+/** Fetches a group's shared budgets with this month's progress, in the group's time zone. */
+export function listGroupBudgets(groupId: string) {
+  return apiRequest<GroupBudgetsResponse>("/categories/budgets", {
+    query: { groupId }
+  });
+}
+
 /** Creates a category. */
 export function createCategory(body: {
   name: string;
@@ -47,7 +54,7 @@ export function createCategory(body: {
 /** Updates a category's fields. */
 export function updateCategory(
   categoryId: string,
-  body: { name: string; type: CategoryType; color?: string | null; monthlyBudget?: string | null }
+  body: { name: string; type: CategoryType; color?: string | null; monthlyBudget?: string | null; monthlyBudgetCurrency?: string }
 ) {
   return apiRequest<{ category: Category }>(`/categories/${categoryId}`, {
     method: "PUT",

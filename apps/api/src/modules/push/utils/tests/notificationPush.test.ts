@@ -74,3 +74,9 @@ describe("notificationTargetPath", () => {
     );
   });
 });
+
+describe("corrected shares", () => {
+  it("open the shared expense, which holds the history", () => {
+    expect(notificationTargetPath("shared_expense_updated", { sharedExpenseId: "se-1", corrected: true })).toBe("/debts/shared-expenses/se-1");
+  });
+});

@@ -79,12 +79,10 @@ function baseProps(
     approvalDraftFor: () => ({
       accountAmount: "",
       accountId: "",
-      categoryId: "",
-      expenseOffsetCategoryId: ""
+      categoryId: ""
     }),
     onApprovalDraftChange: vi.fn(),
     incomeCategoryOptionsFor: (): Category[] => [],
-    expenseOffsetCategoryOptionsFor: (): Category[] => [],
     onApproveSettlement: vi.fn(),
     onRejectSettlement: vi.fn(),
     onSubmitBatchApproval: vi.fn(async () => {}),
@@ -241,8 +239,7 @@ describe("SettlementRequestsTab", () => {
       approvalDraftFor: () => ({
         accountAmount: "",
         accountId: "acc-1",
-        categoryId: "cat-1",
-        expenseOffsetCategoryId: ""
+        categoryId: "cat-1"
       })
     });
     renderWithProviders(<SettlementRequestsTab {...props} />, {
@@ -286,8 +283,7 @@ describe("SettlementRequestsTab", () => {
           approvalDraftFor: () => ({
             accountAmount: "",
             accountId: "",
-            categoryId: "",
-            expenseOffsetCategoryId: ""
+            categoryId: ""
           })
         })}
       />,

@@ -25,7 +25,7 @@ export function GroupSummarySection({
         </div>
         <div className="rounded-md bg-slate-50 p-4 dark:bg-slate-950">
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-            Total expenses
+            Net expenses
           </p>
           <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-coral dark:text-orange-300">
             {formatMoney(summary.totalExpenses, currency)}

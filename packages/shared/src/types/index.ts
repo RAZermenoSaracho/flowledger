@@ -63,6 +63,8 @@ export type SummaryReport = {
   totalIncome: number;
   totalGrossIncome: number;
   totalNetIncome: number;
+  /** Gross income that is not net income. */
+  totalIncomeOffsets: number;
   totalExpenses: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;
@@ -382,7 +384,9 @@ export type RateStatus = "outdated" | "unavailable";
 export type RateNotes = {
   partial: boolean;
   excluded: string[];
-  disclosures: ("rates_missing" | "stale_prices")[];
+  disclosures: ("rates_missing" | "stale_prices" | "deleted_account_currency_unknown")[];
+  /** Shares of removed records with no stored date, left out of these dated figures; they make it `partial`. */
+  undatedShares?: string[];
   /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
   pricesAsOf?: string;
 };
@@ -395,4 +399,35 @@ export type OpeningBalanceChange = {
   after: string;
   /** The imported transactions behind the change; empty for `bank_link` and `manual_edit`. */
   transactionIds: string[];
+};
+
+/** What one correction does to another person, listed by a 409 `confirmation_required` response. */
+export type ShareConsequence = {
+  participantId: string;
+  participantName: string;
+  currency: string;
+  from: string;
+  /** `null` when an unanswered or unused share is withdrawn. */
+  to: string | null;
+  /** The currency of `to` when the change moves the share to another one; `currency` otherwise. */
+  toCurrency?: string;
+  paid: string;
+  acceptance: string;
+  pendingRequestIds: string[];
+};
+
+/** One entry of a share's correction history. */
+export type ShareCorrection = {
+  at: string;
+  from: string;
+  to: string;
+  /** The currency of `to`, `paidTo` and `ceiling`. */
+  currency: string;
+  /** The currency of `from` and `paidFrom`, on the entry that moved the share to `currency`. */
+  fromCurrency?: string;
+  ceiling: string;
+  paidFrom?: string;
+  paidTo?: string;
+  /** The participant kept what was owed back: nothing accepted before it counts towards `ceiling`. */
+  waived?: boolean;
 };

@@ -8,7 +8,7 @@ function mockTx(found: unknown) {
   const tx = {
     providerImportedTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     notification: { deleteMany: vi.fn() },
-    sharedExpense: { update: vi.fn() },
+    sharedExpense: { update: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
     settlementRequest: { updateMany: vi.fn() },
     transactionCorrection: { create: vi.fn() },
     transaction: { findFirst: vi.fn().mockResolvedValue(found), delete: vi.fn() }
@@ -77,7 +77,9 @@ describe("deleteTransaction", () => {
           feeAmount: null,
           feeCurrency: null,
           date: "2026-11-05T00:00:00.000Z",
-          amountInPreferredCurrency: null
+          amountInPreferredCurrency: null,
+          valueCurrency: null,
+          isSettlement: null
         }
       }
     });
@@ -125,6 +127,7 @@ describe("deleteTransaction", () => {
         originCurrency: "MXN",
         originGroupId: "group-1",
         originCategoryId: "cat-1",
+        originCardIncome: false,
         originTransactionDeletedAt: expect.any(Date)
       }
     });

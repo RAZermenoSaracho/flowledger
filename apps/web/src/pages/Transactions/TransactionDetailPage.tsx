@@ -21,6 +21,9 @@ import { readRecordState } from "../../utils/recordPager";
 import { discardState } from "../../utils/discardState";
 import { formatMoney } from "../../utils/currency";
 import { formatTransactionDate, formatTransactionTimeZone, transactionDateNowInputValue } from "../../utils/dateTime";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ConsequenceList } from "../../components/ConsequenceList";
+import { confirmationOf } from "../../utils/confirmation";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { CrossCurrencyRecord } from "./components/CrossCurrencyRecord";
 import { TransactionDetailsFields } from "./components/TransactionDetailsFields";
@@ -83,8 +86,9 @@ export function TransactionDetailPage() {
   });
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const deleteTransaction = useMutation({
-    mutationFn: (transactionId: string) => deleteTransactionRequest(transactionId),
-    onSuccess: async (_, transactionId) => {
+    mutationFn: ({ id, ...options }: { id: string; shares?: "cancel" | "keep"; confirm?: string }) =>
+      deleteTransactionRequest(id, options),
+    onSuccess: async (_, { id: transactionId }) => {
       for (const key of [
         "transactions",
         "accounts",
@@ -134,7 +138,7 @@ export function TransactionDetailPage() {
     );
   }, [initial, transaction, prefillKey, accounts]);
 
-  const draft = useTransactionForm({ initial, original: transaction, accounts });
+  const draft = useTransactionForm({ initial, original: transaction, accounts, preferredCurrency: auth.user?.preferredCurrency });
 
   const appliedPrefillKey = useRef<string | null>(null);
   const applyPrefill = draft.update;
@@ -144,6 +148,13 @@ export function TransactionDetailPage() {
     applyPrefill(() => prefilled);
   }, [prefilled, prefillKey, applyPrefill]);
   const recordPager = id ? transactionRecordPager(id) : undefined;
+  /** Stays open only to ask about consequences; any other outcome closes the dialog. */
+  function removeTransaction(id: string, shares?: "keep") {
+    deleteTransaction.mutate(
+      { id, shares, confirm: confirmationOf(deleteTransaction.error)?.confirm },
+      { onSettled: (_data, error) => setConfirmingDelete(Boolean(confirmationOf(error))) }
+    );
+  }
   if (!isNew && transactionQuery.isError) {
     return (
       <Card>
@@ -226,7 +237,7 @@ export function TransactionDetailPage() {
           headerExtra={
             transaction ? (
               <>
-                {deleteTransaction.error ? (
+                {deleteTransaction.error && !confirmationOf(deleteTransaction.error) ? (
                   <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 dark:border-red-700 dark:bg-red-950/30 dark:text-red-200">
                     {deleteTransaction.error.message}
                   </p>
@@ -244,13 +255,32 @@ export function TransactionDetailPage() {
           }
         />
       </Card>
+      {draft.confirmation ? (
+        <ConfirmDialog
+          title="Save this correction?"
+          body={
+            <>
+              <p>Other people are affected. Payments already made are never changed.</p>
+              <ConsequenceList consequences={draft.confirmation.consequences} />
+            </>
+          }
+          confirmLabel="Save correction"
+          focusCancel
+          pending={draft.isSaving}
+          onCancel={draft.dismissConfirmation}
+          onConfirm={() => void draft.confirmChanges()}
+        />
+      ) : null}
       {confirmingDelete && transaction ? (
         <DeleteTransactionDialog
           pending={deleteTransaction.isPending}
-          onCancel={() => setConfirmingDelete(false)}
-          onConfirm={() =>
-            deleteTransaction.mutate(transaction.id, { onSettled: () => setConfirmingDelete(false) })
-          }
+          confirmation={confirmationOf(deleteTransaction.error)}
+          onCancel={() => {
+            setConfirmingDelete(false);
+            deleteTransaction.reset();
+          }}
+          onKeep={() => removeTransaction(transaction.id, "keep")}
+          onConfirm={() => removeTransaction(transaction.id)}
         />
       ) : null}
     </>

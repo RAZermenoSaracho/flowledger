@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CATEGORY_TYPES } from "../constants/index.js";
-import { DECIMAL_AMOUNT_PATTERN, timeZoneSchema } from "./common.js";
+import { currencyCodeSchema, DECIMAL_AMOUNT_PATTERN, timeZoneSchema } from "./common.js";
 
 export const categorySchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -31,14 +31,22 @@ export const monthlyBudgetSchema = z
 /** Body of the category update. `monthlyBudget` sets the caller's monthly limit (personal expense categories only) and `null` clears it. */
 export const updateCategorySchema = categorySchema
   .partial()
-  .extend({ monthlyBudget: monthlyBudgetSchema.nullable().optional() })
+  .extend({
+    monthlyBudget: monthlyBudgetSchema.nullable().optional(),
+    /** The currency `monthlyBudget` was typed in; a limit is refused when it is no longer the one it would be saved in. */
+    monthlyBudgetCurrency: currencyCodeSchema.optional()
+  })
   .refine(
     (value) => Object.keys(value).length > 0,
     "At least one category field is required"
   );
 
 /** Query of `GET /categories/budgets` and input of the MCP `list_budgets` tool. */
-export const categoryBudgetsQuerySchema = z.object({ timeZone: timeZoneSchema.optional() });
+export const categoryBudgetsQuerySchema = z.object({
+  timeZone: timeZoneSchema.optional(),
+  /** A group's shared budgets instead of the caller's personal ones; the group's own zone then replaces `timeZone`. */
+  groupId: z.string().min(1).optional()
+});
 
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CategoriesQueryParam = z.infer<typeof categoriesQueryParamSchema>;

@@ -13,6 +13,7 @@ export function ReportSummaryCards({
   totalGrossIncome,
   totalGrossExpenses,
   totalExpenseReimbursements,
+  totalIncomeOffsets,
   creditCardCredits
 }: {
   currency: string;
@@ -23,6 +24,7 @@ export function ReportSummaryCards({
   totalGrossIncome: number;
   totalGrossExpenses: number;
   totalExpenseReimbursements: number;
+  totalIncomeOffsets: number;
   creditCardCredits?: CreditCardCredits;
 }) {
   return (
@@ -32,10 +34,10 @@ export function ReportSummaryCards({
         <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-pine dark:text-emerald-300">
           {formatMoney(totalIncome, currency)}
         </p>
-        {totalExpenseReimbursements > 0 ? (
+        {totalIncomeOffsets > 0 ? (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Gross {formatMoney(totalGrossIncome, currency)} | Offset{" "}
-            {formatMoney(-totalExpenseReimbursements, currency)}
+            {formatMoney(-totalIncomeOffsets, currency)}
           </p>
         ) : null}
       </Card>
@@ -46,9 +48,10 @@ export function ReportSummaryCards({
         <p className="mt-2 whitespace-nowrap tabular-nums text-lg font-bold xl:text-xl text-coral dark:text-orange-300">
           {formatMoney(totalExpenses, currency)}
         </p>
-        {totalExpenseReimbursements > 0 ? (
+        {totalExpenseReimbursements !== 0 ? (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Gross {formatMoney(totalGrossExpenses, currency)} | Offset{" "}
+            Gross {formatMoney(totalGrossExpenses, currency)} |{" "}
+            {totalExpenseReimbursements > 0 ? "Offset" : "Shared with you"}{" "}
             {formatMoney(-totalExpenseReimbursements, currency)}
           </p>
         ) : null}

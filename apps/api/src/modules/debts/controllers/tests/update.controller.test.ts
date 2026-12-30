@@ -40,7 +40,7 @@ describe("postSettle", () => {
 
     await postSettle(mockRequest({ params: { id: "debt-1" } }), res);
 
-    expect(settleDebtDirectly).toHaveBeenCalledWith("user-1", "debt-1");
+    expect(settleDebtDirectly).toHaveBeenCalledWith("user-1", "debt-1", {});
   });
 });
 

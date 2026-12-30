@@ -40,7 +40,7 @@ describe("getCategoryBudgets", () => {
 
     await getCategoryBudgets(mockRequest({ query: { timeZone: "UTC" } }), res);
 
-    expect(listCategoryBudgets).toHaveBeenCalledWith("user-1", "UTC");
+    expect(listCategoryBudgets).toHaveBeenCalledWith("user-1", "UTC", undefined);
     expect(res.json).toHaveBeenCalledWith({ month: "2026-12", total: { limit: "10.5" }, budgets: [{ percent: 10.5 }] });
   });
 });

@@ -89,10 +89,10 @@ describe("group tool registration", () => {
       "remove_group_member", "update_group_member_role", "add_group_member", "create_group_category", "create_shared_expense", "request_settlement", "update_shared_expense", "request_settlements_batch", "approve_settlement", "approve_settlements_batch",
       "reject_settlement", "withdraw_settlement", "settle_debt_directly", "delete_settlement", "request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal", "delete_shared_expense"
     ]);
-    for (const name of ["approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
+    for (const name of ["request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) {
       expect(tools.get(name)!.config.annotations).toMatchObject({ destructiveHint: true });
     }
-    expect(tools.get("request_settlement_reversal")!.config.annotations?.destructiveHint).toBeUndefined();
+    expect(tools.get("request_settlement_reversal")!.config.description).toMatch(/at once/);
     expect(tools.get("list_settlement_reversals")!.config.annotations).toEqual({ readOnlyHint: true });
     expect(readOnly.has("list_settlement_reversals")).toBe(true);
     for (const name of ["request_settlement_reversal", "approve_settlement_reversal", "reject_settlement_reversal", "cancel_settlement_reversal"]) expect(readOnly.has(name)).toBe(false);
@@ -172,7 +172,7 @@ describe("settlement tools", () => {
 
     expect(approveSettlement).toHaveBeenCalledWith("u1", "sr1", { accountId: "a1", categoryId: "c1" });
     expect(rejectSettlement).toHaveBeenCalledWith("u1", "sr2");
-    expect(settleDebtDirectly).toHaveBeenCalledWith("u1", "d1");
+    expect(settleDebtDirectly).toHaveBeenCalledWith("u1", "d1", {});
     expect(approved.structuredContent).toEqual({ settlementRequest: { id: "sr1" } });
     expect(rejected.structuredContent).toEqual({ settlementRequest: { id: "sr2" } });
     expect(settled.structuredContent).toEqual({ debt: { id: "d1" } });
@@ -309,7 +309,7 @@ describe("group write tools", () => {
     const expense = await run("delete_shared_expense", { id: "se1" });
 
     expect(hideSettlement).toHaveBeenCalledWith("u1", "sr1");
-    expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1");
+    expect(deleteSharedExpense).toHaveBeenCalledWith("u1", "se1", undefined);
     expect(settlement.structuredContent).toMatchObject({ hidden: true, id: "sr1", debt: { id: "p1" } });
     expect(expense.structuredContent).toMatchObject({ deleted: true, id: "se1" });
   });
@@ -403,7 +403,7 @@ describe("consent and blocking tools", () => {
   it.each([["accept_shared_expense", "accepted"], ["reject_shared_expense", "rejected"]])("%s uses the caller and audits once", async (name, acceptance) => {
     vi.mocked(respondToSharedExpense).mockResolvedValue({ id: "s1" } as never);
     expect((await run(name, { id: "s1" })).structuredContent).toEqual({ sharedExpense: { id: "s1" } });
-    expect(respondToSharedExpense).toHaveBeenCalledWith("u1", "s1", acceptance, undefined);
+    expect(respondToSharedExpense).toHaveBeenCalledWith("u1", "s1", acceptance, undefined, undefined);
     expect(auditLog).toHaveBeenCalledTimes(1);
     expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ op: `mcp.${name}`, status: 200 }));
     expect(readOnly.has(name)).toBe(false);
@@ -413,7 +413,7 @@ describe("consent and blocking tools", () => {
     vi.mocked(respondToSharedExpense).mockClear();
     vi.mocked(respondToSharedExpense).mockResolvedValue({ id: "s1" } as never);
     await run("accept_shared_expense", { id: "s1", participantId: "p2" });
-    expect(respondToSharedExpense).toHaveBeenCalledWith("u1", "s1", "accepted", "p2");
+    expect(respondToSharedExpense).toHaveBeenCalledWith("u1", "s1", "accepted", "p2", undefined);
   });
   it.each(["accept_shared_expense", "reject_shared_expense", "block_user", "unblock_user"])("%s refuses a forced read-only call and audits once", async (name) => {
     const handlers = new Map<string, Handler>();

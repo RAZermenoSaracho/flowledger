@@ -8,15 +8,15 @@ import type { SettlementApprovalDraft } from "../types/debts.types";
  * are chosen. Draft edits are debounced so typing an applied amount does not fire a request per keystroke.
  */
 export function useApprovalPreview(settlementId: string, draft: SettlementApprovalDraft) {
-  const { accountId, accountAmount, categoryId, expenseOffsetCategoryId } = draft;
-  const [debounced, setDebounced] = useState({ accountId, accountAmount, categoryId, expenseOffsetCategoryId });
+  const { accountId, accountAmount, categoryId } = draft;
+  const [debounced, setDebounced] = useState({ accountId, accountAmount, categoryId });
   useEffect(() => {
     const timer = setTimeout(
-      () => setDebounced({ accountId, accountAmount, categoryId, expenseOffsetCategoryId }),
+      () => setDebounced({ accountId, accountAmount, categoryId }),
       250
     );
     return () => clearTimeout(timer);
-  }, [accountId, accountAmount, categoryId, expenseOffsetCategoryId]);
+  }, [accountId, accountAmount, categoryId]);
 
   return useQuery({
     queryKey: ["approval-preview", settlementId, debounced],
@@ -25,8 +25,7 @@ export function useApprovalPreview(settlementId: string, draft: SettlementApprov
         await getApprovalPreview(settlementId, {
           accountId: debounced.accountId,
           accountAmount: debounced.accountAmount.trim(),
-          categoryId: debounced.categoryId,
-          expenseOffsetCategoryId: debounced.expenseOffsetCategoryId
+          categoryId: debounced.categoryId
         })
       ).preview,
     placeholderData: keepPreviousData,

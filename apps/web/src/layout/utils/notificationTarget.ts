@@ -78,6 +78,8 @@ export function notificationTarget(notification: Notification) {
     notification.type === "shared_expense_rejected"
   ) {
     const sharedExpenseId = metadataString(metadata, "sharedExpenseId");
+    // A corrected share is no invitation: its history is on the shared record.
+    if (sharedExpenseId && metadata?.corrected === true) return routes.sharedExpense(encodeURIComponent(sharedExpenseId));
     if (
       notification.type === "shared_expense_updated" &&
       !sharedExpenseId &&

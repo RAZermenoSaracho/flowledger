@@ -92,6 +92,23 @@ export function invitationSummary(
     : `${names.participant}'s share: ${share}`;
 }
 
+/** Whether more was paid than the share, so the excess is owed back to whoever paid. */
+export function isOwedBack(debt: Debt) {
+  return compare(debt.paidAmount, debt.shareAmount, debt.currency) > 0;
+}
+
+/** Whether a settlement returned money: its debtor is the party the debt's split would normally pay. */
+export function isReturnSettlement(debt: Debt, request: { debtorUserId: string }) {
+  const { type } = sharedExpenseOrigin(debt.sharedExpense);
+  return request.debtorUserId === (type === "income" ? debt.userId : debt.sharedExpense.ownerUserId);
+}
+
+/** A direct settlement is its creditor's own word, taken back without approval unless money is now owed back to the other person. */
+export function canUndoAlone(debt: Debt, request: SettlementRequest, viewerUserId: string) {
+  const owedBack = compare(debt.paidAmount, debt.shareAmount, debt.currency) * (isReturnSettlement(debt, request) ? -1 : 1) > 0;
+  return isDirectSettlementRequest(request) && request.creditorUserId === viewerUserId && !owedBack;
+}
+
 /** Indicator text shown when a settlement's linked transaction was deleted. */
 export const LINKED_TRANSACTION_DELETED_LABEL = "Linked transaction deleted";
 
@@ -130,21 +147,23 @@ export function debtDescription(debt: Debt, viewerUserId?: string) {
       ? partyName(debt, debt.creditorUserId)
       : partyName(debt, debt.debtorUserId);
 
-  return `${otherPartyName ?? "Unknown user"} · ${transactionTypeLabel(debt)} · ${formatMoney(
-    debt.paidAmount,
-    debt.currency
-  )} settled of ${formatMoney(debt.shareAmount, debt.currency)}${
+  const amounts = isOwedBack(debt)
+    ? `${formatMoney(debt.paidAmount, debt.currency)} paid on a ${formatMoney(debt.shareAmount, debt.currency)} share, the excess to be returned`
+    : `${formatMoney(debt.paidAmount, debt.currency)} settled of ${formatMoney(debt.shareAmount, debt.currency)}`;
+
+  return `${otherPartyName ?? "Unknown user"} · ${transactionTypeLabel(debt)} · ${amounts}${
     debt.sharedExpense.originTransactionDeleted ? " · Original transaction deleted" : ""
   }${(debt.settlementRequests ?? []).some(hasDeletedLinkedTransaction) ? ` · ${LINKED_TRANSACTION_DELETED_LABEL}` : ""}`;
 }
 
 /** Derives a "Settled" / "Settlement pending (partial|full)" / humanized status label for a debt, from the same pending request {@link requestCoverage} uses. */
 export function statusLabel(debt: Debt) {
-  if (!isPositive(debt.outstandingAmount, debt.currency)) return "Settled";
+  if (!isPositive(debt.outstandingAmount, debt.currency)) return isNonZero(debt.shareAmount) ? "Settled" : "Cancelled";
   const pending = pendingRequestFor(debt);
   if (pending) {
     return requestCoverage(debt, pending).full ? "Settlement pending (full)" : "Settlement pending (partial)";
   }
+  if (isOwedBack(debt)) return "To be returned";
   return formatEnumLabel(debt.status);
 }
 
@@ -158,7 +177,8 @@ export function pendingRequestFor(debt: Debt): SettlementRequest | undefined {
 
 /** Whether a debt can take a new settlement request: nothing pending and something still outstanding. */
 export function isRequestable(debt: Debt) {
-  return !pendingRequestFor(debt) && isNonZero(availableSettlementAmount(debt));
+  // Money owed back to a manual participant has nobody to approve a request: the owner records it instead.
+  return !(isOwedBack(debt) && !debt.userId) && !pendingRequestFor(debt) && isNonZero(availableSettlementAmount(debt));
 }
 
 /**
