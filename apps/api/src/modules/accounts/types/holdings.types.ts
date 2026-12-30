@@ -30,6 +30,8 @@ export interface HoldingValuationDeps {
 
 /** Result of `valueHoldings`: one valuation per input holding (same order) and the account-currency aggregate. */
 export interface ValuedHoldings {
+  /** Unrounded value of each holding, in input order; `null` when missing. */
+  exact: (Prisma.Decimal | null)[];
   valuations: HoldingValuation[];
   /** Exact sum of the known holding values, rounded once to the account currency's minor units. */
   value: Prisma.Decimal;

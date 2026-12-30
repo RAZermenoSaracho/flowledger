@@ -27,7 +27,7 @@ const authedUser = {
   updatedAt: "2024-01-01T00:00:00.000Z"
 };
 
-/** A trimmed replica of main.tsx's real route tree, using MemoryRouter — see
+/** A trimmed replica of App.tsx's real route tree, using MemoryRouter — see
  * that file for the authoritative structure this must stay in sync with. */
 function App({ initialEntry = "/" }: { initialEntry?: string }) {
   const queryClient = new QueryClient({

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type {
   FormDraftControls,
@@ -8,6 +8,7 @@ import type {
 } from "../../../types/common.types";
 import { ActionMenuItem } from "../../ActionMenu";
 import { FormView } from "../FormView";
+import { TestRouter } from "../../../tests/utils/TestRouter";
 
 function draftOf(
   overrides: Partial<FormDraftControls> = {}
@@ -24,7 +25,7 @@ function draftOf(
 }
 
 function renderView(ui: React.ReactElement, route = "/") {
-  return render(<MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>);
+  return render(<TestRouter initialEntries={[route]}>{ui}</TestRouter>);
 }
 
 describe("FormView", () => {
@@ -156,7 +157,7 @@ describe("FormView", () => {
   it("renders an icon-only back link, named by its label, that navigates straight away when clean", async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={["/a"]}>
+      <TestRouter initialEntries={["/a"]}>
         <Routes>
           <Route
             path="/a"
@@ -170,7 +171,7 @@ describe("FormView", () => {
           />
           <Route path="/b" element={<p>list page</p>} />
         </Routes>
-      </MemoryRouter>
+      </TestRouter>
     );
     const link = screen.getByRole("link", { name: "Back to things" });
     expect(link).toHaveTextContent("");
@@ -205,7 +206,7 @@ describe("FormView", () => {
     const draft = draftOf({ isDirty: true });
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={["/a"]}>
+      <TestRouter initialEntries={["/a"]}>
         <Routes>
           <Route
             path="/a"
@@ -219,7 +220,7 @@ describe("FormView", () => {
           />
           <Route path="/b" element={<p>list page</p>} />
         </Routes>
-      </MemoryRouter>
+      </TestRouter>
     );
     await user.click(screen.getByRole("link", { name: "Back to things" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();

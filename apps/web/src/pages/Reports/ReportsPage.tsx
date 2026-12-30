@@ -6,8 +6,10 @@ import { useAuth } from "../../hooks/useAuth";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
 import * as reportsClient from "../../services/reports.client";
+import { AssetAllocationSection } from "./components/AssetAllocationSection";
 import { CategoryBreakdown } from "./components/CategoryBreakdown";
 import { MonthlyCashflowChart } from "./components/MonthlyCashflowChart";
+import { RecurringExpensesSection } from "./components/RecurringExpensesSection";
 import {
   emptyReportFilters,
   ReportFiltersCard
@@ -125,6 +127,9 @@ export function ReportsPage() {
         currency={currency}
         reportModeLabel={reportModeLabel}
       />
+
+      <AssetAllocationSection currency={currency} />
+      <RecurringExpensesSection currency={currency} />
     </div>
   );
 }

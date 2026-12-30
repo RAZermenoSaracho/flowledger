@@ -7,7 +7,7 @@ export type InventoryEntry = { pattern: string; auth: boolean; urls: InventoryUr
 const both = ["populated", "empty"] as const;
 
 /**
- * Every path declared in `src/main.tsx`, with the URLs audited for it. Parametrized paths use the fixture ids from
+ * Every path declared in `src/App.tsx`, with the URLs audited for it. Parametrized paths use the fixture ids from
  * `fixtures/data.ts`. The route-inventory unit test fails when a router path is missing here, so a new route cannot skip coverage.
  */
 export const routeInventory: InventoryEntry[] = [
