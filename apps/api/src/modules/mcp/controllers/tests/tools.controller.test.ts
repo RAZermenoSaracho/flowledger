@@ -191,7 +191,7 @@ describe("registerTools", () => {
     expect(listTransactions).toHaveBeenCalledWith("u1", expect.stringContaining('"pageSize":5'));
     expect(getTransactionsSummary).toHaveBeenCalledWith("u1", expect.stringContaining('"income"'));
     expect(search.isError).toBeUndefined();
-    expect(summary.content[0]!.text).toBe('{"currency":"USD","estimated":false,"income":1,"expenses":2,"balance":-1,"partial":false,"excluded":[],"disclosures":[]}');
+    expect(summary.content[0]!.text).toBe('{"currency":"USD","estimated":false,"income":1,"expenses":2,"balance":-1,"byCurrency":[],"partial":false,"excluded":[],"disclosures":[]}');
   });
 
   it("maps service errors to isError results", async () => {

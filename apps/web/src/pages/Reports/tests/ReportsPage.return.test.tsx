@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -68,6 +68,8 @@ async function openRecords() {
   );
   await userEvent.click(await screen.findByRole("button", { name: "Show records for Food" }));
   await userEvent.click(await screen.findByText("Your expenses:", { exact: false }));
+  // The history entry is written after the line opens; a link clicked sooner would carry the panel as it was.
+  await waitFor(() => expect(JSON.stringify(router.state.location.state)).toContain('"lines":["expenses"]'));
   await userEvent.click(screen.getByRole("link", { name: "Dinner" }));
   await screen.findByText("A record");
   return router;

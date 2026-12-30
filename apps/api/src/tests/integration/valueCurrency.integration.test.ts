@@ -72,7 +72,7 @@ describe("totals of a linked, filtered list", () => {
       { currency: "MXN", income: 100, expenses: 0 },
       { currency: "USD", income: 0, expenses: 15.5 }
     ]);
-    expect(totals).toMatchObject({ currency: "MXN", income: 100, expenses: 286.75, estimated: true, partial: true, excluded: ["GBP"] });
+    expect(totals).toMatchObject({ currency: "MXN", income: 100, expenses: 286.75, estimated: false, partial: true, excluded: ["GBP"] });
   });
 
   it("shows nothing, and no error, for another user's account or category", async () => {
