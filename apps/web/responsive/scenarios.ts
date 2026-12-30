@@ -526,10 +526,13 @@ export const scenarios: Scenario[] = [
     url: "/transactions",
     open: async (page) => {
       const title = page.locator("a[href='/transactions/tx-long']");
-      const amount = page.getByText("987,654,321.99");
       expect((await title.boundingBox())!.width).toBeGreaterThan(140);
-      await amount.scrollIntoViewIfNeeded();
-      await expect(amount).toBeInViewport({ ratio: 1 });
+      // The row's amount, and the same amount in the totals box above the list.
+      for (const text of ["-MX$987,654,321.99", "Expenses MX$987,654,321.99"]) {
+        const amount = page.getByText(text, { exact: true });
+        await amount.scrollIntoViewIfNeeded();
+        await expect(amount).toBeInViewport({ ratio: 1 });
+      }
     }
   },
   {
