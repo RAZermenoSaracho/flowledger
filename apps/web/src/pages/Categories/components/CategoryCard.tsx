@@ -18,6 +18,7 @@ export function CategoryCard({
   savePending,
   onSave,
   onCancelEdit,
+  onDirtyChange,
   budget,
   budgetCurrency,
   error
@@ -28,6 +29,7 @@ export function CategoryCard({
   savePending?: boolean;
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
   budget?: CategoryBudget;
   budgetCurrency?: string;
   /** The server's refusal of the last card action. */
@@ -49,6 +51,7 @@ export function CategoryCard({
           pending={savePending}
           onSubmit={onSave}
           onCancel={onCancelEdit}
+          onDirtyChange={onDirtyChange}
         />
       </div>
     );
