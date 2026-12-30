@@ -36,6 +36,15 @@ async function withPreferredCurrencyOutstandingAmounts<
   );
 }
 
+/** Adds the viewer's earlier category choice to their own invitations (a raised share is asked again). */
+async function withOwnCategory<T extends { id: string; userId: string | null }>(userId: string, debts: T[]) {
+  const ids = debts.filter((debt) => debt.userId === userId).map((debt) => debt.id);
+  if (ids.length === 0) return debts;
+  const rows = await prisma.sharedExpenseParticipant.findMany({ where: { id: { in: ids }, userId }, select: { id: true, categoryId: true } });
+  const chosen = new Map(rows.map((row) => [row.id, row.categoryId]));
+  return debts.map((debt) => (chosen.has(debt.id) ? { ...debt, categoryId: chosen.get(debt.id) } : debt));
+}
+
 /**
  * Lists the user's debts split into owed-to-me/i-owe/settled (accepted shares only), plus `awaitingAcceptance`
  * (proposed, both sides), `rejectedShares` (owner only), and pending and approved settlement requests, with
@@ -123,7 +132,7 @@ export async function listDebts(userId: string) {
   const payload = {
     iOwe,
     owedToMe,
-    awaitingAcceptance: withBalances.filter((debt) => debt.acceptance === "proposed"),
+    awaitingAcceptance: await withOwnCategory(userId, withBalances.filter((debt) => debt.acceptance === "proposed")),
     rejectedShares: withBalances.filter(
       (debt) => debt.acceptance === "rejected" && debt.sharedExpense.ownerUserId === userId
     ),

@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
 import { historyOwner, ownedState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
@@ -80,6 +81,7 @@ export function SharedExpenseDetailPage() {
       content: (
         <SharedExpenseParticipantsTab
           sharedExpense={sharedExpense}
+          currentUserId={auth.user?.id}
           onManage={
             isOwner && transactionRoute
               ? () => navigate(`${transactionRoute}?tab=sharing`, { state })
@@ -149,7 +151,7 @@ export function SharedExpenseDetailPage() {
             deleteMutation.mutate(
               { id: sharedExpense.id, confirm: confirmationOf(deleteMutation.error)?.confirm },
               {
-                onSuccess: () => navigate(listLink, { replace: true, state: removedRecordBackState(sharedExpense.id, location.state) }),
+                onSuccess: () => navigate(listLink, { replace: true, state: discardState(location.pathname, removedRecordBackState(sharedExpense.id, location.state)) }),
                 // Stays open only to ask about consequences.
                 onSettled: (_data, error) => setConfirmingDelete(Boolean(confirmationOf(error)))
               }

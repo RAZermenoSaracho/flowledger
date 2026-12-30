@@ -11,21 +11,18 @@ import type { RecordPagerConfig, RecordStep } from "../../types/recordPager.type
  */
 export function RecordPager({
   config,
-  guard,
   disabled,
   compact,
   titleId
 }: {
   config: RecordPagerConfig | undefined;
-  /** Receives the navigation of a step, to confirm or run it. */
-  guard?: (go: () => void) => void;
   disabled?: boolean;
   /** Below `sm`, hides the position from sight so the header's other buttons fit beside these. */
   compact?: boolean;
   /** Id of the record's heading; the buttons announce it so a step says where it landed. */
   titleId?: string;
 }) {
-  const pager = useRecordPager(config, guard);
+  const pager = useRecordPager(config);
   const previousRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const positionId = useId();

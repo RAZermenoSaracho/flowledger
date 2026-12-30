@@ -59,6 +59,8 @@ export type TransactionDraft = {
   isSettlement: boolean;
   isShared: boolean;
   sharedTitle: string;
+  /** Set once a currency change reset the shares; `equal` shares still follow the amount. */
+  shareReset?: "equal" | "custom";
   participants: ParticipantDraft[];
 };
 

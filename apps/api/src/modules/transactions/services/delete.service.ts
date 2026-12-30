@@ -72,7 +72,10 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
         originCategoryId: existing.expenseOffsetCategoryId ?? existing.categoryId,
         originDate: existing.date,
         // A refund is not income at all: it follows its offset category instead.
-        originCardIncome: existing.type === "income" && !existing.expenseOffsetCategoryId && existing.account?.type === "credit_card",
+        originCardIncome:
+          existing.type === "income" &&
+          !existing.expenseOffsetCategoryId &&
+          (existing.account?.type === "credit_card" || (!existing.accountId && Boolean(existing.fromDeletedCard || existing.creditCardKind))),
         originTransactionDeletedAt: new Date()
       }
     });

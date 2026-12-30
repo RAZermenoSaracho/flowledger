@@ -16,10 +16,10 @@ Paths: `A` = `apps/api/src`, `W` = `apps/web/src`, `S` = `packages/shared/src`. 
 
 ## 2. PR 2: correct shares by editing (PATCH)
 
-- [ ] 2.1 `A/tests/integration/sharedCorrections.edit.integration.test.ts`: the ten-person example corrected to 5500 (owed 1600, owed back 1500, net 2000, group 5500, account -3100); undo up to the accepted amount; income floor; approve-after-lower; correction racing approval; USD to MXN (open: every case is covered except USD to MXN, which needs the #296 currency guard, not yet in this branch)
+- [x] 2.1 `A/tests/integration/sharedCorrections.edit.integration.test.ts`: the ten-person example corrected to 5500 (owed 1600, owed back 1500, net 2000, group 5500, account -3100); undo up to the accepted amount; income floor; approve-after-lower; correction racing approval; USD to MXN (`sharedCurrencyEdit.integration.test.ts`)
 - [x] 2.2 `database/prisma/schema.prisma` + migration: `corrections Json?`
 - [x] 2.3 `A/modules/shared-expenses/utils/corrections.ts` (new): append entry, accepted ceiling, consequence list and hash
-- [ ] 2.4 `A/modules/shared-expenses/utils/shareGuards.ts`: drop accepted-removal, settled-immutability and paid floor for expense-origin; keep the floor for income-origin; raise up to the ceiling; currency guard skips cancelled rows (open: the currency guard comes with #296, not yet in this branch)
+- [x] 2.4 `A/modules/shared-expenses/utils/shareGuards.ts`: drop accepted-removal, settled-immutability and paid floor for expense-origin; keep the floor for income-origin; raise up to the ceiling; currency guard skips cancelled rows
 - [x] 2.5 `A/modules/shared-expenses/services/apply.service.ts`: cancel instead of delete for accepted/paid/requested rows (also sharing off and transfer), skip cancelled rows, restore by user, `acceptance` in the compare-and-set, notifications via `participantId`
 - [x] 2.6 `A/modules/shared-expenses/services/update.service.ts`, `A/modules/transactions/services/update.service.ts`: confirmation, always Serializable for shared records, notify on date/group change
 - [x] 2.7 `A/modules/debts/services/{update,settlementPlan}.service.ts`: approval up to the accepted ceiling

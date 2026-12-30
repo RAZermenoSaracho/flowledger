@@ -25,10 +25,12 @@ import {
 } from "../utils/corrections.js";
 import { assertNoBlockedInvitees } from "../../users/services/read.service.js";
 import {
+  assertCurrencyMovable,
   assertNotSettled,
   assertShareEditable,
   assertTypeChangeAllowed,
   fieldError,
+  hasMoneyRecorded,
   hasSettlementActivity
 } from "../utils/shareGuards.js";
 import { normalizeSharedExpenseParticipants } from "./read.service.js";
@@ -64,6 +66,9 @@ export const sharedExpenseResponseInclude = {
  *
  * `previousType` is the transaction type before the surrounding update. `input` undefined means "no structural
  * change" (the transaction's type or amount changed): direction flips still re-propose, and a transfer removes sharing.
+ * A row with a share takes the record's currency: after a currency change an app user's is proposed (again) and notified,
+ * and a row with money recorded cannot move (400 on `executionCurrency`). Cancelled rows keep their currency; one with
+ * money in an old currency is left as it is and naming its user again adds a new line.
  * @returns the shared expense with `transaction` and `participants`, or `null` when none remains.
  */
 export async function applySharedExpenseToTransaction(
@@ -127,7 +132,7 @@ export async function applySharedExpenseToTransaction(
       where: { id: transaction.id, isSettlement: false },
       data: { isSettlement: false }
     });
-    if (locked?.count === 0) throw fieldError("isSettlement", "A settlement payment cannot be shared");
+    if (locked.count === 0) throw fieldError("isSettlement", "A settlement payment cannot be shared");
     const created = await tx.sharedExpense.create({
       data: {
         transactionId: transaction.id,
@@ -164,6 +169,7 @@ export async function applySharedExpenseToTransaction(
   }
 
   type Row = (typeof existing.participants)[number];
+  const stranded = (row: Row) => isCancelled(row) && row.currency !== transaction.executionCurrency && hasMoneyRecorded(row);
   const matchedIds = new Set<string>();
   const desired: { row: Row | null; input: NormalizedParticipant | null; share: Prisma.Decimal; index: number }[] = [];
   if (normalized) {
@@ -190,7 +196,7 @@ export async function applySharedExpenseToTransaction(
     normalized.forEach((participant, index) => {
       let row = rowFor[index] ?? null;
       if (!row && participant.userId) {
-        const allRows = existing.participants.filter((candidate) => candidate.userId === participant.userId);
+        const allRows = existing.participants.filter((candidate) => candidate.userId === participant.userId && !stranded(candidate));
         const liveRows = allRows.filter((candidate) => !isCancelled(candidate));
         const userRows = liveRows.length > 0 ? liveRows : allRows.slice(0, 1);
         if (userRows.length > 1 && !userRows.every((candidate) => matchedIds.has(candidate.id))) {
@@ -213,7 +219,10 @@ export async function applySharedExpenseToTransaction(
         row =
           existing.participants.find(
             (candidate) =>
-              !candidate.userId && candidate.participantName === participant.participantName && !matchedIds.has(candidate.id)
+              !candidate.userId &&
+              candidate.participantName === participant.participantName &&
+              !matchedIds.has(candidate.id) &&
+              !stranded(candidate)
           ) ?? null;
         if (row) claim(row);
       }
@@ -232,12 +241,14 @@ export async function applySharedExpenseToTransaction(
     transaction.amount,
     desired.map((entry) => ({ shareAmount: entry.share }))
   );
+  const movesCurrency = (entry: (typeof desired)[number]) =>
+    Boolean(entry.row) && !entry.share.isZero() && entry.row!.currency !== transaction.executionCurrency;
   // Owing more is like a new invitation, whatever the share was before: a block in either direction refuses it.
   await assertNoBlockedInvitees(
     ownerUserId,
     desired.flatMap((entry) => {
       const userId = entry.row ? entry.row.userId : entry.input?.userId;
-      return userId && (!entry.row || entry.share.gt(entry.row.shareAmount)) ? [userId] : [];
+      return userId && (!entry.row || entry.share.gt(entry.row.shareAmount) || movesCurrency(entry)) ? [userId] : [];
     }),
     tx
   );
@@ -247,13 +258,15 @@ export async function applySharedExpenseToTransaction(
   for (const entry of desired) {
     if (!entry.row) continue;
     const field = `sharedExpense.participants.${entry.index}`;
+    if (movesCurrency(entry)) assertCurrencyMovable(entry.row);
     const paidAmount = paidOf(entry);
     if (!paidAmount.eq(entry.row.paidAmount)) assertAmountPrecision(paidAmount, entry.row.currency, `${field}.paidAmount`);
     assertShareEditable({ ...entry.row, paidAmount }, entry.share, `${field}.share`, transaction.type);
   }
   assertConfirmed(
     [
-      ...desired.map((entry) => (entry.row ? consequenceOf(entry.row, entry.share) : null)),
+      // Amounts in two currencies do not compare: a moved share is proposed again instead.
+      ...desired.map((entry) => (entry.row && !movesCurrency(entry) ? consequenceOf(entry.row, entry.share) : null)),
       ...removals.map((row) => consequenceOf(row, null))
     ],
     confirm
@@ -289,44 +302,54 @@ export async function applySharedExpenseToTransaction(
     const { row } = entry;
     const paidAmount = paidOf(entry);
     const paidChanged = !paidAmount.eq(row.paidAmount);
+    const moved = movesCurrency(entry);
     const amountChanged = !entry.share.eq(row.shareAmount);
     let acceptance = row.acceptance;
     if (row.userId) {
       const flipped = directionFlip && !isCancelled(row);
-      if (row.acceptance === "accepted" && (entry.share.gt(acceptedCeiling(row)) || flipped)) acceptance = "proposed";
-      else if (row.acceptance === "rejected" && amountChanged) acceptance = "proposed";
+      if (row.acceptance === "accepted" && (entry.share.gt(acceptedCeiling(row)) || flipped || moved)) acceptance = "proposed";
+      else if (row.acceptance === "rejected" && (amountChanged || moved)) acceptance = "proposed";
     }
-    if (amountChanged || paidChanged || acceptance !== row.acceptance) {
-      const records = amountChanged ? row.acceptance === "accepted" || mustKeep(row) : paidChanged;
+    if (amountChanged || paidChanged || moved || acceptance !== row.acceptance) {
+      // A move is not recorded per share: the record's own correction history holds the currency change.
+      const records = !moved && (amountChanged ? row.acceptance === "accepted" || mustKeep(row) : paidChanged);
       const updated = await tx.sharedExpenseParticipant.updateMany({
         where: {
           id: row.id,
           paidAmount: row.paidAmount,
           acceptance: row.acceptance,
-          settlementRequests: {
-            none: {
-              status: "pending",
-              id: { notIn: row.settlementRequests.filter((request) => request.status === "pending").map((request) => request.id) }
-            }
-          }
+          ...(amountChanged || paidChanged || moved
+            ? {
+                settlementRequests: {
+                  none: {
+                    status: "pending" as const,
+                    id: { notIn: row.settlementRequests.filter((request) => request.status === "pending").map((request) => request.id) }
+                  }
+                }
+              }
+            : {})
         },
         data: {
           shareAmount: entry.share,
           paidAmount,
           status: participantStatus(entry.share, paidAmount),
           acceptance,
-          ...(records ? { corrections: appendCorrection(row, entry.share, paidChanged ? paidAmount : undefined) } : {})
+          ...(moved ? { currency: transaction.executionCurrency } : {}),
+          ...(records
+            ? { corrections: appendCorrection(row, entry.share, paidChanged ? paidAmount : undefined) }
+            : {})
         }
       });
       if (updated.count !== 1) throw changedWhileEditing();
     }
-    if (row.userId && acceptance === "proposed" && row.acceptance !== "proposed") {
+    // A new currency changes what an unanswered invitee would accept, so they hear it too.
+    if (row.userId && acceptance === "proposed" && (row.acceptance !== "proposed" || moved)) {
       notifications.push({
         userId: row.userId,
         senderUserId: ownerUserId,
         type: "shared_expense_updated",
         title: "Shared expense updated",
-        message: `${updatedMessage("changed the proposal for")} Your share is now ${moneyText(entry.share, transaction.executionCurrency)}; accept it again.`,
+        message: `${updatedMessage("changed the proposal for")} Your share is now ${moneyText(entry.share, transaction.executionCurrency)}; ${row.acceptance === "proposed" ? "accept or reject it" : "accept it again"}.`,
         metadata: base(existing.id, row.id)
       });
     } else if (row.userId && acceptance === "accepted" && amountChanged) {

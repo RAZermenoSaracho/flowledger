@@ -136,9 +136,57 @@ describe("removing a shared record only", () => {
       const budgets = (await participant.as(request(app).get("/categories/budgets"))).body.budgets;
       return { income: report.totalNetIncome, expenses: report.totalNetExpenses, spent: budgets[0]?.spent, group: (await p.group()).totalIncome };
     };
-    expect(await figures()).toEqual({ income: 0, expenses: 160, spent: "160", group: 100 });
+    // A refund lowers the Group's expense and is never its income.
+    expect(await figures()).toEqual({ income: 0, expenses: 160, spent: "160", group: 0 });
 
     expect((await p.keep()).status).toBe(204);
     expect(await figures()).toEqual({ income: 0, expenses: 160, spent: "160", group: 0 });
   });
+
+  it("keeps a participant's figures for a foreign-currency share after only the owner's record is removed", async () => {
+    const [owner, friend] = [await correctionActor(app), await correctionActor(app)];
+    const txId = (await owner.as(request(app).post("/transactions")).send({
+      name: "Hotel", amount: "100", type: "expense", date: "2024-03-10", executionCurrency: "EUR",
+      accountId: owner.accountId, accountAmount: "115", categoryId: owner.expense
+    })).body.transaction.id as string;
+    const sharing = await owner.as(request(app).put(`/transactions/${txId}`))
+      .send({ sharedExpense: { enabled: true, title: "Hotel", participants: [{ userId: friend.user.id, share: "40" }] } });
+    expect(sharing.status, JSON.stringify(sharing.body)).toBe(200);
+    const { sharedExpenseId } = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: friend.user.id } });
+    expect((await friend.as(request(app).post(`/shared-expenses/${sharedExpenseId}/accept`))).status).toBe(200);
+    const figures = async () => {
+      const { total, lines, excluded } = (await friend.as(request(app).get("/reports/category-records"))).body;
+      const own = lines.find((line: { key: string }) => line.key === "ownShares");
+      return { total, excluded, count: own.count, amounts: own.rows.map((row: { amount: string; currency: string }) => [row.amount, row.currency]) };
+    };
+    const before = await figures();
+    expect(before.amounts).toEqual([["40", "EUR"]]);
+
+    const removed = await confirmed((confirm) =>
+      owner.as(request(app).delete(`/transactions/${txId}`)).query({ shares: "keep", ...(confirm ? { confirm } : {}) })
+    );
+    expect(removed.status, JSON.stringify(removed.body)).toBe(204);
+    expect(await figures()).toEqual(before);
+    expect((await owner.report()).totalNetExpenses).toBe(0);
+  });
+
+  it("keeps income of a deleted card out of a participant's income after the record is removed", async () => {
+    const [owner, friend] = [await correctionActor(app), await correctionActor(app)];
+    const card = (await owner.as(request(app).post("/accounts")).send({ name: "Card", type: "credit_card" })).body.account.id as string;
+    const txId = (await owner.as(request(app).post("/transactions")).send({
+      name: "Reward", amount: "100", type: "income", date: "2024-03-10", accountId: card, categoryId: owner.income
+    })).body.transaction.id as string;
+    await owner.as(request(app).put(`/transactions/${txId}`))
+      .send({ sharedExpense: { enabled: true, title: "Reward", participants: [{ userId: friend.user.id, share: "40" }] } });
+    const { sharedExpenseId } = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: friend.user.id } });
+    expect((await friend.as(request(app).post(`/shared-expenses/${sharedExpenseId}/accept`))).status).toBe(200);
+    expect((await owner.as(request(app).delete(`/accounts/${card}`)).query({ confirm: "true" })).status).toBe(204);
+
+    const removed = await confirmed((confirm) =>
+      owner.as(request(app).delete(`/transactions/${txId}`)).query({ shares: "keep", ...(confirm ? { confirm } : {}) })
+    );
+    expect(removed.status, JSON.stringify(removed.body)).toBe(204);
+    expect((await friend.report()).totalNetIncome).toBe(0);
+  });
+
 });

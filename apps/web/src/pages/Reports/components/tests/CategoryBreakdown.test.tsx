@@ -128,4 +128,11 @@ describe("CategoryBreakdown", () => {
       screen.getByText(/Gross \$1,200\.00 \| Offset -\$200\.00 \| Net \$1,000\.00/)
     ).toBeInTheDocument();
   });
+
+  it("says Show records needs Net mode when gross figures offer none", () => {
+    renderWithProviders(<CategoryBreakdown title="Expenses" rows={[makeRow()]} emptyText="None" type="expense" currency="USD" />);
+
+    expect(screen.queryByRole("button", { name: /Show records/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Show records is available in Net mode.")).toBeInTheDocument();
+  });
 });

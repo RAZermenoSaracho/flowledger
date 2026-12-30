@@ -34,7 +34,7 @@ function makeGroup(overrides: Partial<Group> = {}): Group {
 describe("useGroupForm", () => {
   it("starts clean with the group's name and description", () => {
     const { result } = renderHook(() => useGroupForm(makeGroup()), { wrapper });
-    expect(result.current.values).toEqual({ name: "Roommates", description: "Shared apartment" });
+    expect(result.current.values).toEqual({ name: "Roommates", description: "Shared apartment", currency: "" });
     expect(result.current.isDirty).toBe(false);
   });
 
@@ -65,6 +65,24 @@ describe("useGroupForm", () => {
     expect(body).toEqual({ name: "Flat", description: null });
   });
 
+  it("sends the currency once one is chosen and keeps it out while unset", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/groups/group-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ group: makeGroup() });
+      })
+    );
+    const { result } = renderHook(() => useGroupForm(makeGroup()), { wrapper });
+
+    act(() => result.current.setField("currency", "USD"));
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(body).toMatchObject({ currency: "USD" });
+  });
+
   it("keeps an unsaved edit when the group is refetched with new data", async () => {
     let group = makeGroup();
     const { result, rerender } = renderHook(() => useGroupForm(group), { wrapper });
@@ -75,5 +93,42 @@ describe("useGroupForm", () => {
 
     await waitFor(() => expect(result.current.values.name).toBe("Mine"));
     expect(result.current.isDirty).toBe(true);
+  });
+
+  it("sends no currency when only the name changed, so a stale form cannot restore an old one", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/groups/group-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ group: makeGroup() });
+      })
+    );
+    const group = makeGroup({ currency: "MXN" });
+    const { result } = renderHook(() => useGroupForm(group), { wrapper });
+
+    act(() => result.current.setField("name", "Flat"));
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(body).toEqual({ name: "Flat" });
+  });
+
+  it("sends no name when only the description changed, so a stale form cannot undo another admin's rename", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/groups/group-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ group: makeGroup() });
+      })
+    );
+    const { result } = renderHook(() => useGroupForm(makeGroup()), { wrapper });
+
+    act(() => result.current.setField("description", "New rules"));
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(body).toEqual({ description: "New rules" });
   });
 });

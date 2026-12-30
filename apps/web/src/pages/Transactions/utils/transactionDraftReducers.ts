@@ -3,7 +3,7 @@ import type { Category } from "../../../types/categories.types";
 import type { Group } from "../../../types/groups.types";
 import type { PublicUser } from "../../../types/users.types";
 import type { ParticipantDraft, TransactionDraft } from "../types/transactions.types";
-import { allocateEvenly, isPositive } from "../../../utils/money";
+import { allocateEvenly, compare, isPositive, parseUnits } from "../../../utils/money";
 import { formatPublicUser } from "../../../utils/publicUser";
 import { canAddAllocation, isShareLocked } from "./transactionDraft";
 
@@ -191,6 +191,51 @@ export function addManualParticipant(draft: TransactionDraft, name: string): Tra
   return { ...draft, participants: [...draft.participants, participant] };
 }
 
+/** Whether every share is what {@link splitEqually} would give. */
+function isEqualSplit(draft: TransactionDraft) {
+  if (draft.participants.length === 0 || !isPositive(draft.amount, draft.executionCurrency)) return false;
+  return splitEqually(draft).participants.every((split, index) => {
+    const share = draft.participants[index]!.shareAmount;
+    return parseUnits(share, draft.executionCurrency) !== null && compare(share, split.shareAmount, draft.executionCurrency) === 0;
+  });
+}
+
+/**
+ * Applied to every edit so a share is never carried into another currency: when the currency of a shared draft
+ * changes, shares are emptied, or recalculated (and then follow the amount) if they were split equally. Returning to
+ * the currency of `saved` restores its stored shares. Fully settled shares are left for the server to refuse.
+ */
+export function resetSharesOnCurrencyChange(
+  previous: TransactionDraft,
+  next: TransactionDraft,
+  saved: TransactionDraft | null
+): TransactionDraft {
+  if (next.executionCurrency === previous.executionCurrency) {
+    return next.shareReset === "equal" && next.amount !== previous.amount ? splitEqually(next) : next;
+  }
+  if (!next.isShared || next.participants.length === 0) return next;
+  const stored = saved?.participants.filter((participant) => participant.id) ?? [];
+  if (stored.length > 0 && next.executionCurrency === saved!.executionCurrency) {
+    return {
+      ...next,
+      shareReset: undefined,
+      participants: next.participants.map((participant) => ({
+        ...participant,
+        shareAmount: stored.find((row) => row.id === participant.id)?.shareAmount ?? ""
+      }))
+    };
+  }
+  const equal = previous.shareReset === "equal" || isEqualSplit(previous);
+  const emptied: TransactionDraft = {
+    ...next,
+    shareReset: equal ? "equal" : "custom",
+    participants: next.participants.map((participant) =>
+      isShareLocked(participant) ? participant : { ...participant, shareAmount: "" }
+    )
+  };
+  return equal ? splitEqually(emptied) : emptied;
+}
+
 /** Sets one participant's share input. */
 export function setParticipantShare(
   draft: TransactionDraft,
@@ -199,6 +244,8 @@ export function setParticipantShare(
 ): TransactionDraft {
   return {
     ...draft,
+    // A typed share stops an equal split from following the amount.
+    ...(draft.shareReset ? { shareReset: "custom" as const } : {}),
     participants: draft.participants.map((participant) =>
       participant.draftId === draftId ? { ...participant, shareAmount } : participant
     )

@@ -23,6 +23,22 @@ const sharedExpensesSieve = createSieve(prisma.sharedExpense, {
   }
 });
 
+/** Adds `categoryId` to the viewer's own participant rows; it is private, so no other row ever carries it. */
+async function withOwnCategory<T extends object>(userId: string, expenses: T[]): Promise<T[]> {
+  const rowsOf = (expense: T) => (expense as { participants?: { id: string; userId: string | null }[] }).participants;
+  const ownIds = expenses.flatMap((expense) => (rowsOf(expense) ?? []).filter((row) => row.userId === userId).map((row) => row.id));
+  if (ownIds.length === 0) return expenses;
+  const own = await prisma.sharedExpenseParticipant.findMany({
+    where: { id: { in: ownIds }, userId },
+    select: { id: true, categoryId: true }
+  });
+  const categoryById = new Map(own.map((row) => [row.id, row.categoryId]));
+  return expenses.map((expense) => ({
+    ...expense,
+    participants: rowsOf(expense)?.map((row) => (categoryById.has(row.id) ? { ...row, categoryId: categoryById.get(row.id) } : row))
+  }));
+}
+
 /** Fetches a transaction owned by `userId`, or `null` if no `transactionId` was given; throws if `transactionId` was given but doesn't resolve. */
 export async function getOwnedTransaction(userId: string, transactionId?: string) {
   if (!transactionId) return null;
@@ -135,7 +151,7 @@ export async function listSharedExpenses(
   });
   return redactGroupForNonMembers(
     userId,
-    publicizeUsers(result.data.map((sharedExpense) => withVisibleTransaction(sharedExpense, userId)))
+    publicizeUsers(await withOwnCategory(userId, result.data.map((sharedExpense) => withVisibleTransaction(sharedExpense, userId))))
   );
 }
 
@@ -157,5 +173,6 @@ export async function getSharedExpenseById(userId: string, sharedExpenseId: stri
   });
   if (!sharedExpense) throw notFound("Shared expense");
 
-  return redactGroupForNonMembers(userId, publicizeUsers(withVisibleTransaction(sharedExpense, userId)));
+  const [own] = await withOwnCategory(userId, [withVisibleTransaction(sharedExpense, userId)]);
+  return redactGroupForNonMembers(userId, publicizeUsers(own!));
 }

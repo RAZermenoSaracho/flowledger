@@ -6,6 +6,7 @@ import { Card } from "../../components/Card";
 import { RelatedTransactionsList } from "../Transactions/components/RelatedTransactionsList";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
+import { discardState } from "../../utils/discardState";
 import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
@@ -41,7 +42,7 @@ export function GroupDetailPage() {
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: (removed) => {
-      if (isMounted()) navigate(routes.groups, { replace: removed, state: removedRecordBackState(id, location.state) });
+      if (isMounted()) navigate(routes.groups, { replace: removed, state: discardState(location.pathname, removedRecordBackState(id, location.state)) });
     }
   });
   const recordActions = useGroupRecordActions({
@@ -82,7 +83,7 @@ export function GroupDetailPage() {
             summary={
               group.summary ?? { totalIncome: 0, totalExpenses: 0, balance: 0 }
             }
-            currency={auth.user?.preferredCurrency || "USD"}
+            currency={group.summary?.currency ?? group.currency ?? auth.user?.preferredCurrency ?? "USD"}
           />
         </div>
       )

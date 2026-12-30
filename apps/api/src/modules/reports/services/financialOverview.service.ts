@@ -17,6 +17,7 @@ import {
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
 import { getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { chargedAmount } from "./chargedAmount.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -201,10 +202,15 @@ async function computeSavingsRate(
         date: true,
         type: true,
         amount: true,
+        accountAmount: true,
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
-        account: { select: { type: true } },
+        creditCardKind: true,
+        fromDeletedCard: true,
+        deletedAccountCurrency: true,
+        accountId: true,
+        account: { select: { type: true, currency: true } },
         ...shareSelect
       }
     })
@@ -212,16 +218,25 @@ async function computeSavingsRate(
 
   if (rows.length === 0 && shareRows.length === 0) return { value: { status: "no_data", month }, disclosures: [] };
 
-  const disclosures: FinancialOverviewDisclosure[] = [
-    ...rows.map((row) => row.executionCurrency),
-    ...shareRows.map((share) => share.currency)
-  ].some((code) => code !== currency)
+  const charged = rows.map((row) => chargedAmount(row, currency));
+  const disclosures: FinancialOverviewDisclosure[] = [...charged.map(({ from }) => from), ...shareRows.map((share) => share.currency)].some(
+    (code) => code !== currency
+  )
     ? ["past_month_current_rates"]
     : [];
+  const lost = rows.some(
+    (row) =>
+      !row.accountId &&
+      !row.deletedAccountCurrency &&
+      row.executionCurrency !== currency &&
+      row.accountAmount &&
+      !row.accountAmount.equals(row.amount)
+  );
+  if (lost) disclosures.push("deleted_account_currency_unknown");
   const converted = await Promise.allSettled(
-    rows.map(async ({ account, sharedExpense, ...row }) => {
-      const amount = await convert(converter, row.amount, row.executionCurrency);
-      const acceptedShares = await shareAmounts({ sharedExpense }, converter);
+    rows.map(async ({ account, accountAmount, sharedExpense, ...row }, index) => {
+      const amount = await convert(converter, charged[index]!.amount, charged[index]!.from);
+      const acceptedShares = await shareAmounts({ ...row, account, accountAmount, sharedExpense }, converter);
       return { ...row, accountType: account?.type ?? null, amount, acceptedShares };
     })
   );

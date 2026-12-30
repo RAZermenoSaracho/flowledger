@@ -18,6 +18,7 @@ import {
 } from "../../services/transactions.client";
 import type { Transaction } from "../../types/transactions.types";
 import { readRecordState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import { formatMoney } from "../../utils/currency";
 import { formatTransactionDate, formatTransactionTimeZone, transactionDateNowInputValue } from "../../utils/dateTime";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -104,7 +105,7 @@ export function TransactionDetailPage() {
       // A record opened from a list returns to it, restored.
       navigate(readRecordState(location.state) ? backLink.to : routes.transactions, {
         replace: true,
-        state: removedRecordBackState(transactionId, location.state)
+        state: discardState(location.pathname, removedRecordBackState(transactionId, location.state))
       });
     }
   });
@@ -137,7 +138,7 @@ export function TransactionDetailPage() {
     );
   }, [initial, transaction, prefillKey, accounts]);
 
-  const draft = useTransactionForm({ initial, original: transaction, accounts });
+  const draft = useTransactionForm({ initial, original: transaction, accounts, preferredCurrency: auth.user?.preferredCurrency });
 
   const appliedPrefillKey = useRef<string | null>(null);
   const applyPrefill = draft.update;

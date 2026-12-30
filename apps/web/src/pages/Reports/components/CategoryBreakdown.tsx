@@ -1,5 +1,7 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { Card } from "../../../components/Card";
+import { ShowRecords } from "../../../components/ShowRecords";
+import type { ReportQuery } from "../../../services/reports.client";
 import type { CategoryChartRow } from "../../../types/reports.types";
 import { formatMoney } from "../../../utils/currency";
 
@@ -60,13 +62,16 @@ export function CategoryBreakdown({
   rows,
   emptyText,
   type,
-  currency
+  currency,
+  recordsQuery
 }: {
   title: string;
   rows: CategoryChartRow[];
   emptyText: string;
   type: "income" | "expense";
   currency: string;
+  /** The report's filters; given, each expense row can show the records behind its net figure. */
+  recordsQuery?: ReportQuery;
 }) {
   const total = rows.reduce((sum, row) => sum + row.displayTotal, 0);
   const chartRows = rows.filter((row) => row.chartTotal > 0);
@@ -79,6 +84,10 @@ export function CategoryBreakdown({
           {formatMoney(total, currency)}
         </span>
       </div>
+
+      {type === "expense" && !recordsQuery && rows.length > 0 ? (
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Show records is available in Net mode.</p>
+      ) : null}
 
       {rows.length > 0 ? (
         <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(12rem,0.8fr)] md:items-center">
@@ -134,6 +143,11 @@ export function CategoryBreakdown({
                     {formatMoney(-row.reimbursementTotal, currency)} |
                     Net {formatMoney(row.netExpenseTotal, currency)}
                   </span>
+                ) : null}
+                {type === "expense" && recordsQuery ? (
+                  <div className="col-span-3 min-w-0 pl-5">
+                    <ShowRecords scope="category-report" label={row.displayName} query={{ ...recordsQuery, categoryId: row.categoryId ?? undefined, currency }} />
+                  </div>
                 ) : null}
                 {type === "income" && row.incomeOffsetTotal > 0 ? (
                   <span className="col-span-3 min-w-0 break-words pl-5 text-right text-xs text-slate-500 dark:text-slate-400">

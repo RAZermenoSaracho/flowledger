@@ -81,8 +81,7 @@ function previewBody(overrides: Record<string, unknown> = {}) {
         currency: "USD",
         account: { id: "acc-1", name: "Checking", currency: "USD" },
         accountAmount: "50",
-        category: { id: "cat-1", name: "Reimbursements" },
-        expenseOffsetCategory: null
+        category: { id: "cat-1", name: "Reimbursements" }
       },
       counterparty: { role: "debtor", user: { id: "user-2", username: "bob", nickname: null, displayName: null }, amount: "50", currency: "USD" },
       debt: { outstandingBefore: "100", outstandingAfter: "50", statusAfter: "partial" },

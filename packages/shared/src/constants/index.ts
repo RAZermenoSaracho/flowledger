@@ -1,4 +1,8 @@
 /** Mirrors the Prisma `PaymentDueRule` enum. */
+/** Shown wherever a member files an expense in a group category and on the group budget. */
+export const GROUP_TOTALS_NOTICE =
+  "Expenses filed in a group category count toward group totals that all members can see. Names, descriptions and dates of your transactions are not shown.";
+
 export const PAYMENT_DUE_RULES = [
   "day_of_next_month",
   "days_after_closing"
@@ -191,6 +195,7 @@ export const LIST_QUERY_FIELDS = {
     "exchangeRate",
     "amountInPreferredCurrency",
     "isSettlement",
+    "valueCurrency",
     "type",
     "date",
     "categoryId",
@@ -199,6 +204,7 @@ export const LIST_QUERY_FIELDS = {
     "accountId",
     "transferToAccountId",
     "creditCardKind",
+    "fromDeletedCard",
     "createdAt",
     "updatedAt",
     "account.type"

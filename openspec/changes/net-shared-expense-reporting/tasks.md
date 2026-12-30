@@ -7,3 +7,9 @@
 - [x] 2.3 Reports exclude marked records and count own shares; remove link inference
 - [x] 2.4 The mark survives unsharing and deletion
 - [x] 2.5 Web mark and hints; tests and docs
+## 3. Category at accept
+- [x] 3.1 Optional participant category on accept and later, private to the participant, REST, `/v1`, MCP and web
+- [x] 3.2 Group category lines in the personal budget; accepted shares prorated to the applied account amount
+## 4. Show records
+- [x] 4.1 Category records endpoint (REST, `/v1`, MCP) from the same entries as the totals
+- [x] 4.2 Reusable "Show records" on budgets and net-mode expense categories; tests and docs

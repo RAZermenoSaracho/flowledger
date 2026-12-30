@@ -105,4 +105,83 @@ describe("useTransactionForm", () => {
     expect(result.current.fieldErrors.amount).toBe("Too low");
     expect(result.current.values.amount).toBe("1");
   });
+
+  it("sends the re-entered shares after a currency change, even when the numbers are unchanged", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/transactions/tx-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ transaction: stored });
+      })
+    );
+    const shared = {
+      ...stored,
+      sharedExpense: {
+        title: "Trip",
+        participants: [{ id: "p1", userId: "u2", participantName: "F", shareAmount: "10", paidAmount: "0" }]
+      }
+    } as unknown as Transaction;
+    const initial = draftFromTransaction(shared);
+    const { result } = renderHook(() => useTransactionForm({ initial, original: shared }), { wrapper });
+
+    act(() => result.current.update((current) => ({ ...current, executionCurrency: "MXN" })));
+    expect(result.current.values.participants[0]!.shareAmount).toBe("");
+    act(() => result.current.revertField("executionCurrency"));
+    expect(result.current.values.participants[0]!.shareAmount).toBe("10");
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => result.current.update((current) => ({ ...current, executionCurrency: "MXN" })));
+    await act(() => result.current.save());
+    expect(body).toBeUndefined();
+    act(() =>
+      result.current.update((current) => ({
+        ...current,
+        participants: current.participants.map((participant) => ({ ...participant, shareAmount: "10" }))
+      }))
+    );
+    await act(() => result.current.save());
+
+    expect(body).toEqual({
+      executionCurrency: "MXN",
+      sharedExpense: { enabled: true, title: "Trip", participants: [{ id: "p1", userId: "u2", share: "10" }] }
+    });
+  });
+
+  const split = (paidAmount: string, extra: object = {}) =>
+    ({
+      ...stored,
+      amount: "200",
+      ...extra,
+      sharedExpense: {
+        title: "Trip",
+        participants: [{ id: "p1", userId: "u2", participantName: "F", shareAmount: "100", paidAmount }]
+      }
+    }) as unknown as Transaction;
+
+  it.each([
+    ["paid", split("10")],
+    ["requested", split("0", { relatedSettlements: [{ status: "pending" }] })]
+  ])("keeps the shares and says why at once when they are already %s", (_, shared) => {
+    const initial = draftFromTransaction(shared);
+    const { result } = renderHook(() => useTransactionForm({ initial, original: shared }), { wrapper });
+
+    act(() => result.current.update((current) => ({ ...current, executionCurrency: "MXN" })));
+
+    expect(result.current.values.participants[0]!.shareAmount).toBe("100");
+    expect(result.current.fieldErrors.executionCurrency).toContain("can't be changed");
+  });
+
+  it("moves an equal share back when the amount is reverted", () => {
+    const shared = split("0");
+    const initial = draftFromTransaction(shared);
+    const { result } = renderHook(() => useTransactionForm({ initial, original: shared }), { wrapper });
+
+    act(() => result.current.update((current) => ({ ...current, executionCurrency: "MXN" })));
+    act(() => result.current.update((current) => ({ ...current, amount: "100" })));
+    expect(result.current.values.participants[0]!.shareAmount).toBe("50.00");
+    act(() => result.current.revertField("amount"));
+
+    expect(result.current.values.participants[0]!.shareAmount).toBe("100.00");
+    expect(result.current.fieldErrors.executionCurrency).toBeUndefined();
+  });
 });

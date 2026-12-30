@@ -84,3 +84,21 @@ export function assertShareEditable(participant: GuardParticipant, nextShare: Pr
     );
   }
 }
+
+/** Whether money is recorded on the share, so it stays in its currency: a payment or a pending, approved or reversed request. */
+export function hasMoneyRecorded(participant: GuardParticipant) {
+  return (
+    participant.paidAmount.gt(0) ||
+    participant.settlementRequests.some((request) => ["pending", "approved", "reversed"].includes(request.status))
+  );
+}
+
+/** Throws 400 on `executionCurrency` when {@link hasMoneyRecorded}. */
+export function assertCurrencyMovable(participant: GuardParticipant) {
+  if (hasMoneyRecorded(participant)) {
+    throw fieldError(
+      "executionCurrency",
+      "This expense already has payments or settlement requests, so its currency can't be changed. Record a new expense in the right currency."
+    );
+  }
+}

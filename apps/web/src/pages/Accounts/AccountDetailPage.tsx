@@ -18,6 +18,7 @@ import {
 } from "../../components/EditableField";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
+import { discardState } from "../../utils/discardState";
 import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import type { FormViewTab } from "../../types/common.types";
 import { routes } from "../../constants/routes";
@@ -90,7 +91,7 @@ export function AccountDetailPage() {
       ? {
           currency: auth.user?.preferredCurrency || "USD",
           onCreated: (created) => {
-            if (isMounted()) navigate(routes.account(created.id), { replace: true });
+            if (isMounted()) navigate(routes.account(created.id), { replace: true, state: discardState(location.pathname) });
           }
         }
       : undefined,
@@ -98,7 +99,7 @@ export function AccountDetailPage() {
   );
   const recordActions = useAccountRecordActions({
     onDeleted: () => {
-      if (isMounted()) navigate(routes.accounts, { replace: true, state: removedRecordBackState(id!, location.state) });
+      if (isMounted()) navigate(routes.accounts, { replace: true, state: discardState(location.pathname, removedRecordBackState(id!, location.state)) });
     }
   });
   const sync = useAccountProviderSync();

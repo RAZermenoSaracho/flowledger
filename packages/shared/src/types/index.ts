@@ -384,7 +384,7 @@ export type RateStatus = "outdated" | "unavailable";
 export type RateNotes = {
   partial: boolean;
   excluded: string[];
-  disclosures: ("rates_missing" | "stale_prices")[];
+  disclosures: ("rates_missing" | "stale_prices" | "deleted_account_currency_unknown")[];
   /** Shares of removed records with no stored date, left out of these dated figures; they make it `partial`. */
   undatedShares?: string[];
   /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */

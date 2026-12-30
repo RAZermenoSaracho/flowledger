@@ -42,6 +42,7 @@ export interface TransactionRecord {
   executionCurrency: string;
   exchangeRate: number | null;
   amountInPreferredCurrency: number | null;
+  valueCurrency: string | null;
   type: "income" | "expense" | "transfer";
   date: Date;
   categoryId: string | null;
@@ -49,6 +50,8 @@ export interface TransactionRecord {
   groupId: string | null;
   accountId: string | null;
   transferToAccountId: string | null;
+  creditCardKind: string | null;
+  fromDeletedCard: boolean;
   notes: string | null;
   isSettlement: boolean;
   createdAt: Date;
@@ -242,6 +245,7 @@ export type TransactionFinancialSnapshot = {
   feeCurrency: string | null;
   date: string | null;
   amountInPreferredCurrency: string | null;
+  valueCurrency: string | null;
   isSettlement: string | null;
 };
 
@@ -255,5 +259,6 @@ export type ResolvedImport = {
     executionCurrency: string;
     exchangeRate: number | Prisma.Decimal | null;
     amountInPreferredCurrency: Prisma.Decimal | null;
+    valueCurrency: string | null;
   };
 };

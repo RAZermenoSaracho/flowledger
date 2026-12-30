@@ -396,10 +396,19 @@ model Category {
   transactions                 Transaction[]                 @relation("TransactionCategory")
   expenseOffsetTransactions    Transaction[]                 @relation("TransactionExpenseOffsetCategory")
   providerImportedTransactions ProviderImportedTransaction[]
+  groupBudget                  GroupCategoryBudget?
   sharedExpenseShares          SharedExpenseParticipant[]
 
   @@index([groupId])
   @@index([groupId, isArchived])
+}
+
+/// The shared monthly limit of a group category, kept apart from `Category` so no category include carries it.
+model GroupCategoryBudget {
+  categoryId String   @id
+  amount     Decimal  @db.Decimal(38, 18)
+  currency   String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 }
 
 model CategoryUser {
@@ -430,6 +439,8 @@ model Transaction {
   /// `null` with `amountInPreferredCurrency` when no price was available at save time.
   exchangeRate                Decimal?                     @db.Decimal(38, 18)
   amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
+  /// Currency of `amountInPreferredCurrency`; `null` with a value means unknown (saved before the column existed).
+  valueCurrency               String?
   type                        TransactionType
   date                        DateTime
   categoryId                  String?
@@ -441,6 +452,10 @@ model Transaction {
   creditCardKind              CreditCardKind?
   /// Money moving between people (a settlement payment): counts in no income or expense figure.
   isSettlement                Boolean                      @default(false)
+  /// Card income whose card was deleted; it stays a card credit while it has no account.
+  fromDeletedCard          Boolean                      @default(false)
+  /// Currency of a deleted account's applied amount: `accountAmount` for income and expense, `destinationAmount` for a transfer into a deleted card.
+  deletedAccountCurrency     String?
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   user                        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -505,6 +520,8 @@ model Group {
   ownerUserId  String
   isArchived   Boolean       @default(false)
   archivedAt   DateTime?
+  /// Currency of group budgets and group figures; null until an admin chooses one.
+  currency     String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   owner        User          @relation("OwnedGroups", fields: [ownerUserId], references: [id], onDelete: Cascade)

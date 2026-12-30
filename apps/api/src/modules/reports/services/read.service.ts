@@ -8,6 +8,7 @@ import type { CurrencyGroupedSum } from "../types/reports.types.js";
 import {
   baseReportWhere,
   cashflowReportWhere,
+  dateRangeWhere,
   nonCardIncomeWhere,
   offsetReportWhere,
   selectedCategoryIds,
@@ -15,15 +16,25 @@ import {
 } from "../utils/reportFilters.js";
 import { getAcceptedShareRows, getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
+import { chargedAmount, chargedSums, hasUnknownAccountCurrency } from "./chargedAmount.service.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
-async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
+export async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
   return { ...filters, timeZone: await resolveEffectiveTimeZone(userId, filters.timeZone) };
 }
 
-/** Resolves the currency a report renders in: the user's explicit filter choice, or their profile's preferred currency. */
-async function resolveReportCurrency(userId: string, filters: ReportFilters) {
+/** Resolves the currency a report renders in: the explicit filter choice, else the currency of the one selected group the caller belongs to, else their preferred currency. */
+export async function resolveReportCurrency(userId: string, filters: Pick<ReportFilters, "currency" | "groupId" | "groupIds">) {
   if (filters.currency) return filters.currency;
+
+  const groupIds = selectedGroupIds(filters);
+  if (groupIds.length === 1) {
+    const group = await prisma.group.findFirst({
+      where: { id: groupIds[0]!, members: { some: { userId } } },
+      select: { currency: true }
+    });
+    if (group?.currency) return group.currency;
+  }
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -69,24 +80,32 @@ async function sumCurrencyRows(
 
 /** Sums credits that reduced credit-card debt: transfers into a card plus all income booked on a card, split by `creditCardKind`. Independent of the amount mode. */
 async function getCreditCardCredits(
+  userId: string,
   baseWhere: Prisma.TransactionWhereInput,
   converter: DisplayConverter
 ): Promise<CreditCardCredits> {
   const [transferRows, incomeRows] = await Promise.all([
-    prisma.transaction.groupBy({
-      by: ["executionCurrency"],
-      where: {
+    chargedSums(
+      userId,
+      [],
+      {
         ...baseWhere,
         type: "transfer",
-        transferToAccount: { type: "credit_card" }
+        OR: [{ transferToAccount: { type: "credit_card" } }, { transferToAccountId: null, fromDeletedCard: true }]
       },
-      _sum: { amount: true }
-    }),
-    prisma.transaction.groupBy({
-      by: ["creditCardKind", "executionCurrency"],
-      where: { ...baseWhere, type: "income", account: { type: "credit_card" } },
-      _sum: { amount: true }
-    })
+      converter.currency,
+      "destination"
+    ),
+    chargedSums(
+      userId,
+      ["creditCardKind"],
+      {
+        ...baseWhere,
+        type: "income",
+        OR: [{ account: { type: "credit_card" } }, { accountId: null, OR: [{ fromDeletedCard: true }, { creditCardKind: { not: null } }] }]
+      },
+      converter.currency
+    )
   ]);
   const transfers = await sumCurrencyRows(transferRows, converter);
   const byKind = await collapseCurrencySums(
@@ -115,6 +134,14 @@ async function getCreditCardCredits(
   };
 }
 
+/** The converter's notes, plus the caveat for rows under `where` whose deleted account's currency is unknown. */
+export async function reportNotes(converter: DisplayConverter, where: Prisma.TransactionWhereInput) {
+  const notes = converter.notes();
+  return (await hasUnknownAccountCurrency(where, converter.currency))
+    ? { ...notes, disclosures: [...notes.disclosures, "deleted_account_currency_unknown" as const] }
+    : notes;
+}
+
 /** Computes the top-of-page income/expense/balance summary for the reports dashboard. Bare date bounds are local days in the effective time zone. */
 export async function getSummaryReport(userId: string, requested: ReportFilters) {
   const filters = await withEffectiveTimeZone(userId, requested);
@@ -124,35 +151,15 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const converter = createDisplayConverter(targetCurrency);
   const [incomeRows, netIncomeRows, expenseRows, offsetRows, shareRows] =
     await Promise.all([
-      prisma.transaction.groupBy({
-        by: ["executionCurrency"],
-        where: {
-          ...baseWhere,
-          type: "income",
-          AND: [nonCardIncomeWhere]
-        },
-        _sum: { amount: true }
-      }),
-      prisma.transaction.groupBy({
-        by: ["executionCurrency"],
-        where: {
-          ...baseWhere,
-          type: "income",
-          expenseOffsetCategoryId: null,
-          AND: [nonCardIncomeWhere]
-        },
-        _sum: { amount: true }
-      }),
-      prisma.transaction.groupBy({
-        by: ["executionCurrency"],
-        where: { ...baseWhere, type: "expense" },
-        _sum: { amount: true }
-      }),
-      prisma.transaction.groupBy({
-        by: ["executionCurrency"],
-        where: offsetWhere,
-        _sum: { amount: true }
-      }),
+      chargedSums(userId, [], { ...baseWhere, type: "income", AND: [nonCardIncomeWhere] }, targetCurrency),
+      chargedSums(
+        userId,
+        [],
+        { ...baseWhere, type: "income", expenseOffsetCategoryId: null, AND: [nonCardIncomeWhere] },
+        targetCurrency
+      ),
+      chargedSums(userId, [], { ...baseWhere, type: "expense" }, targetCurrency),
+      chargedSums(userId, [], offsetWhere, targetCurrency),
       getAcceptedShareRows(baseWhere, converter)
     ]);
   const expenseReimbursementRows = [...offsetRows, ...shareRows.expense];
@@ -174,7 +181,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
   // Card credits describe what reduced the card's debt, settlement money included.
   const { isSettlement: _marked, ...cardWhere } = baseWhere;
-  const creditCardCredits = await getCreditCardCredits(cardWhere, converter);
+  const creditCardCredits = await getCreditCardCredits(userId, cardWhere, converter);
   const amountMode = filters.amountMode ?? "net";
   const reportIncome = amountMode === "gross" ? totalGrossIncome : totalNetIncome;
   const reportExpenses =
@@ -197,7 +204,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       creditCardCredits
     },
     currency: targetCurrency,
-    ...converter.notes()
+    ...(await reportNotes(converter, baseWhere))
   };
 }
 
@@ -215,33 +222,20 @@ export async function getCategoryTotals(
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
   const [rows, offsetRows, shareRows, incomeOffsetRows] = await Promise.all([
-    prisma.transaction.groupBy({
-      by: ["categoryId", "type", "executionCurrency"],
-      where: {
-        ...baseWhere,
-        OR: [
-          { type: "expense" },
-          { type: "income", AND: [nonCardIncomeWhere] }
-        ]
-      },
-      _sum: { amount: true }
-    }),
-    prisma.transaction.groupBy({
-      by: ["expenseOffsetCategoryId", "executionCurrency"],
-      where: offsetWhere,
-      _sum: { amount: true }
-    }),
+    chargedSums(
+      userId,
+      ["categoryId", "type"],
+      { ...baseWhere, OR: [{ type: "expense" }, { type: "income", AND: [nonCardIncomeWhere] }] },
+      converter.currency
+    ),
+    chargedSums(userId, ["expenseOffsetCategoryId"], offsetWhere, converter.currency),
     getAcceptedShareRows(baseWhere, converter),
-    prisma.transaction.groupBy({
-      by: ["categoryId", "executionCurrency"],
-      where: {
-        ...baseWhere,
-        type: "income",
-        expenseOffsetCategoryId: { not: null },
-        AND: [nonCardIncomeWhere]
-      },
-      _sum: { amount: true }
-    })
+    chargedSums(
+      userId,
+      ["categoryId"],
+      { ...baseWhere, type: "income", expenseOffsetCategoryId: { not: null }, AND: [nonCardIncomeWhere] },
+      converter.currency
+    )
   ]);
 
   const expenseReimbursementRows = [...offsetRows, ...shareRows.expense];
@@ -267,6 +261,37 @@ export async function getCategoryTotals(
   );
 
   return { rows, expenseReimbursementRows, incomeShareRows, rowTotals, reimbursementsByCategoryId, incomeOffsetsByCategoryId };
+}
+
+/**
+ * Every member's spending in a group, per expense category, for the group budget. Unlike {@link getCategoryTotals} it is
+ * not one person's responsibility: each expense filed in the group counts once in full, minus expense offsets; accepted
+ * shares add nothing and settlement-marked records are left out. A foreign purchase counts its member's charged amount
+ * (see {@link chargedSums}). `gaps` as in {@link getCategoryTotals}.
+ */
+export async function getGroupCategoryTotals(
+  userId: string,
+  groupId: string,
+  filters: ReportFilters,
+  converter: DisplayConverter,
+  gaps?: { unconverted: Set<string | null>; outdated: Set<string | null> }
+) {
+  const date = dateRangeWhere(filters);
+  const where = {
+    groupId,
+    group: { members: { some: { userId } } },
+    isSettlement: false,
+    ...(date ? { date } : {})
+  };
+  const [rows, offsetRows] = await Promise.all([
+    chargedSums(null, ["categoryId"], { ...where, type: "expense" }, converter.currency),
+    chargedSums(null, ["expenseOffsetCategoryId"], { ...where, type: "income", expenseOffsetCategoryId: { not: null } }, converter.currency)
+  ]);
+
+  const rowTotals = await collapseCurrencySums(rows, (row) => `expense:${row.categoryId ?? "uncategorized"}`, converter, gaps);
+  const reimbursementsByCategoryId = await collapseCurrencySums(offsetRows, (row) => row.expenseOffsetCategoryId, converter, gaps);
+
+  return { rowTotals, reimbursementsByCategoryId };
 }
 
 /** Computes per-category income/expense breakdown rows (chart-ready) for the reports dashboard. */
@@ -362,7 +387,7 @@ export async function getByCategoryReport(
       amountMode
     ),
     currency: targetCurrency,
-    ...converter.notes()
+    ...(await reportNotes(converter, baseReportWhere(userId, filters)))
   };
 }
 
@@ -382,10 +407,14 @@ export async function getMonthlyCashflowReport(
       date: true,
       type: true,
       amount: true,
+      accountAmount: true,
       executionCurrency: true,
       categoryId: true,
       expenseOffsetCategoryId: true,
-      account: { select: { type: true } },
+      creditCardKind: true,
+      fromDeletedCard: true,
+      deletedAccountCurrency: true,
+      account: { select: { type: true, currency: true } },
       ...shareSelect
     },
     orderBy: { date: "asc" },
@@ -397,10 +426,11 @@ export async function getMonthlyCashflowReport(
   const ownShares = await getOwnShareCashflowRows(baseReportWhere(userId, filters), converter);
   const convertedTransactions = (
     await Promise.all(
-      transactions.map(async ({ account, sharedExpense, ...transaction }) => {
-        const { value } = await converter.convert(transaction.amount, transaction.executionCurrency);
+      transactions.map(async ({ account, accountAmount, sharedExpense, ...transaction }) => {
+        const charged = chargedAmount({ ...transaction, accountAmount, account }, targetCurrency);
+        const { value } = await converter.convert(charged.amount, charged.from);
         if (!value) return [];
-        const acceptedShares = await shareAmounts({ sharedExpense }, converter);
+        const acceptedShares = await shareAmounts({ ...transaction, accountAmount, account, sharedExpense }, converter);
         return [{ ...transaction, accountType: account?.type ?? null, amount: value, acceptedShares }];
       })
     )
@@ -420,7 +450,7 @@ export async function getMonthlyCashflowReport(
   return {
     cashflow,
     currency: targetCurrency,
-    ...converter.notes(),
+    ...(await reportNotes(converter, cashflowReportWhere(userId, filters))),
     partial: truncated || converter.notes().partial
   };
 }

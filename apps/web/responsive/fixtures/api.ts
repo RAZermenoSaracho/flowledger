@@ -61,7 +61,14 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     }))
   } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
-  ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
+  ["GET", /^\/categories\/budgets$/, (c) => c.params.get("groupId") ? J({
+    month: "2026-11", currency: "MXN", timeZone: "America/Argentina/ComodRivadavia",
+    budgets: [{ categoryId: "cat-food", name: "Hotels", color: null, currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included." }],
+    total: { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Incomplete: limits in another currency are not counted until they are set again." },
+    unbudgeted: { currency: "MXN", spent: "987654321.99", partial: false },
+    spending: { currency: "MXN", spent: "1975308643.98", partial: false },
+    pending: [{ categoryId: "cat-offset", name: UNBROKEN, limit: "987654321.99", currency: "USD" }]
+  }) : J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
     categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included."
   }], total: none(c) ? null : { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", partial: true, note: "Partial figure: amounts without an exchange rate are not included." }, undatedShares: ["987654321.99 MXN", "987654321.99 USD"] })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
@@ -91,6 +98,25 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/reports\/monthly-cashflow$/, (c) => J({ currency: "MXN", cashflow: none(c) ? [] : ["2026-09", "2026-10", "2026-11"].map((month, i) => ({
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
+  ["GET", /^\/reports\/asset-allocation$/, (c) => J(none(c)
+    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null }
+    : {
+      currency: "MXN", total: 987654321.99, partial: true,
+      rows: [{ kind: "crypto", value: 987000000, percent: 99.9 }, { kind: "etf", value: 654321.99, percent: 0.1 }],
+      excluded: ["Averyveryveryverylonginvestmentaccountnamewithoutanyspaces · UNPRICEDSYMBOLWITHAVERYLONGCODE"],
+      stale: [{ name: "International brokerage account · VWRA", asOf: "2025-01-05T10:00:00.000Z" }],
+      accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"],
+      oldestPriceAt: "2025-01-05T10:00:00.000Z"
+    })],
+  ["GET", /^\/reports\/recurring-expenses$/, (c) => J(none(c)
+    ? { currency: "MXN", monthlyEstimate: 0, partial: false, truncated: false, excluded: [], disclosures: [], items: [] }
+    : {
+      currency: "MXN", monthlyEstimate: 987654321.99, partial: true, truncated: true, excluded: ["XYZ"], disclosures: ["rates_missing", "stale_prices"], pricesAsOf: "2025-01-05T10:00:00.000Z",
+      items: [
+        { name: "Averyveryverylongsubscriptiondescriptionwithoutanyspacesreference0001234567890", category: "A category with a long descriptive name", currency: "MXN", amount: 987654321.99, occurrences: 12, lastDate: "2026-11-05", inEstimate: true },
+        { name: "Hosting", category: null, currency: "XYZ", amount: 10, occurrences: 3, lastDate: "2026-11-01", inEstimate: false }
+      ]
+    })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN",
     netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },

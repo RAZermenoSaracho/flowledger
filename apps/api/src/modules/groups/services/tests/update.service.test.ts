@@ -51,6 +51,18 @@ describe("updateGroup", () => {
   });
 });
 
+describe("updateGroup currency", () => {
+  it("writes only the group's currency", async () => {
+    prismaMock.groupMember.findFirst.mockResolvedValue({ role: "admin" } as never);
+    prismaMock.group.update.mockResolvedValue({ members: [] } as never);
+
+    await updateGroup("user-1", "group-1", { currency: "USD" });
+
+    expect(prismaMock.group.update.mock.calls[0]![0].data).toEqual({ currency: "USD" });
+    expect(prismaMock.groupCategoryBudget.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("archiveGroup", () => {
   it("marks the group archived with a timestamp", async () => {
     getGroupAdminMock.mockResolvedValue({} as never);

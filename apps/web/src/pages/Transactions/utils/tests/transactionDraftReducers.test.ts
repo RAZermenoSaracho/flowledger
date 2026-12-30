@@ -11,6 +11,7 @@ import {
   changeAmount,
   changeType,
   removeParticipant,
+  resetSharesOnCurrencyChange,
   selectAccount,
   selectGroup,
   selectTransferAccount,
@@ -237,5 +238,44 @@ describe("participants", () => {
     const draft = setShared(addManualParticipant(base({ isShared: true, sharedTitle: "t" }), "A"), false);
     expect(draft).toMatchObject({ isShared: false, sharedTitle: "", participants: [] });
     expect(setShared(base(), true).isShared).toBe(true);
+  });
+});
+
+describe("resetSharesOnCurrencyChange", () => {
+  const row = (id: string, shareAmount: string) => ({ draftId: id, id, userId: id, participantName: id, source: "app" as const, shareAmount });
+  const draft = (shares: string[], extra: Partial<TransactionDraft> = {}) =>
+    ({ amount: "200", executionCurrency: "USD", isShared: true, participants: shares.map((share, i) => row(`p${i}`, share)), ...extra }) as TransactionDraft;
+  const shares = (value: TransactionDraft) => value.participants.map((participant) => participant.shareAmount);
+  const edit = (previous: TransactionDraft, change: Partial<TransactionDraft>, saved: TransactionDraft) =>
+    resetSharesOnCurrencyChange(previous, { ...previous, ...change }, saved);
+
+  it("empties custom shares and restores them on return to the saved currency", () => {
+    const saved = draft(["50"]);
+    const moved = edit(saved, { executionCurrency: "MXN" }, saved);
+    expect(shares(moved)).toEqual([""]);
+    expect(moved.shareReset).toBe("custom");
+    expect(shares(edit(moved, { amount: "3600" }, saved))).toEqual([""]);
+    const back = edit(moved, { executionCurrency: "USD" }, saved);
+    expect(shares(back)).toEqual(["50"]);
+    expect(back.shareReset).toBeUndefined();
+  });
+
+  it("recalculates an equal split and keeps it following the total until a share is typed", () => {
+    const saved = draft(["100"]);
+    const moved = edit(saved, { executionCurrency: "MXN" }, saved);
+    expect(shares(moved)).toEqual(["100.00"]);
+    const cleared = edit(moved, { amount: "" }, saved);
+    const total = edit(cleared, { amount: "3600" }, saved);
+    expect(shares(total)).toEqual(["1800.00"]);
+    const typed = setParticipantShare(total, "p0", "7");
+    expect(shares(edit(typed, { amount: "4000" }, saved))).toEqual(["7"]);
+  });
+
+  it("empties the shares of a new draft and leaves an unshared one alone", () => {
+    const fresh = draft(["50"]);
+    fresh.participants.forEach((participant) => delete (participant as { id?: string }).id);
+    const moved = edit(fresh, { executionCurrency: "MXN" }, draft([]));
+    expect(shares(edit(moved, { executionCurrency: "USD" }, draft([])))).toEqual([""]);
+    expect(edit(draft([], { isShared: false }), { executionCurrency: "MXN" }, draft([])).shareReset).toBeUndefined();
   });
 });

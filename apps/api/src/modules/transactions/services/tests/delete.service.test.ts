@@ -77,6 +77,7 @@ describe("deleteTransaction", () => {
           feeCurrency: null,
           date: "2026-11-05T00:00:00.000Z",
           amountInPreferredCurrency: null,
+          valueCurrency: null,
           isSettlement: null
         }
       }

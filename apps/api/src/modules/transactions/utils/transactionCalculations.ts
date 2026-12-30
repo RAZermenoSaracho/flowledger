@@ -25,6 +25,8 @@ type CashflowTransaction = {
    * shared income, negative for the user's own share of someone else's.
    */
   acceptedShares?: AmountValue;
+  creditCardKind?: string | null;
+  fromDeletedCard?: boolean;
 };
 
 export const REPORT_TRANSACTION_TYPES = ["income", "expense"] as const;
@@ -133,7 +135,7 @@ export function withAccountBalances<
 
 /**
  * Aggregates transactions into per-month cashflow buckets, optionally narrowed by category.
- * Income on a `credit_card` account (`accountType`) is a debt credit, not income: it is skipped for income totals but still counts as an expense reimbursement when it has an offset category.
+ * Income on a `credit_card` account (`accountType`), or unlinked from a deleted card (`fromDeletedCard`, or a `creditCardKind`), is a debt credit, not income: it is skipped for income totals but still counts as an expense reimbursement when it has an offset category.
  * Months are bucketed in `timeZone` (an IANA name), defaulting to UTC. Sums are exact `Decimal`s; the returned figures are numbers.
  */
 export function calculateMonthlyCashflow(
@@ -201,7 +203,8 @@ export function calculateMonthlyCashflow(
         : false);
 
     const isCardIncome =
-      transaction.type === "income" && transaction.accountType === "credit_card";
+      transaction.type === "income" &&
+      (transaction.accountType === "credit_card" || (!transaction.accountType && Boolean(transaction.fromDeletedCard || transaction.creditCardKind)));
 
     if (transaction.type === "income" && matchesCategory && !isCardIncome) {
       row.income = row.income.plus(amount);

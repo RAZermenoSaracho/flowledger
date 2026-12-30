@@ -11,12 +11,13 @@ import type { RawWhereNode } from "../../../db/sieve.types.js";
 import type { TransactionRecord, TransactionsQueryInput } from "../types/transactions.types.js";
 import { localizeBareDateCondition } from "../utils/dateConditions.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { valueCondition } from "./valueCurrency.service.js";
 
 // The one facet DSQL can't express yet: "does this transaction have a
 // related-transaction row of type settlement_payment" needs a to-many
 // relation filtered by a nested condition, which DSQL has no quantifier
 // for (see @razsdev/datasieve-prisma's README "known limitations"). This
-// stays a narrow, unexported raw-Prisma precompute confined to this
+// stays a narrow raw-Prisma precompute confined to this
 // service — its result (a plain transaction-id list) is folded back into
 // the DSQL `where` tree as an ordinary `id in/notIn` condition, so the
 // actual query execution still flows entirely through datasieve.
@@ -188,6 +189,10 @@ async function expandVirtualConditions(
       transactionFilterTypeSchema.parse(node.value),
       cache
     );
+  }
+
+  if (node.field === "amountInPreferredCurrency") {
+    return valueCondition(userId, node as { field: string; op: string; value?: unknown });
   }
 
   const localized = localizeBareDateCondition(node, timeZone);

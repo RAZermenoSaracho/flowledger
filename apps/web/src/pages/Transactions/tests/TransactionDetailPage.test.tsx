@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../hooks/useAuth";
 import { server } from "../../../tests/mocks/server";
@@ -16,6 +16,7 @@ import type { Group } from "../../../types/groups.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { TransactionEditRedirect } from "../components/TransactionEditRedirect";
 import { TransactionDetailPage } from "../TransactionDetailPage";
+import { TestRouter } from "../../../tests/utils/TestRouter";
 
 const API_URL = "http://localhost:4000";
 
@@ -27,6 +28,7 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     executionCurrency: "USD",
     exchangeRate: 1,
     amountInPreferredCurrency: 42.5,
+    valueCurrency: "USD",
     type: "expense",
     date: "2026-05-31T21:33:15.979Z",
     accountId: "acc-1",
@@ -186,7 +188,7 @@ function renderPage(entry = "/transactions/tx-1", state?: unknown) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[{ pathname: entry.split("?")[0], search: entry.includes("?") ? `?${entry.split("?")[1]}` : "", state }]}>
+      <TestRouter initialEntries={[{ pathname: entry.split("?")[0], search: entry.includes("?") ? `?${entry.split("?")[1]}` : "", state }]}>
         <AuthProvider>
           <Link to="/transactions">Leave the form</Link>
           <Routes>
@@ -208,7 +210,7 @@ function renderPage(entry = "/transactions/tx-1", state?: unknown) {
             />
           </Routes>
         </AuthProvider>
-      </MemoryRouter>
+      </TestRouter>
     </QueryClientProvider>
   );
 }
@@ -584,7 +586,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
   });
 
   it("offers to enter the value by hand for a transaction saved without a price", async () => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", exchangeRate: null, amountInPreferredCurrency: null, valueCurrency: null, accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -601,14 +603,30 @@ describe("TransactionDetailPage (existing transaction)", () => {
     await user.click(saveButton());
 
     await waitFor(() => expect(put.calls).toBe(1));
-    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5" });
+    expect(put.body).toEqual({ amountInPreferredCurrency: "55.5", valueCurrency: "USD" });
+  });
+
+  it("says that a stored value has an unknown currency instead of assuming the preferred one", async () => {
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 199.58, valueCurrency: null, accountId: null, account: null });
+    mockBaseline({ transaction });
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, () =>
+        HttpResponse.json({ token: "tok", user: { id: "user-1", name: "Jane", email: "jane@example.com", preferredCurrency: "USD" } })
+      )
+    );
+    renderPage();
+    await loaded();
+
+    await waitFor(() => expect(screen.getByLabelText("Value (unknown currency)")).toHaveValue(199.58));
+    expect(screen.getByText(/currency of this value was not recorded/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Value in /)).not.toBeInTheDocument();
   });
 
   it.each([
-    ["sends a corrected value", /^Value in /, "60", { amountInPreferredCurrency: "60" }],
+    ["sends a corrected value in the stored currency", "Value in MXN", "60", { amountInPreferredCurrency: "60", valueCurrency: "MXN" }],
     ["does not resend the value when another field changes", "Notes", "n", { notes: "n" }]
   ])("keeps the stored value editable and %s", async (_, label, text, body) => {
-    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, accountId: null, account: null });
+    const transaction = makeTransaction({ executionCurrency: "EUR", amountInPreferredCurrency: 46, valueCurrency: "MXN", accountId: null, account: null });
     mockBaseline({ transaction });
     server.use(
       http.post(`${API_URL}/auth/refresh`, () =>
@@ -620,7 +638,7 @@ describe("TransactionDetailPage (existing transaction)", () => {
     renderPage();
     await loaded();
 
-    await waitFor(() => expect(screen.getByLabelText(/^Value in /)).toHaveValue(46));
+    await waitFor(() => expect(screen.getByLabelText("Value in MXN")).toHaveValue(46));
     expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText(label));
     await user.type(screen.getByLabelText(label), text);
@@ -1337,6 +1355,7 @@ describe("TransactionDetailPage (new draft)", () => {
     await user.click(saveButton());
     await waitFor(() => expect(requests).toBe(1));
     await user.click(screen.getByRole("link", { name: "Leave the form" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     release();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText("Transactions list")).toBeInTheDocument();

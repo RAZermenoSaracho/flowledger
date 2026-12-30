@@ -1,4 +1,5 @@
-import type { FinancialOverview, RateNotes } from "@flowledger/shared";
+import type { CategoryRecords } from "../types/reports.types";
+import type { AssetAllocationReport, FinancialOverview, RateNotes, RecurringExpensesReport } from "@flowledger/shared";
 import { activeTimeZone } from "../utils/dateTime";
 import { apiRequest } from "./api.client";
 import type {
@@ -44,9 +45,26 @@ export function getMonthlyCashflowReport(query: ReportQuery) {
   );
 }
 
+/** Fetches current holdings value per asset kind in `currency`. */
+export function getAssetAllocationReport(currency: string) {
+  return apiRequest<AssetAllocationReport>("/reports/asset-allocation", { query: { currency } });
+}
+
+/** Fetches the expenses that look monthly, with local days taken in the active time zone. */
+export function getRecurringExpensesReport(currency: string) {
+  return apiRequest<RecurringExpensesReport>("/reports/recurring-expenses", {
+    query: { currency, timeZone: activeTimeZone() }
+  });
+}
+
 /** Fetches estimated net worth and last-month savings rate, using the active time zone to pick the month. */
 export function getFinancialOverview() {
   return apiRequest<FinancialOverview>("/reports/financial-overview", {
     query: { timeZone: activeTimeZone() }
   });
+}
+
+/** Fetches the records behind one category's net expense, in the active time zone; no `categoryId` means Uncategorized. */
+export function getCategoryRecords(query: ReportQuery & { categoryId?: string; limit?: number }) {
+  return apiRequest<CategoryRecords>("/reports/category-records", { query: { ...query, limit: query.limit?.toString(), timeZone: activeTimeZone() } });
 }

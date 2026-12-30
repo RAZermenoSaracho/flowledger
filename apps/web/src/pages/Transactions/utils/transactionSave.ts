@@ -107,12 +107,13 @@ export function buildSharedExpenseUpdate(draft: TransactionDraft): Record<string
 /**
  * Body of `PUT /transactions/:id`: only the changed core fields. `date` is sent only when changed
  * (keeping the stored seconds), and a type change also sends the fields the type couples to, and emptying a stored fee sends `feeAmount: null, feeCurrency: null` to clear it. Any
- * sharing change sends the whole sharing state as `sharedExpense`, applied atomically with the rest.
+ * sharing change, or a new currency on a shared draft, sends the whole sharing state as `sharedExpense`, applied atomically with the rest.
  */
 export function buildUpdateBody(
   draft: TransactionDraft,
   changedKeys: string[],
-  original: Pick<Transaction, "date" | "feeAmount">
+  original: Pick<Transaction, "date" | "feeAmount" | "valueCurrency">,
+  preferredCurrency?: string | null
 ): Record<string, unknown> {
   const fields = coreFields(draft);
   const keys = new Set(changedKeys);
@@ -133,13 +134,19 @@ export function buildUpdateBody(
     }
   }
   // Only a typed value is sent: resending the shown one would pin an automatic value.
-  if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
+  if (keys.has("amountInPreferredCurrency") && draft.amountInPreferredCurrency.trim()) {
+    body.amountInPreferredCurrency = draft.amountInPreferredCurrency.trim();
+    // The currency the field's label (or its unknown-currency notice) names, even when the transaction's currency changes too.
+    const labelled = original.valueCurrency ?? preferredCurrency;
+    if (labelled) body.valueCurrency = labelled;
+  }
   if (changedKeys.includes("isSettlement")) body.isSettlement = draft.isSettlement;
   if (keys.has("date")) {
     const date = transactionDateRequestValue(draft.date, original);
     if (date !== undefined) body.date = date;
   }
-  if (changedKeys.some((key) => SHARING_KEYS.includes(key))) {
+  // A new currency restates the shares even when the numbers typed are the old ones.
+  if (changedKeys.some((key) => SHARING_KEYS.includes(key)) || (keys.has("executionCurrency") && draft.isShared)) {
     body.sharedExpense = buildSharedExpenseUpdate(draft);
   }
   return body;
@@ -166,17 +173,22 @@ export async function saveTransactionDraft({
   draft,
   changedKeys,
   original,
-  confirm
+  confirm,
+  preferredCurrency
 }: {
   draft: TransactionDraft;
   changedKeys: string[];
   original: Transaction | null;
   /** The hash of consequences the user already approved. */
   confirm?: string;
+  preferredCurrency?: string | null;
 }): Promise<Transaction> {
   try {
     const response = original
-      ? await updateTransaction(original.id, { ...buildUpdateBody(draft, changedKeys, original), ...(confirm ? { confirm } : {}) })
+      ? await updateTransaction(original.id, {
+          ...buildUpdateBody(draft, changedKeys, original, preferredCurrency),
+          ...(confirm ? { confirm } : {})
+        })
       : await createTransaction(buildCreateBody(draft));
     return response.transaction;
   } catch (error) {

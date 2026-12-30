@@ -33,6 +33,8 @@ export const baseTransactionSchema =z.object({
   accountAmount: decimalAmountSchema.optional(),
   /** Value in the preferred currency entered by hand; omitted, the server uses the current price or leaves it empty. */
   amountInPreferredCurrency: decimalAmountSchema.optional(),
+  /** Currency of a hand-entered `amountInPreferredCurrency`; omitted, the preferred currency. Ignored without one. */
+  valueCurrency: currencyCodeSchema.optional(),
   destinationAmount: decimalAmountSchema.optional(),
   feeAmount: decimalAmountSchema.optional(),
   feeCurrency: currencyCodeSchema.optional(),

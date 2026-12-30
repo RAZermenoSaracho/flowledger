@@ -9,6 +9,7 @@ const { getAcceptedShareRows, shareAmounts } = await import("../shareOffsets.ser
 const money = (value: string) => new Prisma.Decimal(value);
 /** MXN is the target, USD is 20 MXN, anything else has no rate. */
 const converter = {
+  currency: "MXN",
   convert: async (amount: Prisma.Decimal, from: string) => ({
     value: from === "MXN" ? amount : from === "USD" ? amount.times(20) : null
   })
@@ -28,7 +29,7 @@ describe("getAcceptedShareRows", () => {
       )
       .mockResolvedValueOnce([share("7", "expense", null)] as never);
 
-    const { expense, income } = await getAcceptedShareRows({ userId: "u", isSettlement: false }, createDisplayConverter("USD"));
+    const { expense, income } = await getAcceptedShareRows({ userId: "u", isSettlement: false }, createDisplayConverter("MXN"));
 
     expect(expense.map((row) => [row.expenseOffsetCategoryId, row.executionCurrency, row._sum.amount.toFixed()])).toEqual([
       ["food", "MXN", "0.3"],
@@ -49,13 +50,14 @@ describe("getAcceptedShareRows", () => {
 });
 
 describe("shareAmounts", () => {
+  const record = { amount: money("100"), executionCurrency: "MXN", deletedAccountCurrency: null };
   it("converts each share from its own currency and leaves out one with no rate", async () => {
     const participants = [
       { shareAmount: money("10"), currency: "MXN" },
       { shareAmount: money("5"), currency: "USD" },
       { shareAmount: money("1"), currency: "XXX" }
     ];
-    expect((await shareAmounts({ sharedExpense: { participants } }, converter)).toFixed()).toBe("110");
-    expect((await shareAmounts({ sharedExpense: null }, converter)).toFixed()).toBe("0");
+    expect((await shareAmounts({ ...record, sharedExpense: { participants } }, converter)).toFixed()).toBe("110");
+    expect((await shareAmounts({ ...record, sharedExpense: null }, converter)).toFixed()).toBe("0");
   });
 });

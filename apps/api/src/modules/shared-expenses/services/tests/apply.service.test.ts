@@ -64,6 +64,7 @@ const participantUpdate = () => tx.sharedExpenseParticipant.updateMany.mock.call
 beforeEach(() => {
   tx = mockDeep<PrismaClient>();
   tx.sharedExpenseParticipant.updateMany.mockResolvedValue({ count: 1 });
+  tx.transaction.updateMany.mockResolvedValue({ count: 1 });
   tx.sharedExpenseParticipant.deleteMany.mockResolvedValue({ count: 1 });
   notifyMock.mockReset();
   deleteDataMock.mockReset();

@@ -18,3 +18,4 @@ Recomputed on read. Settlement income and payments leave income and expense tota
 Choosing and changing the category of an accepted share, group-category lines in personal budgets, and "Show records" on category totals.
 - A share of a refund (income with an expense-offset category) moves expense reimbursement from the owner to the participant; it never counts as anyone's income.
 - Shared card income counts as income for neither the owner nor a participant. Card credits still include marked records.
+- "Show records" explains each expense category total with its records, the first reusable piece of financial auditability; no new list or filter.
