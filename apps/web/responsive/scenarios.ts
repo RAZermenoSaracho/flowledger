@@ -200,7 +200,6 @@ export const scenarios: Scenario[] = [
       await page.getByText(/^Other members' records:/).waitFor();
       await page.getByText("Unknown date").first().waitFor();
       await page.getByText(/^Settlement, not counted: 1/).click();
-      await page.getByText("These lines do not add up to the total.").waitFor();
     }
   },
   {

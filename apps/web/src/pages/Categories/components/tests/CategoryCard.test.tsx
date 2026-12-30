@@ -112,7 +112,7 @@ describe("CategoryCard", () => {
     server.use(
       http.get("http://localhost:4000/reports/category-records", ({ request }) => {
         asked = new URL(request.url);
-        return HttpResponse.json({ scope: "group", currency: "MXN", total: "0", rounding: "0", reconciled: true, settlements: { count: 0, rows: [] }, partial: false, lines: [] });
+        return HttpResponse.json({ scope: "group", currency: "MXN", total: "0", rounding: "0", settlements: { count: 0, rows: [] }, partial: false, lines: [] });
       })
     );
     renderWithProviders(

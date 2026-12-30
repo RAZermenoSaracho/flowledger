@@ -215,11 +215,6 @@ export function ShowRecords({
           })}
           <Rounding value={data.rounding} currency={data.currency} />
           <p className="break-words font-semibold">Total: {formatKnownMoney(data.total, data.currency, data.partial)}</p>
-          {data.reconciled ? null : (
-            <p role="alert" className="text-coral dark:text-orange-300">
-              These lines do not add up to the total. Please report this.
-            </p>
-          )}
           {data.settlements.count ? (
             <details
               className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700"

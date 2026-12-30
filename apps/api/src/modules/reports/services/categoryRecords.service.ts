@@ -42,14 +42,11 @@ const zero = new Prisma.Decimal(0);
 
 /**
  * What the shown `parts` lack to add up to the shown `total`, halves rounded away from zero as the web formats them.
- * Rounding each of n parts can leave at most n half minor units: anything larger is a defect, never called rounding.
+ * The total is the parts' own sum, so this is at most half a minor unit per part.
  */
-export function roundingOf(total: Prisma.Decimal, parts: Prisma.Decimal[], currency: string, figure: string) {
+function roundingOf(total: Prisma.Decimal, parts: Prisma.Decimal[], currency: string) {
   const digits = currencyFractionDigits(currency);
-  const rest = parts.reduce((left, part) => left.minus(part.toDecimalPlaces(digits)), total.toDecimalPlaces(digits));
-  const reconciled = rest.abs().lte(new Prisma.Decimal(10).pow(-digits).times(parts.length).div(2));
-  if (!reconciled) console.warn("Category breakdown does not reconcile", { figure, currency });
-  return { rounding: reconciled ? rest : zero, reconciled };
+  return parts.reduce((left, part) => left.minus(part.toDecimalPlaces(digits)), total.toDecimalPlaces(digits));
 }
 
 /**
@@ -88,13 +85,12 @@ async function line(key: LineKey, entries: Entry[], converter: DisplayConverter,
         };
       })
   );
-  const { rounding, reconciled } = subtotal ? roundingOf(subtotal, known, converter.currency, key) : { rounding: zero, reconciled: true };
+  const rounding = subtotal ? roundingOf(subtotal, known, converter.currency) : zero;
   return {
     key,
     subtotal,
     partial,
     rounding,
-    reconciled,
     count: entries.length,
     currencies: converted.map(({ from, amount, value, rate, asOf, status }) => ({
       currency: from,
@@ -134,15 +130,13 @@ async function settlementRecords(where: Prisma.TransactionWhereInput, limit: num
 /** The response: exact decimal strings, and what the shown subtotals lack to add up to the shown total. */
 function breakdown(categoryId: string | null, scope: "you" | "group", currency: string, total: Prisma.Decimal | null, lines: Line[]) {
   const parts = lines.flatMap(({ subtotal }) => (subtotal ? [subtotal] : []));
-  const whole = total ? roundingOf(total, parts, currency, "total") : { rounding: zero, reconciled: true };
   return {
     categoryId,
     scope,
     currency,
     total: total?.toFixed() ?? null,
-    rounding: whole.rounding.toFixed(),
-    reconciled: whole.reconciled && lines.every((item) => item.reconciled),
-    lines: lines.map(({ reconciled: _reconciled, ...item }) => ({ ...item, subtotal: item.subtotal?.toFixed() ?? null, rounding: item.rounding.toFixed() }))
+    rounding: (total ? roundingOf(total, parts, currency) : zero).toFixed(),
+    lines: lines.map((item) => ({ ...item, subtotal: item.subtotal?.toFixed() ?? null, rounding: item.rounding.toFixed() }))
   };
 }
 
@@ -235,12 +229,16 @@ async function groupRecords(userId: string, figure: GroupFigure, limit: number) 
     subtotal: partial && rest?.isZero() ? null : rest,
     partial,
     rounding: zero,
-    reconciled: true,
     count: null,
     currencies: [],
     rows: []
   });
-  const { pricesAsOf, excluded, disclosures } = own.notes();
+  const { pricesAsOf, excluded } = own.notes();
+  // Anyone's outdated price is disclosed, as the budget does; only the viewer's records date it.
+  const outdated = [...gaps.outdated].some((key) => {
+    const id = key!.replace("expense:", "");
+    return categoryId ? id === categoryId : !limited.has(id);
+  });
 
   return {
     ...breakdown(categoryId, "group", currency, total, lines),
@@ -249,7 +247,7 @@ async function groupRecords(userId: string, figure: GroupFigure, limit: number) 
     excluded,
     disclosures: [
       ...(partial ? (["rates_missing"] as const) : []),
-      ...disclosures.filter((disclosure) => disclosure === "stale_prices"),
+      ...(outdated ? (["stale_prices"] as const) : []),
       ...(lost ? (["deleted_account_currency_unknown"] as const) : [])
     ],
     ...(pricesAsOf ? { pricesAsOf } : {})

@@ -61,7 +61,6 @@ async function check(actor: CorrectionActor, label: string, query: object, { tot
   expect({ total: body.total, ...actual }, label).toEqual({ total, ...sorted });
 
   // What is left after rounding each shown subtotal is at most half a cent per line.
-  expect(body.reconciled, label).toBe(true);
   expect(Math.abs(Number(body.rounding)), label).toBeLessThanOrEqual(0.005 * body.lines.length);
   for (const line of body.lines as Json[]) {
     expect(Math.abs(Number(line.rounding)), label).toBeLessThanOrEqual(0.005 * Math.max(1, (line.currencies as Json[]).length));

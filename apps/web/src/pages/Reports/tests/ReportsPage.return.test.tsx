@@ -33,7 +33,6 @@ function mockReports() {
     json("/reports/category-records", {
       scope: "you",
       rounding: "0",
-      reconciled: true,
       settlements: { count: 0, rows: [] },
       currency: "USD",
       total: "5",

@@ -9,7 +9,7 @@ A budget or report figure must be checkable by hand (#300 step 3). "Show records
 - Each breakdown says whose records it counts, sums exact amounts per currency and converts each sum once, and shows an explicit "Rounding" line only for cents.
 - "All group spending" and "Outside budget limits" open the same way; "All budgets" and "Group budget" say they are the sum of the cards.
 - Settlement records left out are listed.
-- `GET /reports/category-records` adds `recordType`, `scope=group`, `outsideBudgets`, `scope`, `rounding`, `reconciled`, `settlements` and `currencies` (web, `/v1`, MCP).
+- `GET /reports/category-records` adds `recordType`, `scope=group`, `outsideBudgets`, `scope`, `rounding`, `settlements` and `currencies` (web, `/v1`, MCP).
 
 Out of scope: report summary cards, cashflow months (later steps).
 

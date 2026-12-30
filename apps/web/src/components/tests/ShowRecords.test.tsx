@@ -23,7 +23,7 @@ const row = {
 };
 const empty = { subtotal: "0", partial: false, rounding: "0", count: 0, currencies: [], rows: [] };
 const usd = { currency: "USD", amount: "10", converted: "185", rate: "18.5", rateAsOf: null, outdated: false };
-const none = { settlements: { count: 0, rows: [] }, reconciled: true };
+const none = { settlements: { count: 0, rows: [] } };
 
 describe("ShowRecords", () => {
   it("loads on demand and shows each line's records, rate and how many of them", async () => {
@@ -101,7 +101,7 @@ describe("ShowRecords", () => {
     expect(screen.getAllByText(/^Rounding:/).map((node) => node.textContent)).toEqual(["Rounding: -MX$0.01", "Rounding: MX$0.01"]);
   });
 
-  it("lists the settlement records left out, and says when the lines miss the total", async () => {
+  it("lists the settlement records left out", async () => {
     server.use(
       http.get("http://localhost:4000/reports/category-records", () =>
         HttpResponse.json({
@@ -109,7 +109,6 @@ describe("ShowRecords", () => {
           currency: "MXN",
           total: "10",
           rounding: "0",
-          reconciled: false,
           partial: false,
           settlements: { count: 1, rows: [{ transactionId: "s1", name: "Paid back", date: "2026-12-02T12:00:00.000Z", amount: "400", currency: "USD" }] },
           lines: []
@@ -120,8 +119,7 @@ describe("ShowRecords", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "How is Food calculated?" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("These lines do not add up to the total.");
-    expect(screen.getByText("Settlement, not counted: 1")).toBeInTheDocument();
+    expect(await screen.findByText("Settlement, not counted: 1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Paid back" })).toHaveAttribute("href", "/transactions/s1");
   });
 });

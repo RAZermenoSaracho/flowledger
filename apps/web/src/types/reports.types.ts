@@ -93,8 +93,6 @@ export type CategoryRecords = RateNotes & {
   scope: "you" | "group";
   /** What the shown subtotals lack to add up to the shown total. */
   rounding: string;
-  /** `false` when the lines miss the total by more than rounding can explain. */
-  reconciled: boolean;
   /** The viewer's records that match but are left out as settlements. */
   settlements: {
     count: number;

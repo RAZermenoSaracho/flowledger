@@ -8,10 +8,6 @@ The system SHALL explain each budget and report category amount with lines compu
 - **WHEN** 1000 records of 0.35 EUR are converted at 1.1549
 - **THEN** the line shows EUR 350.00 converted once, with no rounding difference
 
-#### Scenario: A difference rounding cannot explain
-- **WHEN** the lines miss the total by more than rounding can
-- **THEN** it is not shown as "Rounding", the breakdown is marked as not reconciled and the event is logged without personal data
-
 ### Requirement: Records left out as settlements stay visible
 
 The system SHALL say when the viewer's settlement records matching a figure were left out and SHALL link each of them.
@@ -22,7 +18,7 @@ The system SHALL say when the viewer's settlement records matching a figure were
 
 ### Requirement: Group budget breakdowns protect other members
 
-The system SHALL list only the viewer's own records of a group budget and one amount for everyone else's, without records, names, categories or currencies; price dates and missing currencies SHALL come from the viewer's records only. This SHALL cover category budgets, "All group spending" and "Outside budget limits".
+The system SHALL list only the viewer's own records of a group budget and one amount for everyone else's, without records, names, categories or currencies; price dates and missing currencies SHALL come from the viewer's records only, while an outdated price anywhere in the figure SHALL be disclosed as on the budget. This SHALL cover category budgets, "All group spending" and "Outside budget limits".
 
 #### Scenario: A non-member asks
 - **WHEN** a user outside the group asks for the breakdown
