@@ -179,7 +179,7 @@ export async function getShareEntries(where: Prisma.TransactionWhereInput, conve
         select: {
           id: true,
           title: true,
-          transaction: { select: { type: true, categoryId: true, expenseOffsetCategoryId: true, date: true, ...chargedSelect } }
+          transaction: { select: { id: true, type: true, categoryId: true, expenseOffsetCategoryId: true, date: true, ...chargedSelect } }
         }
       }
     }
@@ -193,6 +193,7 @@ export async function getShareEntries(where: Prisma.TransactionWhereInput, conve
         type,
         categoryId: expenseOffsetCategoryId ?? categoryId,
         own: false,
+        transactionId: source.id as string | undefined,
         record: {
           id,
           sharedExpenseId: sharedExpense.id,
@@ -204,7 +205,7 @@ export async function getShareEntries(where: Prisma.TransactionWhereInput, conve
       };
       return asOffset(entry, Boolean(expenseOffsetCategoryId));
     }),
-    ...(await getOwnShares(where, converter)).map((share) => ({ ...share, own: true }))
+    ...(await getOwnShares(where, converter)).map((share) => ({ ...share, own: true, transactionId: undefined }))
   ];
 }
 
@@ -242,12 +243,12 @@ export async function getAcceptedShareRows(where: Prisma.TransactionWhereInput, 
  * share of another's record. A share with no stored date has no month, so the converter is told instead.
  */
 export async function getShareCashflowRows(where: Prisma.TransactionWhereInput, converter: DisplayConverter) {
-  return (await getShareEntries(where, converter)).flatMap(({ type, categoryId, currency, shareAmount, own, record }) => {
+  return (await getShareEntries(where, converter)).flatMap(({ type, categoryId, currency, shareAmount, own, record, transactionId }) => {
     if (!record.date) {
       converter.addUndated(shareAmount, currency, categoryId);
       return [];
     }
     const acceptedShares = own ? shareAmount.negated() : shareAmount;
-    return [{ type, date: record.date, categoryId, currency, amount: new Prisma.Decimal(0), acceptedShares, own }];
+    return [{ type, date: record.date, categoryId, currency, amount: new Prisma.Decimal(0), acceptedShares, own, transactionId }];
   });
 }

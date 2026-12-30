@@ -276,6 +276,38 @@ describe("getMonthlyCashflowReport — cap", () => {
   });
 });
 
+describe("getMonthlyCashflowReport — truncated shares", () => {
+  const record = (id: string, day: string) => ({
+    id,
+    date: new Date(day),
+    type: "expense",
+    amount: new Prisma.Decimal(10),
+    executionCurrency: "USD",
+    categoryId: null,
+    expenseOffsetCategoryId: null
+  });
+  const share = (source: ReturnType<typeof record>) => ({
+    id: `share-${source.id}`,
+    participantName: "Ana",
+    shareAmount: new Prisma.Decimal(4),
+    currency: "USD",
+    sharedExpense: { id: `expense-${source.id}`, title: "Dinner", transaction: { ...source, accountAmount: null, account: null } }
+  });
+
+  it("nets only the shares of the records it read", async () => {
+    const kept = record("kept", "2024-01-15T12:00:00Z");
+    const cut = record("cut", "2024-02-15T12:00:00Z");
+    prismaMock.transaction.findMany.mockResolvedValue([kept, cut] as never);
+    prismaMock.sharedExpenseParticipant.findMany.mockReset();
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([] as never).mockResolvedValueOnce([share(kept), share(cut)] as never);
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" }, 1);
+
+    expect(result.partial).toBe(true);
+    expect(result.cashflow.map((row) => [row.month, row.netExpenses])).toEqual([["2024-01", 6]]);
+  });
+});
+
 describe("getMonthlyCashflowReport", () => {
   it("converts each transaction to the target currency before building the cashflow", async () => {
     prismaMock.transaction.findMany.mockResolvedValue([
