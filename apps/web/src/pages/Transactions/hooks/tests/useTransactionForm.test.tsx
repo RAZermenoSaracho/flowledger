@@ -160,7 +160,7 @@ describe("useTransactionForm", () => {
 
   it.each([
     ["paid", split("10")],
-    ["requested", split("0", { relatedSettlements: [{ status: "pending" }] })]
+    ["requested", split("0", { relatedSettlements: [{ status: "pending", participantId: "p1" }] })]
   ])("keeps the shares and says why at once when they are already %s", (_, shared) => {
     const initial = draftFromTransaction(shared);
     const { result } = renderHook(() => useTransactionForm({ initial, original: shared }), { wrapper });
