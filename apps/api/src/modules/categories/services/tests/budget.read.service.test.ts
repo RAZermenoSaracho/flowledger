@@ -50,18 +50,32 @@ describe("listCategoryBudgets", () => {
     expect(result.total).toBeNull();
   });
 
-  it("discloses shares with an unknown date as the report does, and marks the total partial", async () => {
-    prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "1000")] as never);
+  it("discloses shares with an unknown date, on the affected line and the total", async () => {
+    prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "1000"), row("b", "1000")] as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, converter) => {
+      converter.addUndated(new Prisma.Decimal("40"), "MXN", "a");
+      return totals({}) as never;
+    });
+
+    const result = await listCategoryBudgets("u1", "UTC");
+    const note = "Partial figure: shares with an unknown date are not included.";
+
+    expect(result.undatedShares).toEqual(["40 MXN"]);
+    expect(result.budgets[0]).toMatchObject({ partial: true, note });
+    expect(result.budgets[1]).toMatchObject({ partial: false });
+    expect(result.total).toMatchObject({ partial: true, note });
+  });
+
+  it("discloses them when there are no budgets", async () => {
+    prismaMock.categoryUser.findMany.mockResolvedValue([] as never);
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
     vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, converter) => {
       converter.addUndated(new Prisma.Decimal("40"), "MXN");
       return totals({}) as never;
     });
 
-    const result = await listCategoryBudgets("u1", "UTC");
-
-    expect(result.undatedShares).toEqual(["40 MXN"]);
-    expect(result.total).toMatchObject({ partial: true, note: "Partial figure: shares with an unknown date are not included." });
+    expect(await listCategoryBudgets("u1", "UTC")).toMatchObject({ budgets: [], total: null, undatedShares: ["40 MXN"] });
   });
 
   it("says when a figure includes an outdated price", async () => {

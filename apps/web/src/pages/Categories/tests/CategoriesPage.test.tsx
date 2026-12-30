@@ -75,10 +75,10 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(screen.getByText("Archived")).toBeInTheDocument());
   });
 
-  it("says which shares are left out of the budgets because their date is unknown", async () => {
+  it("says which shares are left out because their date is unknown, even with no budgets", async () => {
     server.use(
       http.get(`${API_URL}/categories/budgets`, () =>
-        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [budget], total: null, undatedShares: ["40 MXN"] })
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [], total: null, undatedShares: ["40 MXN"] })
       )
     );
     renderWithProviders(<CategoriesPage />);

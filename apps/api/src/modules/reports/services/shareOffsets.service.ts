@@ -97,9 +97,9 @@ async function getOwnShares(where: Prisma.TransactionWhereInput, converter: Disp
   if (record.date) {
     const unknown = await prisma.sharedExpenseParticipant.findMany({
       where: { ...own, shareAmount: { gt: 0 }, sharedExpense: { ...removed, originDate: null } },
-      select: { shareAmount: true, currency: true }
+      select: { shareAmount: true, currency: true, categoryId: true }
     });
-    unknown.forEach((share) => converter.addUndated(share.shareAmount, share.currency));
+    unknown.forEach((share) => converter.addUndated(share.shareAmount, share.currency, share.categoryId));
   }
   const refundCategories = await removedRefundCategories(shares.map((share) => share.sharedExpense));
   return shares.map(({ sharedExpense, ...share }) => {
@@ -174,7 +174,7 @@ export async function getOwnShareCashflowRows(where: Prisma.TransactionWhereInpu
     (await getOwnShares(where, converter)).map(async ({ type, date, categoryId, currency, shareAmount }) => {
       // Cashflow is by month: an unknown date has no row.
       if (!date) {
-        converter.addUndated(shareAmount, currency);
+        converter.addUndated(shareAmount, currency, categoryId);
         return [];
       }
       const { value } = await converter.convert(shareAmount, currency);

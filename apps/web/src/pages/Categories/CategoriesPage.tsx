@@ -174,6 +174,7 @@ export function CategoriesPage() {
           Budget progress is unavailable.
         </p>
       ) : null}
+      <RateNotice notes={[budgetsQuery.data]} />
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
@@ -184,7 +185,6 @@ export function CategoriesPage() {
               Your budgets use different currencies, so there is no total.
             </p>
           )}
-          <RateNotice notes={[budgetsQuery.data]} />
         </Card>
       ) : null}
       <ListView

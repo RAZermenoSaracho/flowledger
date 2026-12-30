@@ -12,6 +12,7 @@ export function createDisplayConverter(to: string) {
   const rates = new Map<string, ReturnType<typeof getDisplayRate>>();
   const excluded = new Set<string>();
   const undated = new Map<string, Prisma.Decimal>();
+  const undatedCategories = new Set<string | null>();
   let outdated = false;
   let oldest: string | undefined;
 
@@ -37,8 +38,13 @@ export function createDisplayConverter(to: string) {
       return { value, status: "outdated", asOf };
     },
     /** Records an amount a dated figure had to leave out because its date is unknown. */
-    addUndated(amount: Prisma.Decimal, from: string) {
+    addUndated(amount: Prisma.Decimal, from: string, categoryId: string | null = null) {
+      undatedCategories.add(categoryId);
       undated.set(from, undated.get(from)?.plus(amount) ?? amount);
+    },
+    /** Whether an amount left out for its unknown date belongs to this category. */
+    undatedIn(categoryId: string) {
+      return undatedCategories.has(categoryId);
     },
     notes(): RateNotes {
       return {

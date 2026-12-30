@@ -264,13 +264,14 @@ export function useDebtSettlementWorkflow({
 
   function defaultDraftFor(debt: Debt): SettlementDraft {
     const origin = sharedExpenseOrigin(debt.sharedExpense);
+    // An income's category (or a removed refund's offset category) is not what the debtor's payment is filed under.
     const originalCategoryId =
-      origin.groupId && origin.categoryId ? origin.categoryId : "";
+      origin.type !== "income" && origin.groupId && origin.categoryId ? origin.categoryId : "";
     return {
       amount: availableSettlementAmount(debt),
       accountAmount: "",
       accountId: accounts[0]?.id ?? "",
-      categoryId: originalCategoryId || (privateExpenseCategories[0]?.id ?? ""),
+      categoryId: originalCategoryId || (categoryOptionsFor(debt)[0]?.id ?? ""),
       note: "",
       paymentInfo: ""
     };

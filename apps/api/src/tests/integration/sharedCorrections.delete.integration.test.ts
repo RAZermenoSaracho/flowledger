@@ -81,7 +81,7 @@ describe("removing a shared record only", () => {
     const keep = () => confirmed((confirm) => owner.as(request(app).delete(`/transactions/${txId}`)).query({ shares: "keep", ...(confirm ? { confirm } : {}) }));
     const group = async () => (await owner.as(request(app).get(`/groups/${groupId}`))).body.group.summary;
     const cancel = () => confirmed((confirm) => owner.as(request(app).delete(`/transactions/${txId}`)).query(confirm ? { confirm } : {}));
-    return { owner, participant, share, keep, cancel, group, categories };
+    return { owner, participant, share, keep, cancel, group, categories, txId };
   }
 
   it("keeps an income share at what was paid or less, and counted as before", async () => {
@@ -105,6 +105,21 @@ describe("removing a shared record only", () => {
     expect(Number((await prisma.sharedExpenseParticipant.findUniqueOrThrow({ where: { id: p.share.id } })).shareAmount)).toBe(30);
     expect(await p.participant.debts()).toEqual({ owed: 0, owesBack: 0 });
     expect(await p.participant.balance()).toBe(1030);
+  });
+
+  // Known defect: nothing stored says a removed income was on a credit card. Drop `.fails` with the column that does.
+  it.fails.each(["keep", "cancel"] as const)("keeps shared card income out of the participant's income after %s", async (path) => {
+    const p = await pair("income", (categories) => ({ categoryId: categories.income }));
+    const card = (await p.owner.as(request(app).post("/accounts")).send({ name: "Visa", type: "credit_card", currency: "USD" })).body.account.id;
+    await prisma.transaction.update({ where: { id: p.txId }, data: { accountId: card, creditCardKind: "cashback" } });
+    const asked = await p.owner.as(request(app).post(`/debts/${p.share.id}/settlement-request`))
+      .send({ amount: "40", accountId: p.owner.accountId, categoryId: p.categories.expense });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    expect((await p.participant.approve(asked.body.settlementRequest.id, p.categories.income)).status).toBe(200);
+    expect(await p.participant.report()).toMatchObject({ totalNetIncome: 0 });
+
+    expect((await p[path]()).status).toBe(204);
+    expect(await p.participant.report()).toMatchObject({ totalNetIncome: 0 });
   });
 
   it("leaves a participant's report and budget as they were for a shared refund", async () => {

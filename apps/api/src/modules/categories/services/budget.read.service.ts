@@ -52,25 +52,28 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { preferredCurrency: true } });
   const currencies = [...new Set(rows.map((row) => row.monthlyBudgetCurrency!))];
+  // With no budgets the figures are still read, to say what they would have left out.
+  const valuationCurrencies = currencies.length ? currencies : [(user.preferredCurrency || "USD").toUpperCase()];
   const totalsByCurrency = new Map(
     await Promise.all(
-      currencies.map(async (currency) => {
+      valuationCurrencies.map(async (currency) => {
         const gaps = { unconverted: new Set<string | null>(), outdated: new Set<string | null>() };
         const converter = createDisplayConverter(currency);
         const totals = await getCategoryTotals(userId, filters, converter, gaps);
-        return [currency, { ...totals, ...gaps, undatedShares: converter.notes().undatedShares }] as const;
+        return [currency, { ...totals, ...gaps, converter }] as const;
       })
     )
   );
 
   // Every converter saw the same shares, so any one of them lists what the dated figures had to leave out.
-  const undatedShares = totalsByCurrency.values().next().value?.undatedShares;
+  const undatedShares = totalsByCurrency.values().next().value!.converter.notes().undatedShares;
   const zero = new Prisma.Decimal(0);
   const valued = rows.map((row) => {
     const currency = row.monthlyBudgetCurrency!;
     const totals = totalsByCurrency.get(currency)!;
     const key = `expense:${row.categoryId}`;
     const limit = row.monthlyBudget!;
+    const unconverted = totals.unconverted.has(key) || totals.unconverted.has(row.categoryId);
     const spent = (totals.rowTotals.get(key) ?? zero).minus(totals.reimbursementsByCategoryId.get(row.categoryId) ?? zero);
     return {
       categoryId: row.categoryId,
@@ -80,16 +83,18 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
       ...figures(
         limit,
         spent,
-        totals.unconverted.has(key) || totals.unconverted.has(row.categoryId),
-        totals.outdated.has(key) || totals.outdated.has(row.categoryId)
+        unconverted,
+        totals.outdated.has(key) || totals.outdated.has(row.categoryId),
+        totals.converter.undatedIn(row.categoryId)
       ),
+      unconverted,
       outdated: totals.outdated.has(key) || totals.outdated.has(row.categoryId),
       // Rounded down so the figure never reads 100 before the limit is reached.
       percent: spent.div(limit).times(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN)
     };
   });
 
-  const budgets = valued.map(({ outdated: _outdated, ...budget }) => budget);
+  const budgets = valued.map(({ outdated: _outdated, unconverted: _unconverted, ...budget }) => budget);
   const sum = (pick: (budget: (typeof budgets)[number]) => string) =>
     budgets.reduce((acc, budget) => acc.plus(pick(budget)), zero);
   const total =
@@ -99,7 +104,7 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
           ...figures(
             sum((b) => b.limit),
             sum((b) => b.spent),
-            budgets.some((b) => b.partial),
+            valued.some((b) => b.unconverted),
             valued.some((b) => b.outdated),
             Boolean(undatedShares)
           )
