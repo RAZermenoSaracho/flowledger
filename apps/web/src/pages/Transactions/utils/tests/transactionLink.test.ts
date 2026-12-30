@@ -29,6 +29,14 @@ describe("transaction filter links", () => {
     });
   });
 
+  it("takes no value from the link for an operator that has none", () => {
+    for (const operator of ["isNull", "isNotNull"]) {
+      const domain = linkedDomain(`[["categoryId","${operator}",{"toString":1,"valueOf":1}]]`, fields);
+
+      expect(domain?.children).toEqual([expect.objectContaining({ operator, value: "" })]);
+    }
+  });
+
   it.each([
     null,
     "not json",
@@ -39,7 +47,11 @@ describe("transaction filter links", () => {
     '[["date",">=","yesterday"]]',
     '[["amount",">","abc"]]',
     '[["date","between",["2026-01-01"]]]',
-    '[{"any":[["type","=","expense"],["type","=","nope"]]}]'
+    '[{"any":[["type","=","expense"],["type","=","nope"]]}]',
+    '[["categoryId","=",{"toString":1}]]',
+    '[["categoryId","in",[1]]]',
+    '[["amount",">",5]]',
+    '[["name","=",null]]'
   ])("applies nothing the user could not set: %s", (input) => {
     expect(linkedDomain(input, fields)).toBeUndefined();
   });

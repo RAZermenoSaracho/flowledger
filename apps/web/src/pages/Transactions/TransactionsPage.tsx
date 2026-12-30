@@ -14,6 +14,8 @@ import { TransactionTotals } from "./components/TransactionTotals";
 import { useImportedTransactionsWorkflow } from "./hooks/useImportedTransactionsWorkflow";
 import { useTransactionSearchFields } from "./hooks/useTransactionSearchFields";
 import { linkedDomain } from "./utils/transactionLink";
+import { domainToWhere } from "../../utils/searchDomain";
+import { structuralEqual } from "../../utils/structuralEqual";
 import { transactionGroupKey } from "./utils/transactions";
 import {
   TRANSACTION_DEFAULT_SEARCH_FIELD,
@@ -126,7 +128,15 @@ export function TransactionsPage() {
       ),
     [transactions.items, transactionQuery.groupBy]
   );
-  useRememberListView("transactions", { query: transactionQuery, offset: transactions.pager.offset });
+  // Once the search differs from the link's, a copied URL must not carry the old filters.
+  const editedLink =
+    Boolean(transactionQuery.domain) &&
+    !structuralEqual(transactionQuery.where, linked && domainToWhere(linked, transactionSearchFields));
+  useRememberListView(
+    "transactions",
+    { query: transactionQuery, offset: transactions.pager.offset },
+    editedLink ? "filters" : undefined
+  );
   const displayedIds = (groupedTransactions?.flatMap((group) => group.items) ?? transactions.items).map(
     (transaction) => transaction.id
   );

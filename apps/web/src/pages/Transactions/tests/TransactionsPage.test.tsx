@@ -8,6 +8,7 @@ import { server } from "../../../tests/mocks/server";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { TransactionsPage } from "../TransactionsPage";
+import { createTestRouter } from "../../../tests/utils/TestRouter";
 import { transactionsLink } from "../utils/transactionLink";
 
 function LocationProbe() {
@@ -142,6 +143,21 @@ describe("TransactionsPage", () => {
     await waitFor(() => expect(asked["/transactions"]).toContainEqual(where));
     await waitFor(() => expect(asked["/transactions/summary"]).toContainEqual(where));
     expect(screen.getByText("No transactions found.")).toBeInTheDocument();
+  });
+
+  it("keeps a link's filters in the URL until the search is edited", async () => {
+    mockBaseline();
+    const link = transactionsLink([["categoryId", "=", "not-mine"]]);
+    const router = createTestRouter([link]);
+    renderWithProviders(<TransactionsPage />, { withAuth: true, router });
+
+    const chip = await screen.findByRole("button", { name: /^Remove .* filter$/ });
+    await waitFor(() => expect(router.state.location.state).toMatchObject({ views: { transactions: {} } }));
+    expect(router.state.location.search).toContain("filters=");
+
+    await userEvent.click(chip);
+
+    await waitFor(() => expect(router.state.location.search).toBe(""));
   });
 
   it("defaults to the Transactions tab, listing transactions", async () => {

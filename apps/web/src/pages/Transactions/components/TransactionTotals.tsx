@@ -46,7 +46,7 @@ export function TransactionTotals({ where }: { where?: WhereNode }) {
           {formatMoney(data.expenses, data.currency)}
         </p>
       ) : null}
-      <p className="text-xs text-slate-500 dark:text-slate-400">Transfers, settlements and card credits are not counted.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Full record amounts, before others' shares. Transfers, settlements and card credits are not counted.</p>
       <RateNotice notes={[data]} />
     </section>
   );

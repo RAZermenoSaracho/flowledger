@@ -82,6 +82,22 @@ describe("useListView", () => {
   });
 });
 
+describe("useRememberListView with a stale URL parameter", () => {
+  it("drops it in the write that saves the search, keeping the others", async () => {
+    const query = { domain };
+    const { result } = renderHook(
+      () => {
+        useRememberListView("list", { query, offset: 0 }, "filters");
+        return useLocation();
+      },
+      { wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/x?tab=a&filters=b"]}>{children}</MemoryRouter> }
+    );
+
+    await waitFor(() => expect(result.current.search).toBe("?tab=a"));
+    expect(result.current.state).toMatchObject({ views: { list: { offset: 0 } } });
+  });
+});
+
 describe("useHistoryState", () => {
   const read = (state?: unknown) =>
     renderHook(

@@ -26,12 +26,15 @@ export function useListView(key: string) {
   return { query, setQuery, searchProps, initialOffset: saved?.offset };
 }
 
-/** Keeps a list's search and page window in its own history entry, so returning to it restores them. */
-export function useRememberListView(key: string, { query, offset }: ListViewState) {
+/**
+ * Keeps a list's search and page window in its own history entry, so returning to it restores them. `staleParam` names a
+ * URL parameter the search no longer matches, dropped in the same write.
+ */
+export function useRememberListView(key: string, { query, offset }: ListViewState, staleParam?: string) {
   // A SearchBar has not reported yet while the query has no domain.
   const ready = !query || Boolean(query.domain);
   const view = useMemo(() => ({ query, offset }), [query, offset]);
-  useRememberView(key, ready ? view : undefined);
+  useRememberView(key, ready ? view : undefined, staleParam);
 }
 
 /**
@@ -47,7 +50,7 @@ export function useHistoryState<T>(key: string, initial: T) {
 }
 
 /** Writes `view`, once defined, to the current history entry. Call once per page: two writers would undo each other. */
-function useRememberView<T>(key: string, view: T | undefined) {
+function useRememberView<T>(key: string, view: T | undefined, staleParam?: string) {
   const location = useLocation();
   const navigate = useNavigate();
   const [pending, setPending] = useState<{ location: Location; view: T }>();
@@ -60,10 +63,14 @@ function useRememberView<T>(key: string, view: T | undefined) {
   }, [view, location]);
 
   useEffect(() => {
-    if (pending?.location !== location || structuralEqual(savedViews(location.state)?.[key], pending.view)) return;
-    navigate(location, {
+    if (pending?.location !== location) return;
+    const params = new URLSearchParams(location.search);
+    const stale = Boolean(staleParam && params.has(staleParam));
+    if (!stale && structuralEqual(savedViews(location.state)?.[key], pending.view)) return;
+    if (stale) params.delete(staleParam!);
+    navigate(stale ? { ...location, search: params.toString() } : location, {
       replace: true,
       state: { ...ownedState(location.state), owner: historyOwner(), views: { ...savedViews(location.state), [key]: pending.view } }
     });
-  }, [pending, key, location, navigate]);
+  }, [pending, key, location, navigate, staleParam]);
 }

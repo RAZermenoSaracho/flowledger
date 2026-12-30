@@ -32,9 +32,11 @@ export function transactionsLink(filters: LinkFilter[]) {
 
 function condition(raw: unknown, fields: SearchFieldConfig[]) {
   if (!Array.isArray(raw)) return undefined;
-  const [name, operator, value = ""] = raw as LinkCondition;
+  const [name, operator, given = ""] = raw as LinkCondition;
   const field = fields.find((candidate) => candidate.name === name);
   if (!field || !operatorsForField(field).includes(operator)) return undefined;
+  // These take no value, and whatever the link carries there is never rendered.
+  const value = operator === "isNull" || operator === "isNotNull" ? "" : given;
   if (operator !== "isNull" && operator !== "isNotNull") {
     const values = Array.isArray(value) ? value : [value];
     const many = operator === "in" || operator === "notIn" || operator === "between";
@@ -44,6 +46,7 @@ function condition(raw: unknown, fields: SearchFieldConfig[]) {
       entry !== "" &&
       (field.type !== "date" || DATE_VALUE.test(entry)) &&
       (field.type !== "number" || Number.isFinite(Number(entry))) &&
+      (field.type !== "boolean" || entry === "true" || entry === "false") &&
       (CLOSED_VALUES[name]?.includes(entry) ?? true);
     if (!values.every(valid)) return undefined;
   }
