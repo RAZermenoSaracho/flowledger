@@ -3,12 +3,11 @@ import { prisma } from "../../../db/prisma.js";
 import { transactionBalanceDelta } from "../../transactions/utils/transactionCalculations.js";
 import type { ContainedDeltas, OpeningBalanceChange, OpeningBalanceReason } from "../types/openingBalance.types.js";
 
-/** When each account's bank balance was last fetched and linked; accounts without that time are absent. */
+/** When the bank balance each account rests on was fetched (at most one link per account has a time); others are absent. */
 async function loadBalanceTimes(tx: Prisma.TransactionClient, userId: string, accountIds: string[]) {
   const links = await tx.providerAccount.findMany({
     where: { userId, accountId: { in: accountIds }, balanceAsOf: { not: null } },
-    select: { accountId: true, balanceAsOf: true },
-    orderBy: { balanceAsOf: "asc" }
+    select: { accountId: true, balanceAsOf: true }
   });
   return new Map(links.map((link) => [link.accountId!, link.balanceAsOf!]));
 }

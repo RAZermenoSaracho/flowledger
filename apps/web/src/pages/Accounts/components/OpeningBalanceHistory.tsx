@@ -28,7 +28,7 @@ export function OpeningBalanceHistory({ account }: { account: Pick<Account, "cur
       ) : null}
       {opening.historyMayBeCountedTwice ? (
         <p className="text-amber-700 dark:text-amber-300">
-          The date of this account's bank balance is unknown, so imported history may be counted twice.
+          A linked bank connection has no dated balance, so its imported history may be counted twice.
         </p>
       ) : null}
       {opening.changes.length ? (

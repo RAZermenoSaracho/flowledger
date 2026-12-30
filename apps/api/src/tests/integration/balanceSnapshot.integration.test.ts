@@ -269,4 +269,19 @@ describe("bank balance snapshot", () => {
     expect(history.at(-1)![2]).toBe(after.initialBalance);
     expect(after.currentBalance).toBe("1000");
   });
+
+  it("keeps the first link's time when a second bank is linked without replacing, and says so", async () => {
+    const { link, confirm, importRow, account } = await session();
+    const first = await link("a", 1000);
+    const id = (await confirm(first.id)).accounts[0].linkedAccountId as string;
+    const second = await link("b", 1000, new Date("2026-03-20T00:00:00Z"));
+    await confirm(second.id, { accountId: id });
+
+    await importRow(first.id, "after-a", -50, "2026-03-15T00:00:00Z");
+    await importRow(second.id, "before-a", -30, "2026-03-01T00:00:00Z");
+
+    const after = await account(id);
+    expect(after.currentBalance).toBe("950");
+    expect(after.openingBalance).toMatchObject({ balanceAsOf: READ_AT.toISOString(), historyMayBeCountedTwice: true });
+  });
 });

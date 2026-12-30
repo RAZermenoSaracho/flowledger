@@ -126,17 +126,16 @@ function expandVirtualConditions(
 
 /**
  * How the account's `initialBalance` relates to its bank and how it changed; null for a manual account never changed.
- * A linked account whose bank balance was never dated may count imported history twice.
+ * Imported history of a link without a dated balance may be counted twice.
  */
 function openingBalanceSummary(
   account: { providerAccounts?: { balanceAsOf?: Date | null }[] },
   changes: OpeningBalanceChange[]
 ) {
   const links = account.providerAccounts ?? [];
-  const times = links.flatMap((link) => link.balanceAsOf ?? []).sort((a, b) => b.getTime() - a.getTime());
-  const balanceAsOf = times[0] ?? null;
+  const balanceAsOf = links.find((link) => link.balanceAsOf)?.balanceAsOf ?? null;
   return links.length || changes.length
-    ? { balanceAsOf, historyMayBeCountedTwice: links.length > 0 && !balanceAsOf, changes }
+    ? { balanceAsOf, historyMayBeCountedTwice: links.some((link) => !link.balanceAsOf), changes }
     : null;
 }
 

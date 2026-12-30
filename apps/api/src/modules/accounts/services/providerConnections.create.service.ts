@@ -139,22 +139,23 @@ async function createOrLinkProviderAccount(input: {
         })
       ).id;
 
-    // A time is safe only if nothing imported is already in the balance being kept: whether such a row was absorbed is
-    // judged from the account's times, which this one would change. Unknown is disclosed; guessed is not reversible.
-    const keepsImports =
+    // A kept balance gets a time only if nothing is already judged against this account: no imported row in it, and no
+    // earlier link's time it rests on. Unknown is disclosed; a later time would reinterpret what was counted.
+    const leavesUndated =
       input.accountId !== undefined &&
       !input.replaceBalanceOfAccountId &&
-      (await tx.transaction.count({
+      ((await tx.transaction.count({
         where: {
           userId: input.userId,
           providerImportedTransaction: { isNot: null },
           OR: [{ accountId }, { transferToAccountId: accountId }]
         }
-      })) > 0;
+      })) > 0 ||
+        (await tx.providerAccount.count({ where: { userId: input.userId, accountId, balanceAsOf: { not: null } } })) > 0);
 
     const claimed = await tx.providerAccount.updateMany({
       where: { id: providerAccount.id, userId: input.userId, accountId: null },
-      data: { accountId, balanceAsOf: keepsImports ? null : balanceAsOf }
+      data: { accountId, balanceAsOf: leavesUndated ? null : balanceAsOf }
     });
     if (claimed.count !== 1) throw conflict(LINKED_AT_THE_SAME_TIME);
 
