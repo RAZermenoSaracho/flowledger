@@ -253,6 +253,29 @@ export function AddAccountCard({
                           )
                         )}
                       </SelectField>
+                      {isSelected &&
+                      sync.providerAccountLinkTargets[providerAccount.id] &&
+                      providerAccount.balance !== null &&
+                      providerAccount.balance !== undefined ? (
+                        <label className="flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1 h-4 w-4 shrink-0"
+                            checked={sync.providerAccountReplacements[providerAccount.id] ?? false}
+                            onChange={(event) =>
+                              sync.setProviderAccountReplacements((replacements) => ({
+                                ...replacements,
+                                [providerAccount.id]: event.target.checked
+                              }))
+                            }
+                          />
+                          <span className="min-w-0 break-words">
+                            Replace this account's balance with the bank's{" "}
+                            {formatMoney(providerAccount.balance, providerAccount.currency ?? "USD")}. Unchecked, its
+                            balance stays as it is.
+                          </span>
+                        </label>
+                      ) : null}
                     </div>
                   );
                 }

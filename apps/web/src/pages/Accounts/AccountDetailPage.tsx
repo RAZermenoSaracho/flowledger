@@ -28,6 +28,7 @@ import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
 import { AccountGoalSection } from "./components/AccountGoalSection";
+import { OpeningBalanceHistory } from "./components/OpeningBalanceHistory";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -253,6 +254,8 @@ export function AccountDetailPage() {
               </EditableField>
             )}
           </div>
+
+          {account ? <OpeningBalanceHistory account={account} /> : null}
 
           <AccountTypeSections type={values.type} draft={draft} />
 

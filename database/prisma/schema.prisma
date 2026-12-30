@@ -743,6 +743,8 @@ model ProviderAccount {
   lastSyncAt              DateTime?
   lastSyncSuccessAt       DateTime?
   lastSyncFailureAt       DateTime?
+  /// When the bank balance that the linked account's `initialBalance` rests on was read; null when unknown.
+  balanceAsOf             DateTime?
   rawData                 Json?
   createdAt               DateTime                      @default(now())
   updatedAt               DateTime                      @updatedAt

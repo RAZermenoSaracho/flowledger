@@ -5,7 +5,7 @@ import {
   type UpdateAccountInput
 } from "@flowledger/shared";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
 import type { CardBillingAccount } from "../types/creditCardBilling.types.js";
@@ -13,6 +13,7 @@ import { toCycleConfig } from "../utils/creditCardBilling.js";
 import { validateCycleSequence } from "../utils/creditCardCycle.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { loadCardOverrides } from "./creditCard.read.service.js";
+import { recordOpeningBalanceChange } from "./openingBalance.service.js";
 
 const CARD_FIELDS = [
   "creditLimit",
@@ -137,12 +138,21 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
   const changesCardCurrency = changesCurrency && existing.type === "credit_card" && !leavesCard;
   const cleared = leavesCard ? Object.fromEntries(CARD_FIELDS.map((field) => [field, null])) : {};
   const setsGoal = body.goalAmount !== undefined || body.goalDate !== undefined;
+  const changesOpening =
+    body.initialBalance !== undefined && !existing.initialBalance.equals(body.initialBalance);
   // A goal is checked against the row as the transaction sees it, so a concurrent change of type, currency or amount
   // cannot slip between the check and the write.
   const write = async (tx: Prisma.TransactionClient) => {
     const row = setsGoal ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
+    if (changesOpening) {
+      const { initialBalance } = await tx.account.findFirstOrThrow({
+        where: { id: existing.id, userId },
+        select: { initialBalance: true }
+      });
+      await recordOpeningBalanceChange(tx, userId, existing.id, initialBalance, new Prisma.Decimal(body.initialBalance!), "manual_edit");
+    }
     return tx.account.update({
       where: { id: existing.id },
       data: { ...cleared, ...body, ...goalPatch(row, body, currencyChanges) }
@@ -190,7 +200,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     );
   }
 
-  return write(prisma);
+  return changesOpening ? prisma.$transaction(write) : write(prisma);
 }
 
 /** Marks an account archived, throwing a 404 if it isn't owned by `userId`. */

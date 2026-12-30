@@ -35,7 +35,9 @@ export const confirmProviderAccountsSchema = z.object({
     .array(
       z.object({
         providerAccountId: z.string().trim().min(1),
-        accountId: z.string().trim().min(1).optional()
+        accountId: z.string().trim().min(1).optional(),
+        /** Confirms that the existing account's balance becomes the bank's. */
+        replaceBalance: z.boolean().optional()
       })
     )
     .min(1)

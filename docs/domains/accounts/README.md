@@ -38,6 +38,14 @@ The web app offers Archive or Restore and Delete from the three-dot menu of each
 
 Provider accounts are imported into `ProviderAccount` rows and only become user accounts after the user confirms the link; their transactions are staged for [review](../transactions/imports.md). Provider sync, availability and the auto-sync scheduler are in [Integrations](../../integrations/README.md).
 
+## Bank balance snapshot
+
+Confirming a link records when the bank balance was read (`ProviderAccount.balanceAsOf`, the sync that stored it; never set without one, and links made before it existed stay `null` and behave as before).
+
+- A new account starts at that balance. An existing account keeps its balance unless the user confirms replacing it (`replaceBalance: true` on `POST /providers/accounts/confirm`), which sets `initialBalance` so the balance at `balanceAsOf` equals the bank's (400 without a reported balance or with another currency).
+- Imported transactions the provider dates at or before `balanceAsOf` are already in that balance: the current balance does not move when they are imported, however often or in whatever overlap. The **opening balance** (before all recorded transactions) is `initialBalance` minus their effect, and every balance, billing period and reminder is computed from it. Rows dated later add as usual. A transaction dated before the read that the bank had not yet counted is indistinguishable and is treated as counted.
+- `GET /accounts` returns `openingBalance` (`balance`, `balanceAsOf`, `changes` with `at`, `reason`, `before`, `after`, `transactionIds`); the account page shows it. Replacements and manual `initialBalance` edits are kept in `TransactionCorrection` under the account id; import entries are derived from the imported transactions, so deleting one removes its entry.
+
 ## Web
 
 Accounts open in a shared Form View with type-specific sections (holdings tab, credit-card billing, net contributions). The behavior is specified in `openspec/specs/account-form-view/spec.md`.

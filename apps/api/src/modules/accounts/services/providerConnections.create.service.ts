@@ -15,6 +15,9 @@ import {
   normalizeAccountType,
   providerAccountSummary
 } from "../utils/providerAccountMetadata.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
+import { calculateAccountBalance } from "../../transactions/utils/transactionCalculations.js";
+import { loadHistoricalImports, recordOpeningBalanceChange } from "./openingBalance.service.js";
 
 /** Starts a provider connection flow for the requested institution (or bare connector, when no institution catalog entry is selected), throwing 503 if the provider is switched off, or 404/501 if not offered or unconfigured. */
 export async function createConnection(
@@ -92,6 +95,7 @@ async function createOrLinkProviderAccount(input: {
   userId: string;
   providerAccountId: string;
   accountId?: string;
+  replaceBalance?: boolean;
 }) {
   const providerAccount = await prisma.providerAccount.findFirst({
     where: {
@@ -110,17 +114,33 @@ async function createOrLinkProviderAccount(input: {
 
   if (providerAccount.accountId) return providerAccount;
 
+  const metadata = getRecord(providerAccount.accountMetadata);
+  const balance = parseBalance(metadata.balance);
+  // The sync that stored the balance also stamped this; without either there is no dated balance to rest on.
+  const balanceAsOf = balance ? providerAccount.lastSyncSuccessAt : null;
+
   if (input.accountId) {
     await assertUserAccount(input.userId, input.accountId);
+    const accountId = input.accountId;
 
-    return prisma.providerAccount.update({
-      where: { id: providerAccount.id },
-      data: { accountId: input.accountId },
-      include: { account: true, connection: true }
-    });
+    return runSerializable(async (tx) => {
+      const linked = await tx.providerAccount.update({
+        where: { id: providerAccount.id },
+        data: { accountId, balanceAsOf },
+        include: { account: true, connection: true }
+      });
+      if (!input.replaceBalance) return linked;
+      if (!balance || !balanceAsOf) {
+        throw new HttpError(400, "The bank has not reported a balance for this account");
+      }
+      await replaceBalance(tx, input.userId, accountId, balance, balanceAsOf, getString(metadata.currency));
+      return tx.providerAccount.findUniqueOrThrow({
+        where: { id: providerAccount.id },
+        include: { account: true, connection: true }
+      });
+    }, "The account was changed at the same time. Please retry");
   }
 
-  const metadata = getRecord(providerAccount.accountMetadata);
   const account = await prisma.account.create({
     data: {
       userId: input.userId,
@@ -128,32 +148,63 @@ async function createOrLinkProviderAccount(input: {
       type: normalizeAccountType(metadata.type),
       identifier: null,
       currency: getString(metadata.currency)?.toUpperCase() ?? "USD",
-      initialBalance: parseBalance(metadata.balance)
+      initialBalance: balance ?? new Prisma.Decimal(0)
     }
   });
 
   return prisma.providerAccount.update({
     where: { id: providerAccount.id },
-    data: { accountId: account.id },
+    data: { accountId: account.id, balanceAsOf },
     include: { account: true, connection: true }
   });
 }
 
-/** Exact `Decimal` from a provider-reported balance (string or number as received); anything non-numeric becomes 0. */
-function parseBalance(raw: unknown): Prisma.Decimal {
-  if (typeof raw !== "string" && typeof raw !== "number") return new Prisma.Decimal(0);
+/** Sets `initialBalance` so the account shows the bank's `balance` as of `balanceAsOf`; rows dated later still add to it. */
+async function replaceBalance(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  accountId: string,
+  balance: Prisma.Decimal,
+  balanceAsOf: Date,
+  currency: string | undefined
+) {
+  const account = await tx.account.findFirstOrThrow({
+    where: { id: accountId, userId },
+    select: { initialBalance: true, currency: true }
+  });
+  if (currency && currency.toUpperCase() !== account.currency) {
+    throw new HttpError(400, `The bank balance is in ${currency.toUpperCase()}, not the account's ${account.currency}`);
+  }
+  const contained = new Set(
+    ((await loadHistoricalImports(userId, [accountId], tx)).get(accountId) ?? []).map((row) => row.transactionId)
+  );
+  const rows = await tx.transaction.findMany({
+    where: { userId, date: { lte: balanceAsOf }, OR: [{ accountId }, { transferToAccountId: accountId }] },
+    select: { id: true, accountId: true, transferToAccountId: true, type: true, accountAmount: true, destinationAmount: true }
+  });
+  const initialBalance = balance.minus(
+    calculateAccountBalance(accountId, rows.filter((row) => !contained.has(row.id)))
+  );
+  if (initialBalance.equals(account.initialBalance)) return;
+  await tx.account.update({ where: { id: accountId }, data: { initialBalance } });
+  await recordOpeningBalanceChange(tx, userId, accountId, account.initialBalance, initialBalance, "bank_link");
+}
+
+/** Exact `Decimal` from a provider-reported balance (string or number as received); null when there is none. */
+function parseBalance(raw: unknown): Prisma.Decimal | null {
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
   try {
     const value = new Prisma.Decimal(raw);
-    return value.isFinite() ? value : new Prisma.Decimal(0);
+    return value.isFinite() ? value : null;
   } catch {
-    return new Prisma.Decimal(0);
+    return null;
   }
 }
 
-/** Links each selected provider account to an existing FlowLedger account, or creates one from provider metadata if none is specified. */
+/** Links each selected provider account to an existing FlowLedger account, or creates one from provider metadata if none is specified. An existing balance changes only with `replaceBalance`. */
 export async function confirmProviderAccounts(
   userId: string,
-  accounts: { providerAccountId: string; accountId?: string }[]
+  accounts: { providerAccountId: string; accountId?: string; replaceBalance?: boolean }[]
 ) {
   const confirmedAccounts = [];
   for (const account of accounts) {
@@ -161,7 +212,8 @@ export async function confirmProviderAccounts(
       await createOrLinkProviderAccount({
         userId,
         providerAccountId: account.providerAccountId,
-        accountId: account.accountId
+        accountId: account.accountId,
+        replaceBalance: account.replaceBalance
       })
     );
   }

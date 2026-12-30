@@ -4,6 +4,7 @@ import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
 import type { CardEntry, LocalDate, PeriodOverride } from "../types/creditCardBilling.types.js";
 import { BILLING_PAGE_SIZE, buildCardBilling, toCardEntry } from "../utils/creditCardBilling.js";
+import { withOpeningBalances } from "./openingBalance.service.js";
 import { monthIndexOfKey } from "../utils/creditCardCycle.js";
 
 const ledgerSelect = {
@@ -96,7 +97,7 @@ export async function getCreditCardBilling(
     loadCardOverrides(userId, [account.id])
   ]);
   return buildCardBilling({
-    account,
+    account: (await withOpeningBalances(userId, [account]))[0]!,
     entries: entries.get(account.id) ?? [],
     overrides: overrides.get(account.id),
     now,

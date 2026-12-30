@@ -386,3 +386,13 @@ export type RateNotes = {
   /** When the oldest price or exchange rate behind the figures was fetched (ISO); absent when none was needed. */
   pricesAsOf?: string;
 };
+
+/** One change of an account's opening balance (the balance before all recorded transactions), as decimal strings. */
+export type OpeningBalanceChange = {
+  at: Date;
+  reason: "bank_link" | "manual_edit" | "historical_import";
+  before: string;
+  after: string;
+  /** The imported transactions behind a `historical_import`; empty otherwise. */
+  transactionIds: string[];
+};

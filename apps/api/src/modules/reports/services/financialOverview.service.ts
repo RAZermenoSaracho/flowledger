@@ -16,6 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
+import { withOpeningBalances } from "../../accounts/services/openingBalance.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
 type SavingsRate = FinancialOverview["savingsRate"];
@@ -75,7 +76,7 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
 
   const disclosures = new Set<FinancialOverviewDisclosure>();
   const excluded: string[] = [];
-  const balances = accounts.map((account) => ({
+  const balances = (await withOpeningBalances(userId, accounts)).map((account) => ({
     account,
     balance: calculateAccountBalance(account.id, transactions, account.initialBalance)
   }));

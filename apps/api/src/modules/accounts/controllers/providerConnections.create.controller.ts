@@ -30,7 +30,7 @@ export async function postConfirmAccounts(req: Request, res: Response) {
 
   const accounts = await confirmProviderAccounts(
     userId,
-    req.body.accounts as { providerAccountId: string; accountId?: string }[]
+    req.body.accounts as { providerAccountId: string; accountId?: string; replaceBalance?: boolean }[]
   );
 
   res.status(201).json({ accounts: serialize(accounts) });

@@ -164,7 +164,7 @@ describe("confirmProviderAccounts", () => {
     ]);
 
     expect(prismaMock.providerAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { accountId: "acc-2" } })
+      expect.objectContaining({ data: { accountId: "acc-2", balanceAsOf: null } })
     );
   });
 
