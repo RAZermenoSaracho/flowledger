@@ -76,13 +76,15 @@ export function detectRecurringExpenses(
       if (inRun > occurrences * MAX_CHARGES_PER_OCCURRENCE) return [];
 
       const { y, m, d } = localDateOf(latest.date, timeZone);
+      // A latest charge others cover entirely does not end a series: the one before it says what the user pays.
+      const shown = latest.net?.isZero() ? group[1]! : latest;
       return [
         {
           name: latest.name.trim(),
           category: latest.category,
           currency: latest.currency,
-          amount: latest.net ?? latest.amount,
-          value: latest.value,
+          amount: shown.net ?? shown.amount,
+          value: shown.value,
           occurrences,
           lastDate: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
         }

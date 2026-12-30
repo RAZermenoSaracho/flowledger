@@ -91,7 +91,7 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 ### Recurring charges
 
-- The user's own `expense` transaction is matched into series by its full amount, so a month shared differently (accepted, not accepted) does not hide a series. The series reports and sums the latest charge less the accepted shares of others (1000 of rent with 500 accepted counts 500); a share not accepted yet reduces nothing. A series whose latest charge is fully covered is not listed.
+- The user's own `expense` transaction is matched into series by its full amount, so a month shared differently (accepted, not accepted) does not hide a series. The series reports and sums the latest charge less the accepted shares of others (1000 of rent with 500 accepted counts 500); a share not accepted yet reduces nothing. When only the latest charge is fully covered, the previous one's net part is reported instead; when the latest two are, the series is not listed.
 - The shares the user accepted of one shared expense, summed per currency, are one charge, matched by that sum, under the shared expense's title and date (the stored ones if it was removed), in the share's currency and the category the user filed it under, whether it is settled or not.
 - Records marked as settlement never count, so settling a share does not count it again.
 - A refund, or a share of one, is not a charge and lowers no series: it offsets a category, not one expense. Only expenses can make this estimate partial: a removed income's share with no stored date is not reported here.

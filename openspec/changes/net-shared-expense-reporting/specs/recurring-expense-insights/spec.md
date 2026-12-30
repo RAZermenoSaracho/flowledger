@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Recurring detection reads the personal net expense
-Recurring-expense detection SHALL read the same personal net expense as budgets and net reports: the user's expense less others' accepted shares, and the user's accepted shares of another person's expense, summed per expense and currency, each once. The user's own expenses SHALL form series by their full amount; the amount shown and summed is the latest charge's net part, and a series whose net part is zero SHALL NOT be listed. Records marked as settlement SHALL never count or form a series. Refunds are not charges and SHALL NOT lower a series. An unknown rate, date or account currency SHALL be disclosed, never counted as zero or guessed. Another participant's records and categories SHALL NOT be exposed.
+Recurring-expense detection SHALL read the same personal net expense as budgets and net reports: the user's expense less others' accepted shares, and the user's accepted shares of another person's expense, summed per expense and currency, each once. The user's own expenses SHALL form series by their full amount; the amount shown and summed is the latest charge's net part, except that a latest net part of zero SHALL be replaced by the previous occurrence's, and a series whose latest two net parts are zero SHALL NOT be listed. Records marked as settlement SHALL never count or form a series. Refunds are not charges and SHALL NOT lower a series. An unknown rate, date or account currency SHALL be disclosed, never counted as zero or guessed. Another participant's records and categories SHALL NOT be exposed.
 
 #### Scenario: Shared rent
 - **WHEN** three monthly rents of 1000 each have 500 accepted by a friend

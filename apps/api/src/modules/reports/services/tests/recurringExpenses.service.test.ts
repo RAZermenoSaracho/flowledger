@@ -136,8 +136,13 @@ describe("getRecurringExpensesReport", () => {
     await expect(run()).resolves.toMatchObject({ monthlyEstimate: 500, items: [{ amount: 500, occurrences: 3 }] });
   });
 
-  it("lists nothing when the latest charge is fully covered", async () => {
-    prismaMock.transaction.findMany.mockResolvedValue(rents([1000, 0, 0]) as never);
+  it("shows the previous net part when only the latest charge is fully covered", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rents([1000, 500, 500]) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 500, items: [{ amount: 500, occurrences: 3, lastDate: "2026-11-05" }] });
+  });
+
+  it("lists nothing when the latest two charges are fully covered", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rents([1000, 1000, 500]) as never);
     await expect(run()).resolves.toMatchObject({ monthlyEstimate: 0, items: [] });
   });
 
