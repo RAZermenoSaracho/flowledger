@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { RateNotice } from "../../components/RateNotice";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -183,6 +184,7 @@ export function CategoriesPage() {
               Your budgets use different currencies, so there is no total.
             </p>
           )}
+          <RateNotice notes={[budgetsQuery.data]} />
         </Card>
       ) : null}
       <ListView

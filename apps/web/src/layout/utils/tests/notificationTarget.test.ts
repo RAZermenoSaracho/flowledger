@@ -112,6 +112,11 @@ describe("notificationTarget", () => {
     }
   });
 
+  it("links a corrected share to the shared expense, which holds its history", () => {
+    const notification = makeNotification({ type: "shared_expense_updated", metadata: { sharedExpenseId: "se-1", corrected: true } });
+    expect(notificationTarget(notification)).toBe("/debts/shared-expenses/se-1");
+  });
+
   it("links shared_expense_accepted to the accepted debt", () => {
     const notification = makeNotification({ type: "shared_expense_accepted", metadata: { participantId: "p-1" } });
     expect(notificationTarget(notification)).toBe("/debts?debtId=p-1");

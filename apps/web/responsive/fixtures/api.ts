@@ -53,10 +53,17 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/currencies\/securities$/, () => J({ available: false, results: [] })],
   ["DELETE", /^\/categories\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_CATEGORY_RECORDS_MESSAGE } })],
   ["DELETE", /^\/groups\/[^/]+$/, () => ({ status: 409, body: { message: OTHER_USERS_GROUP_RECORDS_MESSAGE } })],
+  ["DELETE", /^\/transactions\/[^/]+$/, () => ({ status: 409, body: {
+    message: "This change affects what others owe. Confirm it to continue.", code: "confirmation_required", confirm: "hash",
+    consequences: Array.from({ length: 20 }, (_, index) => ({
+      participantId: `p-${index}`, participantName: index % 2 ? UNBROKEN : LONG_SENTENCE, currency: "MXN",
+      from: "987654321.99", to: "0", paid: "987654321.99", acceptance: "accepted", pendingRequestIds: ["sr-1"]
+    }))
+  } })],
   ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
   ["GET", /^\/categories\/budgets$/, (c) => J({ month: "2026-11", currency: "MXN", budgets: none(c) ? [] : [{
     categoryId: "cat-food", name: CATEGORIES[0]?.name, color: "#e11d48", currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included."
-  }], total: none(c) ? null : { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", partial: true, note: "Partial figure: amounts without an exchange rate are not included." } })],
+  }], total: none(c) ? null : { currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", partial: true, note: "Partial figure: amounts without an exchange rate are not included." }, undatedShares: ["987654321.99 MXN", "987654321.99 USD"] })],
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],

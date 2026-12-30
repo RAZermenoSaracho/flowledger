@@ -34,6 +34,17 @@ function asOffset<T extends { type: string; categoryId: string | null; shareAmou
 }
 
 /**
+ * The stored categories of removed incomes that are expense categories: those records were refunds (see
+ * `deleteTransactionInTx`).
+ */
+async function removedRefundCategories(records: { originType: string | null; originCategoryId: string | null }[]) {
+  const ids = records.flatMap((record) => (record.originType === "income" && record.originCategoryId ? [record.originCategoryId] : []));
+  // ponytail: deleting that expense category later turns the share into an income share; a stored flag would fix it.
+  const rows = ids.length ? await prisma.category.findMany({ where: { id: { in: ids }, type: "expense" }, select: { id: true } }) : [];
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
  * The user's own accepted shares of other people's records, filtered like their transactions: `where.categoryId`
  * matches the category they chose for the share; date and Group match the shared record, or what was stored when it was
  * removed. Shared card income is left out, as it is for its owner. A share whose record was removed before its date was
@@ -47,7 +58,6 @@ async function getOwnShares(where: Prisma.TransactionWhereInput, converter: Disp
     categoryId: categoryId as Prisma.SharedExpenseParticipantWhereInput["categoryId"]
   };
   const ownerUserId = { not: userId as string };
-  // ponytail: a removed refund's offset category was never stored, so its share counts as an income share.
   const removed = {
     ownerUserId,
     transactionId: null,
@@ -59,7 +69,12 @@ async function getOwnShares(where: Prisma.TransactionWhereInput, converter: Disp
     currency: true,
     categoryId: true,
     sharedExpense: {
-      select: { originType: true, originDate: true, transaction: { select: { type: true, date: true, expenseOffsetCategoryId: true } } }
+      select: {
+        originType: true,
+        originDate: true,
+        originCategoryId: true,
+        transaction: { select: { type: true, date: true, expenseOffsetCategoryId: true } }
+      }
     }
   } satisfies Prisma.SharedExpenseParticipantSelect;
   const shares = await prisma.sharedExpenseParticipant.findMany({
@@ -86,10 +101,14 @@ async function getOwnShares(where: Prisma.TransactionWhereInput, converter: Disp
     });
     unknown.forEach((share) => converter.addUndated(share.shareAmount, share.currency));
   }
+  const refundCategories = await removedRefundCategories(shares.map((share) => share.sharedExpense));
   return shares.map(({ sharedExpense, ...share }) => {
     const type = sharedExpense.transaction?.type ?? sharedExpense.originType!;
     const date = sharedExpense.transaction?.date ?? sharedExpense.originDate;
-    return asOffset({ ...share, type, date }, Boolean(sharedExpense.transaction?.expenseOffsetCategoryId));
+    const refund = sharedExpense.transaction
+      ? Boolean(sharedExpense.transaction.expenseOffsetCategoryId)
+      : refundCategories.has(sharedExpense.originCategoryId!);
+    return asOffset({ ...share, type, date }, refund);
   });
 }
 

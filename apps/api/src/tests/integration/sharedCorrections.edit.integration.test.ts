@@ -2,6 +2,8 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
+import { correctionActor, tenShares } from "../helpers/tenShares.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Needs Docker. Correcting and cancelling shares: confirmation, what is owed back, history and deleting.
@@ -246,5 +248,80 @@ describe("deleting a shared record", () => {
     expect(await prisma.settlementRequest.count({ where: { sharedExpenseParticipantId: s.ids.b } })).toBe(1);
     expect(await shares(s.ids)).toEqual([0, 0, -1, -1]);
     expect(await prisma.transaction.count({ where: { id: s.txId } })).toBe(1);
+  });
+});
+
+describe("the ten-person expense, corrected", () => {
+  const correction = (t: Awaited<ReturnType<typeof tenShares>>, amount: string, share: string) => (confirm?: string) =>
+    t.owner.as(request(app).put(`/transactions/${t.txId}`)).send({
+      amount,
+      sharedExpense: { enabled: true, participants: t.people.map((person, index) => ({ id: t.ids[index], userId: person.user.id, share })) },
+      ...(confirm ? { confirm } : {})
+    });
+
+  it("corrects 11000 to 5500, then raises up to what was accepted without asking again", async () => {
+    const t = await tenShares(app);
+    expect(await t.figures()).toEqual({ owed: 3600, owesBack: 0, net: 4000, group: 11000, account: -8600 });
+    const others = await t.others();
+
+    const res = await confirmed(correction(t, "5500", "500"));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await t.figures()).toEqual({ owed: 1600, owesBack: 1500, net: 2000, group: 5500, account: -3100 });
+    expect(await t.others()).toEqual(others);
+    const rows = await Promise.all(t.ids.map(row));
+    expect(rows.map((r) => Number(r.shareAmount))).toEqual(Array(10).fill(500));
+    expect(rows.map((r) => r.acceptance)).toEqual(["proposed", "proposed", "proposed", ...Array(7).fill("accepted")]);
+
+    const undone = await confirmed(correction(t, "11000", "1000"));
+    expect(undone.status, JSON.stringify(undone.body)).toBe(200);
+    expect((await Promise.all(t.ids.map(row))).slice(3).map((r) => r.acceptance)).toEqual(Array(7).fill("accepted"));
+    expect(await t.figures()).toEqual({ owed: 3600, owesBack: 0, net: 4000, group: 11000, account: -8600 });
+  });
+
+  it("approves a payment requested before the share was lowered, owing the excess back", async () => {
+    const t = await tenShares(app);
+    const asked = await t.ask(3, "1000");
+    expect((await confirmed(correction(t, "5500", "500"))).status).toBe(200);
+    const approved = await t.approve(asked.body.settlementRequest.id);
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(await t.figures()).toMatchObject({ owed: 1100, owesBack: 2000 });
+  });
+
+  it("keeps the books consistent when a correction races an approval", async () => {
+    const t = await tenShares(app);
+    const asked = await t.ask(3, "1000");
+    const { body } = await correction(t, "5500", "500")();
+    const [edit, approval] = await Promise.all([correction(t, "5500", "500")(body.confirm), t.approve(asked.body.settlementRequest.id)]);
+    expect([200, 409]).toContain(edit.status);
+    expect([200, 409]).toContain(approval.status);
+    const after = await row(t.ids[3]!);
+    expect(Number(after.shareAmount)).toBe(edit.status === 200 ? 500 : 1000);
+    expect(Number(after.paidAmount)).toBe(approval.status === 200 ? 1000 : 0);
+    expect(await t.owner.balance()).toBe((edit.status === 200 ? -5500 : -11000) + (approval.status === 200 ? 3400 : 2400));
+  });
+
+  it("never lowers an income share below what was paid and requested", async () => {
+    const [owner, participant] = [await correctionActor(app), await correctionActor(app)];
+    const created = await owner.as(request(app).post("/transactions"))
+      .send({ name: "Gift", amount: "300", type: "income", date: "2024-03-10", accountId: owner.accountId, categoryId: owner.income });
+    const txId = created.body.transaction.id as string;
+    const send = (share: string | null) => (confirm?: string) => owner.as(request(app).put(`/transactions/${txId}`)).send({
+      sharedExpense: share ? { enabled: true, title: "Gift", participants: [{ userId: participant.user.id, share }] } : { enabled: false },
+      ...(confirm ? { confirm } : {})
+    });
+    expect((await send("100")()).status).toBe(200);
+    const shareRow = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: participant.user.id } });
+    await participant.as(request(app).post(`/shared-expenses/${shareRow.sharedExpenseId}/accept`));
+    // Income runs the other way: the owner pays, so the request is the owner's.
+    const asked = await owner.as(request(app).post(`/debts/${shareRow.id}/settlement-request`))
+      .send({ amount: "60", accountId: owner.accountId, categoryId: owner.expense });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+
+    const refused = await owner.as(request(app).put(`/transactions/${txId}`)).send({
+      sharedExpense: { enabled: true, participants: [{ id: shareRow.id, userId: participant.user.id, share: "50" }] }
+    });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect((await confirmed(send(null))).status).toBe(200);
+    expect(Number((await row(shareRow.id)).shareAmount)).toBe(60);
   });
 });

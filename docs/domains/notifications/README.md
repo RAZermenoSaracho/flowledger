@@ -7,6 +7,7 @@ Notifications are created by calling `createNotifications()` (`notifications/ser
 | Group member added | `group_member_added` | New member |
 | Share proposed | `shared_expense_invited` | App-user participant |
 | Proposal materially changed | `shared_expense_updated` | App-user participant |
+| Accepted share lowered or cancelled | `shared_expense_updated` (opens the shared expense and its history) | App-user participant |
 | Share accepted / rejected | `shared_expense_accepted` / `shared_expense_rejected` | Owner |
 | Debt created | `debt_owes_money` / `debt_owed_money` | Debtor / Creditor |
 | Settlement requested | `settlement_requested` | Creditor |

@@ -30,12 +30,15 @@ export async function deleteTransaction(
       if (shared) {
         if (options.shares === "keep") {
           const type = shared.transaction?.type ?? "expense";
-          assertConfirmed(
-            shared.participants
-              .filter((row) => !isCancelled(row))
-              .map((row) => consequenceOf(row, mustKeep(row) ? lowestShare(row, type) : null)),
-            options.confirm
-          );
+          const rows = shared.participants.filter((row) => !isCancelled(row));
+          // Keeping changes nothing for an invitation nobody accepted or paid, so that alone never asks. When it does
+          // ask, the list is the one cancelling shows, so one confirmation answers both choices.
+          if (rows.some((row) => mustKeep(row) && consequenceOf(row, null))) {
+            assertConfirmed(
+              rows.map((row) => consequenceOf(row, mustKeep(row) ? lowestShare(row, type) : null)),
+              options.confirm
+            );
+          }
         } else {
           await removeSharedExpense(tx, userId, shared, { explicitDelete: true, confirm: options.confirm });
         }
@@ -65,7 +68,8 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
         originType: existing.type,
         originCurrency: existing.executionCurrency,
         originGroupId: existing.groupId,
-        originCategoryId: existing.categoryId,
+        // A refund keeps the expense category it offsets: an expense category on an income is what marks it as one.
+        originCategoryId: existing.expenseOffsetCategoryId ?? existing.categoryId,
         originDate: existing.date,
         originTransactionDeletedAt: new Date()
       }

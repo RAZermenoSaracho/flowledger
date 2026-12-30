@@ -231,6 +231,16 @@ export async function applySharedExpenseToTransaction(
     transaction.amount,
     desired.map((entry) => ({ shareAmount: entry.share }))
   );
+  // Everything that would refuse the change is checked before asking to confirm it.
+  const paidOf = (entry: (typeof desired)[number]) =>
+    !entry.row!.userId && entry.input?.paidAmount !== undefined ? new Prisma.Decimal(entry.input.paidAmount) : entry.row!.paidAmount;
+  for (const entry of desired) {
+    if (!entry.row) continue;
+    const field = `sharedExpense.participants.${entry.index}`;
+    const paidAmount = paidOf(entry);
+    if (!paidAmount.eq(entry.row.paidAmount)) assertAmountPrecision(paidAmount, entry.row.currency, `${field}.paidAmount`);
+    assertShareEditable({ ...entry.row, paidAmount }, entry.share, `${field}.share`, transaction.type);
+  }
   assertConfirmed(
     [
       ...desired.map((entry) => (entry.row ? consequenceOf(entry.row, entry.share) : null)),
@@ -267,13 +277,8 @@ export async function applySharedExpenseToTransaction(
     }
 
     const { row } = entry;
-    const manualPaid = !row.userId && entry.input?.paidAmount !== undefined ? new Prisma.Decimal(entry.input.paidAmount) : null;
-    const paidChanged = manualPaid !== null && !manualPaid.eq(row.paidAmount);
-    if (paidChanged) {
-      assertAmountPrecision(manualPaid, row.currency, `sharedExpense.participants.${entry.index}.paidAmount`);
-    }
-    const paidAmount = paidChanged ? manualPaid : row.paidAmount;
-    assertShareEditable({ ...row, paidAmount }, entry.share, `sharedExpense.participants.${entry.index}.share`, transaction.type);
+    const paidAmount = paidOf(entry);
+    const paidChanged = !paidAmount.eq(row.paidAmount);
     const amountChanged = !entry.share.eq(row.shareAmount);
     let acceptance = row.acceptance;
     if (row.userId) {
@@ -407,7 +412,7 @@ function shareChanged(
     type: "shared_expense_updated",
     title: share.isZero() ? "Share cancelled" : "Share corrected",
     message: `${SENDER_PLACEHOLDER} ${change}${back}`,
-    metadata
+    metadata: { ...(metadata as Record<string, string>), corrected: true }
   };
 }
 

@@ -6,16 +6,17 @@ import { createDisplayConverter } from "../../currencies/utils/displayConverter.
 import { getCategoryTotals } from "../../reports/services/read.service.js";
 
 const PARTIAL_NOTE = "Partial figure: amounts without an exchange rate are not included.";
+const UNDATED_NOTE = "Partial figure: shares with an unknown date are not included.";
 const OUTDATED_NOTE = "Includes amounts converted with an outdated price.";
 
 // Amounts leave as exact decimal strings; a partial or outdated figure also says so in words.
-function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean, outdated: boolean) {
-  const note = [partial && PARTIAL_NOTE, outdated && OUTDATED_NOTE].filter(Boolean).join(" ");
+function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean, outdated: boolean, undated = false) {
+  const note = [partial && PARTIAL_NOTE, undated && UNDATED_NOTE, outdated && OUTDATED_NOTE].filter(Boolean).join(" ");
   return {
     limit: limit.toFixed(),
     spent: spent.toFixed(),
     remaining: limit.minus(spent).toFixed(),
-    partial,
+    partial: partial || undated,
     ...(note ? { note } : {})
   };
 }
@@ -23,7 +24,8 @@ function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean,
 /**
  * The caller's category budgets with the current local month's progress. `spent` comes from the category report's own
  * calculation, so the two cannot differ. Archived, group and non-expense categories are left out. `partial` marks a
- * figure that omits an amount with no exchange rate, `note` also says when an outdated price was used; `total` is null unless every budget shares one currency.
+ * figure that omits an amount with no exchange rate, `note` also says when an outdated price was used; `undatedShares`
+ * lists shares left out because their date is unknown, as reports do, and marks the total partial; `total` is null unless every budget shares one currency.
  * `currency` is the one a newly entered limit would be stored in.
  */
 export async function listCategoryBudgets(userId: string, requestedTimeZone?: string) {
@@ -54,12 +56,15 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
     await Promise.all(
       currencies.map(async (currency) => {
         const gaps = { unconverted: new Set<string | null>(), outdated: new Set<string | null>() };
-        const totals = await getCategoryTotals(userId, filters, createDisplayConverter(currency), gaps);
-        return [currency, { ...totals, ...gaps }] as const;
+        const converter = createDisplayConverter(currency);
+        const totals = await getCategoryTotals(userId, filters, converter, gaps);
+        return [currency, { ...totals, ...gaps, undatedShares: converter.notes().undatedShares }] as const;
       })
     )
   );
 
+  // Every converter saw the same shares, so any one of them lists what the dated figures had to leave out.
+  const undatedShares = totalsByCurrency.values().next().value?.undatedShares;
   const zero = new Prisma.Decimal(0);
   const valued = rows.map((row) => {
     const currency = row.monthlyBudgetCurrency!;
@@ -91,9 +96,15 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
     currencies.length === 1
       ? {
           currency: currencies[0]!,
-          ...figures(sum((b) => b.limit), sum((b) => b.spent), budgets.some((b) => b.partial), valued.some((b) => b.outdated))
+          ...figures(
+            sum((b) => b.limit),
+            sum((b) => b.spent),
+            budgets.some((b) => b.partial),
+            valued.some((b) => b.outdated),
+            Boolean(undatedShares)
+          )
         }
       : null;
 
-  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total };
+  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total, ...(undatedShares ? { undatedShares } : {}) };
 }

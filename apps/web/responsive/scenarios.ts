@@ -198,6 +198,21 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "shared transaction: delete dialog with a long list of consequences",
+    url: "/transactions/tx-long",
+    open: async (page) => {
+      await page.getByRole("button", { name: "Record actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const dialog = page.getByRole("dialog", { name: "Delete transaction?" });
+      await dialog.getByRole("button", { name: "Delete transaction" }).click();
+      await dialog.getByRole("button", { name: "Only remove my record" }).waitFor();
+      for (const button of await dialog.getByRole("button").all()) {
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+    }
+  },
+  {
     name: "transaction opened from the list: dirty record header with pager",
     url: "/transactions",
     open: async (page) => {

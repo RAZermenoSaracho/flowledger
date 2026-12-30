@@ -49,6 +49,8 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** Shares left out of this month because their date is unknown, as `"<amount> <currency>"`. */
+  undatedShares?: string[];
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

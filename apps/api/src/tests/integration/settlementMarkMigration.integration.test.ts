@@ -3,6 +3,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 const migration = new URL(
@@ -67,7 +68,10 @@ describe("settlement mark migration over existing rows", () => {
     const kept = await settled();
     // Sharing removed: no SharedExpense or request is left, only the settlement_payment relation.
     const unshared = await settled();
-    expect((await unshared.put({ sharedExpense: { enabled: false } })).status).toBe(200);
+    // The repayment is owed back now, so removing sharing asks first and keeps the cancelled share. The rows this
+    // migration meets were written before that, with the shared expense gone.
+    expect((await confirmed((confirm) => unshared.put({ sharedExpense: { enabled: false }, ...(confirm ? { confirm } : {}) }))).status).toBe(200);
+    await prisma.sharedExpense.delete({ where: { transactionId: unshared.original } });
     expect(await prisma.sharedExpense.count({ where: { transactionId: unshared.original } })).toBe(0);
     // A payment record that was itself shared (refused since the mark) is left as it is.
     const reshared = await settled();

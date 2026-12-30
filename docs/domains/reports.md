@@ -12,10 +12,10 @@ Net figures count the user's own responsibility, the same way in the summary, ca
 
 - Each **accepted** share of an expense the user owns is taken off that expense: same category, currency and date, whenever it was accepted or paid. A manual participant's share is accepted by definition. Proposed and rejected shares change nothing.
 - The user's own accepted share of someone else's expense counts on the expense's date (Uncategorized until a category is chosen for it). Gross figures do not include it.
-- Shared income mirrors both rules on net income, except a **refund** (income with an expense-offset category): its share moves expense reimbursement from the owner to the participant and is nobody's income.
+- Shared income mirrors both rules on net income, except a **refund** (income with an expense-offset category): its share moves expense reimbursement from the owner to the participant and is nobody's income. It stays a refund when only its record is removed.
 - Shares of a deleted original are dated by the date stored at deletion. When it is unknown, a date-filtered report leaves them out, lists them in `undatedShares` and is `partial`; no date is made up.
 - Shared card income is income for neither side. Card credits still include marked settlement records.
-- Once the expense or the sharing is removed, neither side of the share is counted any more.
+- Cancelling a share (deleting the expense or the sharing) takes it out of both sides' figures. Removing only the record keeps the participant's share counted.
 
 Money paid between people is not income or expense: see [settlement records](#settlement-records). Past months are recalculated, because nothing is stored per month. Example: in March you paid 3,000 for dinner and two people accepted 1,000 each; they pay you in April. March Food is 1,000, April Food 0, and your account balance still rises by 2,000 in April.
 

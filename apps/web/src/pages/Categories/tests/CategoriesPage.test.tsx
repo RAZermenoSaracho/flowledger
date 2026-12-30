@@ -75,6 +75,17 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(screen.getByText("Archived")).toBeInTheDocument());
   });
 
+  it("says which shares are left out of the budgets because their date is unknown", async () => {
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [budget], total: null, undatedShares: ["40 MXN"] })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText("Partial total. Shares with an unknown date are not included: 40 MXN")).toBeInTheDocument();
+  });
+
   it("opens the create form and creates a category", async () => {
     mockCategories([]);
     let createdBody: unknown;

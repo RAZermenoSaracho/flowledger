@@ -11,9 +11,13 @@
 - **Original date (PR 3).** While the transaction exists its date is read live, so corrections need no syncing; `originDate` is written only when the transaction is removed. Unknown dates stay null, are shown as unknown, and dated reports, budgets and reconciliation disclose the amounts left out.
 - **Release order.** #295, then #296, then this change. No step relies on the income-reimbursement matching that #295 removes.
 
+- **Removed refunds.** When only the record is removed, `originCategoryId` stores a refund's offset category; an expense category on a removed income is what marks it as a refund.
+
 ## Known limits
 
 - Expenses detached before `originDate` exists keep a null date (no backfill): their shares are outside dated figures and disclosed as such.
+- Deleting a removed refund's expense category later turns its share into an income share.
+- Shared card income that is not a refund counts again for the participant once its record is removed.
 - A deleted transaction cannot be restored; the delete dialog says so. A mistaken delete is re-entered, and money already paid stays owed back beside the new share.
 - Accepting does not carry the amount seen (existing gap).
 

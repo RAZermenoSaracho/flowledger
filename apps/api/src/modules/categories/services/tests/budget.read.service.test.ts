@@ -50,6 +50,20 @@ describe("listCategoryBudgets", () => {
     expect(result.total).toBeNull();
   });
 
+  it("discloses shares with an unknown date as the report does, and marks the total partial", async () => {
+    prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "1000")] as never);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+    vi.mocked(getCategoryTotals).mockImplementation(async (_user, _filters, converter) => {
+      converter.addUndated(new Prisma.Decimal("40"), "MXN");
+      return totals({}) as never;
+    });
+
+    const result = await listCategoryBudgets("u1", "UTC");
+
+    expect(result.undatedShares).toEqual(["40 MXN"]);
+    expect(result.total).toMatchObject({ partial: true, note: "Partial figure: shares with an unknown date are not included." });
+  });
+
   it("says when a figure includes an outdated price", async () => {
     prismaMock.categoryUser.findMany.mockResolvedValue([row("a", "10"), row("b", "10")] as never);
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
