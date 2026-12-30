@@ -147,6 +147,12 @@ describe("deleting an account keeps past report figures", () => {
     const share = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { userId: friendId } });
     await friend.send("post", `/shared-expenses/${share.sharedExpenseId}/accept`);
 
+    // The savings rate covers the previous month.
+    const last = new Date();
+    last.setUTCMonth(last.getUTCMonth() - 1, 15);
+    await owner.add({ type: "income", name: "Pay", accountId: id, amount: "3400", date: last.toISOString() });
+    await owner.add({ type: "expense", name: "Old hotel", accountId: id, ...usd, date: last.toISOString() });
+
     const month = new Date().toISOString().slice(0, 7);
     const range = `timeZone=UTC&currency=MXN&dateFrom=${month}-01&dateTo=${new Date().toISOString().slice(0, 10)}`;
     const figures = async () => {
@@ -155,7 +161,10 @@ describe("deleting an account keeps past report figures", () => {
       const records = await owner.send("get", `/reports/category-records?${range}&categoryId=${food}`);
       return {
         friendNet: (await friend.send("get", "/reports/summary?currency=USD")).summary.totalNetExpenses as number,
-        net: (await owner.send("get", "/reports/summary")).summary.totalNetExpenses as number,
+        net: (await owner.send("get", `/reports/summary?${range}`)).summary.totalNetExpenses as number,
+        byCategory: (await owner.send("get", `/reports/by-category?${range}`)).expenseCategories.map((row: Json) => row.netExpenseTotal),
+        cashflow: (await owner.send("get", `/reports/monthly-cashflow?${range}`)).cashflow.map((row: Json) => row.netExpenses),
+        savingsRate: (await owner.send("get", "/reports/financial-overview?timeZone=UTC")).savingsRate as Json,
         personalLine: personal.groupSpending[0].spent as string,
         groupBudget: groupBudgets.total.spent as string,
         groupTotal: (await owner.send("get", `/groups/${group}`)).group.summary.totalExpenses as number,
@@ -167,6 +176,9 @@ describe("deleting an account keeps past report figures", () => {
     expect(before).toEqual({
       friendNet: 50,
       net: 850,
+      byCategory: [850],
+      cashflow: [850],
+      savingsRate: expect.objectContaining({ status: "ok" }),
       personalLine: "850",
       groupBudget: "1700",
       groupTotal: 1700,

@@ -83,6 +83,18 @@ describe("CategoriesPage", () => {
     expect(await screen.findByText(/came from a deleted account whose currency was not kept/)).toBeInTheDocument();
   });
 
+  it("says it for Group category spending when there is no personal limit", async () => {
+    mockCategories([]);
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [], total: null, disclosures: ["deleted_account_currency_unknown"] })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText(/came from a deleted account whose currency was not kept/)).toBeInTheDocument();
+  });
+
   it("renders the category list", async () => {
     mockCategories([makeCategory()]);
     renderWithProviders(<CategoriesPage />);
