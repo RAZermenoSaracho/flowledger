@@ -98,7 +98,8 @@ export async function settleDebtDirectly(userId: string, debtId: string, { keep 
       data: {
         paidAmount: debt.shareAmount,
         status: "paid",
-        ...(ownsManual ? { corrections: appendCorrection(debt, debt.shareAmount, debt.shareAmount) } : {})
+        // Keeping the excess lowers what the owner may restore without asking to the share that is left.
+        ...(ownsManual || keep ? { corrections: appendCorrection(debt, debt.shareAmount, debt.shareAmount, keep) } : {})
       }
     });
     if (paidClaim.count !== 1) throw new HttpError(409, "The debt changed while settling; please retry");

@@ -19,6 +19,8 @@ const NATIVE_AMOUNT_KEYS = new Set([
   "pendingSettlementAmount"
 ]);
 
+const CORRECTIONS_IN_RESPONSE = 100;
+
 // `Prisma.Decimal` defines its own `toJSON()` (returning a string), and per
 // the JSON.stringify spec `toJSON()` runs *before* a replacer function ever
 // sees the value, so Decimals have to be converted in a separate pass over the
@@ -44,10 +46,18 @@ function convertDecimals(value: unknown, key?: string): unknown {
     typeof (value as { toJSON?: unknown }).toJSON !== "function"
   ) {
     return Object.fromEntries(
-      Object.entries(value).map(([nestedKey, nested]) => [
-        nestedKey,
-        convertDecimals(nested, nestedKey)
-      ])
+      Object.entries(value).flatMap(([nestedKey, nested]) => {
+        // Tells reports what the owner's removed record was; participants never learn where it was booked.
+        if (nestedKey === "originCardIncome") return [];
+        // A share's history is stored whole; a response carries the latest entries and says how many there are.
+        if (nestedKey === "corrections" && Array.isArray(nested)) {
+          return [
+            [nestedKey, convertDecimals(nested.slice(-CORRECTIONS_IN_RESPONSE), nestedKey)],
+            ["correctionsCount", nested.length]
+          ];
+        }
+        return [[nestedKey, convertDecimals(nested, nestedKey)]];
+      })
     );
   }
 

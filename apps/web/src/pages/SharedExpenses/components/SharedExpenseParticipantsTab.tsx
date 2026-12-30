@@ -41,6 +41,11 @@ export function SharedExpenseParticipantsTab({
             cell: (participant) => (
               <span>
                 {formatMoney(participant.shareAmount, participant.currency)}
+                {(participant.correctionsCount ?? 0) > (participant.corrections?.length ?? 0) ? (
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    Showing the latest {participant.corrections!.length} of {participant.correctionsCount} changes; older ones are kept.
+                  </span>
+                ) : null}
                 {participant.corrections?.map((entry) => (
                   <span key={entry.at} className="block text-xs text-slate-500 dark:text-slate-400">
                     {formatFilterValue(entry.at)}: {formatMoney(entry.from, entry.currency)} → {formatMoney(entry.to, entry.currency)}

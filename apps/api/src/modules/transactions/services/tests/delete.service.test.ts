@@ -125,6 +125,7 @@ describe("deleteTransaction", () => {
         originCurrency: "MXN",
         originGroupId: "group-1",
         originCategoryId: "cat-1",
+        originCardIncome: false,
         originTransactionDeletedAt: expect.any(Date)
       }
     });

@@ -413,4 +413,6 @@ export type ShareCorrection = {
   ceiling: string;
   paidFrom?: string;
   paidTo?: string;
+  /** The participant kept what was owed back: nothing accepted before it counts towards `ceiling`. */
+  waived?: boolean;
 };

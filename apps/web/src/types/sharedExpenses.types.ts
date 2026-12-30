@@ -17,6 +17,8 @@ export type SharedExpenseParticipant = {
   /** Exact decimal string in the share's `currency`. */
   paidAmount: string;
   corrections?: ShareCorrection[] | null;
+  /** All corrections ever made; `corrections` holds only the latest 100. */
+  correctionsCount?: number;
   status: ParticipantStatus;
   /** Consent state; manual participants are always `accepted`. Absent only in payloads that predate consent. */
   acceptance?: ShareAcceptance;

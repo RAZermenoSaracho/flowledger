@@ -13,14 +13,17 @@
 
 - **Removed refunds.** When only the record is removed, `originCategoryId` stores a refund's offset category; an expense category on a removed income is what marks it as a refund.
 
+- **Card income (owner approved).** `originCardIncome` is written only when the record is deleted; no backfill.
+- **Waiver.** Keeping the excess appends a `waived` history entry, which resets the accepted ceiling to the share left.
+
 ## Known limits
 
 - Expenses detached before `originDate` exists keep a null date (no backfill): their shares are outside dated figures and disclosed as such.
 - Deleting a removed refund's expense category later turns its share into an income share.
-- Shared card income that is not a refund counts again for the participant once its record is removed.
+- Shared card income removed before `originCardIncome` existed counts for the participant: nothing stored says it was on a card.
 - A deleted transaction cannot be restored; the delete dialog says so. A mistaken delete is re-entered, and money already paid stays owed back beside the new share.
 - Accepting does not carry the amount seen (existing gap).
 
 ## Migration
 
-`ALTER TABLE "SharedExpenseParticipant" ADD COLUMN "corrections" JSONB;` PR 3: `ALTER TABLE "SharedExpense" ADD COLUMN "originDate" TIMESTAMP(3);`. Rollback: drop the columns; no data is rewritten.
+`ALTER TABLE "SharedExpenseParticipant" ADD COLUMN "corrections" JSONB;` PR 3: `ALTER TABLE "SharedExpense" ADD COLUMN "originDate" TIMESTAMP(3);` and `ADD COLUMN "originCardIncome" BOOLEAN;`. Rollback: drop the columns; no data is rewritten.

@@ -2,6 +2,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Needs Docker. Money flowing back: a share lowered below what was paid is owed back by whoever was paid.
@@ -133,6 +134,66 @@ describe("returning money", () => {
     const plain = await scenario();
     expect((await settle(plain, plain.a, { keep: true })).status).toBe(400);
     expect(Number((await row(plain)).paidAmount)).toBe(0);
+  });
+});
+
+describe("restoring a share after its excess was waived", () => {
+  const restore = (s: Scenario, share: string) => async () => {
+    const sharedExpenseId = (await row(s)).sharedExpenseId;
+    const tx = await prisma.sharedExpense.findUniqueOrThrow({ where: { id: sharedExpenseId } });
+    return confirmed((confirm) => as(s.a, request(app).put(`/transactions/${tx.transactionId}`)).send({
+      sharedExpense: share === "0" ? { enabled: false } : { enabled: true, participants: [{ id: s.id, userId: s.b.user.id, share }] },
+      ...(confirm ? { confirm } : {})
+    }));
+  };
+  const correct = (s: Scenario, share: string) => restore(s, share)();
+
+  /** B pays 40, the share is corrected to `lowered` and B keeps nothing extra: the excess is waived. */
+  async function waived(lowered: string) {
+    const s = await scenario();
+    const paid = await requestFrom(s, s.b, "40");
+    expect((await approveAs(s.a, paid.body.settlementRequest.id)).status).toBe(200);
+    expect((await correct(s, lowered)).status).toBe(200);
+    expect((await settle(s, s.b, { keep: true })).status).toBe(200);
+    return s;
+  }
+
+  it("does not charge the waived money again", async () => {
+    const s = await waived("10");
+    expect((await correct(s, "40")).status).toBe(400);
+    expect((await debts(s.b)).iOwe).toHaveLength(0);
+  });
+
+  it("asks the participant to accept anything above what they were left with", async () => {
+    const s = await scenario();
+    const paid = await requestFrom(s, s.b, "40");
+    expect((await approveAs(s.a, paid.body.settlementRequest.id)).status).toBe(200);
+    expect((await correct(s, "0")).status).toBe(200);
+    expect((await settle(s, s.b, { keep: true })).status).toBe(200);
+    expect((await correct(s, "40")).status).toBe(200);
+    expect(await row(s)).toMatchObject({ acceptance: "proposed" });
+    expect((await debts(s.b)).iOwe).toHaveLength(0);
+  });
+});
+
+describe("a participant who blocked the owner", () => {
+  it.each(["0", "10"])("cannot have their share raised again from %s", async (lowered) => {
+    const s = await scenario();
+    const { transactionId } = await prisma.sharedExpense.findUniqueOrThrow({ where: { id: (await row(s)).sharedExpenseId } });
+    const send = (participants: object[]) => confirmed((confirm) => as(s.a, request(app).put(`/transactions/${transactionId}`))
+      .send({ sharedExpense: { enabled: true, participants }, ...(confirm ? { confirm } : {}) }));
+    const line = (share: string) => ({ id: s.id, userId: s.b.user.id, share });
+    expect((await send([line(lowered === "0" ? "40" : lowered)])).status).toBe(200);
+    if (lowered === "0") {
+      await confirmed((confirm) => as(s.a, request(app).put(`/transactions/${transactionId}`))
+        .send({ sharedExpense: { enabled: false }, ...(confirm ? { confirm } : {}) }));
+      expect(Number((await row(s)).shareAmount)).toBe(0);
+    }
+    expect((await as(s.b, request(app).post("/users/blocks")).send({ userId: s.a.user.id })).status).toBe(201);
+
+    expect((await send([line("40")])).status).toBe(400);
+    expect((await send([line(lowered), { userId: s.b.user.id, share: "5" }])).status).toBe(400);
+    expect(Number((await row(s)).shareAmount)).toBe(Number(lowered));
   });
 });
 

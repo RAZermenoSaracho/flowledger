@@ -57,7 +57,7 @@ export async function deleteTransaction(
 export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId: string, id: string) {
   const existing = await tx.transaction.findFirst({
     where: { id, userId },
-    include: { sharedExpense: { select: { id: true } } }
+    include: { sharedExpense: { select: { id: true } }, account: { select: { type: true } } }
   });
   if (!existing) throw notFound("Transaction");
 
@@ -71,6 +71,8 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
         // A refund keeps the expense category it offsets: an expense category on an income is what marks it as one.
         originCategoryId: existing.expenseOffsetCategoryId ?? existing.categoryId,
         originDate: existing.date,
+        // A refund is not income at all: it follows its offset category instead.
+        originCardIncome: existing.type === "income" && !existing.expenseOffsetCategoryId && existing.account?.type === "credit_card",
         originTransactionDeletedAt: new Date()
       }
     });

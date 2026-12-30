@@ -70,3 +70,7 @@ For income shared expenses, the owner owes participants their allocated income. 
 Manual participants (`userId = null`) have `debtorUserId` or `creditorUserId` set to `null` — they are external and cannot participate in digital settlements.
 
 `isDebtRelevantToUser(debt, userId)` — returns true if the user is the owner or participant.
+
+**Limits of restoring.** Raising an app user's share, from any amount, passes the same block check as inviting them. After someone keeps money owed back to them, the owner can raise the share without their acceptance only up to the share they were left with. Responses carry the latest 100 `corrections` of a share and `correctionsCount`; the stored history is complete.
+
+**Removed card income.** Deleting a shared record stores whether it was income on a credit card (`originCardIncome`, never returned to clients), so it keeps counting for no one. Records removed earlier have no value and count as before.

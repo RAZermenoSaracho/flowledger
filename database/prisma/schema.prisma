@@ -552,6 +552,8 @@ model SharedExpense {
   originCategoryId           String?
   /// The transaction's date, written only when it is deleted; null on records detached before it was stored.
   originDate                 DateTime?
+  /// Whether the removed record was income on a credit card, which no one counts; written only when it is deleted.
+  originCardIncome           Boolean?
   originTransactionDeletedAt DateTime?
   ownerUserId                String
   title                      String

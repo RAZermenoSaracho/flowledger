@@ -23,7 +23,10 @@ export function acceptedCeiling(row: {
   acceptance: string;
   corrections?: Prisma.JsonValue;
 }) {
-  const earlier = correctionsOf(row)
+  const history = correctionsOf(row);
+  // What was accepted before money was waived no longer counts.
+  const earlier = history
+    .slice(Math.max(0, history.map((entry) => Boolean(entry.waived)).lastIndexOf(true)))
     .filter((entry) => entry.currency === row.currency)
     .map((entry) => new Prisma.Decimal(entry.ceiling));
   return Prisma.Decimal.max(row.acceptance === "accepted" ? row.shareAmount : 0, ...earlier);
@@ -43,14 +46,16 @@ export function mustKeep(row: GuardParticipant) {
 export function appendCorrection(
   row: GuardParticipant,
   to: Prisma.Decimal,
-  paidTo?: Prisma.Decimal
+  paidTo?: Prisma.Decimal,
+  waived?: boolean
 ): Prisma.InputJsonValue {
   const entry: ShareCorrection = {
     at: new Date().toISOString(),
     from: row.shareAmount.toFixed(),
     to: to.toFixed(),
     currency: row.currency,
-    ceiling: acceptedCeiling(row).toFixed(),
+    ceiling: (waived ? to : acceptedCeiling(row)).toFixed(),
+    ...(waived ? { waived } : {}),
     ...(paidTo ? { paidFrom: row.paidAmount.toFixed(), paidTo: paidTo.toFixed() } : {})
   };
   return [...correctionsOf(row), entry] as unknown as Prisma.InputJsonValue;

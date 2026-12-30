@@ -23,6 +23,7 @@ import {
   isCancelled,
   mustKeep
 } from "../utils/corrections.js";
+import { assertNoBlockedInvitees } from "../../users/services/read.service.js";
 import {
   assertNotSettled,
   assertShareEditable,
@@ -230,6 +231,15 @@ export async function applySharedExpenseToTransaction(
   validateSharedExpenseParticipants(
     transaction.amount,
     desired.map((entry) => ({ shareAmount: entry.share }))
+  );
+  // Owing more is like a new invitation, whatever the share was before: a block in either direction refuses it.
+  await assertNoBlockedInvitees(
+    ownerUserId,
+    desired.flatMap((entry) => {
+      const userId = entry.row ? entry.row.userId : entry.input?.userId;
+      return userId && (!entry.row || entry.share.gt(entry.row.shareAmount)) ? [userId] : [];
+    }),
+    tx
   );
   // Everything that would refuse the change is checked before asking to confirm it.
   const paidOf = (entry: (typeof desired)[number]) =>

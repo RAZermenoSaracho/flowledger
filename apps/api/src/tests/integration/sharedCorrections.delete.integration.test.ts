@@ -107,8 +107,7 @@ describe("removing a shared record only", () => {
     expect(await p.participant.balance()).toBe(1030);
   });
 
-  // Known defect: nothing stored says a removed income was on a credit card. Drop `.fails` with the column that does.
-  it.fails.each(["keep", "cancel"] as const)("keeps shared card income out of the participant's income after %s", async (path) => {
+  it.each(["keep", "cancel"] as const)("keeps shared card income out of the participant's income after %s", async (path) => {
     const p = await pair("income", (categories) => ({ categoryId: categories.income }));
     const card = (await p.owner.as(request(app).post("/accounts")).send({ name: "Visa", type: "credit_card", currency: "USD" })).body.account.id;
     await prisma.transaction.update({ where: { id: p.txId }, data: { accountId: card, creditCardKind: "cashback" } });

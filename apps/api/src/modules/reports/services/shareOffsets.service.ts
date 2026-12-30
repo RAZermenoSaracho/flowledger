@@ -62,7 +62,9 @@ async function getOwnShares(where: Prisma.TransactionWhereInput, converter: Disp
     ownerUserId,
     transactionId: null,
     originType: { in: ["expense", "income"] },
-    originGroupId: record.groupId as Prisma.SharedExpenseWhereInput["originGroupId"]
+    originGroupId: record.groupId as Prisma.SharedExpenseWhereInput["originGroupId"],
+    // Null (removed before this was stored) still counts: nothing says it was on a card.
+    OR: [{ originCardIncome: null }, { originCardIncome: false }]
   } satisfies Prisma.SharedExpenseWhereInput;
   const select = {
     shareAmount: true,
