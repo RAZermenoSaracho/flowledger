@@ -429,6 +429,8 @@ model Transaction {
   /// `null` with `amountInPreferredCurrency` when no price was available at save time.
   exchangeRate                Decimal?                     @db.Decimal(38, 18)
   amountInPreferredCurrency   Decimal?                     @db.Decimal(38, 18)
+  /// Currency of `amountInPreferredCurrency`; `null` with a value means unknown (saved before the column existed).
+  valueCurrency               String?
   type                        TransactionType
   date                        DateTime
   categoryId                  String?
@@ -438,6 +440,10 @@ model Transaction {
   transferToAccountId         String?
   notes                       String?
   creditCardKind              CreditCardKind?
+  /// Card income whose card was deleted; it stays a card credit while it has no account.
+  fromDeletedCard          Boolean                      @default(false)
+  /// Currency of a deleted account's applied amount: `accountAmount` for income and expense, `destinationAmount` for a transfer into a deleted card.
+  deletedAccountCurrency     String?
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   user                        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)

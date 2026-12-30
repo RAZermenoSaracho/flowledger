@@ -88,6 +88,8 @@ describe("getTransactionsSummaryHandler", () => {
     vi.mocked(getTransactionsSummary).mockResolvedValue({
       income: 100,
       expenses: 40,
+      currency: "USD",
+      estimated: false,
       balance: 60,
       partial: false,
       excluded: [],
@@ -97,7 +99,7 @@ describe("getTransactionsSummaryHandler", () => {
 
     await getTransactionsSummaryHandler(mockRequest({ query: { query: "{}" } }), res);
 
-    expect(res.json).toHaveBeenCalledWith({ income: 100, expenses: 40, balance: 60, partial: false, excluded: [], disclosures: [] });
+    expect(res.json).toHaveBeenCalledWith({ currency: "USD", estimated: false, income: 100, expenses: 40, balance: 60, partial: false, excluded: [], disclosures: [] });
   });
 });
 

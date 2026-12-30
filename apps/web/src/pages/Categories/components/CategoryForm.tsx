@@ -1,7 +1,7 @@
 import { CATEGORY_TYPES } from "@flowledger/shared";
 import type { CategoryType } from "@flowledger/shared";
-import { FormEvent, useEffect, useState } from "react";
-import type { CategoryFormValues } from "../../../types/categories.types";
+import { FormEvent, useEffect, useState, type MutableRefObject } from "react";
+import type { CategoryFormInput, CategoryFormValues } from "../../../types/categories.types";
 import { getFieldError } from "../../../services/api.client";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { Button } from "../../../components/Button";
@@ -17,6 +17,7 @@ const DEFAULT_VALUES: CategoryFormValues = {
  * Name / type / color fields with submit and optional cancel buttons. Owns its field state,
  * seeded from `initialValues`. `onSubmit` may reject: the message is shown inline and the
  * entered values are kept. `onDirtyChange` reports whether any field differs from `initialValues`.
+ * The fields start from `inputRef` when it holds input, and are written back to it.
  * Without `onCancel` no Cancel button is rendered. With `budgetCurrency` an expense category also gets a monthly budget
  * field, submitted as `monthlyBudget` only when changed (`null` when cleared).
  */
@@ -27,6 +28,7 @@ export function CategoryForm({
   onSubmit,
   onCancel,
   onDirtyChange,
+  inputRef,
   budgetCurrency,
   currentBudgetCurrency
 }: {
@@ -36,14 +38,16 @@ export function CategoryForm({
   onSubmit: (values: CategoryFormValues) => Promise<unknown>;
   onCancel?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  inputRef?: MutableRefObject<CategoryFormInput | undefined>;
   budgetCurrency?: string;
   currentBudgetCurrency?: string;
 }) {
-  const [name, setName] = useState(initialValues.name);
-  const [type, setType] = useState<CategoryType>(initialValues.type);
-  const [color, setColor] = useState(initialValues.color);
+  const kept = inputRef?.current;
+  const [name, setName] = useState(kept?.name ?? initialValues.name);
+  const [type, setType] = useState<CategoryType>(kept?.type ?? initialValues.type);
+  const [color, setColor] = useState(kept?.color ?? initialValues.color);
   // Follows the stored value until the user types, so budgets arriving after the form opened are shown, not cleared.
-  const [typedBudget, setBudget] = useState<string | null>(null);
+  const [typedBudget, setBudget] = useState<string | null>(kept?.budget ?? null);
   const storedBudget = initialValues.monthlyBudget ?? "";
   const budget = typedBudget ?? storedBudget;
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +57,10 @@ export function CategoryForm({
     type !== initialValues.type ||
     color !== initialValues.color ||
     budget !== storedBudget;
+
+  useEffect(() => {
+    if (inputRef) inputRef.current = { name, type, color, budget: typedBudget };
+  }, [inputRef, name, type, color, typedBudget]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);

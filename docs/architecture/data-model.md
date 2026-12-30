@@ -249,6 +249,7 @@ A financial transaction. The core financial record.
 | `executionCurrency` | String | ISO 4217 code, default `"USD"`; the currency the transaction was recorded in |
 | `exchangeRate` | Decimal(20,8) | Default `1`; rate from `executionCurrency` to the owner's `preferredCurrency` at creation/edit time |
 | `amountInPreferredCurrency` | Decimal(38,18) | `amount * exchangeRate`, snapshotted at creation/edit time — not re-converted if the user's `preferredCurrency` changes later |
+| `valueCurrency` | String? | Currency of `amountInPreferredCurrency`; null with a value means unknown |
 | `type` | TransactionType | `income`, `expense`, `transfer` |
 | `date` | DateTime | Transaction date |
 | `categoryId` | String? | FK → Category |
@@ -257,7 +258,9 @@ A financial transaction. The core financial record.
 | `accountId` | String? | FK → Account (source account) |
 | `transferToAccountId` | String? | FK → Account (destination, transfers only) |
 | `notes` | String? | User notes |
-| `creditCardKind` | CreditCardKind? | Only on credit-card transactions: `payment`, `refund`, `cashback`, or `interest`; validated server-side |
+| `creditCardKind` | CreditCardKind? | `payment`, `refund`, `cashback`, or `interest`; set on credit-card transactions and validated server-side. Income keeps it after its card is deleted |
+| `fromDeletedCard` | Boolean | Default `false`; card income, or a transfer into a card, whose card was deleted: a card credit, not earned income. Set by account deletion only |
+| `deletedAccountCurrency` | String? | Currency of a deleted account: of `accountAmount` on income and expense, of `destinationAmount` on a transfer into a card. Set by account deletion only; `null` for accounts deleted earlier |
 
 Key constraints:
 - Transfer transactions: `accountId` and `transferToAccountId` required, no category or group.

@@ -72,6 +72,20 @@ describe("transaction save", () => {
       expect(buildUpdateBody(draft({ name: "Renamed" }), ["name"], stored)).not.toHaveProperty("categoryId");
     });
 
+    it.each([
+      ["the stored currency", "EUR", "EUR"],
+      ["the preferred currency when none is stored", null, "MXN"]
+    ])("saves a typed value in %s, the one its field names, even when the currency changes", (_, valueCurrency, named) => {
+      const body = buildUpdateBody(
+        draft({ executionCurrency: "GBP", amountInPreferredCurrency: "100" }),
+        ["executionCurrency", "amountInPreferredCurrency"],
+        { ...stored, valueCurrency },
+        "MXN"
+      );
+
+      expect(body).toMatchObject({ amountInPreferredCurrency: "100", valueCurrency: named });
+    });
+
     it("sends only changed fields and leaves date out when untouched", () => {
       expect(buildUpdateBody(draft({ notes: "hi" }), ["notes"], stored)).toEqual({ notes: "hi" });
     });

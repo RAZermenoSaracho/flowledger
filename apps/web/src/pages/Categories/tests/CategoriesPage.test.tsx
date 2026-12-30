@@ -54,6 +54,18 @@ beforeEach(() => {
 });
 
 describe("CategoriesPage", () => {
+  it("says when a budget figure lost a deleted account's currency", async () => {
+    mockCategories([]);
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [budget], total: null, disclosures: ["deleted_account_currency_unknown"] })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText(/came from a deleted account whose currency was not kept/)).toBeInTheDocument();
+  });
+
   it("renders the category list", async () => {
     mockCategories([makeCategory()]);
     renderWithProviders(<CategoriesPage />);
@@ -389,6 +401,27 @@ it("asks before leaving a card with unsaved edits, and not once it is cancelled"
 
   expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("asks before leaving a filled create form, and not once it is cancelled", async () => {
+  mockCategories([]);
+  const user = userEvent.setup();
+  renderWithProviders(
+    <>
+      <Link to="/elsewhere">Elsewhere</Link>
+      <CategoriesPage />
+    </>
+  );
+  await user.click(screen.getAllByRole("button", { name: "Add category" })[0]!);
+  await user.type(screen.getByLabelText("Name"), "Food");
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+
+  expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("Food");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("link", { name: "Elsewhere" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

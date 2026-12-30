@@ -202,7 +202,7 @@ A field error SHALL render with `role="alert"` and be linked to the input by `ar
 - **THEN** no menu button is rendered
 
 ### Requirement: Unsaved-change protection
-While a draft is dirty, the guard SHALL register a `beforeunload` handler and remove it when clean, for every guarded form, the inline category edit included. Any in-app navigation to a different path, including the back arrow, app navigation, links, notification clicks and browser Back or Forward, SHALL ask for confirmation once, through the app's in-app confirm dialog and not `window.confirm`, and SHALL navigate and discard the draft only when confirmed. Cancel, tab switches, the redirect after a create, delete or leave, and the redirect to sign-in SHALL NOT ask.
+While a draft is dirty, the guard SHALL register a `beforeunload` handler and remove it when clean, for every guarded form, the personal and group category create and inline edit forms included. Any in-app navigation to a different path, including the back arrow, app navigation, links, notification clicks and browser Back or Forward, SHALL ask for confirmation once, through the app's in-app confirm dialog and not `window.confirm`, and SHALL navigate and discard the draft only when confirmed. Cancel, tab switches, the redirect after a create, delete or leave, and the redirect to sign-in SHALL NOT ask.
 
 #### Scenario: Close tab with edits
 - **WHEN** a user closes or reloads the page with a dirty draft
@@ -231,6 +231,18 @@ While a draft is dirty, the guard SHALL register a `beforeunload` handler and re
 #### Scenario: Category edit card with edits
 - **WHEN** a user follows an app link while an inline category edit has unsaved changes
 - **THEN** the same confirm dialog appears
+
+#### Scenario: Category create form with input
+- **WHEN** a user leaves with a filled personal or group category create form
+- **THEN** the same confirm dialog appears, and Cancel on the personal form does not ask (closing a filled group create modal asks through the app's confirm dialog)
+
+#### Scenario: Group tab switch with category input
+- **WHEN** a user switches group tabs with unsaved category input
+- **THEN** no dialog appears, the input is still there on return, and leaving the group still asks
+
+#### Scenario: Group form and group category edits together
+- **WHEN** a user leaves a group with unsaved group or category input
+- **THEN** exactly one confirm dialog appears
 
 #### Scenario: Leaving during a save
 - **WHEN** a user leaves a dirty form while its save is in flight

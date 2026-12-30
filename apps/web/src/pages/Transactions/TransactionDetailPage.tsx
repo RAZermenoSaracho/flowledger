@@ -134,7 +134,7 @@ export function TransactionDetailPage() {
     );
   }, [initial, transaction, prefillKey, accounts]);
 
-  const draft = useTransactionForm({ initial, original: transaction, accounts });
+  const draft = useTransactionForm({ initial, original: transaction, accounts, preferredCurrency: auth.user?.preferredCurrency });
 
   const appliedPrefillKey = useRef<string | null>(null);
   const applyPrefill = draft.update;

@@ -352,7 +352,8 @@ function arrangeApproval(options: { debtCurrency?: string; accounts?: { debtor: 
   resolveTransactionCurrencyFieldsMock.mockResolvedValue({
     executionCurrency: debtCurrency,
     exchangeRate: 1,
-    amountInPreferredCurrency: new Prisma.Decimal("50")
+    amountInPreferredCurrency: new Prisma.Decimal("50"),
+    valueCurrency: "USD"
   });
   prismaMock.transaction.create
     .mockResolvedValueOnce({ id: "debtor-txn" } as never)
@@ -488,7 +489,7 @@ describe("approveSettlement", () => {
     const order: string[] = [];
     resolveTransactionCurrencyFieldsMock.mockImplementation(async () => {
       order.push("rate");
-      return { executionCurrency: "USD", exchangeRate: 1, amountInPreferredCurrency: new Prisma.Decimal("50") };
+      return { executionCurrency: "USD", exchangeRate: 1, amountInPreferredCurrency: new Prisma.Decimal("50"), valueCurrency: "USD" };
     });
     const realTransaction = prismaMock.$transaction.getMockImplementation();
     prismaMock.$transaction.mockImplementation(((cb: never, ...rest: never[]) => {

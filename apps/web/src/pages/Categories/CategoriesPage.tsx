@@ -4,6 +4,7 @@ import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { LeaveGuard } from "../../components/FormView/LeaveGuard";
+import { RateNotice } from "../../components/RateNotice";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -46,6 +47,7 @@ export function CategoriesPage() {
     null
   );
   const [isEditDirty, setIsEditDirty] = useState(false);
+  const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -144,6 +146,9 @@ export function CategoriesPage() {
     remove: deleteCategory
   });
 
+  const unsavedEdit = isEditingCard && isEditDirty;
+  const unsavedCreate = isFormOpen && isCreateDirty;
+
   return (
     <div className="grid gap-6">
       {isFormOpen ? (
@@ -163,6 +168,7 @@ export function CategoriesPage() {
               <CategoryForm
                 submitLabel="Save category"
                 pending={createCategory.isPending}
+                onDirtyChange={setIsCreateDirty}
                 onSubmit={async (values) => {
                   await createCategory.mutateAsync(values);
                 }}
@@ -178,6 +184,7 @@ export function CategoriesPage() {
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
+          <RateNotice notes={[budgetsQuery.data]} />
           {budgetsQuery.data.total ? (
             <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
           ) : (
@@ -236,9 +243,12 @@ export function CategoriesPage() {
       />
       {recordActions.dialog}
       <LeaveGuard
-        when={isEditingCard && isEditDirty}
-        saving={updateCategory.isPending}
-        onDiscard={() => setEditingCategoryId(null)}
+        when={unsavedEdit || unsavedCreate}
+        saving={(!unsavedEdit || updateCategory.isPending) && (!unsavedCreate || createCategory.isPending)}
+        onDiscard={() => {
+          setEditingCategoryId(null);
+          setIsFormOpen(false);
+        }}
       />
     </div>
   );

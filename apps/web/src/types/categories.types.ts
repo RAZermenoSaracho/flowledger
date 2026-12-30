@@ -1,3 +1,4 @@
+import type { RateNotes } from "@flowledger/shared";
 import type { CategoryType } from "@flowledger/shared";
 
 /** Category record shape as returned by the API. */
@@ -20,6 +21,15 @@ export type CategoryFormValues = {
   color: string;
   /** Present only when the edit form changed the monthly budget; `null` clears it. */
   monthlyBudget?: string | null;
+};
+
+/** What is typed in a category form, held outside it so that it survives the form unmounting. */
+export type CategoryFormInput = {
+  name: string;
+  type: CategoryType;
+  color: string;
+  /** `null` until the budget is typed. */
+  budget: string | null;
 };
 
 /** Spent against a limit for the current month. `partial` means an amount had no exchange rate and is left out. */
@@ -49,6 +59,8 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** Caveats of the figures, as on the reports. */
+  disclosures?: RateNotes["disclosures"];
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

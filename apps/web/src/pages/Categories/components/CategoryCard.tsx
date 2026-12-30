@@ -1,4 +1,5 @@
-import type { Category, CategoryBudget, CategoryCardActions, CategoryFormValues } from "../../../types/categories.types";
+import type { MutableRefObject } from "react";
+import type { Category, CategoryBudget, CategoryCardActions, CategoryFormInput, CategoryFormValues } from "../../../types/categories.types";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { BudgetProgress } from "./BudgetProgress";
 import { CategoryForm } from "./CategoryForm";
@@ -19,6 +20,7 @@ export function CategoryCard({
   onSave,
   onCancelEdit,
   onDirtyChange,
+  inputRef,
   budget,
   budgetCurrency,
   error
@@ -30,6 +32,7 @@ export function CategoryCard({
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  inputRef?: MutableRefObject<CategoryFormInput | undefined>;
   budget?: CategoryBudget;
   budgetCurrency?: string;
   /** The server's refusal of the last card action. */
@@ -52,6 +55,7 @@ export function CategoryCard({
           onSubmit={onSave}
           onCancel={onCancelEdit}
           onDirtyChange={onDirtyChange}
+          inputRef={inputRef}
         />
       </div>
     );
