@@ -8,4 +8,4 @@
 
 - [x] 2.1 Tests: every spec scenario, including a single dialog from the back arrow
 - [x] 2.2 All routes still resolve (OAuth callback and authorize, redirects, unknown path); push-click navigation
-- [ ] 2.3 Docs, web tests, typecheck, lint, responsive suite, openspec; staging check on mobile and desktop
+- [x] 2.3 Docs, web tests, typecheck, lint, responsive suite, openspec; staging check on mobile and desktop (owner accepted on staging 2026-12-30, 6/6)
