@@ -259,7 +259,8 @@ A financial transaction. The core financial record.
 | `transferToAccountId` | String? | FK → Account (destination, transfers only) |
 | `notes` | String? | User notes |
 | `creditCardKind` | CreditCardKind? | `payment`, `refund`, `cashback`, or `interest`; set on credit-card transactions and validated server-side. Income keeps it after its card is deleted |
-| `fromDeletedCard` | Boolean | Default `false`; card income whose card was deleted, so it is not earned income. Set by account deletion only |
+| `fromDeletedCard` | Boolean | Default `false`; card income, or a transfer into a card, whose card was deleted: a card credit, not earned income. Set by account deletion only |
+| `deletedAccountCurrency` | String? | Currency of a deleted account: of `accountAmount` on income and expense, of `destinationAmount` on a transfer into a card. Set by account deletion only; `null` for accounts deleted earlier |
 
 Key constraints:
 - Transfer transactions: `accountId` and `transferToAccountId` required, no category or group.

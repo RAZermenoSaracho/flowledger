@@ -170,7 +170,7 @@ export function registerPersonalWriteTools(server: McpServer, auth: McpAuth) {
     "delete_account",
     {
       description:
-        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. Income on a deleted credit card is marked fromDeletedCard and is still not counted as income. You MUST obtain explicit user confirmation before calling. An account that has transactions or holdings is NOT deleted unless you pass confirm: true, which permanently detaches its transactions and deletes its holdings; prefer set_account_archived instead.",
+        "Permanently delete one of the user's accounts by id (the same operation as the web app; prefer set_account_archived to hide it). Irreversible: its transactions are kept but lose their account link, and a transfer to or from it loses that leg's account. Imported-transaction and provider-account links are cleared. Its currency is kept as deletedAccountCurrency, so reports keep counting the same amounts. Income on, and transfers into, a deleted credit card are marked fromDeletedCard: they stay card credits and are not counted as income. You MUST obtain explicit user confirmation before calling. An account that has transactions or holdings is NOT deleted unless you pass confirm: true, which permanently detaches its transactions and deletes its holdings; prefer set_account_archived instead.",
       inputSchema: deleteAccountToolSchema.shape,
       annotations: { destructiveHint: true, idempotentHint: false }
     },

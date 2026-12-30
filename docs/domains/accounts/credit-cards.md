@@ -53,7 +53,7 @@ The group page summary (REST, `/v1` and MCP group detail) follows the same rule:
 
 ## Deleting a card
 
-Deletion unlinks the card's transactions. Its income rows are marked `fromDeletedCard` (rows of a settlement keep their `updatedAt`), and every income total treats an unlinked row with that mark, or with a `creditCardKind`, as a card credit, not income. The kind stays while the row has no account; assigning it an account clears the mark and makes it follow that account's rules. The deleted card's rows leave `creditCardCredits`. Rows of other users and account balances do not change. Card income unlinked before this rule existed is recognised only when it had a kind: a row without one cannot be told apart from ordinary unlinked income and is left as it is.
+Deletion unlinks the card's transactions. Its income rows and the transfers into it are marked `fromDeletedCard` (rows of a settlement keep their `updatedAt`), and every income total treats an unlinked row with that mark, or with a `creditCardKind`, as a card credit, not income. The kind stays while the row has no account; assigning it an account (for a transfer, a destination) or changing its type clears the mark and makes it follow that account's rules. Marked rows stay in `creditCardCredits`. Deleting any account also keeps its currency on the rows (see [Reports](../reports.md)). Rows of other users and account balances do not change. Card income unlinked before this rule existed is recognised only when it had a kind: a row without one cannot be told apart from ordinary unlinked income and is left as it is. Transfers into a card deleted before the mark existed cannot be told apart from other transfers and stay out of `creditCardCredits`.
 
 ## Syncfy lifecycle
 

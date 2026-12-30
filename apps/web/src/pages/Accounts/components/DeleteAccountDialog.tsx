@@ -30,7 +30,7 @@ export function DeleteAccountDialog({
         `${transactionCount} ${transactionCount === 1 ? "transaction is" : "transactions are"} kept but lose their account link (a transfer loses that leg).`,
         `${holdingCount} ${holdingCount === 1 ? "holding is" : "holdings are"} deleted.`,
         "Notification models that use it need a new choice.",
-        ...(isCreditCard ? ["Income recorded on this card stays marked as a card credit and is not counted as income."] : [])
+        ...(isCreditCard ? ["Income recorded on this card, and payments into it, stay card credits and are not counted as income."] : [])
       ]}
       {...dialog}
     />

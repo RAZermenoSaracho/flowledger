@@ -14,7 +14,7 @@ import {
   selectedGroupIds
 } from "../utils/reportFilters.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
-import { chargedAmount, chargedSums } from "./chargedAmount.service.js";
+import { chargedAmount, chargedSums, hasUnknownAccountCurrency } from "./chargedAmount.service.js";
 
 /** Fills `filters.timeZone` with the effective zone (request zone, else profile zone, else UTC) so bare date bounds and month buckets use one zone. */
 async function withEffectiveTimeZone(userId: string, filters: ReportFilters): Promise<ReportFilters> {
@@ -77,11 +77,24 @@ async function getCreditCardCredits(
     chargedSums(
       userId,
       [],
-      { ...baseWhere, type: "transfer", transferToAccount: { type: "credit_card" } },
+      {
+        ...baseWhere,
+        type: "transfer",
+        OR: [{ transferToAccount: { type: "credit_card" } }, { transferToAccountId: null, fromDeletedCard: true }]
+      },
       converter.currency,
       "destination"
     ),
-    chargedSums(userId, ["creditCardKind"], { ...baseWhere, type: "income", account: { type: "credit_card" } }, converter.currency)
+    chargedSums(
+      userId,
+      ["creditCardKind"],
+      {
+        ...baseWhere,
+        type: "income",
+        OR: [{ account: { type: "credit_card" } }, { accountId: null, OR: [{ fromDeletedCard: true }, { creditCardKind: { not: null } }] }]
+      },
+      converter.currency
+    )
   ]);
   const transfers = await sumCurrencyRows(transferRows, converter);
   const byKind = await collapseCurrencySums(
@@ -108,6 +121,14 @@ async function getCreditCardCredits(
     cashback: cashback.toString(),
     other: other.toString()
   };
+}
+
+/** The converter's notes, plus the caveat for rows under `where` whose deleted account's currency is unknown. */
+async function reportNotes(converter: DisplayConverter, where: Prisma.TransactionWhereInput) {
+  const notes = converter.notes();
+  return (await hasUnknownAccountCurrency(where))
+    ? { ...notes, disclosures: [...notes.disclosures, "deleted_account_currency_unknown" as const] }
+    : notes;
 }
 
 /** Computes the top-of-page income/expense/balance summary for the reports dashboard. Bare date bounds are local days in the effective time zone. */
@@ -164,7 +185,7 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
       creditCardCredits
     },
     currency: targetCurrency,
-    ...converter.notes()
+    ...(await reportNotes(converter, baseWhere))
   };
 }
 
@@ -319,7 +340,7 @@ export async function getByCategoryReport(
       amountMode
     ),
     currency: targetCurrency,
-    ...converter.notes()
+    ...(await reportNotes(converter, baseReportWhere(userId, filters)))
   };
 }
 
@@ -345,6 +366,7 @@ export async function getMonthlyCashflowReport(
       expenseOffsetCategoryId: true,
       creditCardKind: true,
       fromDeletedCard: true,
+      deletedAccountCurrency: true,
       account: { select: { type: true, currency: true } }
     },
     orderBy: { date: "asc" },
@@ -377,7 +399,7 @@ export async function getMonthlyCashflowReport(
   return {
     cashflow,
     currency: targetCurrency,
-    ...converter.notes(),
+    ...(await reportNotes(converter, cashflowReportWhere(userId, filters))),
     partial: truncated || converter.notes().partial
   };
 }

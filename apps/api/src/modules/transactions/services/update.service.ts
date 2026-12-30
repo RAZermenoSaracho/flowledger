@@ -157,19 +157,29 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     const sourceUnchanged = !baseChanged && relationInput.accountId === existing.accountId;
     const destinationUnchanged =
       !baseChanged && relationInput.transferToAccountId === existing.transferToAccountId;
+    // With no account before or after, the stored amount is history (a deleted account's): a rename keeps it.
+    // Transfers need no such case: they cannot be saved without both accounts.
+    // `baseChanged` also counts an amount merely sent back, as the web form does; here only a different one counts.
+    const keepsSource =
+      !relationInput.accountId &&
+      !existing.accountId &&
+      mergedType === existing.type &&
+      mergedExecutionCurrency === existing.executionCurrency &&
+      (body.amount === undefined || existing.amount.equals(body.amount));
     appliedAmounts = resolveAppliedAmounts({
       type: mergedType,
       amount: body.amount ?? existing.amount.toFixed(),
       executionCurrency: mergedExecutionCurrency,
       ...currencies,
       accountAmount:
-        body.accountAmount ?? (sourceUnchanged ? existing.accountAmount?.toFixed() : undefined),
+        body.accountAmount ?? (sourceUnchanged && !keepsSource ? existing.accountAmount?.toFixed() : undefined),
       destinationAmount:
         body.destinationAmount ??
         (destinationUnchanged ? existing.destinationAmount?.toFixed() : undefined),
       feeAmount: body.feeAmount === undefined ? existing.feeAmount?.toFixed() : body.feeAmount,
       feeCurrency: body.feeCurrency === undefined ? existing.feeCurrency : body.feeCurrency
     });
+    if (keepsSource) appliedAmounts.accountAmount = existing.accountAmount;
   }
 
   let currencyFields:
@@ -210,6 +220,11 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     ? resolveDateInput(body.date, isBareDate(body.date) ? await resolveEffectiveTimeZone(userId, requestTimeZone) : "UTC")
     : undefined;
 
+  // An account on the side reports count, or another type, replaces what a deleted account left on the row.
+  const replacesDeletedAccount =
+    mergedType !== existing.type ||
+    Boolean(mergedType === "transfer" ? relationInput.transferToAccountId : relationInput.accountId);
+
   const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
     sharedExpenseInput ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
   return run(async (tx) => {
@@ -223,8 +238,8 @@ export async function updateTransaction(userId: string, id: string, input: Updat
         ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
         ...(date ? { date } : {}),
         ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
-        // An account of its own now says what the income is.
-        ...(existing.fromDeletedCard && relationInput.accountId ? { fromDeletedCard: false } : {}),
+        ...(existing.fromDeletedCard && replacesDeletedAccount ? { fromDeletedCard: false } : {}),
+        ...(existing.deletedAccountCurrency && replacesDeletedAccount ? { deletedAccountCurrency: null } : {}),
         ...currencyFields,
         ...appliedAmounts
       },

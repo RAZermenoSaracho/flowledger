@@ -22,7 +22,7 @@ describe("DeleteAccountDialog", () => {
 
   it("says that a card's income stays a card credit", () => {
     render(<DeleteAccountDialog accountName="Visa" transactionCount={2} holdingCount={0} isCreditCard onConfirm={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.getByText(/stays marked as a card credit and is not counted as income/)).toBeInTheDocument();
+    expect(screen.getByText(/stay card credits and are not counted as income/)).toBeInTheDocument();
   });
 
   it("enables delete only after the account name is typed", async () => {

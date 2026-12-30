@@ -14,7 +14,7 @@ type ChargedSum<K extends keyof Transaction> = Pick<Transaction, K> & {
 
 /**
  * The amount a figure in `currency` counts for one row: the exact amount applied to the account when the account is in
- * `currency`, else the original `amount`, to be converted from `executionCurrency`.
+ * `currency` (or was, when deleted: `deletedAccountCurrency`), else the original `amount`, to be converted from `executionCurrency`.
  */
 export function chargedAmount(
   row: {
@@ -22,10 +22,12 @@ export function chargedAmount(
     executionCurrency: string;
     accountAmount?: Prisma.Decimal | null;
     account?: { currency?: string } | null;
+    deletedAccountCurrency?: string | null;
   },
   currency: string
 ) {
-  return row.executionCurrency !== currency && row.account?.currency === currency && row.accountAmount != null
+  const appliedCurrency = row.account?.currency ?? row.deletedAccountCurrency;
+  return row.executionCurrency !== currency && appliedCurrency === currency && row.accountAmount != null
     ? { amount: row.accountAmount, from: currency }
     : { amount: row.amount, from: row.executionCurrency };
 }
@@ -48,30 +50,37 @@ export async function chargedSums<K extends "type" | "categoryId" | "expenseOffs
   // Prisma cannot type a `by` list built at run time.
   const group = async (filter: Prisma.TransactionWhereInput, sums: string[]) =>
     (await prisma.transaction.groupBy({
-      by: [...by, "executionCurrency", key],
+      by: [...by, "executionCurrency", key, "deletedAccountCurrency"],
       where: filter,
       _sum: Object.fromEntries(sums.map((field) => [field, true]))
     } as never)) as unknown as Row<K>[];
 
   let rows = await group(where, ["amount", amount]);
-  const foreign = rows.filter((row) => row.executionCurrency !== currency && row[key]);
+  const foreign = rows.filter(
+    (row) => row.executionCurrency !== currency && (row[key] || row.deletedAccountCurrency === currency)
+  );
   if (foreign.length > 0) {
     const accounts = await prisma.account.findMany({
-      where: { userId, id: { in: foreign.map((row) => row[key] as string) }, currency },
+      where: { userId, id: { in: foreign.flatMap((row) => (row[key] ? [row[key] as string] : [])) }, currency },
       select: { id: true }
     });
     const ids = accounts.map((account) => account.id);
-    if (ids.length > 0) {
+    const applied = foreign.filter((row) => (row[key] ? ids.includes(row[key] as string) : true));
+    if (applied.length > 0) {
       // The applied sum skips rows without an applied amount; those are still converted from their own currency.
       const unapplied = await group(
-        { AND: [where, { [key]: { in: ids }, [amount]: null, executionCurrency: { not: currency } }] },
+        {
+          AND: [
+            where,
+            { OR: [{ [key]: { in: ids } }, { [key]: null, deletedAccountCurrency: currency }] },
+            { [amount]: null, executionCurrency: { not: currency } }
+          ]
+        },
         ["amount"]
       );
       rows = [
         ...rows.map((row) =>
-          foreign.includes(row) && ids.includes(row[key] as string)
-            ? { ...row, executionCurrency: currency, _sum: { amount: row._sum[amount] ?? null } }
-            : row
+          applied.includes(row) ? { ...row, executionCurrency: currency, _sum: { amount: row._sum[amount] ?? null } } : row
         ),
         ...unapplied
       ];
@@ -85,4 +94,26 @@ export async function chargedSums<K extends "type" | "categoryId" | "expenseOffs
     merged.set(groupKey, { ...row, _sum: { amount: previous.plus(row._sum.amount ?? 0) } });
   }
   return [...merged.values()];
+}
+
+/**
+ * Whether income or expense under `where` lost the currency of its applied amount: its account was deleted before that
+ * currency was stored. Only an applied amount that differs from `amount` proves it was in another currency.
+ */
+export async function hasUnknownAccountCurrency(where: Prisma.TransactionWhereInput) {
+  const row = await prisma.transaction.findFirst({
+    where: {
+      AND: [
+        where,
+        {
+          type: { in: ["income", "expense"] },
+          accountId: null,
+          deletedAccountCurrency: null,
+          accountAmount: { not: { equals: prisma.transaction.fields.amount } }
+        }
+      ]
+    },
+    select: { id: true }
+  });
+  return Boolean(row);
 }

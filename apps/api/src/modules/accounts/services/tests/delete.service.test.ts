@@ -22,7 +22,7 @@ describe("deleteAccount", () => {
 
     expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
       where: { id: "acc-1", userId: "user-1" },
-      select: { id: true, type: true }
+      select: { id: true, type: true, currency: true }
     });
     expect(prismaMock.transaction.count).toHaveBeenCalledWith({
       where: { OR: [{ accountId: "acc-1" }, { transferToAccountId: "acc-1" }] }
@@ -60,28 +60,41 @@ describe("deleteAccount", () => {
     expect(prismaMock.account.delete).toHaveBeenCalledWith({ where: { id: "acc-1" } });
   });
 
+  const kept = { deletedAccountCurrency: "MXN" };
+  const card = { ...kept, fromDeletedCard: true };
+
   it.each([
-    ["credit_card", {}, { fromDeletedCard: true }],
-    ["checking", { creditCardKind: { not: null } }, { creditCardKind: null }]
-  ])("marks the income of a deleted %s account, keeping updatedAt on settlement rows", async (type, matched, data) => {
+    [
+      "credit_card",
+      [
+        [{ accountId: "acc-1", type: "income" }, card],
+        [{ accountId: "acc-1", type: "expense" }, kept],
+        [{ transferToAccountId: "acc-1", type: "transfer" }, card]
+      ]
+    ],
+    ["checking", [[{ accountId: "acc-1", type: { in: ["income", "expense"] } }, { ...kept, creditCardKind: null }]]]
+  ])("marks the rows of a deleted %s account, keeping updatedAt on settlement rows", async (type, marks) => {
     const updatedAt = new Date("2026-01-02T00:00:00Z");
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type, currency: "MXN" } as never);
     prismaMock.account.delete.mockResolvedValue({} as never);
     prismaMock.transaction.findMany.mockResolvedValue([{ id: "t1", updatedAt }] as never);
     mockCounts(3, 0);
 
     await deleteAccount("user-1", "acc-1", true);
 
-    const income = { userId: "user-1", accountId: "acc-1", type: "income", ...matched };
-    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith({
-      where: { ...income, OR: [{ debtorSettlementRequest: { isNot: null } }, { creditorSettlementRequest: { isNot: null } }] },
-      select: { id: true, updatedAt: true }
-    });
-    expect(prismaMock.transaction.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { ...data, updatedAt } });
-    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
-      where: { ...income, debtorSettlementRequest: { is: null }, creditorSettlementRequest: { is: null } },
-      data
-    });
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledTimes(marks.length);
+    for (const [matched, data] of marks) {
+      const where = { userId: "user-1", ...matched };
+      expect(prismaMock.transaction.findMany).toHaveBeenCalledWith({
+        where: { ...where, OR: [{ debtorSettlementRequest: { isNot: null } }, { creditorSettlementRequest: { isNot: null } }] },
+        select: { id: true, updatedAt: true }
+      });
+      expect(prismaMock.transaction.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { ...data, updatedAt } });
+      expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+        where: { ...where, debtorSettlementRequest: { is: null }, creditorSettlementRequest: { is: null } },
+        data
+      });
+    }
   });
 
   it("throws a 404 when the account isn't owned by the user, even when confirmed", async () => {
