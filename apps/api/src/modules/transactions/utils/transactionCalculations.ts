@@ -216,8 +216,6 @@ export async function calculateMonthlyCashflow(
       transaction.accountType === "credit_card" || (!transaction.accountType && Boolean(transaction.fromDeletedCard || transaction.creditCardKind));
     if (transaction.expenseOffsetCategoryId && matchesOffsetCategory) {
       add("refunds", transaction.amount);
-      // Shares of a refund give part of the reimbursement to the participants; it was never income.
-      add("expenseOthers", new Prisma.Decimal(shares).negated());
     }
     if (matchesCategory && !isCardIncome) {
       add("grossIncome", transaction.amount);

@@ -407,13 +407,15 @@ export const MAX_CASHFLOW_TRANSACTIONS = 100_000;
 /** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used, or when rows with no rate are left out (their currencies are in `excluded`). */
 export async function getMonthlyCashflowReport(
   userId: string,
-  requested: ReportFilters
+  requested: ReportFilters,
+  limit = MAX_CASHFLOW_TRANSACTIONS
 ) {
   const filters = await withEffectiveTimeZone(userId, requested);
   const targetCurrency = await resolveReportCurrency(userId, filters);
   const fetched = await prisma.transaction.findMany({
     where: cashflowReportWhere(userId, filters),
     select: {
+      id: true,
       date: true,
       type: true,
       amount: true,
@@ -427,16 +429,22 @@ export async function getMonthlyCashflowReport(
       account: { select: { type: true, currency: true } }
     },
     orderBy: { date: "asc" },
-    take: MAX_CASHFLOW_TRANSACTIONS + 1
+    take: limit + 1
   });
-  const truncated = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
-  const transactions = truncated ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
+  const truncated = fetched.length > limit;
+  const transactions = truncated ? fetched.slice(0, limit) : fetched;
   const converter = createDisplayConverter(targetCurrency);
-  const rows = transactions.map(({ account, accountAmount, ...transaction }) => {
+  const rows = transactions.map(({ id: _id, account, accountAmount, ...transaction }) => {
     const charged = chargedAmount({ ...transaction, accountAmount, account }, targetCurrency);
     return { ...transaction, accountType: account?.type ?? null, amount: charged.amount, currency: charged.from };
   });
-  const shareRows = await getShareCashflowRows(baseReportWhere(userId, filters), converter);
+  let shareRows = await getShareCashflowRows(baseReportWhere(userId, filters), converter);
+  if (truncated) {
+    // A share whose record was cut off would net against nothing. The user's own shares have other people's records, so they stop at the last date read.
+    const ids = new Set(transactions.map((transaction) => transaction.id));
+    const until = transactions.at(-1)!.date;
+    shareRows = shareRows.filter((row) => (row.own ? row.date <= until : ids.has(row.transactionId!)));
+  }
   const amountMode = filters.amountMode ?? "net";
   const months = await calculateMonthlyCashflow(
     [...rows, ...shareRows].sort((a, b) => a.date.getTime() - b.date.getTime()),
