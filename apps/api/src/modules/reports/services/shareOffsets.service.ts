@@ -77,7 +77,7 @@ async function removedRefundCategories(records: { originType: string | null; ori
  * removed. Shared card income is left out, as it is for its owner. A share whose record was removed before its date was
  * stored has `date: null`; a date filter leaves it out and `converter` is told how much.
  */
-async function getOwnShares(where: Prisma.TransactionWhereInput, converter: DisplayConverter) {
+export async function getOwnShares(where: Prisma.TransactionWhereInput, converter: DisplayConverter) {
   const { userId, categoryId, ...record } = where;
   const own = {
     ...acceptedShare,

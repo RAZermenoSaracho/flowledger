@@ -15,6 +15,10 @@ function series(name: string, amount: number, currency = "USD") {
     name,
     amount: dec(amount),
     executionCurrency: currency,
+    accountAmount: null,
+    deletedAccountCurrency: null,
+    account: null,
+    sharedExpense: null,
     date: new Date(`${date}T12:00:00Z`),
     category: { name: "Bills" },
   }));
@@ -27,6 +31,8 @@ describe("getRecurringExpensesReport", () => {
     vi.mocked(getDisplayRate).mockReset();
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "usd" } as never);
     prismaMock.user.findUnique.mockResolvedValue({ timeZone: "UTC" } as never);
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([]);
+    prismaMock.category.findMany.mockResolvedValue([]);
   });
 
   it("reads a bounded, newest-first year of the user's own expenses only", async () => {
@@ -66,10 +72,52 @@ describe("getRecurringExpensesReport", () => {
     });
   });
 
-  it("counts the full charge and does not read sharing data", async () => {
-    prismaMock.transaction.findMany.mockResolvedValue(series("Rent", 1000) as never);
-    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 1000, items: [{ amount: 1000 }] });
-    expect(prismaMock.transaction.findMany.mock.calls[0]![0]!.select).not.toHaveProperty("sharedExpense");
+  it("counts the payer's part: the charge less others' accepted shares", async () => {
+    const shared = { participants: [{ shareAmount: dec(500), currency: "USD" }] };
+    prismaMock.transaction.findMany.mockResolvedValue(series("Rent", 1000).map((row) => ({ ...row, sharedExpense: shared })) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 500, items: [{ amount: 500 }] });
+    expect(prismaMock.transaction.findMany.mock.calls[0]![0]!.select).toMatchObject({
+      sharedExpense: { select: { participants: { where: { acceptance: "accepted" } } } }
+    });
+  });
+
+  it("lists nothing for an expense others' shares cover entirely", async () => {
+    const shared = { participants: [{ shareAmount: dec(1000), currency: "USD" }] };
+    prismaMock.transaction.findMany.mockResolvedValue(series("Rent", 1000).map((row) => ({ ...row, sharedExpense: shared })) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 0, items: [] });
+  });
+
+  it("counts an accepted share of another's expense, once, under the chosen category", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([] as never);
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValueOnce(
+      ["2026-11-05", "2026-10-05", "2026-09-05"].map((date, index) => ({
+        id: `p${index}`,
+        shareAmount: dec(500),
+        currency: "USD",
+        categoryId: "c1",
+        sharedExpense: { id: `s${index}`, title: "Rent", transaction: { type: "expense", date: new Date(`${date}T12:00:00Z`), expenseOffsetCategoryId: null } }
+      })) as never
+    );
+    prismaMock.category.findMany.mockResolvedValue([{ id: "c1", name: "Home" }] as never);
+
+    await expect(run()).resolves.toMatchObject({
+      monthlyEstimate: 500,
+      items: [{ name: "Rent", category: "Home", amount: 500, occurrences: 3 }]
+    });
+    expect(prismaMock.sharedExpenseParticipant.findMany.mock.calls[0]![0]!.where).toMatchObject({ userId: "u1", acceptance: "accepted" });
+  });
+
+  it("values a foreign charge at the applied account amount, less the share in the same proportion", async () => {
+    const rows = series("Host", 100, "EUR").map((row) => ({
+      ...row,
+      accountAmount: dec(2000),
+      account: { currency: "USD" },
+      sharedExpense: { participants: [{ shareAmount: dec(25), currency: "EUR" }] }
+    }));
+    prismaMock.transaction.findMany.mockResolvedValue(rows as never);
+
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 1500, partial: false, items: [{ currency: "EUR", amount: 75 }] });
+    expect(getDisplayRate).not.toHaveBeenCalled();
   });
 
   it("converts other currencies at current rates and keeps an unconvertible item listed as partial", async () => {

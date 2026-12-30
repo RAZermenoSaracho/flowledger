@@ -13,3 +13,5 @@
 ## 4. Show records
 - [x] 4.1 Category records endpoint (REST, `/v1`, MCP) from the same entries as the totals
 - [x] 4.2 Reusable "Show records" on budgets and net-mode expense categories; tests and docs
+## 5. Recurring detection
+- [x] 5.1 Recurring-expense detection reads the personal net expense; tests and docs

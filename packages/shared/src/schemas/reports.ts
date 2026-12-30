@@ -130,8 +130,8 @@ export const recurringExpensesQuerySchema = reportFiltersSchema.pick({ currency:
 export type RecurringExpensesQuery = z.infer<typeof recurringExpensesQuerySchema>;
 
 /**
- * Response of `GET /reports/recurring-expenses`: an estimate from history. Item `amount` is the latest full charge in the
- * item's currency; `monthlyEstimate` sums the items with `inEstimate` in `currency`. `truncated` means older history
+ * Response of `GET /reports/recurring-expenses`: an estimate from history. Item `amount` is the latest charge in the
+ * item's currency, as the user's personal net expense (see `docs/domains/reports.md`); `monthlyEstimate` sums the items with `inEstimate` in `currency`. `truncated` means older history
  * was not read; `partial` means `truncated` or an item without an exchange rate. `excluded`, `disclosures` and `pricesAsOf`
  * are the conversion notes of the estimate (see {@link RateNotes}).
  */

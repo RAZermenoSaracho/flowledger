@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Estimated monthly repeating expenses
-The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of the latest charge, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data. Settlement payments recorded as expenses can be listed.
+The system SHALL list the user's expenses that repeat monthly, being at least 3 occurrences with the same normalized name and currency, 25 to 35 days apart, within 10% of the latest charge, the newest at most 45 days old, within the last 12 months. It SHALL show an estimated monthly total. Transfers and income SHALL never be included. The result SHALL be labelled as an estimate and SHALL NOT create or change any data. Web, `/v1` and MCP SHALL expose the same data. Records marked as settlement SHALL never be included.
 
 #### Scenario: Subscription
 - **WHEN** an expense named "Netflix" of 199 is recorded on the 5th of three consecutive months, the last within 45 days
@@ -37,8 +37,8 @@ An item whose currency cannot be converted SHALL stay listed in its own currency
 - **WHEN** one item has no rate to the report currency
 - **THEN** the estimate excludes it and is marked partial
 
-### Requirement: Latest full charge
-The amount of an item SHALL be its latest charge in full, shared expenses included.
+### Requirement: Latest net charge
+The amount of an item SHALL be its latest charge as the user's personal net expense: the user's expense less others' accepted shares, or the user's accepted share of another person's expense.
 
 #### Scenario: Small price change
 - **WHEN** a series of 100 is followed by a charge of 105

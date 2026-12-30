@@ -207,6 +207,42 @@ describe("deleting an account keeps past report figures", () => {
     expect((await send("get", "/reports/recurring-expenses")).items.map((item: Json) => item.name)).toEqual(["Netflix"]);
   });
 
+  it("detects the payer's net part and the participant's accepted share once, settled or not", async () => {
+    const owner = await session();
+    const friend = await session();
+    const { user } = await friend.send("get", "/users/me");
+    const ids: string[] = [];
+    for (let back = 1; back <= 3; back += 1) {
+      const date = new Date();
+      date.setUTCMonth(date.getUTCMonth() - back + 1, 1);
+      const { transaction } = await owner.add({ type: "expense", name: "Rent", amount: "1000", date: date.toISOString() });
+      await owner.send("put", `/transactions/${transaction.id}`, {
+        sharedExpense: { enabled: true, title: "Rent", participants: [{ userId: user.id, share: "500" }] }
+      });
+      ids.push((await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpense: { transactionId: transaction.id } } })).sharedExpenseId);
+    }
+    const amounts = async (who: typeof owner) =>
+      (await who.send("get", "/reports/recurring-expenses")).items.map((item: Json) => [item.name, item.amount]);
+
+    expect(await amounts(owner)).toEqual([["Rent", 1000]]);
+    expect(await amounts(friend)).toEqual([]);
+
+    for (const id of ids) await friend.send("post", `/shared-expenses/${id}/accept`, {});
+    expect(await amounts(owner)).toEqual([["Rent", 500]]);
+    expect(await amounts(friend)).toEqual([["Rent", 500]]);
+
+    // Settle the latest month's share through the real request and approval.
+    const debt = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { sharedExpenseId: ids[0] } });
+    const paid = (await friend.send("post", "/categories", { name: "Paid", type: "expense" })).category.id as string;
+    await friend.send("post", `/debts/${debt.id}/settlement-request`, { amount: "500", accountId: await friend.account("B", "checking"), categoryId: paid });
+    const request = await prisma.settlementRequest.findFirstOrThrow({ where: { sharedExpenseParticipantId: debt.id } });
+    const salary = (await owner.send("post", "/categories", { name: "Paid back", type: "income" })).category.id as string;
+    await owner.send("post", `/settlements/${request.id}/approve`, { accountId: await owner.account("B", "checking"), categoryId: salary });
+    expect(await prisma.transaction.count({ where: { isSettlement: true, userId: { in: [user.id, request.creditorUserId] } } })).toBe(2);
+    expect(await amounts(owner)).toEqual([["Rent", 500]]);
+    expect(await amounts(friend)).toEqual([["Rent", 500]]);
+  });
+
   it("keeps the charged amount and the disclosure when a shared foreign expense changes currency", async () => {
     const owner = await session();
     const friend = await session();

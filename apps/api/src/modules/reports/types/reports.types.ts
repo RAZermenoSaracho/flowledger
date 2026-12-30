@@ -32,6 +32,8 @@ export type RecurringCandidate = {
   category: string | null;
   date: Date;
   amount: Prisma.Decimal;
+  /** What the charge counts in the report's currency; `null` without a rate. Carried to the series unread. */
+  value?: () => Promise<Prisma.Decimal | null>;
 };
 
 /** A detected monthly series: `amount` is the latest charge in `currency`; `lastDate` is a local `YYYY-MM-DD`. */
@@ -42,4 +44,5 @@ export type RecurringSeries = {
   amount: Prisma.Decimal;
   occurrences: number;
   lastDate: string;
+  value?: RecurringCandidate["value"];
 };
