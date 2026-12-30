@@ -2,6 +2,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 let app: Express;
@@ -24,7 +25,7 @@ async function session() {
     return { expenses: summary.totalExpenses, income: summary.totalIncome, cardCredits: summary.creditCardCredits.total };
   };
   const add = (body: object) => send("post", "/transactions", { date: new Date().toISOString(), ...body });
-  return { send, account, figures, add };
+  return { headers, send, account, figures, add };
 }
 const usd = { amount: "100", executionCurrency: "USD", accountAmount: "1700" };
 
@@ -221,12 +222,17 @@ describe("deleting an account keeps past report figures", () => {
     const accept = async () => friend.send("post", `/shared-expenses/${(await row()).sharedExpenseId}/accept`);
     /** Restates the expense in another currency with half of it as the friend's share, which they accept again. */
     const move = async (executionCurrency: string, amount: string, share: string, extra: object = {}) => {
-      await owner.send("put", `/transactions/${transaction.id}`, {
+      const body = {
         executionCurrency,
         amount,
         sharedExpense: { enabled: true, title: "Hotel", participants: [{ id: (await row()).id, userId: user.id, share }] },
         ...extra
-      });
+      };
+      // The accepted share moves, so the owner confirms it.
+      const moved = await confirmed((confirm) =>
+        request(app).put(`/transactions/${transaction.id}`).set(owner.headers).send({ ...body, ...(confirm ? { confirm } : {}) })
+      );
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
       expect(await row()).toMatchObject({ currency: executionCurrency, acceptance: "proposed" });
       await accept();
       expect((await row()).shareAmount.toFixed()).toBe(share);

@@ -260,13 +260,19 @@ export async function applySharedExpenseToTransaction(
     const field = `sharedExpense.participants.${entry.index}`;
     if (movesCurrency(entry)) assertCurrencyMovable(entry.row);
     const paidAmount = paidOf(entry);
-    if (!paidAmount.eq(entry.row.paidAmount)) assertAmountPrecision(paidAmount, entry.row.currency, `${field}.paidAmount`);
-    assertShareEditable({ ...entry.row, paidAmount }, entry.share, `${field}.share`, transaction.type);
+    const currency = movesCurrency(entry) ? transaction.executionCurrency : entry.row.currency;
+    if (!paidAmount.eq(entry.row.paidAmount)) assertAmountPrecision(paidAmount, currency, `${field}.paidAmount`);
+    // A moved row has no money in its old currency, so there is nothing to compare the new share with.
+    if (!movesCurrency(entry)) assertShareEditable({ ...entry.row, paidAmount }, entry.share, `${field}.share`, transaction.type);
   }
   assertConfirmed(
     [
-      // Amounts in two currencies do not compare: a moved share is proposed again instead.
-      ...desired.map((entry) => (entry.row && !movesCurrency(entry) ? consequenceOf(entry.row, entry.share) : null)),
+      ...desired.map((entry) => {
+        if (!entry.row) return null;
+        // A cancelled share brought back holds nothing to lose.
+        const toCurrency = movesCurrency(entry) && !isCancelled(entry.row) ? transaction.executionCurrency : undefined;
+        return consequenceOf(entry.row, entry.share, toCurrency);
+      }),
       ...removals.map((row) => consequenceOf(row, null))
     ],
     confirm
@@ -311,8 +317,7 @@ export async function applySharedExpenseToTransaction(
       else if (row.acceptance === "rejected" && (amountChanged || moved)) acceptance = "proposed";
     }
     if (amountChanged || paidChanged || moved || acceptance !== row.acceptance) {
-      // A move is not recorded per share: the record's own correction history holds the currency change.
-      const records = !moved && (amountChanged ? row.acceptance === "accepted" || mustKeep(row) : paidChanged);
+      const records = (amountChanged || moved) && (row.acceptance === "accepted" || mustKeep(row)) ? true : paidChanged;
       const updated = await tx.sharedExpenseParticipant.updateMany({
         where: {
           id: row.id,
@@ -336,7 +341,15 @@ export async function applySharedExpenseToTransaction(
           acceptance,
           ...(moved ? { currency: transaction.executionCurrency } : {}),
           ...(records
-            ? { corrections: appendCorrection(row, entry.share, paidChanged ? paidAmount : undefined) }
+            ? {
+                corrections: appendCorrection(
+                  row,
+                  entry.share,
+                  paidChanged ? paidAmount : undefined,
+                  false,
+                  moved ? transaction.executionCurrency : row.currency
+                )
+              }
             : {})
         }
       });

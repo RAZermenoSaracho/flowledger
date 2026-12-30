@@ -43,15 +43,17 @@ async function shared() {
   const accept = async () =>
     expect((await request(app).post(`/shared-expenses/${(await share()).sharedExpenseId}/accept`).set(friendAuth)).status).toBe(200);
   const edit = (body: object) => request(app).put(`/transactions/${id}`).set(auth).send(body);
-  const restate = async (amount: string, extra: object = {}) =>
+  const restateOnce = async (amount: string, extra: object = {}) =>
     edit({
       executionCurrency: "MXN",
       amount: "3600",
       sharedExpense: { enabled: true, title: "Trip", participants: [{ id: (await share()).id, userId: friend.user.id, share: amount }] },
       ...extra
     });
+  /** Restates the share, confirming when an accepted one moves. */
+  const restate = async (amount: string) => confirmed((confirm) => restateOnce(amount, confirm ? { confirm } : {}));
   const currency = async () => (await prisma.transaction.findUniqueOrThrow({ where: { id } })).executionCurrency;
-  return { auth, friend, friendAuth, id, share, accept, edit, restate, currency };
+  return { auth, friend, friendAuth, id, share, accept, edit, restate, restateOnce, currency };
 }
 
 describe("currency of a shared transaction", () => {
@@ -72,13 +74,22 @@ describe("currency of a shared transaction", () => {
     expect((await s.edit({ executionCurrency: "USD", amount: "210" })).status).toBe(200);
   });
 
-  it("moves restated shares to the new currency and proposes an accepted one again", async () => {
+  it("asks to confirm before moving an accepted share, then records both currencies", async () => {
     const s = await shared();
     await s.accept();
-    const res = await s.restate("50");
+    const asked = await s.restateOnce("900");
+    expect(asked.status, JSON.stringify(asked.body)).toBe(409);
+    expect(asked.body.consequences).toEqual([
+      expect.objectContaining({ from: "50", currency: "USD", to: "900", toCurrency: "MXN" })
+    ]);
+    expect(await s.share()).toMatchObject({ currency: "USD", acceptance: "accepted" });
+    const res = await s.restate("900");
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await s.share()).toMatchObject({ currency: "MXN", acceptance: "proposed" });
-    expect((await s.share()).shareAmount.toFixed()).toBe("50");
+    expect((await s.share()).shareAmount.toFixed()).toBe("900");
+    expect((await s.share()).corrections).toEqual([
+      expect.objectContaining({ from: "50", fromCurrency: "USD", to: "900", currency: "MXN", ceiling: "0" })
+    ]);
   });
 
   it.each(["unanswered", "rejected"])("notifies an %s invitee of the new currency", async (state) => {
@@ -114,7 +125,7 @@ describe("currency of a shared transaction", () => {
       const s = await shared();
       const expenseId = (await s.share()).sharedExpenseId;
       const [edited, accepted] = await Promise.all([
-        s.restate("900"),
+        s.restateOnce("900"),
         request(app).post(`/shared-expenses/${expenseId}/accept`).set(s.friendAuth)
       ]);
       expect([200, 409]).toContain(edited.status);
@@ -161,6 +172,20 @@ describe("currency of a shared transaction", () => {
     expect((await s.edit({ executionCurrency: "USD" })).status).toBe(200);
   });
 
+  it("records a manual payment entered in the same edit as the move", async () => {
+    const s = await shared();
+    const sam = (share: string, extra: object = {}) => ({
+      sharedExpense: { enabled: true, title: "Trip", participants: [{ manualName: "Sam", share, ...extra }] }
+    });
+    expect((await confirmed((confirm) => s.edit({ ...sam("20"), ...(confirm ? { confirm } : {}) }))).status).toBe(200);
+    const res = await s.edit({ executionCurrency: "MXN", amount: "3600", ...sam("360", { paidAmount: "100" }) });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const row = await prisma.sharedExpenseParticipant.findFirstOrThrow({ where: { participantName: "Sam", sharedExpense: { transactionId: s.id } } });
+    expect(row.corrections).toEqual([
+      expect.objectContaining({ from: "20", fromCurrency: "USD", to: "360", currency: "MXN", paidFrom: "0", paidTo: "100" })
+    ]);
+  });
+
   it("leaves a cancelled, paid share in its currency and gives its user a new line in the new one", async () => {
     const s = await shared();
     await s.accept();
@@ -205,7 +230,7 @@ describe("currency of a shared transaction", () => {
     expect(rows[0]).toMatchObject({ currency: "MXN", acceptance: "proposed" });
   });
 
-  it("moves an accepted share that was lowered before, without asking to confirm", async () => {
+  it("confirms the move of an accepted share that was lowered before, keeping its older entries", async () => {
     const s = await shared();
     await s.accept();
     const lowered = await confirmed((confirm) =>
@@ -216,8 +241,13 @@ describe("currency of a shared transaction", () => {
     );
     expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
     // 30 is numerically lower than 40, but in another currency.
+    expect((await s.restateOnce("30")).status).toBe(409);
     const res = await s.restate("30");
     expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await s.share()).corrections).toEqual([
+      expect.objectContaining({ from: "50", to: "40", currency: "USD" }),
+      expect.objectContaining({ from: "40", fromCurrency: "USD", to: "30", currency: "MXN" })
+    ]);
     expect(await s.share()).toMatchObject({ currency: "MXN", acceptance: "proposed" });
   });
 

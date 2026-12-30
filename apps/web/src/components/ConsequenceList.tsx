@@ -8,11 +8,13 @@ export function ConsequenceList({ consequences }: { consequences: ShareConsequen
     <ul className="mt-2 grid list-disc gap-1 pl-5 [overflow-wrap:anywhere]">
       {consequences.map((item) => {
         const money = (value: string) => formatMoney(value, item.currency);
-        const owedBack = item.to !== null && compare(item.paid, item.to, item.currency) > 0;
+        const moved = item.toCurrency !== undefined;
+        const owedBack = !moved && item.to !== null && compare(item.paid, item.to, item.currency) > 0;
         return (
           <li key={item.participantId}>
             <span className="font-semibold">{item.participantName}</span>:{" "}
-            {item.to === null ? "invitation withdrawn" : `share ${money(item.from)} → ${money(item.to)}`}
+            {item.to === null ? "invitation withdrawn" : `share ${money(item.from)} → ${formatMoney(item.to, item.toCurrency ?? item.currency)}`}
+            {moved ? ". They will be asked to accept it again" : ""}
             {owedBack ? `. ${money(subtract(item.paid, item.to!, item.currency))} is owed back to them` : ""}
             {item.pendingRequestIds.length ? ". They have a pending payment request, which stays approvable" : ""}
           </li>

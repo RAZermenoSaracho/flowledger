@@ -12,6 +12,8 @@ import { legacyParticipantsToSharing } from "../utils/sharingInput.js";
 import { applySharedExpenseToTransaction, sharedExpenseResponseInclude } from "./apply.service.js";
 import { getSharedExpenseById } from "./read.service.js";
 
+const RECORD_DELETED = "The original transaction was deleted; this shared expense can no longer be edited.";
+
 /**
  * Updates a shared expense owned by `userId` through {@link applySharedExpenseToTransaction}: participants are diffed
  * (never deleted and recreated), client `paidAmount`/`status` are ignored and every settlement guard applies. The
@@ -31,7 +33,7 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
   const { transaction } = existing;
   if (!transaction) {
     if (input.participants) {
-      throw conflict("The original transaction was deleted; this shared expense can no longer be edited.");
+      throw conflict(RECORD_DELETED);
     }
     return publicizeUsers(
       await prisma.sharedExpense.update({
@@ -43,12 +45,15 @@ export async function updateSharedExpense(userId: string, sharedExpenseId: strin
   }
 
   return runSerializable(async (tx) => {
-    const updated = await applySharedExpenseToTransaction(tx, userId, transaction, transaction.type, {
+    // Read again under the lock: a currency change since the read above must not be undone.
+    const current = await tx.sharedExpense.findUniqueOrThrow({ where: { id: existing.id }, include: { transaction: true } });
+    if (!current.transaction) throw conflict(RECORD_DELETED);
+    const updated = await applySharedExpenseToTransaction(tx, userId, current.transaction, current.transaction.type, {
       enabled: true,
       title: input.title,
       participants: input.participants ? legacyParticipantsToSharing(input.participants) : undefined
     }, input.confirm);
-    if (input.status && input.status !== existing.status) {
+    if (input.status && input.status !== current.status) {
       return publicizeUsers(
         await tx.sharedExpense.update({
           where: { id: existing.id },

@@ -399,6 +399,8 @@ export type ShareConsequence = {
   from: string;
   /** `null` when an unanswered or unused share is withdrawn. */
   to: string | null;
+  /** The currency of `to` when the change moves the share to another one; `currency` otherwise. */
+  toCurrency?: string;
   paid: string;
   acceptance: string;
   pendingRequestIds: string[];
@@ -409,7 +411,10 @@ export type ShareCorrection = {
   at: string;
   from: string;
   to: string;
+  /** The currency of `to`, `paidTo` and `ceiling`. */
   currency: string;
+  /** The currency of `from` and `paidFrom`, on the entry that moved the share to `currency`. */
+  fromCurrency?: string;
   ceiling: string;
   paidFrom?: string;
   paidTo?: string;

@@ -4,6 +4,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
+import { formatMoney } from "../../../../utils/currency";
 import type { SharedExpense } from "../../../../types/sharedExpenses.types";
 import { SharedExpenseParticipantsTab } from "../SharedExpenseParticipantsTab";
 
@@ -44,5 +45,13 @@ describe("SharedExpenseParticipantsTab", () => {
     for (const select of screen.getAllByRole("combobox", { name: "Your category" })) expect(select).toHaveValue("c-food");
     await userEvent.selectOptions(screen.getAllByRole("combobox", { name: "Your category" })[0]!, "");
     await waitFor(() => expect(bodies).toEqual([{ participantId: "mine", categoryId: null }]));
+  });
+
+  it("shows a move with each amount in its own currency", () => {
+    const corrections = [{ at: "2026-01-02T00:00:00.000Z", from: "50", fromCurrency: "USD", to: "900", currency: "MXN", ceiling: "0" }];
+    const moved = { ...sharedExpense, participants: [{ ...line, id: "other", userId: "u2", corrections }] } as unknown as SharedExpense;
+    renderWithProviders(<SharedExpenseParticipantsTab sharedExpense={moved} currentUserId="me" />);
+
+    expect(screen.getAllByText((text) => text.includes(`${formatMoney("50", "USD")} → ${formatMoney("900", "MXN")}`), { normalizer: (t) => t })).not.toHaveLength(0);
   });
 });

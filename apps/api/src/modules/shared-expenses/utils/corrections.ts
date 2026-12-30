@@ -42,28 +42,35 @@ export function mustKeep(row: GuardParticipant) {
   );
 }
 
-/** The history with one more change appended, ready to store. */
+/** The history with one more change appended, ready to store; `currency` is the one `to` and `paidTo` are in. */
 export function appendCorrection(
   row: GuardParticipant,
   to: Prisma.Decimal,
   paidTo?: Prisma.Decimal,
-  waived?: boolean
+  waived?: boolean,
+  currency = row.currency
 ): Prisma.InputJsonValue {
+  const moved = currency !== row.currency;
   const entry: ShareCorrection = {
     at: new Date().toISOString(),
     from: row.shareAmount.toFixed(),
     to: to.toFixed(),
-    currency: row.currency,
-    ceiling: (waived ? to : acceptedCeiling(row)).toFixed(),
+    currency,
+    ...(moved ? { fromCurrency: row.currency } : {}),
+    // After a move only what was accepted in the new currency before counts.
+    ceiling: (waived ? to : acceptedCeiling(moved ? { ...row, currency, acceptance: "proposed" } : row)).toFixed(),
     ...(waived ? { waived } : {}),
     ...(paidTo ? { paidFrom: row.paidAmount.toFixed(), paidTo: paidTo.toFixed() } : {})
   };
   return [...correctionsOf(row), entry] as unknown as Prisma.InputJsonValue;
 }
 
-/** The consequence of lowering `row` to `to` (`null`: removing it), or `null` when nobody else is affected. */
-export function consequenceOf(row: GuardParticipant, to: Prisma.Decimal | null): ShareConsequence | null {
-  if (to && !to.lt(row.shareAmount)) return null;
+/**
+ * The consequence of lowering `row` to `to` (`null`: removing it), or of moving it to `to` in `toCurrency`, which always
+ * counts since the amounts do not compare. `null` when nobody else is affected.
+ */
+export function consequenceOf(row: GuardParticipant, to: Prisma.Decimal | null, toCurrency?: string): ShareConsequence | null {
+  if (to && !toCurrency && !to.lt(row.shareAmount)) return null;
   const pending = row.settlementRequests.filter((request) => request.status === "pending");
   const holds = Boolean(row.userId) && (row.acceptance === "accepted" || (to === null && row.acceptance === "proposed"));
   if (!holds && !row.paidAmount.gt(0) && pending.length === 0) return null;
@@ -73,6 +80,7 @@ export function consequenceOf(row: GuardParticipant, to: Prisma.Decimal | null):
     currency: row.currency,
     from: row.shareAmount.toFixed(),
     to: to ? to.toFixed() : null,
+    ...(toCurrency ? { toCurrency } : {}),
     paid: row.paidAmount.toFixed(),
     acceptance: row.acceptance,
     pendingRequestIds: pending.map((request) => request.id).sort()
