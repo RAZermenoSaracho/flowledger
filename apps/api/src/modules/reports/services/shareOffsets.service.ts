@@ -88,7 +88,8 @@ export async function getOwnShares(where: Prisma.TransactionWhereInput, converte
   const removed = {
     ownerUserId,
     transactionId: null,
-    originType: { in: ["expense", "income"] },
+    // A caller that asks for one record type gets no removed record of another, dated or not.
+    originType: (record.type ?? { in: ["expense", "income"] }) as Prisma.SharedExpenseWhereInput["originType"],
     originGroupId: record.groupId as Prisma.SharedExpenseWhereInput["originGroupId"],
     // Null (removed before this was stored) still counts: nothing says it was on a card.
     OR: [{ originCardIncome: null }, { originCardIncome: false }]

@@ -91,15 +91,15 @@ The route layer then adds `reportIncome`/`reportExpenses` per row, selected by `
 
 ### Recurring charges
 
-- The user's own `expense` transaction counts less the accepted shares of others (1000 of rent with 500 accepted counts 500); a share not accepted yet reduces nothing. A fully covered expense is no charge.
-- A share the user accepted of someone else's expense is a charge under the shared expense's title and date (the stored ones if it was removed), in the share's currency and the category the user filed it under, whether it is settled or not.
+- The user's own `expense` transaction is matched into series by its full amount, so a month shared differently (accepted, not accepted) does not hide a series. The series reports and sums the latest charge less the accepted shares of others (1000 of rent with 500 accepted counts 500); a share not accepted yet reduces nothing. A series whose latest charge is fully covered is not listed.
+- The shares the user accepted of one shared expense, summed per currency, are one charge, matched by that sum, under the shared expense's title and date (the stored ones if it was removed), in the share's currency and the category the user filed it under, whether it is settled or not.
 - Records marked as settlement never count, so settling a share does not count it again.
-- A refund, or a share of one, is not a charge and lowers no series: it offsets a category, not one expense.
+- A refund, or a share of one, is not a charge and lowers no series: it offsets a category, not one expense. Only expenses can make this estimate partial: a removed income's share with no stored date is not reported here.
 
 - A series has the same normalized name (lowercased, trimmed, whitespace collapsed) and execution currency, amounts within 10% of its latest charge, at least 3 charges 25 to 35 local days apart (in `timeZone`, default the profile zone, else UTC), the newest at most 45 days old. Only the latest consecutive run counts; charges dated after today are ignored.
 - Charges of another amount under the same name form separate series, so a one-off purchase or a second subscription does not hide one. Identical charges on the same day count once.
 - A series is listed only if it is at least a third of the same-name, same-currency charges dated from its first to its last occurrence, so weekly spending at one place is not read as monthly.
-- `amount` is the latest charge's net amount in its execution currency; the reports' Gross/Net mode does not apply.
+- `amount` is the latest charge's net amount (see above) in its execution currency; the reports' Gross/Net mode does not apply.
 - `monthlyEstimate` values items as the reports do: the applied account amount where the report currency is the account's, else current rates, with the same `excluded`, `disclosures`, `pricesAsOf` and `undatedShares` notes. An item without a rate stays listed with `inEstimate: false` and makes the report `partial`; one converted with an outdated price is counted and disclosed as `stale_prices`. A share removed before its date was stored cannot be dated, so it is named in `undatedShares` and counted nowhere. The stored `exchangeRate` and `amountInPreferredCurrency` of the transactions are not used.
 - At most `MAX_RECURRING_TRANSACTIONS` (20,000) own expenses are read, newest first; beyond that `truncated` and `partial` are `true`.
 

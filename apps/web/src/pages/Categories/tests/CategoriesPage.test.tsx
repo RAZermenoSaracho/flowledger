@@ -467,3 +467,24 @@ it("asks before leaving a card with unsaved edits, and not once it is cancelled"
   await user.click(screen.getByRole("link", { name: "Elsewhere" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("asks before leaving a filled create form, and not once it is cancelled", async () => {
+  mockCategories([]);
+  const user = userEvent.setup();
+  renderWithProviders(
+    <>
+      <Link to="/elsewhere">Elsewhere</Link>
+      <CategoriesPage />
+    </>
+  );
+  await user.click(screen.getAllByRole("button", { name: "Add category" })[0]!);
+  await user.type(screen.getByLabelText("Name"), "Food");
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+
+  expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("Food");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});

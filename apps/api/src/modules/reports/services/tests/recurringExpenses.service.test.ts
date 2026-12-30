@@ -107,6 +107,49 @@ describe("getRecurringExpensesReport", () => {
     expect(prismaMock.sharedExpenseParticipant.findMany.mock.calls[0]![0]!.where).toMatchObject({ userId: "u1", acceptance: "accepted" });
   });
 
+  const theirs = (shares: [string, number][]) =>
+    ["2026-11-05", "2026-10-05", "2026-09-05"].flatMap((date, month) =>
+      shares.map(([currency, amount], index) => ({
+        id: `p${month}-${index}`,
+        shareAmount: dec(amount),
+        currency,
+        categoryId: null,
+        sharedExpense: { id: `s${month}`, title: "Rent", transaction: { type: "expense", date: new Date(`${date}T12:00:00Z`), expenseOffsetCategoryId: null } }
+      }))
+    );
+
+  it.each([[400, 100], [250, 250]])("sums one record's allocations of %i and %i into one charge", async (first, second) => {
+    prismaMock.transaction.findMany.mockResolvedValue([] as never);
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValueOnce(theirs([["USD", first], ["USD", second]]) as never);
+
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 500, items: [{ amount: 500, occurrences: 3 }] });
+  });
+
+  const rents = (covered: number[]) =>
+    series("Rent", 1000).map((row, index) => ({
+      ...row,
+      sharedExpense: { participants: covered[index] ? [{ shareAmount: dec(covered[index]!), currency: "USD" }] : [] }
+    }));
+
+  it("keeps the payer's series when one month was not accepted, showing the latest net part", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rents([500, 0, 500]) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 500, items: [{ amount: 500, occurrences: 3 }] });
+  });
+
+  it("lists nothing when the latest charge is fully covered", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue(rents([1000, 0, 0]) as never);
+    await expect(run()).resolves.toMatchObject({ monthlyEstimate: 0, items: [] });
+  });
+
+  it("asks only for shares of expenses, so a removed income's unknown date marks nothing", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([] as never);
+    await run();
+
+    for (const [args] of prismaMock.sharedExpenseParticipant.findMany.mock.calls) {
+      expect(JSON.stringify(args!.where)).toContain('"originType":"expense"');
+    }
+  });
+
   it("values a foreign charge at the applied account amount, less the share in the same proportion", async () => {
     const rows = series("Host", 100, "EUR").map((row) => ({
       ...row,

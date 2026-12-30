@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { AuthProvider } from "../../hooks/useAuth";
 import { ThemeProvider } from "../../hooks/useTheme";
+import type { RouterProviderProps } from "react-router-dom";
 import { TestRouter } from "./TestRouter";
 
 type RenderWithProvidersOptions = {
@@ -14,6 +15,8 @@ type RenderWithProvidersOptions = {
   withTheme?: boolean;
   /** A pre-configured `QueryClient`, e.g. to pre-seed the cache. Defaults to a fresh client with retries disabled. */
   queryClient?: QueryClient;
+  /** Drive the history from the test (`createTestRouter`); replaces `route`. */
+  router?: RouterProviderProps["router"];
 };
 
 function createTestQueryClient() {
@@ -37,11 +40,12 @@ export function renderWithProviders(
     route = "/",
     withAuth = false,
     withTheme = false,
-    queryClient = createTestQueryClient()
+    queryClient = createTestQueryClient(),
+    router
   }: RenderWithProvidersOptions = {}
 ) {
   function Wrapper({ children }: { children: ReactNode }) {
-    let tree = <TestRouter initialEntries={[route]}>{children}</TestRouter>;
+    let tree = <TestRouter initialEntries={[route]} router={router}>{children}</TestRouter>;
     if (withAuth) tree = <AuthProvider>{tree}</AuthProvider>;
     if (withTheme) tree = <ThemeProvider>{tree}</ThemeProvider>;
     return <QueryClientProvider client={queryClient}>{tree}</QueryClientProvider>;

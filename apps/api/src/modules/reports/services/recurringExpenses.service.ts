@@ -61,7 +61,8 @@ export async function getRecurringExpensesReport(
         currency: row.executionCurrency,
         category: row.category?.name ?? null,
         date: row.date,
-        amount: row.amount.minus(await shareAmounts(row, matching)),
+        amount: row.amount,
+        net: row.amount.minus(await shareAmounts(row, matching)),
         value: async () => {
           const charged = chargedAmount(row, currency);
           const { value } = await converter.convert(charged.amount, charged.from);
@@ -71,15 +72,21 @@ export async function getRecurringExpensesReport(
     })
   );
 
-  // A share of a refund is negative here and a share of an income is no expense: neither is a charge.
-  const shares = (await getOwnShares(where, converter)).filter((share) => share.type === "expense");
+  // One record can give the user several allocations: together they are one charge. Shares of refunds are no charge.
+  const shares = new Map<string, Awaited<ReturnType<typeof getOwnShares>>[number]>();
+  for (const share of await getOwnShares({ ...where, type: "expense" }, converter)) {
+    const key = `${share.record.sharedExpenseId}:${share.currency}`;
+    const sum = shares.get(key);
+    shares.set(key, sum ? { ...sum, categoryId: sum.categoryId ?? share.categoryId, shareAmount: sum.shareAmount.plus(share.shareAmount) } : share);
+  }
+  const charges = [...shares.values()];
   const categories = await prisma.category.findMany({
     // As in the category report: a Group the user left keeps its amounts but not its names.
-    where: { id: { in: shares.flatMap((share) => share.categoryId ?? []) }, users: { some: { userId } } },
+    where: { id: { in: charges.flatMap((share) => share.categoryId ?? []) }, users: { some: { userId } } },
     select: { id: true, name: true }
   });
   const categoryName = new Map(categories.map((category) => [category.id, category.name]));
-  const accepted = shares.map((share) => ({
+  const accepted = charges.map((share) => ({
     name: share.record.name,
     currency: share.currency,
     category: categoryName.get(share.categoryId!) ?? null,
@@ -88,11 +95,12 @@ export async function getRecurringExpensesReport(
     value: async () => (await converter.convert(share.shareAmount, share.currency)).value
   }));
 
+  // The payer's series are found on the whole charge, so a month shared differently does not hide one.
   const series = detectRecurringExpenses(
     [...own, ...accepted].filter((charge) => charge.amount.gt(0)),
     timeZone,
     now
-  );
+  ).filter((item) => item.amount.gt(0));
 
   const valued: { item: Omit<(typeof series)[number], "value">; value: Prisma.Decimal | null }[] = [];
   for (const { value: counted, ...item } of series) {

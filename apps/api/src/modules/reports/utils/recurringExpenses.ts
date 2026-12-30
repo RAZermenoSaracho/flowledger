@@ -81,7 +81,7 @@ export function detectRecurringExpenses(
           name: latest.name.trim(),
           category: latest.category,
           currency: latest.currency,
-          amount: latest.amount,
+          amount: latest.net ?? latest.amount,
           value: latest.value,
           occurrences,
           lastDate: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`

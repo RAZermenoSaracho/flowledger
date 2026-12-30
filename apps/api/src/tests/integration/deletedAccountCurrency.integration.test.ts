@@ -25,7 +25,7 @@ async function session() {
     return { expenses: summary.totalExpenses, income: summary.totalIncome, cardCredits: summary.creditCardCredits.total };
   };
   const add = (body: object) => send("post", "/transactions", { date: new Date().toISOString(), ...body });
-  return { headers, send, account, figures, add };
+  return { userId: auth.user.id, headers, send, account, figures, add };
 }
 const usd = { amount: "100", executionCurrency: "USD", accountAmount: "1700" };
 
@@ -205,6 +205,26 @@ describe("deleting an account keeps past report figures", () => {
       await add({ type: "expense", name: "Netflix", amount: "199", date: date.toISOString() });
     }
     expect((await send("get", "/reports/recurring-expenses")).items.map((item: Json) => item.name)).toEqual(["Netflix"]);
+  });
+
+  it("does not mark the expense estimate partial for a removed income's undated share", async () => {
+    const owner = await session();
+    const friend = await session();
+    const { user } = await friend.send("get", "/users/me");
+    const share = (originType: "income" | "expense") =>
+      prisma.sharedExpense.create({
+        data: {
+          ownerUserId: owner.userId,
+          title: "Old",
+          totalAmount: "100",
+          originType,
+          participants: { create: { userId: user.id, participantName: "Friend", shareAmount: "40", currency: "MXN", acceptance: "accepted" } }
+        }
+      });
+    await share("income");
+    expect(await friend.send("get", "/reports/recurring-expenses")).toMatchObject({ partial: false });
+    await share("expense");
+    expect(await friend.send("get", "/reports/recurring-expenses")).toMatchObject({ partial: true, undatedShares: ["40 MXN"] });
   });
 
   it("detects the payer's net part and the participant's accepted share once, settled or not", async () => {

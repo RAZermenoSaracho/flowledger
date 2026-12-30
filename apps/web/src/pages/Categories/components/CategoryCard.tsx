@@ -1,7 +1,9 @@
+import type { MutableRefObject } from "react";
 import type {
   Category,
   CategoryBudget,
   CategoryCardActions,
+  CategoryFormInput,
   CategoryFormValues,
   PendingBudget
 } from "../../../types/categories.types";
@@ -29,6 +31,7 @@ export function CategoryCard({
   onSave,
   onCancelEdit,
   onDirtyChange,
+  inputRef,
   budget,
   budgetCurrency,
   pendingBudget,
@@ -42,6 +45,7 @@ export function CategoryCard({
   onSave?: (values: CategoryFormValues) => Promise<unknown>;
   onCancelEdit?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  inputRef?: MutableRefObject<CategoryFormInput | undefined>;
   budget?: CategoryBudget;
   budgetCurrency?: string;
   pendingBudget?: PendingBudget;
@@ -67,6 +71,7 @@ export function CategoryCard({
           onSubmit={onSave}
           onCancel={onCancelEdit}
           onDirtyChange={onDirtyChange}
+          inputRef={inputRef}
         />
       </div>
     );

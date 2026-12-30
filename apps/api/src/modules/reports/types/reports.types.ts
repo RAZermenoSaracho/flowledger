@@ -32,6 +32,8 @@ export type RecurringCandidate = {
   category: string | null;
   date: Date;
   amount: Prisma.Decimal;
+  /** The part of `amount` to report for the series, when not all of it is the user's; detection matches on `amount`. */
+  net?: Prisma.Decimal;
   /** What the charge counts in the report's currency; `null` without a rate. Carried to the series unread. */
   value?: () => Promise<Prisma.Decimal | null>;
 };
