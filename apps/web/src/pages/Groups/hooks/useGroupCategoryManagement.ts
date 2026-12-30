@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as categoriesClient from "../../../services/categories.client";
 import * as groupsClient from "../../../services/groups.client";
-import type { Category, CategoryFormValues } from "../../../types/categories.types";
+import type { Category, CategoryFormInput, CategoryFormValues } from "../../../types/categories.types";
 
-/** Mutations and edit-selection state for a group's shared categories; form field state lives in `CategoryForm`. */
+/**
+ * Mutations, which form is open, and the typed input of a group's shared categories. The input is
+ * held here because the Categories tab unmounts when another tab is shown.
+ */
 export function useGroupCategoryManagement({
   selectedGroupId,
   refreshSelectedGroup
@@ -16,6 +19,9 @@ export function useGroupCategoryManagement({
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null
   );
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const editInput = useRef<CategoryFormInput>();
+  const createInput = useRef<CategoryFormInput>();
 
   const addCategory = useMutation({
     mutationFn: (values: CategoryFormValues) =>
@@ -72,11 +78,23 @@ export function useGroupCategoryManagement({
   });
 
   function openCategoryEditForm(category: Category) {
+    editInput.current = undefined;
     setEditingCategoryId(category.id);
   }
 
   function closeCategoryEditForm() {
+    editInput.current = undefined;
     setEditingCategoryId(null);
+  }
+
+  function openCategoryCreateForm() {
+    createInput.current = undefined;
+    setIsCreateOpen(true);
+  }
+
+  function closeCategoryCreateForm() {
+    createInput.current = undefined;
+    setIsCreateOpen(false);
   }
 
   return {
@@ -87,6 +105,11 @@ export function useGroupCategoryManagement({
     restoreCategory,
     deleteCategory,
     openCategoryEditForm,
-    closeCategoryEditForm
+    closeCategoryEditForm,
+    isCreateOpen,
+    openCategoryCreateForm,
+    closeCategoryCreateForm,
+    editInput,
+    createInput
   };
 }

@@ -145,6 +145,9 @@ export function CategoriesPage() {
     remove: deleteCategory
   });
 
+  const unsavedEdit = isEditingCard && isEditDirty;
+  const unsavedCreate = isFormOpen && isCreateDirty;
+
   return (
     <div className="grid gap-6">
       {isFormOpen ? (
@@ -238,8 +241,8 @@ export function CategoriesPage() {
       />
       {recordActions.dialog}
       <LeaveGuard
-        when={(isEditingCard && isEditDirty) || (isFormOpen && isCreateDirty)}
-        saving={updateCategory.isPending || createCategory.isPending}
+        when={unsavedEdit || unsavedCreate}
+        saving={(!unsavedEdit || updateCategory.isPending) && (!unsavedCreate || createCategory.isPending)}
         onDiscard={() => {
           setEditingCategoryId(null);
           setIsFormOpen(false);

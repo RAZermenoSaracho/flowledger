@@ -55,7 +55,7 @@ export function FormView({
   isNew?: boolean;
   actions?: ReactNode;
   recordPager?: RecordPagerConfig;
-  /** Input the page holds outside `draft`; it shares this view's guard. Needs `draft`. */
+  /** Input the page holds outside `draft`; it shares this view's guard. `saving`: all of it is being saved. Needs `draft`. */
   unsaved?: { dirty: boolean; saving: boolean };
 }) {
   const reasonId = useId();
@@ -153,7 +153,8 @@ export function FormView({
       {draft ? (
         <LeaveGuard
           when={draft.isDirty || Boolean(unsaved?.dirty)}
-          saving={draft.isSaving || unsaved?.saving}
+          // Only when nothing unsaved is left out of a save.
+          saving={(!draft.isDirty || draft.isSaving) && (!unsaved?.dirty || unsaved.saving)}
           onDiscard={draft.cancel}
         />
       ) : null}

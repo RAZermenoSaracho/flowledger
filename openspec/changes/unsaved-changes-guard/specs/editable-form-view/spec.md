@@ -33,7 +33,11 @@ While a draft is dirty, the guard SHALL register a `beforeunload` handler and re
 
 #### Scenario: Category create form with input
 - **WHEN** a user leaves with a filled personal or group category create form
-- **THEN** the same confirm dialog appears, and Cancel on the personal form does not ask (the group create modal keeps its own discard confirmation on close)
+- **THEN** the same confirm dialog appears, and Cancel on the personal form does not ask (closing a filled group create modal asks through the app's confirm dialog)
+
+#### Scenario: Group tab switch with category input
+- **WHEN** a user switches group tabs with unsaved category input
+- **THEN** no dialog appears, the input is still there on return, and leaving the group still asks
 
 #### Scenario: Group form and group category edits together
 - **WHEN** a user leaves a group with unsaved group or category input

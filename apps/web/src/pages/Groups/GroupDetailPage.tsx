@@ -40,7 +40,7 @@ export function GroupDetailPage() {
   const group = groupQuery.data ?? null;
 
   const draft = useGroupForm(group);
-  const [categoryDirty, setCategoryDirty] = useState(false);
+  const [categoryDirty, setCategoryDirty] = useState({ edit: false, create: false });
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: (removed) => {
@@ -55,6 +55,10 @@ export function GroupDetailPage() {
     selectedGroupId: id,
     refreshSelectedGroup: management.refreshSelectedGroup
   });
+
+  // The section reports only while its tab is shown, so a form closed since then no longer counts.
+  const unsavedEdit = categoryDirty.edit && categoryManagement.editingCategoryId !== null;
+  const unsavedCreate = categoryDirty.create && categoryManagement.isCreateOpen;
 
   if (groupQuery.isLoading) {
     return <Card>Loading...</Card>;
@@ -137,8 +141,10 @@ export function GroupDetailPage() {
         backLink={{ to: routes.groups, label: "Back to groups" }}
         recordPager={recordPager}
         unsaved={{
-          dirty: categoryDirty,
-          saving: categoryManagement.addCategory.isPending || categoryManagement.updateCategory.isPending
+          dirty: unsavedEdit || unsavedCreate,
+          saving:
+            (!unsavedEdit || categoryManagement.updateCategory.isPending) &&
+            (!unsavedCreate || categoryManagement.addCategory.isPending)
         }}
         actions={actionMenuItems(recordActions.actionsFor(group))}
       />

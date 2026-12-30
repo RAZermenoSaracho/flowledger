@@ -335,23 +335,22 @@ describe("GroupCategoriesSection", () => {
 
   it("closes a pristine modal without confirming, and confirms before discarding input", async () => {
     mockCategories([]);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     renderSection();
 
     await user.click(await screen.findByRole("button", { name: "Add category" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add category" }));
     await user.type(screen.getByLabelText("Name"), "Rent");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved changes?");
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const confirm = within(screen.getByRole("dialog", { name: "Discard unsaved changes?" }));
+    await user.click(confirm.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Rent");
 
-    confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
