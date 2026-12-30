@@ -8,6 +8,7 @@ import { server } from "../../../tests/mocks/server";
 import type { ProviderImportedTransaction } from "../../../types/transactions.types";
 import type { Transaction } from "../../../types/transactions.types";
 import { TransactionsPage } from "../TransactionsPage";
+import { transactionsLink } from "../utils/transactionLink";
 
 function LocationProbe() {
   const location = useLocation();
@@ -70,6 +71,9 @@ function mockBaseline({
     http.get(`${API_URL}/transactions`, () =>
       HttpResponse.json({ data: transactions, meta: {} })
     ),
+    http.get(`${API_URL}/transactions/summary`, () =>
+      HttpResponse.json({ currency: "USD", income: 0, expenses: 0, balance: 0, byCurrency: [], estimated: false })
+    ),
     http.get(`${API_URL}/transactions/imported`, () =>
       HttpResponse.json({
         importedTransactions,
@@ -121,6 +125,25 @@ function mockBaseline({
 const DELETE_MESSAGE = "cannot be restored";
 
 describe("TransactionsPage", () => {
+  it("applies the filters of a link to the list and to its totals", async () => {
+    mockBaseline();
+    const asked: Record<string, unknown[]> = {};
+    for (const path of ["/transactions", "/transactions/summary"]) {
+      server.use(
+        http.get(`${API_URL}${path}`, ({ request }) => {
+          (asked[path] ??= []).push(JSON.parse(new URL(request.url).searchParams.get("query")!).where);
+          return HttpResponse.json({ data: [], meta: {}, byCurrency: [], currency: "USD" });
+        })
+      );
+    }
+    renderWithProviders(<TransactionsPage />, { withAuth: true, route: transactionsLink([["categoryId", "=", "not-mine"]]) });
+
+    const where = { field: "categoryId", op: "=", value: "not-mine" };
+    await waitFor(() => expect(asked["/transactions"]).toContainEqual(where));
+    await waitFor(() => expect(asked["/transactions/summary"]).toContainEqual(where));
+    expect(screen.getByText("No transactions found.")).toBeInTheDocument();
+  });
+
   it("defaults to the Transactions tab, listing transactions", async () => {
     mockBaseline();
     renderWithProviders(<TransactionsPage />, { withAuth: true });

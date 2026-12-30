@@ -76,6 +76,14 @@ export type CategoryRecord = {
 };
 
 /** The four lines that add up to a category's net expense. */
+/** What a "Show records" panel has open, so returning to its page reopens it. */
+export type RecordsView = {
+  open: boolean;
+  /** Rows asked for per expanded line. */
+  limits: Partial<Record<CategoryRecords["lines"][number]["key"], number>>;
+  lines: CategoryRecords["lines"][number]["key"][];
+};
+
 export type CategoryRecords = RateNotes & {
   currency: string;
   /** `null` when nothing could be converted; with `partial`, only the known part. */

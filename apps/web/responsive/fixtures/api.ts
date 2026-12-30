@@ -79,7 +79,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
-  ["GET", /^\/transactions\/summary$/, (c) => J({ income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99 })],
+  ["GET", /^\/transactions\/summary$/, (c) => J({ currency: "MXN", income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99,
+    byCurrency: none(c) ? [] : [{ currency: "MXN", income: 45000, expenses: 987654321.99 }, { currency: "USD", income: 123456789012.5, expenses: 98765432109.75 }],
+    estimated: !none(c), partial: !none(c), excluded: none(c) ? [] : ["XMR", "DAI", "SHIB"], disclosures: none(c) ? [] : ["rates_missing"] })],
   ["GET", /^\/transactions\/imported\/pending-count$/, (c) => J({ count: none(c) ? 0 : 2 })],
   ["GET", /^\/transactions\/imported$/, (c) => J({ importedTransactions: none(c) ? [] : [{
     id: "imp-1", provider: "syncfy", providerAccountId: "p-1", providerTransactionId: "t-1", description: `${LONG_SENTENCE} ${UNBROKEN}`,

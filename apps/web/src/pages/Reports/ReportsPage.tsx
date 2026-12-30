@@ -1,8 +1,9 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PartialDataNotice } from "../../components/PartialDataNotice";
 import { RateNotice } from "../../components/RateNotice";
 import { useAuth } from "../../hooks/useAuth";
+import { useHistoryState } from "../../hooks/useListView";
+import { useReturnScroll } from "../../hooks/useReturnScroll";
 import { listCategories } from "../../services/categories.client";
 import { listGroups } from "../../services/groups.client";
 import * as reportsClient from "../../services/reports.client";
@@ -16,15 +17,24 @@ import {
 } from "./components/ReportFiltersCard";
 import { ReportSummaryCards } from "./components/ReportSummaryCards";
 import type { ReportAmountMode, ReportFilters } from "./types/reports.types";
+import type { RecordsView } from "../../types/reports.types";
 import { filterBoundInstant } from "../../utils/dateTime";
+
+type ReportView = {
+  amountMode: ReportAmountMode;
+  filters: ReportFilters;
+  currency: string | null;
+  records: Record<string, RecordsView>;
+};
+
+const INITIAL_VIEW: ReportView = { amountMode: "net", filters: emptyReportFilters, currency: null, records: {} };
 
 /** Reports page: date/group/category filters, summary cards, and cashflow/category charts. */
 export function ReportsPage() {
   const auth = useAuth();
-  const [reportAmountMode, setReportAmountMode] =
-    useState<ReportAmountMode>("net");
-  const [filters, setFilters] = useState<ReportFilters>(emptyReportFilters);
-  const [pickedCurrency, setCurrency] = useState<string | null>(null);
+  const [view, setView, returning] = useHistoryState("report", INITIAL_VIEW);
+  const { amountMode: reportAmountMode, filters, currency: pickedCurrency } = view;
+  const change = (next: Partial<ReportView>) => setView((previous) => ({ ...previous, ...next }));
   const groupsQuery = useQuery({
     queryKey: ["groups"],
     queryFn: async () => (await listGroups()).groups
@@ -79,19 +89,20 @@ export function ReportsPage() {
   const reportBalance = summary?.reportBalance ?? 0;
   const cashflowRows = cashflowQuery.data?.cashflow ?? [];
   const reportModeLabel = reportAmountMode === "gross" ? "Gross" : "Net";
+  useReturnScroll("reports", { returning, ready: Boolean(summary && categoryQuery.data && cashflowQuery.data) });
 
   return (
     <div className="grid gap-6">
       <ReportFiltersCard
         filters={filters}
-        onFiltersChange={setFilters}
+        onFiltersChange={(next) => change({ filters: next })}
         groups={groups}
         categoryOptions={categoryOptions}
         hasActiveFilters={hasActiveFilters}
         currency={currency}
-        onCurrencyChange={setCurrency}
+        onCurrencyChange={(next) => change({ currency: next })}
         reportAmountMode={reportAmountMode}
-        onReportAmountModeChange={setReportAmountMode}
+        onReportAmountModeChange={(next) => change({ amountMode: next })}
       />
 
       <RateNotice notes={[summaryQuery.data, categoryQuery.data, cashflowQuery.data]} />
@@ -118,6 +129,10 @@ export function ReportsPage() {
           currency={currency}
           // The breakdown explains net figures, so gross mode offers none.
           recordsQuery={reportAmountMode === "net" ? reportQuery : undefined}
+          records={view.records}
+          onRecordsChange={(categoryKey, records) =>
+            setView((previous) => ({ ...previous, records: { ...previous.records, [categoryKey]: records } }))
+          }
         />
         <CategoryBreakdown
           title="Income by category"

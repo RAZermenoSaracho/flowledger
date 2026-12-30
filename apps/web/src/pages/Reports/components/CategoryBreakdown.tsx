@@ -2,7 +2,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { Card } from "../../../components/Card";
 import { ShowRecords } from "../../../components/ShowRecords";
 import type { ReportQuery } from "../../../services/reports.client";
-import type { CategoryChartRow } from "../../../types/reports.types";
+import type { CategoryChartRow, RecordsView } from "../../../types/reports.types";
 import { formatMoney } from "../../../utils/currency";
 
 function renderPieLabel({
@@ -63,7 +63,9 @@ export function CategoryBreakdown({
   emptyText,
   type,
   currency,
-  recordsQuery
+  recordsQuery,
+  records,
+  onRecordsChange
 }: {
   title: string;
   rows: CategoryChartRow[];
@@ -72,6 +74,9 @@ export function CategoryBreakdown({
   currency: string;
   /** The report's filters; given, each expense row can show the records behind its net figure. */
   recordsQuery?: ReportQuery;
+  /** What each category's records panel has open. */
+  records?: Record<string, RecordsView>;
+  onRecordsChange?: (categoryKey: string, view: RecordsView) => void;
 }) {
   const total = rows.reduce((sum, row) => sum + row.displayTotal, 0);
   const chartRows = rows.filter((row) => row.chartTotal > 0);
@@ -146,7 +151,13 @@ export function CategoryBreakdown({
                 ) : null}
                 {type === "expense" && recordsQuery ? (
                   <div className="col-span-3 min-w-0 pl-5">
-                    <ShowRecords scope="category-report" label={row.displayName} query={{ ...recordsQuery, categoryId: row.categoryId ?? undefined, currency }} />
+                    <ShowRecords
+                      scope="category-report"
+                      label={row.displayName}
+                      query={{ ...recordsQuery, categoryId: row.categoryId ?? undefined, currency }}
+                      view={records?.[row.categoryId ?? ""]}
+                      onViewChange={onRecordsChange && ((view) => onRecordsChange(row.categoryId ?? "", view))}
+                    />
                   </div>
                 ) : null}
                 {type === "income" && row.incomeOffsetTotal > 0 ? (

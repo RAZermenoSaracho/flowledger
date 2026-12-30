@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { routes } from "../constants/routes";
 import { getCategoryRecords, type ReportQuery } from "../services/reports.client";
-import type { CategoryRecord, CategoryRecords } from "../types/reports.types";
+import type { CategoryRecord, CategoryRecords, RecordsView } from "../types/reports.types";
 import { formatKnownMoney, formatMoney } from "../utils/currency";
 import { formatTransactionDate } from "../utils/dateTime";
+import { historyOwner, ownedState } from "../utils/recordPager";
 import { Button } from "./Button";
 import { RateNotice } from "./RateNotice";
 import { RelatedList } from "./RelatedList";
 
 const PAGE = 20;
+const CLOSED: RecordsView = { open: false, limits: {}, lines: [] };
 
 const LINE_LABELS: Record<CategoryRecords["lines"][number]["key"], string> = {
   expenses: "Your expenses",
@@ -36,16 +38,25 @@ function conversionNote(row: CategoryRecord, currency: string) {
 export function ShowRecords({
   label,
   query,
-  scope
+  scope,
+  view,
+  onViewChange
 }: {
   label: string;
   query: ReportQuery & { categoryId?: string };
   /** The query key of the page's own total, so the total and its records are always refreshed together. */
   scope: "category-budgets" | "category-report";
+  /** Given with `onViewChange`, the page keeps what is open; otherwise the panel does. */
+  view?: RecordsView;
+  onViewChange?: (view: RecordsView) => void;
 }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [limits, setLimits] = useState<Partial<Record<CategoryRecords["lines"][number]["key"], number>>>({});
+  const location = useLocation();
+  const [own, setOwn] = useState(CLOSED);
+  const { open, limits, lines: openLines } = view ?? own;
+  const change = (next: Partial<RecordsView>) => (onViewChange ?? setOwn)({ open, limits, lines: openLines, ...next });
+  // A record's Back link returns here, with this page's history state.
+  const linkState = { from: location.pathname, list: ownedState(location.state), owner: historyOwner() };
   const limit = Math.max(PAGE, ...Object.values(limits));
   // The page's own queries only: the records are fetched by this action anyway.
   const refreshTotal = () => queryClient.invalidateQueries({ queryKey: [scope], predicate: (q) => q.queryKey[1] !== "records" });
@@ -65,7 +76,7 @@ export function ShowRecords({
         aria-expanded={open}
         aria-label={`${open ? "Hide" : "Show"} records for ${label}`}
         onClick={() => {
-          setOpen(!open);
+          change({ open: !open });
           if (!open) void refreshTotal();
         }}
       >
@@ -84,7 +95,16 @@ export function ShowRecords({
           {data.lines.map((line) => {
             const rows = line.rows.slice(0, limits[line.key] ?? PAGE);
             return (
-            <details key={line.key} className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700">
+            <details
+              key={line.key}
+              className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700"
+              open={openLines.includes(line.key)}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                if (isOpen === openLines.includes(line.key)) return;
+                change({ lines: isOpen ? [...openLines, line.key] : openLines.filter((key) => key !== line.key) });
+              }}
+            >
               <summary className="cursor-pointer break-words">
                 {LINE_LABELS[line.key]}: <strong>{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
               </summary>
@@ -103,6 +123,7 @@ export function ShowRecords({
                         <Link
                           className="font-semibold text-pine underline dark:text-emerald-300"
                           to={row.transactionId ? routes.transaction(row.transactionId) : routes.sharedExpense(row.sharedExpenseId!)}
+                          state={linkState}
                         >
                           {row.name}
                         </Link>
@@ -135,7 +156,7 @@ export function ShowRecords({
                           type="button"
                           variant="secondary"
                           onClick={() => {
-                            setLimits({ ...limits, [line.key]: (limits[line.key] ?? PAGE) + PAGE });
+                            change({ limits: { ...limits, [line.key]: (limits[line.key] ?? PAGE) + PAGE } });
                             void refreshTotal();
                           }}
                         >

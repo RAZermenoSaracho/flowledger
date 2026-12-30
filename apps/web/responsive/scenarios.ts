@@ -211,6 +211,13 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: opened from a filter link, totals per currency",
+    url: `/transactions?filters=${encodeURIComponent(JSON.stringify([["type", "=", "expense"], ["categoryId", "=", "not-mine-a-long-identifier-0123456789"]]))}`,
+    open: async (page) => {
+      await page.getByRole("region", { name: "Totals of all matching transactions" }).getByText("USD", { exact: true }).waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {

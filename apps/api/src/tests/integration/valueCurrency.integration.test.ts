@@ -56,6 +56,40 @@ afterAll(async () => {
   await stopTestDatabase();
 });
 
+describe("totals of a linked, filtered list", () => {
+  it("adds each currency's original amounts apart, with and without a rate", async () => {
+    const { prefer, create, summary } = await actor();
+    await prefer("MXN");
+    await create("10", "USD");
+    await create("5.50", "USD");
+    await create("3", "GBP"); // no rate: in its own currency, not in the converted total
+    await create("100", "MXN", { type: "income" });
+
+    const totals = await summary();
+
+    expect(totals.byCurrency).toEqual([
+      { currency: "GBP", income: 0, expenses: 3 },
+      { currency: "MXN", income: 100, expenses: 0 },
+      { currency: "USD", income: 0, expenses: 15.5 }
+    ]);
+    expect(totals).toMatchObject({ currency: "MXN", income: 100, expenses: 286.75, estimated: true, partial: true, excluded: ["GBP"] });
+  });
+
+  it("shows nothing, and no error, for another user's account or category", async () => {
+    const owner = await actor();
+    const other = await actor();
+    const id = await owner.create("10", "MXN");
+    const account = await prisma.account.create({
+      data: { userId: (await prisma.transaction.findUniqueOrThrow({ where: { id } })).userId, name: "a", type: "cash", currency: "MXN" }
+    });
+    await prisma.transaction.update({ where: { id }, data: { accountId: account.id } });
+    const where = { field: "accountId", op: "=", value: account.id };
+
+    expect((await owner.list({ where })).ids).toEqual([id]);
+    expect((await other.list({ where })).ids).toEqual([]);
+  });
+});
+
 describe("currency of a transaction's stored value", () => {
   it("never applies another currency's rate when the amount is edited", async () => {
     const { prefer, create, update } = await actor();
