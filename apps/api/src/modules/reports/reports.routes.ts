@@ -1,4 +1,9 @@
-import { assetAllocationQuerySchema, financialOverviewQuerySchema, reportFiltersSchema } from "@flowledger/shared";
+import {
+  assetAllocationQuerySchema,
+  financialOverviewQuerySchema,
+  recurringExpensesQuerySchema,
+  reportFiltersSchema
+} from "@flowledger/shared";
 import { Router } from "express";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
@@ -7,6 +12,7 @@ import {
   getByCategory,
   getFinancialOverviewHandler,
   getMonthlyCashflow,
+  getRecurringExpenses,
   getSummary
 } from "./controllers/read.controller.js";
 
@@ -41,4 +47,10 @@ reportsRouter.get(
   "/asset-allocation",
   validate(assetAllocationQuerySchema, "query"),
   asyncHandler(getAssetAllocation)
+);
+
+reportsRouter.get(
+  "/recurring-expenses",
+  validate(recurringExpensesQuerySchema, "query"),
+  asyncHandler(getRecurringExpenses)
 );

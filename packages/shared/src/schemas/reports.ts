@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { HoldingKind } from "../types/index.js";
+import type { HoldingKind, RateNotes } from "../types/index.js";
 import { currencyCodeSchema, optionalDateStringSchema, timeZoneSchema } from "./common.js";
 
 const optionalIdArraySchema = z
@@ -111,4 +111,30 @@ export type AssetAllocationReport = {
   stale: { name: string; asOf: string | null }[];
   accountsWithoutHoldings: string[];
   oldestPriceAt: string | null;
+};
+
+/** Query for `GET /reports/recurring-expenses`: the report currency and the zone that defines local days. */
+export const recurringExpensesQuerySchema = reportFiltersSchema.pick({ currency: true, timeZone: true });
+
+export type RecurringExpensesQuery = z.infer<typeof recurringExpensesQuerySchema>;
+
+/**
+ * Response of `GET /reports/recurring-expenses`: an estimate from history. Item `amount` is the latest full charge in the
+ * item's currency; `monthlyEstimate` sums the items with `inEstimate` in `currency`. `truncated` means older history
+ * was not read; `partial` means `truncated` or an item without an exchange rate. `excluded`, `disclosures` and `pricesAsOf`
+ * are the conversion notes of the estimate (see {@link RateNotes}).
+ */
+export type RecurringExpensesReport = RateNotes & {
+  currency: string;
+  monthlyEstimate: number;
+  truncated: boolean;
+  items: {
+    name: string;
+    category: string | null;
+    currency: string;
+    amount: number;
+    occurrences: number;
+    lastDate: string;
+    inEstimate: boolean;
+  }[];
 };

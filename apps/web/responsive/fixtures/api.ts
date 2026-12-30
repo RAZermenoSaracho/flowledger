@@ -94,6 +94,15 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
       accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"],
       oldestPriceAt: "2025-01-05T10:00:00.000Z"
     })],
+  ["GET", /^\/reports\/recurring-expenses$/, (c) => J(none(c)
+    ? { currency: "MXN", monthlyEstimate: 0, partial: false, truncated: false, excluded: [], disclosures: [], items: [] }
+    : {
+      currency: "MXN", monthlyEstimate: 987654321.99, partial: true, truncated: true, excluded: ["XYZ"], disclosures: ["rates_missing", "stale_prices"], pricesAsOf: "2025-01-05T10:00:00.000Z",
+      items: [
+        { name: "Averyveryverylongsubscriptiondescriptionwithoutanyspacesreference0001234567890", category: "A category with a long descriptive name", currency: "MXN", amount: 987654321.99, occurrences: 12, lastDate: "2026-11-05", inEstimate: true },
+        { name: "Hosting", category: null, currency: "XYZ", amount: 10, occurrences: 3, lastDate: "2026-11-01", inEstimate: false }
+      ]
+    })],
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN",
     netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },

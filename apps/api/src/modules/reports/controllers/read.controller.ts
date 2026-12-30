@@ -1,4 +1,9 @@
-import type { AssetAllocationQuery, FinancialOverviewQuery, ReportFilters } from "@flowledger/shared";
+import type {
+  AssetAllocationQuery,
+  FinancialOverviewQuery,
+  RecurringExpensesQuery,
+  ReportFilters
+} from "@flowledger/shared";
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
 import { getAssetAllocationReport } from "../services/assetAllocation.service.js";
@@ -8,6 +13,7 @@ import {
   getMonthlyCashflowReport,
   getSummaryReport
 } from "../services/read.service.js";
+import { getRecurringExpensesReport } from "../services/recurringExpenses.service.js";
 
 /** Returns income/expense/balance totals for the filtered date range and currency. */
 export async function getSummary(req: Request, res: Response) {
@@ -33,6 +39,11 @@ export async function getMonthlyCashflow(req: Request, res: Response) {
 /** Returns the user's holdings value per asset kind. */
 export async function getAssetAllocation(req: Request, res: Response) {
   res.json(await getAssetAllocationReport(req.user!.id, req.query as AssetAllocationQuery));
+}
+
+/** Returns the expenses that look monthly, with an estimated monthly total. */
+export async function getRecurringExpenses(req: Request, res: Response) {
+  res.json(await getRecurringExpensesReport(req.user!.id, req.query as RecurringExpensesQuery));
 }
 
 /** Returns the signed-in user's estimated net worth and last-month savings rate. */
