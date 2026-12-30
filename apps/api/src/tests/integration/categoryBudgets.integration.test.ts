@@ -562,10 +562,11 @@ describe("category monthly budgets (real Postgres)", () => {
     expect((await d.summary({ currency: "MXN" })).summary.totalNetExpenses).toBe(5600);
     expect((await d.cashflow({ currency: "MXN" })).cashflow.at(-1).netExpenses).toBe(5600);
 
-    await move("50", { executionCurrency: "USD", amount: "200", accountId: usd, accountAmount: "200" });
+    // A share saved before currency changes restated them: still in USD on a MXN expense.
+    await prisma.sharedExpenseParticipant.update({ where: { id }, data: { currency: "USD", shareAmount: "50" } });
     rates.missing.add("USD");
     try {
-      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: "3000", partial: true, note: PARTIAL });
+      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: "6600", partial: true, note: PARTIAL });
       for (const body of [await d.summary({ currency: "MXN" }), await d.cashflow({ currency: "MXN" })]) {
         expect(body.partial).toBe(true);
       }

@@ -252,12 +252,32 @@ describe("deleting an account keeps past report figures", () => {
 
     // Deleted account: the charge cannot be restated any more, so it must survive the correction.
     await owner.send("delete", `/accounts/${id}?confirm=true`);
-    await move("GBP", "80", "40");
+    await move("GBP", "90", "45");
     expect(await read()).toEqual(same);
 
     // Its currency was never kept: a further correction still says so everywhere.
     await prisma.transaction.update({ where: { id: transaction.id }, data: { deletedAccountCurrency: null } });
-    await move("USD", "100", "50");
+    await move("USD", "90", "45");
     for (const disclosures of (await read()).disclosures) expect(disclosures).toContain("deleted_account_currency_unknown");
+  });
+
+  it.each([
+    ["keeps the charge when only the currency is corrected", "EUR", "100", "1700", 1700],
+    ["drops the charge when the amount changes too", "EUR", "10", null, null],
+    ["drops it for a new amount in the same currency", "USD", "10", null, null],
+    ["is exact, with no notice, when corrected to the charge itself", "MXN", "1700", null, 1700]
+  ])("%s", async (_name, executionCurrency, amount, accountAmount, total) => {
+    const { send, account, add } = await session();
+    const id = await account("A", "checking");
+    const { transaction } = await add({ type: "expense", name: "Hotel", accountId: id, ...usd });
+    await send("delete", `/accounts/${id}?confirm=true`);
+    await send("put", `/transactions/${transaction.id}`, { executionCurrency, amount });
+
+    const row = await prisma.transaction.findUniqueOrThrow({ where: { id: transaction.id } });
+    expect(row.accountAmount?.toFixed() ?? null).toBe(accountAmount);
+    const report = await send("get", "/reports/summary");
+    // Without the charge the amount is converted at today's rate, so only the exact figures are fixed.
+    if (total !== null) expect(report.summary.totalExpenses).toBe(total);
+    expect(report.disclosures).not.toContain("deleted_account_currency_unknown");
   });
 });

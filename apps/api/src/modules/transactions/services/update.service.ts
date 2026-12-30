@@ -181,14 +181,14 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     const destinationUnchanged =
       !baseChanged && relationInput.transferToAccountId === existing.transferToAccountId;
     // With no account before or after, the stored amount is history (a deleted account's): a rename keeps it, and so does
-    // a currency correction, which restates the record but not what the account was charged (and cannot restate that).
+    // a correction of the currency alone, since the charge cannot be restated. A new amount drops it.
     // Transfers need no such case: they cannot be saved without both accounts.
     // `baseChanged` also counts an amount merely sent back, as the web form does; here only a different one counts.
     const keepsSource =
       !relationInput.accountId &&
       !existing.accountId &&
       mergedType === existing.type &&
-      (currencyChanged || body.amount === undefined || existing.amount.equals(body.amount));
+      (body.amount === undefined || existing.amount.equals(body.amount));
     appliedAmounts = resolveAppliedAmounts({
       type: mergedType,
       amount: body.amount ?? existing.amount.toFixed(),
