@@ -212,6 +212,42 @@ describe("bank balance snapshot", () => {
     else expect((after.openingBalance.changes as Json[]).at(-1)!.before).toBe("300");
   });
 
+  it("judges an import racing a balance replacement against the new balance time", async () => {
+    const { send, raw, link, confirm, account, category } = await session();
+    const { user } = await send("get", "/auth/me");
+    const old = await link("old", 1000);
+    const id = (await confirm(old.id)).accounts[0].linkedAccountId as string;
+    const row = await prisma.providerImportedTransaction.create({
+      data: {
+        userId: user.id, providerAccountRefId: old.id, provider: "test", providerCredentialId: `${user.id}-cred`,
+        providerAccountId: "acc", providerTransactionId: `${user.id}-race`, description: "race", amount: -50,
+        currency: "USD", transactionDate: new Date("2026-03-15T00:00:00Z"), categoryId: category, rawData: {}
+      }
+    });
+    const notification = await prisma.notification.create({
+      data: { userId: user.id, type: "provider_transactions_pending", title: "Pending", message: "Pending" }
+    });
+    const fresh = await link("fresh", 700, new Date("2026-03-20T00:00:00Z"));
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // Holding the notification stops the import after it has read the balance times and before it commits.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const holder = prisma.$transaction(async (tx) => {
+      await tx.notification.update({ where: { id: notification.id }, data: { title: "Held" } });
+      await held;
+    }, { timeout: 30_000 });
+    await pause(100);
+    const importing = raw("post", `/transactions/imported/${row.id}/import`, {}).then((res) => res);
+    await pause(1000);
+    await confirm(fresh.id, { accountId: id, replaceBalanceOfAccountId: id });
+    release();
+    await holder;
+
+    expect((await importing).status).toBeLessThan(300);
+    expect((await account(id)).currentBalance).toBe("700");
+  });
+
   it("returns an undated link's opening balance when a second bank is linked before the deletion", async () => {
     const { send, link, confirm, importRow, account } = await session();
     const old = await link("old", 1000, null);
@@ -297,8 +333,14 @@ describe("bank balance snapshot", () => {
         .map((row) => row.action);
     const remove = async (query: string) => {
       const url = `/transactions/${txId}?${query}`;
+      const state = async () => {
+        const { initialBalance, openingBalance } = await owner.account(id);
+        return { initialBalance, changes: openingBalance.changes as Json[] };
+      };
+      const before = await state();
       const asked = await owner.raw("delete", url);
       if (asked.status !== 409) return expect(asked.status, JSON.stringify(asked.body)).toBe(204);
+      expect(await state()).toEqual(before);
       const res = await owner.raw("delete", `${url}&confirm=${asked.body.confirm}`);
       expect(res.status, JSON.stringify(res.body)).toBe(204);
     };

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { resolveProviderTransactionInstant } from "../../accounts/utils/providerRegistry.js";
 import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
@@ -16,6 +17,8 @@ import {
 } from "../utils/importedTransactionQuery.js";
 import { assertImportedTransactionCategory, clearProviderPendingNotifications } from "./importedTransactionValidation.service.js";
 import type { ImportedTransactionSelection, ResolvedImport } from "../types/transactions.types.js";
+
+const IMPORT_RETRY_MESSAGE = "The account changed while importing. Please retry.";
 
 function isCardCredit(type: "income" | "expense", accountType: string | null | undefined) {
   return type === "income" && accountType === "credit_card";
@@ -75,7 +78,8 @@ export async function importProviderImportedTransaction(input: {
     preferredCurrency: user.preferredCurrency
   });
 
-  return prisma.$transaction(async (tx) => {
+  // Serializable: a balance linked or replaced meanwhile must not leave the row judged against the old `balanceAsOf`.
+  return runSerializable(async (tx) => {
     await createImportedTransactionsInTx(tx, input.userId, [
       { id: existing.id, categoryId, type, appliedAmounts, currencyFields }
     ]);
@@ -84,7 +88,7 @@ export async function importProviderImportedTransaction(input: {
       where: { id: existing.id },
       include: importedTransactionInclude
     });
-  });
+  }, IMPORT_RETRY_MESSAGE, { retry: true });
 }
 
 /**
@@ -286,7 +290,7 @@ export async function batchImportProviderImportedTransactions(
     });
   }
 
-  const importedTransactions = await prisma.$transaction(
+  const importedTransactions = await runSerializable(
     async (tx) => {
       await createImportedTransactionsInTx(tx, userId, resolvedRows);
       await clearProviderPendingNotifications(tx, userId);
@@ -297,7 +301,8 @@ export async function batchImportProviderImportedTransactions(
       const byId = new Map(imported.map((row) => [row.id, row]));
       return resolvedRows.map((resolved) => byId.get(resolved.id)!);
     },
-    { timeout: BATCH_IMPORT_TRANSACTION_TIMEOUT_MS }
+    IMPORT_RETRY_MESSAGE,
+    { retry: true, timeout: BATCH_IMPORT_TRANSACTION_TIMEOUT_MS }
   );
 
   return {

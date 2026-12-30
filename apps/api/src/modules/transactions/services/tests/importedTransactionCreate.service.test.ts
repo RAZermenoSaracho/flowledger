@@ -495,7 +495,7 @@ describe("batchImportProviderImportedTransactions", () => {
 
     expect(result.importedCount).toBe(3);
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
-    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 30_000 });
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable", timeout: 30_000 });
     expect(tx.transaction.createMany).toHaveBeenCalledTimes(1);
     expect(tx.transaction.createMany.mock.calls[0]?.[0].data).toHaveLength(3);
     expect(tx.providerImportedTransaction.updateMany).toHaveBeenCalledTimes(1);
