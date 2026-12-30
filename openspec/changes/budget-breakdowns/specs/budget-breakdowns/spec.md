@@ -16,6 +16,10 @@ The system SHALL explain each budget and report category amount with lines compu
 
 The system SHALL say when the viewer's settlement records matching a figure were left out and SHALL link each of them.
 
+#### Scenario: A share was paid back
+- **WHEN** a settlement record matches the figure
+- **THEN** it is listed as "Settlement, not counted" with a link and is not in the total
+
 ### Requirement: Group budget breakdowns protect other members
 
 The system SHALL list only the viewer's own records of a group budget and one amount for everyone else's, without records, names, categories or currencies; price dates and missing currencies SHALL come from the viewer's records only. This SHALL cover category budgets, "All group spending" and "Outside budget limits".

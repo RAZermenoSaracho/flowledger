@@ -156,7 +156,8 @@ export function ShowRecords({
                 <Rounding value={line.rounding} currency={data.currency} />
                 <RelatedList
                   title={LINE_LABELS[line.key]}
-                  tableFrom="xl"
+                  // Also shown inside a card column, too narrow for a table at any viewport.
+                  tableFrom="never"
                   rows={rows}
                   rowKey={(row) => row.id}
                   emptyText="No records."

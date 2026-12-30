@@ -45,7 +45,8 @@ function mockReports() {
           partial: false,
           count: 1,
           rounding: "0",
-          rows: [{ id: "t1", name: "Dinner", date: "2026-12-01T18:00:00.000Z", amount: "5", currency: "USD", counted: "5", applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "t1" }]
+          currencies: [],
+          rows: [{ id: "t1", name: "Dinner", date: "2026-12-01T18:00:00.000Z", amount: "5", currency: "USD", from: "USD", summed: "5", counted: "5", applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "t1" }]
         },
         { key: "refunds", ...empty },
         { key: "othersShares", ...empty },

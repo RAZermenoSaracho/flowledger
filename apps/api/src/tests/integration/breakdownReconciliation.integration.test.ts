@@ -46,7 +46,8 @@ const get = async (actor: CorrectionActor, url: string, query: object = {}) => {
 };
 
 /** One breakdown's expected content: its total and, for each line with anything in it, subtotal and exact signed rows. */
-type Expected = { total: string } & Partial<Record<string, [subtotal: string, rows: string[]]>>;
+type Listed = [subtotal: string, rows: string[]];
+type Expected = { total: string } & { [key in "expenses" | "income" | "refunds" | "incomeRefunds" | "othersShares" | "ownShares" | "otherMembers"]?: Listed };
 
 /** Opens one breakdown and compares every subtotal, row and sign with `expected`. */
 async function check(actor: CorrectionActor, label: string, query: object, { total, ...lines }: Expected) {
@@ -56,7 +57,7 @@ async function check(actor: CorrectionActor, label: string, query: object, { tot
       .filter((line) => line.count !== 0 && !(line.count === null && line.subtotal === "0"))
       .map((line) => [line.key, [line.subtotal, (line.rows as Json[]).map((row) => `${row.summed} ${row.from}`).sort()]])
   );
-  const sorted = Object.fromEntries(Object.entries(lines).map(([key, [subtotal, rows]]) => [key, [subtotal, [...rows].sort()]]));
+  const sorted = Object.fromEntries(Object.entries(lines as Record<string, Listed>).map(([key, [subtotal, rows]]) => [key, [subtotal, [...rows].sort()]]));
   expect({ total: body.total, ...actual }, label).toEqual({ total, ...sorted });
 
   // What is left after rounding each shown subtotal is at most half a cent per line.

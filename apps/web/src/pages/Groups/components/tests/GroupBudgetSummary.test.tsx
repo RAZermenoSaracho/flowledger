@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import { describe, expect, it } from "vitest";
 import { GroupBudgetSummary } from "../GroupBudgetSummary";
 
@@ -31,21 +32,24 @@ describe("GroupBudgetSummary", () => {
 
   it("shows spending with its partial note when no category has a limit", () => {
     const figures = { currency: "MXN", spent: "250", partial: true, note: "Partial figure." };
-    render(<GroupBudgetSummary groupId="group-1" data={{ ...empty, currency: "MXN", unbudgeted: figures }} failed={false} canManage />);
+    renderWithProviders(<GroupBudgetSummary groupId="group-1" data={{ ...empty, currency: "MXN", unbudgeted: figures }} failed={false} canManage />);
 
     expect(screen.getByText("No category has a limit yet.")).toBeInTheDocument();
     expect(screen.getByText(/Outside budget limits:/)).toHaveTextContent("250");
     expect(screen.getByText("Partial figure.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How is Outside budget limits calculated?" })).toBeInTheDocument();
   });
 
   it("says unknown, never zero or unspent, when nothing could be converted", () => {
     const figures = { currency: "MXN", spent: null, partial: true };
     const total = { ...figures, limit: "5000", remaining: null, percent: null };
-    render(<GroupBudgetSummary groupId="group-1" data={{ ...empty, currency: "MXN", total, spending: figures }} failed={false} canManage />);
+    renderWithProviders(<GroupBudgetSummary groupId="group-1" data={{ ...empty, currency: "MXN", total, spending: figures }} failed={false} canManage />);
 
     expect(screen.getByText(/All group spending:/)).toHaveTextContent("Unknown");
     expect(screen.getByText(/of .* this month/)).toHaveTextContent(/^Unknown of/);
     expect(screen.queryByText(/remaining/)).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.getByText(/The sum of the category cards below/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How is All group spending calculated?" })).toBeInTheDocument();
   });
 });

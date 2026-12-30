@@ -44,6 +44,11 @@ describe("RelatedList", () => {
     expect(screen.getByText("Ann").closest("td")).toHaveClass("xl:table-cell");
   });
 
+  it("stays stacked at every width when asked, for a narrow column", () => {
+    render(<RelatedList {...base} tableFrom="never" />);
+    expect(screen.getByRole("table").className).not.toMatch(/(sm|xl):/);
+  });
+
   it("shows loading, error and empty blocks instead of rows, and hides the footer there", () => {
     const footer = <p>total</p>;
     const { rerender } = render(<RelatedList {...base} isLoading footer={footer} />);
