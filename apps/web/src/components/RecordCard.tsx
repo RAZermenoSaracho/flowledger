@@ -122,11 +122,11 @@ export function RecordCard({
         {leading}
         <div className="min-w-0 flex-[1_1_7rem]">
           {to ? (
-            <Link to={to} state={linkState} className={STRETCHED_TARGET_CLASS}>
+            <Link to={to} state={linkState} data-card-target="" className={STRETCHED_TARGET_CLASS}>
               {title}
             </Link>
           ) : onOpen ? (
-            <button type="button" onClick={onOpen} className={STRETCHED_TARGET_CLASS}>
+            <button type="button" onClick={onOpen} data-card-target="" className={STRETCHED_TARGET_CLASS}>
               {title}
             </button>
           ) : (

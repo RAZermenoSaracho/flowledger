@@ -275,7 +275,7 @@ Every route of `routeInventory.ts` (and every interactive state of `scenarios.ts
 
 A failure prints the route, variant, viewport and an element descriptor (tag, role, test id, classes, text, rect); a screenshot and the HTML report land in `apps/web/responsive/test-results/` and `report/` (uploaded as a CI artifact).
 
-**Adding a route:** add its path to `routeInventory.ts` with concrete fixture URLs. The unit test `src/tests/responsiveRouteInventory.test.ts` parses `src/main.tsx` and fails when a router path is missing from (or stale in) the inventory.
+**Adding a route:** add its path to `routeInventory.ts` with concrete fixture URLs. The unit test `src/tests/responsiveRouteInventory.test.ts` parses `src/App.tsx` and fails when a router path is missing from (or stale in) the inventory.
 
 **Adding fixtures:** extend `fixtures/data.ts` (data) and `fixtures/api.ts` (endpoint table). An unmatched request fails the run with `UNMATCHED API REQUEST`. Variants: `populated`, `empty`, `loading` (list endpoints never answer).
 

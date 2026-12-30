@@ -6,6 +6,7 @@ import { ActionMenuItem } from "../../components/ActionMenu";
 import { Card } from "../../components/Card";
 import { FormView } from "../../components/FormView";
 import { RecordPager } from "../../components/FormView/RecordPager";
+import { removedRecordBackState } from "../../hooks/useKeepListFocus";
 import { routes } from "../../constants/routes";
 import { useAuth } from "../../hooks/useAuth";
 import { listAccounts } from "../../services/accounts.client";
@@ -16,7 +17,8 @@ import {
   getTransaction
 } from "../../services/transactions.client";
 import type { Transaction } from "../../types/transactions.types";
-import { readRecordState, recordBackState } from "../../utils/recordPager";
+import { readRecordState } from "../../utils/recordPager";
+import { discardState } from "../../utils/discardState";
 import { formatMoney } from "../../utils/currency";
 import { formatTransactionDate, formatTransactionTimeZone, transactionDateNowInputValue } from "../../utils/dateTime";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
@@ -82,7 +84,7 @@ export function TransactionDetailPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const deleteTransaction = useMutation({
     mutationFn: (transactionId: string) => deleteTransactionRequest(transactionId),
-    onSuccess: async () => {
+    onSuccess: async (_, transactionId) => {
       for (const key of [
         "transactions",
         "accounts",
@@ -99,7 +101,7 @@ export function TransactionDetailPage() {
       // A record opened from a list returns to it, restored.
       navigate(readRecordState(location.state) ? backLink.to : routes.transactions, {
         replace: true,
-        state: recordBackState(location.state)
+        state: discardState(location.pathname, removedRecordBackState(transactionId, location.state))
       });
     }
   });

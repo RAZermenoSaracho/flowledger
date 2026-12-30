@@ -25,7 +25,7 @@ const authedUser = {
   updatedAt: "2024-01-01T00:00:00.000Z"
 };
 
-/** Trimmed replica of main.tsx's route tree — see that file for the
+/** Trimmed replica of App.tsx's route tree — see that file for the
  * authoritative structure. */
 function App() {
   const queryClient = new QueryClient({
