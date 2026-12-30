@@ -211,4 +211,62 @@ describe("bank balance snapshot", () => {
     if (res.status === 409) expect(after.initialBalance).toBe("300");
     else expect((after.openingBalance.changes as Json[]).at(-1)!.before).toBe("300");
   });
+
+  it("returns an undated link's opening balance when a second bank is linked before the deletion", async () => {
+    const { send, link, confirm, importRow, account } = await session();
+    const old = await link("old", 1000, null);
+    const id = (await confirm(old.id)).accounts[0].linkedAccountId as string;
+    const { importedTransaction } = await importRow(old.id, "x", -50, "2026-03-01T00:00:00Z");
+    await confirm((await link("second", 950)).id, { accountId: id });
+
+    await send("delete", `/transactions/${importedTransaction.transactionId}`);
+
+    expect((await account(id)).currentBalance).toBe("1000");
+  });
+
+  it("removes a card payment imported before the card was linked", async () => {
+    const { send, link, confirm, importRow, account, manual } = await session();
+    const bank = await link("checking", 1000);
+    const checking = (await confirm(bank.id)).accounts[0].linkedAccountId as string;
+    const card = await manual("-1000");
+    const { importedTransaction } = await importRow(bank.id, "pay", -200, "2026-03-01T00:00:00Z");
+    const url = `/transactions/${importedTransaction.transactionId}`;
+    await send("put", url, { type: "transfer", accountId: checking, transferToAccountId: card, categoryId: null });
+    await confirm((await link("card", -800)).id, { accountId: card });
+
+    await send("delete", url);
+
+    expect((await account(card)).currentBalance).toBe("-1000");
+  });
+
+  it("does not let a later link's time change what was already counted", async () => {
+    const { send, link, confirm, importRow, account } = await session();
+    const first = await link("first", 1000);
+    const id = (await confirm(first.id)).accounts[0].linkedAccountId as string;
+    const { importedTransaction } = await importRow(first.id, "between", -50, "2026-03-15T00:00:00Z");
+    expect((await account(id)).currentBalance).toBe("950");
+    await confirm((await link("later", 950, new Date("2026-03-20T00:00:00Z"))).id, { accountId: id });
+
+    await send("delete", `/transactions/${importedTransaction.transactionId}`);
+
+    expect((await account(id)).currentBalance).toBe("1000");
+  });
+
+  it("replays to the stored opening balance through import, edit, delete and re-import around a second link", async () => {
+    const { send, link, confirm, importRow, account, changes } = await session();
+    const first = await link("first", 1000);
+    const id = (await confirm(first.id)).accounts[0].linkedAccountId as string;
+    const { importedTransaction } = await importRow(first.id, "a", -50, "2026-03-01T00:00:00Z");
+    await confirm((await link("second", 1000, new Date("2026-03-20T00:00:00Z"))).id, { accountId: id });
+    const url = `/transactions/${importedTransaction.transactionId}`;
+    await send("put", url, { amount: "60", accountId: id });
+    await send("delete", url);
+    await importRow(first.id, "a-again", -50, "2026-03-01T00:00:00Z");
+
+    const history = await changes(id);
+    expect(history.map(([, before]) => before)).toEqual(["1000", ...history.slice(0, -1).map(([, , after]) => after)]);
+    const after = await account(id);
+    expect(history.at(-1)![2]).toBe(after.initialBalance);
+    expect(after.currentBalance).toBe("1000");
+  });
 });

@@ -101,7 +101,7 @@ export async function keepingBankBalances<T>(
     if (difference.isZero()) continue;
     // A relative write, so a concurrent change of the same account cannot be lost or recorded wrongly.
     const { initialBalance } = await tx.account.update({
-      where: { id: accountId },
+      where: { id: accountId, userId },
       data: { initialBalance: { decrement: difference } },
       select: { initialBalance: true }
     });

@@ -139,9 +139,22 @@ async function createOrLinkProviderAccount(input: {
         })
       ).id;
 
+    // A time is safe only if nothing imported is already in the balance being kept: whether such a row was absorbed is
+    // judged from the account's times, which this one would change. Unknown is disclosed; guessed is not reversible.
+    const keepsImports =
+      input.accountId !== undefined &&
+      !input.replaceBalanceOfAccountId &&
+      (await tx.transaction.count({
+        where: {
+          userId: input.userId,
+          providerImportedTransaction: { isNot: null },
+          OR: [{ accountId }, { transferToAccountId: accountId }]
+        }
+      })) > 0;
+
     const claimed = await tx.providerAccount.updateMany({
       where: { id: providerAccount.id, userId: input.userId, accountId: null },
-      data: { accountId, balanceAsOf }
+      data: { accountId, balanceAsOf: keepsImports ? null : balanceAsOf }
     });
     if (claimed.count !== 1) throw conflict(LINKED_AT_THE_SAME_TIME);
 
@@ -150,6 +163,11 @@ async function createOrLinkProviderAccount(input: {
         throw new HttpError(400, "The bank has not reported a balance for this account");
       }
       await replaceBalance(tx, input.userId, accountId, balance, balanceAsOf, getString(metadata.currency));
+      // The new balance supersedes what earlier links' times said the account already contained.
+      await tx.providerAccount.updateMany({
+        where: { userId: input.userId, accountId, id: { not: providerAccount.id } },
+        data: { balanceAsOf: null }
+      });
     }
 
     return tx.providerAccount.findFirstOrThrow({
@@ -193,7 +211,7 @@ async function replaceBalance(
   });
   const initialBalance = balance.minus(calculateAccountBalance(accountId, rows));
   if (initialBalance.equals(account.initialBalance)) return;
-  await tx.account.update({ where: { id: accountId }, data: { initialBalance } });
+  await tx.account.update({ where: { id: accountId, userId }, data: { initialBalance } });
   await recordOpeningBalanceChange(tx, userId, accountId, account.initialBalance, initialBalance, "bank_link");
 }
 
