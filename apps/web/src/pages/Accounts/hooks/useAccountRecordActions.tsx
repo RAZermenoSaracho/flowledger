@@ -57,6 +57,7 @@ export function useAccountRecordActions({
     <DeleteAccountDialog
       key={deleting.id}
       accountName={deleting.name}
+      isCreditCard={deleting.type === "credit_card"}
       transactionCount={deleting.transactionCount ?? 0}
       holdingCount={deleting.holdingsValuation?.holdingCount ?? 0}
       pending={requests.isBusy(deleting.id)}

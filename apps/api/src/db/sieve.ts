@@ -57,7 +57,8 @@ export function createSieve<TDelegate>(
   };
 }
 
-function boundPaginatedQuery(query: unknown, maxPageSize?: number): unknown {
+/** Validates a query's `sort` and `pagination` (400), clamps the page size to `maxPageSize` and appends the `id` sort key. */
+export function boundPaginatedQuery(query: unknown, maxPageSize?: number): unknown {
   const raw = query as { pagination?: unknown; sort?: unknown };
   if (!raw || typeof raw !== "object") return query;
   if (raw.sort !== undefined && !listSortSchema.safeParse(raw.sort).success)

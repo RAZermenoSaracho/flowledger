@@ -58,8 +58,8 @@ test("Enter in the password field signs in with exactly one request", async ({ p
   expect(requests).toBe(1);
 });
 
-// Needs a real browser: a modal dialog makes the page inert and a disabled button drops focus, neither of which jsdom does.
-test("keyboard focus stays in the list after a card is deleted", async ({ page }) => {
+/** The populated transaction list over an API whose deletes really remove the record. */
+async function openDeletableTransactions(page: Page) {
   await installApi(page, { variant: "populated", authed: true });
   let transactions = TRANSACTIONS;
   await page.route(`${API_ORIGIN}/transactions**`, (route) => {
@@ -77,7 +77,12 @@ test("keyboard focus stays in the list after a card is deleted", async ({ page }
   const rows = page.locator("[data-list-row]");
   await expect(rows).toHaveCount(TRANSACTIONS.length);
   const ids = await rows.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-list-row")));
-  const row = (index: number) => page.locator(`[data-list-row="${ids[index]}"]`);
+  return { rows, ids, row: (index: number) => page.locator(`[data-list-row="${ids[index]}"]`) };
+}
+
+// Needs a real browser: a modal dialog makes the page inert and a disabled button drops focus, neither of which jsdom does.
+test("keyboard focus stays in the list after a card is deleted", async ({ page }) => {
+  const { rows, ids, row } = await openDeletableTransactions(page);
   const askToDelete = async (index: number) => {
     await row(index).getByRole("button", { name: /^Actions for/ }).focus();
     await page.keyboard.press("Enter");
@@ -99,6 +104,36 @@ test("keyboard focus stays in the list after a card is deleted", async ({ page }
   await page.keyboard.press("Enter");
   await expect(rows).toHaveCount(ids.length - 2);
   await expect(row(ids.length - 2).locator(":focus")).toHaveCount(1);
+});
+
+// The two ways a person lost their place while the keyboard-only test above passed: confirming with the mouse, and
+// deleting from the record page, after which Tab landed on the list's tab selector.
+test("the next card has a visible focus after a delete by mouse or from the record page", async ({ page }) => {
+  const { rows, ids, row } = await openDeletableTransactions(page);
+  const expectPlaceAt = async (index: number) => {
+    const link = row(index).getByRole("link");
+    await expect(link).toBeFocused();
+    // The ring a person sees, whether or not this browser counts script focus as `:focus-visible`.
+    await expect.poll(() => link.evaluate((element) => getComputedStyle(element, "::after").boxShadow)).toContain("0px 0px 0px 2px");
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await expect.poll(() => link.evaluate((element) => getComputedStyle(element, "::after").boxShadow)).toContain("rgb(52, 211, 153)");
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await page.keyboard.press("Tab");
+    await expect(row(index).getByRole("button", { name: /^Actions for/ })).toBeFocused();
+  };
+
+  await row(1).getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete transaction" }).click();
+  await expect(rows).toHaveCount(ids.length - 1);
+  await expectPlaceAt(2);
+
+  await row(2).getByRole("link").click();
+  await page.getByRole("button", { name: "Record actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete transaction" }).click();
+  await expect(rows).toHaveCount(ids.length - 2);
+  await expectPlaceAt(3);
 });
 
 for (const viewport of viewports) {

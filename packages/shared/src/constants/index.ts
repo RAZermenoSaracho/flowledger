@@ -195,6 +195,7 @@ export const LIST_QUERY_FIELDS = {
     "exchangeRate",
     "amountInPreferredCurrency",
     "isSettlement",
+    "valueCurrency",
     "type",
     "date",
     "categoryId",
@@ -203,6 +204,7 @@ export const LIST_QUERY_FIELDS = {
     "accountId",
     "transferToAccountId",
     "creditCardKind",
+    "fromDeletedCard",
     "createdAt",
     "updatedAt",
     "account.type"

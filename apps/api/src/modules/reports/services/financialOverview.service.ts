@@ -206,6 +206,10 @@ async function computeSavingsRate(
         executionCurrency: true,
         categoryId: true,
         expenseOffsetCategoryId: true,
+        creditCardKind: true,
+        fromDeletedCard: true,
+        deletedAccountCurrency: true,
+        accountId: true,
         account: { select: { type: true, currency: true } },
         ...shareSelect
       }
@@ -220,6 +224,15 @@ async function computeSavingsRate(
   )
     ? ["past_month_current_rates"]
     : [];
+  const lost = rows.some(
+    (row) =>
+      !row.accountId &&
+      !row.deletedAccountCurrency &&
+      row.executionCurrency !== currency &&
+      row.accountAmount &&
+      !row.accountAmount.equals(row.amount)
+  );
+  if (lost) disclosures.push("deleted_account_currency_unknown");
   const converted = await Promise.allSettled(
     rows.map(async ({ account, accountAmount, sharedExpense, ...row }, index) => {
       const amount = await convert(converter, charged[index]!.amount, charged[index]!.from);

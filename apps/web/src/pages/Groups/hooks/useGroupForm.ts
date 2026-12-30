@@ -8,7 +8,8 @@ import { validateGroupDraft } from "../utils/groupValidation";
 
 /**
  * Group adapter over `useFormDraft`: `initial` comes from the group (`null` while it loads), `save`
- * sends one `PUT /groups/:id` (blank description becomes `null`) and then invalidates `groups`.
+ * sends one `PUT /groups/:id` with the changed fields only (blank description becomes `null`), so a stale page cannot
+ * undo another admin's change, and then invalidates `groups`.
  */
 export function useGroupForm(group: Group | null) {
   const queryClient = useQueryClient();
@@ -24,12 +25,12 @@ export function useGroupForm(group: Group | null) {
     validate: validateGroupDraft,
     save: async (values, changedKeys) => {
       if (!group) return;
-      await groupsClient.updateGroup(group.id, {
-        name: values.name.trim(),
-        description: values.description.trim() || null,
-        // Only when changed, so a stale form does not restore an older currency.
-        ...(values.currency && changedKeys.includes("currency") ? { currency: values.currency } : {})
-      });
+      const body = {
+        ...(changedKeys.includes("name") ? { name: values.name.trim() } : {}),
+        ...(changedKeys.includes("description") ? { description: values.description.trim() || null } : {}),
+        ...(changedKeys.includes("currency") && values.currency ? { currency: values.currency } : {})
+      };
+      if (Object.keys(body).length) await groupsClient.updateGroup(group.id, body);
       await queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
       await queryClient.invalidateQueries({ queryKey: ["groups"] });
     }

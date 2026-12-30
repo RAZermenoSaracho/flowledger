@@ -105,6 +105,7 @@ async function main() {
     amount,
     accountAmount: amount,
     amountInPreferredCurrency: Number(amount),
+    valueCurrency: "MXN",
     type: "expense" as const,
     date
   });
@@ -123,6 +124,7 @@ async function main() {
         accountAmount: "2000",
         destinationAmount: "2000",
         amountInPreferredCurrency: 2000,
+        valueCurrency: "MXN",
         type: "transfer",
         date: daysAgo(30)
       }
@@ -141,6 +143,7 @@ async function main() {
         amount: "4200",
         accountAmount: "4200",
         amountInPreferredCurrency: 4200,
+        valueCurrency: "MXN",
         type: "income",
         date: new Date()
       },
@@ -153,6 +156,7 @@ async function main() {
         amount: "86.45",
         accountAmount: "86.45",
         amountInPreferredCurrency: 86.45,
+        valueCurrency: "MXN",
         type: "expense",
         date: new Date(),
         notes: "Demo transaction"

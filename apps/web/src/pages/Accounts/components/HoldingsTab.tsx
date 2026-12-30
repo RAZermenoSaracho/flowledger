@@ -13,6 +13,7 @@ import {
 import { RelatedList } from "../../../components/RelatedList";
 import type { FormDraft } from "../../../types/common.types";
 import { formatMoney } from "../../../utils/currency";
+import { HOLDING_KIND_LABELS } from "../../../utils/enumLabels";
 import type {
   AccountDraft,
   HoldingDraft,
@@ -36,13 +37,6 @@ import { ValuationTime } from "./ValuationTime";
 
 const mutedClassName = "text-sm text-slate-500 dark:text-slate-400";
 
-const KIND_LABELS: Record<HoldingKind, string> = {
-  crypto: "Crypto",
-  fiat: "Cash",
-  stock: "Stock",
-  etf: "ETF",
-  other: "Other"
-};
 
 const CODE_PLACEHOLDERS: Partial<Record<HoldingKind, string>> = {
   crypto: "BTC",
@@ -142,7 +136,7 @@ export function HoldingsTab({
   function assetCell(row: HoldingDraft, index: number) {
     const badge = showTypes ? (
       <span className="block w-fit rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">
-        {KIND_LABELS[row.kind]}
+        {HOLDING_KIND_LABELS[row.kind]}
       </span>
     ) : null;
     if (row.id) {
@@ -182,7 +176,7 @@ export function HoldingsTab({
             >
               {allowedKinds.map((kind) => (
                 <option key={kind} value={kind}>
-                  {KIND_LABELS[kind]}
+                  {HOLDING_KIND_LABELS[kind]}
                 </option>
               ))}
             </select>

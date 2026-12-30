@@ -84,6 +84,17 @@ export function TransactionDetailsFields({
   const cardOptions = cardEntryOptions(values, accounts);
   const isCardIncome = values.type === "income" && isCardDraft(values, accounts);
 
+  const storedValue = transaction?.amountInPreferredCurrency ?? null;
+  const unknownValueCurrency = storedValue !== null && !transaction?.valueCurrency;
+  const valueCurrency = transaction?.valueCurrency ?? preferredCurrency;
+  // Hidden when the value is the amount itself; a value of unknown currency is shown unless it plainly is.
+  const showValue =
+    transaction !== undefined &&
+    transaction !== null &&
+    (unknownValueCurrency
+      ? preferredCurrency !== transaction.executionCurrency || Number(transaction.amount) !== storedValue
+      : Boolean(valueCurrency) && valueCurrency !== transaction.executionCurrency);
+
   function update(change: (current: TransactionDraft) => TransactionDraft) {
     draft.update((current) =>
       reconcileCurrencyFields(reconcileCardEntry(change(current), accounts), accounts)
@@ -165,9 +176,9 @@ export function TransactionDetailsFields({
           disabled={draft.isSaving}
         />
       </EditableField>
-      {transaction && preferredCurrency && preferredCurrency !== transaction.executionCurrency ? (
+      {showValue ? (
         <div>
-          <EditableField label={`Value in ${preferredCurrency}`} {...field("amountInPreferredCurrency")}>
+          <EditableField label={unknownValueCurrency ? "Value (unknown currency)" : `Value in ${valueCurrency}`} {...field("amountInPreferredCurrency")}>
             <input
               className={editableControlClassName}
               type="number"
@@ -177,7 +188,12 @@ export function TransactionDetailsFields({
               onChange={(event) => draft.setField("amountInPreferredCurrency", event.target.value)}
             />
           </EditableField>
-          {transaction.amountInPreferredCurrency === null ? (
+          {unknownValueCurrency ? (
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">
+              The currency of this value was not recorded.{preferredCurrency ? ` A new value you enter is saved in ${preferredCurrency}.` : ""}
+            </p>
+          ) : null}
+          {transaction?.amountInPreferredCurrency === null ? (
             <p className="px-2 text-xs text-slate-500 dark:text-slate-400">Price unavailable. You can enter the value by hand.</p>
           ) : null}
         </div>

@@ -5,6 +5,8 @@ import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { monthDays } from "../../utils/dateTime";
 import { ShowRecords } from "../../components/ShowRecords";
+import { LeaveGuard } from "../../components/FormView/LeaveGuard";
+import { RateNotice } from "../../components/RateNotice";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -47,6 +49,7 @@ export function CategoriesPage() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null
   );
+  const [isEditDirty, setIsEditDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -182,6 +185,7 @@ export function CategoriesPage() {
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
+          <RateNotice notes={[budgetsQuery.data]} />
           {budgetsQuery.data.total ? (
             <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
           ) : (
@@ -251,6 +255,7 @@ export function CategoriesPage() {
               updateCategory.mutateAsync({ id: category.id, ...values })
             }
             onCancelEdit={() => setEditingCategoryId(null)}
+            onDirtyChange={setIsEditDirty}
             actions={recordActions.actionsFor(
               category,
               isEditingCard ? undefined : () => setEditingCategoryId(category.id)
@@ -263,6 +268,11 @@ export function CategoriesPage() {
         emptyText="No categories found."
       />
       {recordActions.dialog}
+      <LeaveGuard
+        when={isEditingCard && isEditDirty}
+        saving={updateCategory.isPending}
+        onDiscard={() => setEditingCategoryId(null)}
+      />
     </div>
   );
 }

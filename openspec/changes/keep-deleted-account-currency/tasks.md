@@ -1,0 +1,4 @@
+- [x] Column, migration, deletion marks
+- [x] Applied-amount reading and card credits
+- [x] Edit keeps applied amounts, disclosure
+- [x] Regression tests, docs

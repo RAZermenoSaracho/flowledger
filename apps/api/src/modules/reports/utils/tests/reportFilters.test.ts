@@ -168,7 +168,7 @@ describe("nonCardIncomeWhere", () => {
   it("keeps unlinked and non-card rows only", async () => {
     const { nonCardIncomeWhere } = await import("../reportFilters.js");
     expect(nonCardIncomeWhere).toEqual({
-      OR: [{ accountId: null }, { account: { type: { not: "credit_card" } } }]
+      OR: [{ accountId: null, creditCardKind: null, fromDeletedCard: false }, { account: { type: { not: "credit_card" } } }]
     });
   });
 });

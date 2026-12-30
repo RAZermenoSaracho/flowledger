@@ -1,4 +1,4 @@
-import type { CategoryType } from "@flowledger/shared";
+import type { CategoryType, RateNotes } from "@flowledger/shared";
 
 /** Category record shape as returned by the API. */
 export type Category = {
@@ -51,6 +51,8 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** Caveats of the figures, as on the reports. */
+  disclosures?: RateNotes["disclosures"];
   /** This month's net expense in Group categories; these have no personal limit. */
   groupSpending?: GroupSpending[];
 };

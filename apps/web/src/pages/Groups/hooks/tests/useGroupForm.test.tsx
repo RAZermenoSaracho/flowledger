@@ -111,6 +111,24 @@ describe("useGroupForm", () => {
       await result.current.save();
     });
 
-    expect(body).toEqual({ name: "Flat", description: "Shared apartment" });
+    expect(body).toEqual({ name: "Flat" });
+  });
+
+  it("sends no name when only the description changed, so a stale form cannot undo another admin's rename", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/groups/group-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ group: makeGroup() });
+      })
+    );
+    const { result } = renderHook(() => useGroupForm(makeGroup()), { wrapper });
+
+    act(() => result.current.setField("description", "New rules"));
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(body).toEqual({ description: "New rules" });
   });
 });

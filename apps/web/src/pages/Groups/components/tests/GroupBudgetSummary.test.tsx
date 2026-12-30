@@ -11,6 +11,12 @@ describe("GroupBudgetSummary", () => {
     expect(screen.getByText(/which a group admin has not set yet/)).toBeInTheDocument();
   });
 
+  it("says when the figures lost a deleted account's currency", () => {
+    render(<GroupBudgetSummary data={{ ...empty, currency: "MXN", disclosures: ["deleted_account_currency_unknown"] }} failed={false} canManage />);
+
+    expect(screen.getByText(/came from a deleted account whose currency was not kept/)).toBeInTheDocument();
+  });
+
   it("says which time zone the month follows", () => {
     render(<GroupBudgetSummary data={{ ...empty, currency: "MXN" }} failed={false} canManage />);
 

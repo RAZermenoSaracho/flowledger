@@ -11,6 +11,7 @@ import type { RawWhereNode } from "../../../db/sieve.types.js";
 import type { TransactionRecord, TransactionsQueryInput } from "../types/transactions.types.js";
 import { localizeBareDateCondition } from "../utils/dateConditions.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
+import { valueCondition } from "./valueCurrency.service.js";
 
 // The one facet DSQL can't express yet: "does this transaction have a
 // related-transaction row of type settlement_payment" needs a to-many
@@ -188,6 +189,10 @@ async function expandVirtualConditions(
       transactionFilterTypeSchema.parse(node.value),
       cache
     );
+  }
+
+  if (node.field === "amountInPreferredCurrency") {
+    return valueCondition(userId, node as { field: string; op: string; value?: unknown });
   }
 
   const localized = localizeBareDateCondition(node, timeZone);

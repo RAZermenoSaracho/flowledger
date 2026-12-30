@@ -414,7 +414,8 @@ describe("TransactionDetailsFields", () => {
     mockCurrencies();
     const tx = {
       executionCurrency: "EUR",
-      amountInPreferredCurrency: 46
+      amountInPreferredCurrency: 46,
+      valueCurrency: "USD"
     } as Transaction;
     const { unmount } = renderWithProviders(
       <Harness
@@ -435,9 +436,9 @@ describe("TransactionDetailsFields", () => {
         preferredCurrency="EUR"
       />
     );
-    expect(
-      screen.queryByLabelText(/^Value in /)
-    ).not.toBeInTheDocument();
+    // A new preference never relabels the stored value.
+    expect(screen.getByLabelText("Value in USD")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Value in EUR")).not.toBeInTheDocument();
   });
 
   it("shows the provider import date for an imported transaction only", () => {

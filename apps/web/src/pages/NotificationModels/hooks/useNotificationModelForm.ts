@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { routes } from "../../../constants/routes";
 import { useFormDraft } from "../../../hooks/useFormDraft";
+import { discardState } from "../../../utils/discardState";
 import { useIsMounted } from "../../../hooks/useIsMounted";
 import * as notificationModelsClient from "../../../services/notificationModels.client";
 import type { NotificationModel } from "../../../types/notificationModels.types";
@@ -50,6 +51,7 @@ const NEW_DRAFT: NotificationModelDraft = {
 export function useNotificationModelForm(model: NotificationModel | null, isNew: boolean) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMounted = useIsMounted();
 
   const initial = useMemo<NotificationModelDraft | null>(
@@ -76,7 +78,7 @@ export function useNotificationModelForm(model: NotificationModel | null, isNew:
       if (!model) {
         const { model: created } = await notificationModelsClient.createNotificationModel(body);
         await queryClient.invalidateQueries({ queryKey: ["notification-models"] });
-        if (isMounted()) navigate(routes.notificationModel(created.id), { replace: true });
+        if (isMounted()) navigate(routes.notificationModel(created.id), { replace: true, state: discardState(location.pathname) });
         return;
       }
       const patch = Object.fromEntries(changedKeys.map((key) => [key, body[key]]));

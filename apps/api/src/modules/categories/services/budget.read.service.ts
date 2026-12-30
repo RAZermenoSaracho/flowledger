@@ -4,7 +4,9 @@ import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { notFound } from "../../../utils/httpError.js";
+import { hasUnknownAccountCurrency } from "../../reports/services/chargedAmount.service.js";
 import { getCategoryTotals, getGroupCategoryTotals } from "../../reports/services/read.service.js";
+import { baseReportWhere, dateRangeWhere } from "../../reports/utils/reportFilters.js";
 import type { ReportFilters } from "@flowledger/shared";
 
 const PARTIAL_NOTE = "Partial figure: amounts without an exchange rate are not included.";
@@ -16,6 +18,8 @@ const joinNotes = (...notes: (string | false)[]) => {
   const note = notes.filter(Boolean).join(" ");
   return note ? { note } : {};
 };
+
+const disclosed = (lost: boolean) => (lost ? (["deleted_account_currency_unknown"] as const) : []);
 
 /** A spent figure, `null` when an amount has no rate and nothing could be converted: unknown is never zero. */
 function knownSpent(spent: Prisma.Decimal, partial: boolean, converted: boolean) {
@@ -161,7 +165,7 @@ async function listGroupBudgets(userId: string, groupId: string) {
   const { currency } = group;
   const timeZone = await groupTimeZone(groupId);
   const { month, filters } = currentMonth(timeZone);
-  if (!currency) return { month, timeZone, currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [] };
+  if (!currency) return { month, timeZone, currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [], disclosures: [] };
 
   const rows = await prisma.groupCategoryBudget.findMany({
     where: { category: { groupId, type: "expense", isArchived: false, group: { members: { some: { userId } } } } },
@@ -169,6 +173,7 @@ async function listGroupBudgets(userId: string, groupId: string) {
     orderBy: { category: { name: "asc" } }
   });
   const gaps = { unconverted: new Set<string | null>(), outdated: new Set<string | null>() };
+  const date = dateRangeWhere(filters);
   const totals = {
     ...(await getGroupCategoryTotals(userId, groupId, filters, createDisplayConverter(currency), gaps)),
     ...gaps
@@ -192,7 +197,14 @@ async function listGroupBudgets(userId: string, groupId: string) {
     total: budgets.length ? { currency, ...totalFigures(valued, pending.length > 0) } : null,
     unbudgeted: spendingOutside(currency, new Set(counted.map((row) => row.categoryId)), totals),
     spending: spendingOutside(currency, new Set(), totals),
-    pending
+    pending,
+    // Every member's records feed the Group figures; the caveat names none of them.
+    disclosures: disclosed(
+      await hasUnknownAccountCurrency(
+        { groupId, isSettlement: false, ...(date ? { date } : {}) },
+        currency
+      )
+    )
   };
 }
 
@@ -253,5 +265,20 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
   const limitCurrencies = [...new Set(budgets.map((budget) => budget.currency))];
   const total = limitCurrencies.length === 1 ? { currency: limitCurrencies[0]!, ...totalFigures(valued) } : null;
 
-  return { month, currency: preferred, budgets, total, groupSpending: await groupSpending(userId, preferred, totalsByCurrency.get(preferred)!) };
+  const spending = await groupSpending(userId, preferred, totalsByCurrency.get(preferred)!);
+  // The same disclosure as the reports, for the records each currency's figures convert.
+  const lost = await Promise.all(
+    currencies.map((currency) => {
+      const ids = [
+        ...rows.filter((row) => row.monthlyBudgetCurrency === currency).map((row) => row.categoryId),
+        ...(currency === preferred ? spending.map((line) => line.categoryId) : [])
+      ];
+      return hasUnknownAccountCurrency(
+        { AND: [baseReportWhere(userId, filters), { OR: [{ categoryId: { in: ids } }, { expenseOffsetCategoryId: { in: ids } }] }] },
+        currency
+      );
+    })
+  );
+
+  return { month, currency: preferred, budgets, total, groupSpending: spending, disclosures: disclosed(lost.some(Boolean)) };
 }

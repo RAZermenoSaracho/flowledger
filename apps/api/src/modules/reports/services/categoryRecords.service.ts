@@ -4,7 +4,7 @@ import { prisma } from "../../../db/prisma.js";
 import { createDisplayConverter, type DisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { baseReportWhere, offsetReportWhere } from "../utils/reportFilters.js";
 import { chargedAmount } from "./chargedAmount.service.js";
-import { resolveReportCurrency, withEffectiveTimeZone } from "./read.service.js";
+import { reportNotes, resolveReportCurrency, withEffectiveTimeZone } from "./read.service.js";
 import { getShareEntries } from "./shareOffsets.service.js";
 
 const DEFAULT_LIMIT = 20;
@@ -16,6 +16,7 @@ const recordSelect = {
   amount: true,
   executionCurrency: true,
   accountAmount: true,
+  deletedAccountCurrency: true,
   account: { select: { currency: true } }
 } satisfies Prisma.TransactionSelect;
 
@@ -128,6 +129,9 @@ export async function getCategoryRecords(userId: string, requested: CategoryReco
     currency: converter.currency,
     total: unknown ? null : total.toFixed(),
     lines: lines.map((item) => ({ ...item, subtotal: item.subtotal?.toFixed() ?? null })),
-    ...converter.notes()
+    // The same caveat as the report and the budget it explains, for this category's own records and refunds.
+    ...(await reportNotes(converter, {
+      AND: [baseReportWhere(userId, filters), categoryId ? { OR: [{ categoryId }, { expenseOffsetCategoryId: categoryId }] } : { categoryId }]
+    }))
   };
 }

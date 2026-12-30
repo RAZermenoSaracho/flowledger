@@ -11,7 +11,13 @@ const acceptedShare = { acceptance: "accepted" } satisfies Prisma.SharedExpenseP
 type ChargedRecord = Parameters<typeof chargedAmount>[0];
 
 /** The record fields that say which amount its owner counts. */
-const chargedSelect = { amount: true, executionCurrency: true, accountAmount: true, account: { select: { currency: true } } } as const;
+const chargedSelect = {
+  amount: true,
+  executionCurrency: true,
+  accountAmount: true,
+  deletedAccountCurrency: true,
+  account: { select: { currency: true } }
+} as const;
 
 /**
  * The owner's view of another participant's share: when the record counts its exact applied amount in `currency`

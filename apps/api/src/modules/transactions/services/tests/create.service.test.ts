@@ -106,7 +106,8 @@ describe("createTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("100")
+      amountInPreferredCurrency: new Prisma.Decimal("100"),
+      valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
@@ -136,7 +137,8 @@ describe("createTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("100")
+      amountInPreferredCurrency: new Prisma.Decimal("100"),
+      valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
@@ -156,7 +158,8 @@ describe("createTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("100")
+      amountInPreferredCurrency: new Prisma.Decimal("100"),
+      valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
@@ -179,7 +182,8 @@ describe("createTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("100")
+      amountInPreferredCurrency: new Prisma.Decimal("100"),
+      valueCurrency: "USD"
     });
     prismaMock.$transaction.mockClear();
     const tx = mockTx();
@@ -201,7 +205,8 @@ describe("createTransaction date interpretation", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 1,
-      amountInPreferredCurrency: new Prisma.Decimal("5")
+      amountInPreferredCurrency: new Prisma.Decimal("5"),
+      valueCurrency: "USD"
     });
     const tx = mockTx();
     tx.user.findUnique.mockResolvedValue({ timeZone: options.profileZone ?? null });
@@ -259,7 +264,8 @@ describe("createTransaction applied amounts", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "USD",
       exchangeRate: 17,
-      amountInPreferredCurrency: new Prisma.Decimal("1700")
+      amountInPreferredCurrency: new Prisma.Decimal("1700"),
+      valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>

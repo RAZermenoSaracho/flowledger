@@ -1,5 +1,6 @@
 import { GROUP_TOTALS_NOTICE } from "@flowledger/shared";
 import { Card } from "../../../components/Card";
+import { RateNotice } from "../../../components/RateNotice";
 import type { GroupBudgetsResponse } from "../../../types/categories.types";
 import { formatKnownMoney } from "../../../utils/currency";
 import { BudgetProgress } from "../../Categories/components/BudgetProgress";
@@ -35,6 +36,7 @@ export function GroupBudgetSummary({
   return (
     <Card className="mb-4 break-words">
       <h2 className="text-lg font-semibold">Group budget this month</h2>
+      <RateNotice notes={[data]} />
       {currency === null ? (
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {canManage

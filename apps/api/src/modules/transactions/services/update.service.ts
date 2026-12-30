@@ -3,7 +3,6 @@ import { isBareDate, resolveDateInput, type UpdateTransactionInput } from "@flow
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
-import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import {
   assertExpenseOffsetAllowed,
   assertGroupRelations,
@@ -17,7 +16,7 @@ import { financialFieldsChanged, financialSnapshot } from "../utils/transactionC
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { applySharedExpenseToTransaction } from "../../shared-expenses/services/apply.service.js";
-import { resolveTransactionCurrencyFields } from "../utils/transactionCurrency.js";
+import { resolveTransactionCurrencyFields, revalueForAmount } from "../utils/transactionCurrency.js";
 import { isSettlementLinked } from "./transactionWhere.service.js";
 import { fieldError } from "../../shared-expenses/utils/shareGuards.js";
 
@@ -130,11 +129,20 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     expenseOffsetCategoryId: relationInput.expenseOffsetCategoryId
   };
   const explicitKind = body.creditCardKind !== undefined;
-  const creditCardKind = await resolveCreditCardKind(
-    userId,
-    { ...cardKindInput, creditCardKind: explicitKind ? body.creditCardKind : existing.creditCardKind },
-    { lenient: !explicitKind }
-  );
+  // Income unlinked by a card deletion keeps its kind while it has no account; the kind is what keeps it out of income.
+  const keepsCardCredit =
+    existing.accountId === null &&
+    !cardKindInput.accountId &&
+    cardKindInput.type === "income" &&
+    existing.creditCardKind !== null &&
+    (body.creditCardKind ?? existing.creditCardKind) === existing.creditCardKind;
+  const creditCardKind = keepsCardCredit
+    ? existing.creditCardKind
+    : await resolveCreditCardKind(
+        userId,
+        { ...cardKindInput, creditCardKind: explicitKind ? body.creditCardKind : existing.creditCardKind },
+        { lenient: !explicitKind }
+      );
   const mergedExecutionCurrency = body.executionCurrency ?? existing.executionCurrency;
   const amountChanged = body.amount !== undefined;
   const baseChanged =
@@ -160,19 +168,29 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     const sourceUnchanged = !baseChanged && relationInput.accountId === existing.accountId;
     const destinationUnchanged =
       !baseChanged && relationInput.transferToAccountId === existing.transferToAccountId;
+    // With no account before or after, the stored amount is history (a deleted account's): a rename keeps it.
+    // Transfers need no such case: they cannot be saved without both accounts.
+    // `baseChanged` also counts an amount merely sent back, as the web form does; here only a different one counts.
+    const keepsSource =
+      !relationInput.accountId &&
+      !existing.accountId &&
+      mergedType === existing.type &&
+      mergedExecutionCurrency === existing.executionCurrency &&
+      (body.amount === undefined || existing.amount.equals(body.amount));
     appliedAmounts = resolveAppliedAmounts({
       type: mergedType,
       amount: body.amount ?? existing.amount.toFixed(),
       executionCurrency: mergedExecutionCurrency,
       ...currencies,
       accountAmount:
-        body.accountAmount ?? (sourceUnchanged ? existing.accountAmount?.toFixed() : undefined),
+        body.accountAmount ?? (sourceUnchanged && !keepsSource ? existing.accountAmount?.toFixed() : undefined),
       destinationAmount:
         body.destinationAmount ??
         (destinationUnchanged ? existing.destinationAmount?.toFixed() : undefined),
       feeAmount: body.feeAmount === undefined ? existing.feeAmount?.toFixed() : body.feeAmount,
       feeCurrency: body.feeCurrency === undefined ? existing.feeCurrency : body.feeCurrency
     });
+    if (keepsSource) appliedAmounts.accountAmount = existing.accountAmount;
   }
 
   let currencyFields:
@@ -181,32 +199,42 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     | undefined;
   const currencyChanged =
     body.executionCurrency !== undefined && body.executionCurrency !== existing.executionCurrency;
-  if (currencyChanged || body.amountInPreferredCurrency !== undefined || body.amount !== undefined) {
+  // A client sending the stored number back without naming a currency has not restated it: its currency (or lack of one) stays.
+  const echoed =
+    body.amountInPreferredCurrency !== undefined &&
+    body.valueCurrency === undefined &&
+    (existing.amountInPreferredCurrency?.equals(body.amountInPreferredCurrency) ?? false);
+  const typedValue =
+    echoed && !currencyChanged && (body.amount === undefined || existing.amount.equals(body.amount))
+      ? undefined
+      : body.amountInPreferredCurrency;
+  if (currencyChanged || typedValue !== undefined || body.amount !== undefined) {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { preferredCurrency: true }
     });
-    if (currencyChanged || body.amountInPreferredCurrency !== undefined) {
+    if (currencyChanged || typedValue !== undefined) {
       currencyFields = await resolveTransactionCurrencyFields({
         executionCurrency: body.executionCurrency ?? existing.executionCurrency,
         amount: body.amount ?? existing.amount,
         preferredCurrency: user.preferredCurrency,
-        amountInPreferredCurrency: body.amountInPreferredCurrency
+        amountInPreferredCurrency: typedValue,
+        valueCurrency: echoed ? (existing.valueCurrency ?? undefined) : body.valueCurrency
       });
-    } else {
-      // A record saved without a price stays without one: a later rate is not its rate.
-      currencyFields = {
-        amountInPreferredCurrency:
-          existing.exchangeRate === null
-            ? null
-            : valueInCurrency(body.amount!, existing.exchangeRate, user.preferredCurrency ?? existing.executionCurrency)
-      };
+      if (echoed) currencyFields = { ...currencyFields, valueCurrency: existing.valueCurrency };
+    } else if (!existing.amount.equals(body.amount!)) {
+      currencyFields = revalueForAmount(existing, body.amount!, user.preferredCurrency);
     }
   }
 
   const date = body.date
     ? resolveDateInput(body.date, isBareDate(body.date) ? await resolveEffectiveTimeZone(userId, requestTimeZone) : "UTC")
     : undefined;
+
+  // An account on the side reports count, or another type, replaces what a deleted account left on the row.
+  const replacesDeletedAccount =
+    mergedType !== existing.type ||
+    Boolean(mergedType === "transfer" ? relationInput.transferToAccountId : relationInput.accountId);
 
   const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
     sharedExpenseInput ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
@@ -216,10 +244,13 @@ export async function updateTransaction(userId: string, id: string, input: Updat
       data: {
         ...body,
         amountInPreferredCurrency: undefined,
+        valueCurrency: undefined,
         ...(clearsCategory ? { categoryId: null } : {}),
         ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
         ...(date ? { date } : {}),
         ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
+        ...(existing.fromDeletedCard && replacesDeletedAccount ? { fromDeletedCard: false } : {}),
+        ...(existing.deletedAccountCurrency && replacesDeletedAccount ? { deletedAccountCurrency: null } : {}),
         ...currencyFields,
         ...appliedAmounts
       },

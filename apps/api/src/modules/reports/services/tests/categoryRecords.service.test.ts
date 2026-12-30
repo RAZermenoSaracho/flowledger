@@ -5,7 +5,8 @@ import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 vi.mock("../shareOffsets.service.js", () => ({ getShareEntries: vi.fn(async () => []) }));
 vi.mock("../read.service.js", () => ({
   withEffectiveTimeZone: vi.fn(async (_userId: string, filters: object) => filters),
-  resolveReportCurrency: vi.fn(async () => "MXN")
+  resolveReportCurrency: vi.fn(async () => "MXN"),
+  reportNotes: vi.fn(async (converter: { notes: () => object }) => converter.notes())
 }));
 vi.mock("../../../currencies/services/read.service.js", () => ({
   getDisplayRate: vi.fn(async (from: string) =>

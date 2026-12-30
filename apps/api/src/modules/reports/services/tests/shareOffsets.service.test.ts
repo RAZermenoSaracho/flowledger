@@ -46,7 +46,7 @@ describe("getAcceptedShareRows", () => {
 });
 
 describe("shareAmounts", () => {
-  const record = { amount: money("100"), executionCurrency: "MXN" };
+  const record = { amount: money("100"), executionCurrency: "MXN", deletedAccountCurrency: null };
   it("converts each share from its own currency and leaves out one with no rate", async () => {
     const participants = [
       { shareAmount: money("10"), currency: "MXN" },

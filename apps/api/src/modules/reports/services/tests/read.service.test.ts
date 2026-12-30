@@ -60,7 +60,7 @@ describe("getGroupCategoryTotals", () => {
     groupByMock
       .mockResolvedValueOnce([groupByRow(3000, "MXN", { categoryId: "food" })])
       .mockResolvedValueOnce([groupByRow(100, "MXN", { expenseOffsetCategoryId: "food" })]);
-    const converter = { convert: async (value: Prisma.Decimal) => ({ value }) } as never;
+    const converter = { currency: "MXN", convert: async (value: Prisma.Decimal) => ({ value }) } as never;
 
     const result = await getGroupCategoryTotals("user-1", "g", {}, converter);
     const scope = { groupId: "g", group: { members: { some: { userId: "user-1" } } }, isSettlement: false };
@@ -376,8 +376,7 @@ describe("getMonthlyCashflowReport", () => {
 interface SeedWhere {
   type?: string;
   AND?: unknown;
-  transferToAccount?: unknown;
-  account?: { type?: string };
+  OR?: { transferToAccount?: unknown; account?: { type?: string } }[];
   expenseOffsetCategoryId?: { not?: null } | string | null;
 }
 
@@ -413,8 +412,8 @@ describe("credit-card reporting", () => {
       };
       const isCard = (r: Row) => r.account === "card";
       let hit = rows;
-      if (w.transferToAccount) hit = rows.filter((r) => r.type === "transfer" && r.toCard);
-      else if (w.account?.type === "credit_card") hit = rows.filter((r) => r.type === "income" && isCard(r));
+      if (w.OR?.[0]?.transferToAccount) hit = rows.filter((r) => r.type === "transfer" && r.toCard);
+      else if (w.OR?.[0]?.account?.type === "credit_card") hit = rows.filter((r) => r.type === "income" && isCard(r));
       else if (w.expenseOffsetCategoryId) hit = rows.filter((r) => r.type === "income" && r.offset);
       else if (w.type === "income") {
         hit = rows.filter((r) => r.type === "income" && !isCard(r));
