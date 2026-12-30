@@ -6,7 +6,7 @@ const { chargedAmount, chargedSums } = await import("../chargedAmount.service.js
 const d = (value: string) => new Prisma.Decimal(value);
 
 describe("chargedAmount", () => {
-  const row = { amount: d("100"), executionCurrency: "USD", accountAmount: d("1700"), account: { currency: "MXN" } };
+  const row = { amount: d("100"), executionCurrency: "USD", accountAmount: d("1700"), account: { currency: "MXN" }, deletedAccountCurrency: null };
 
   it("counts the applied amount only in the account's currency", () => {
     expect(chargedAmount(row, "MXN")).toEqual({ amount: d("1700"), from: "MXN" });

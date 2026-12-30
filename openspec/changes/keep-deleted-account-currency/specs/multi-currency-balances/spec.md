@@ -2,7 +2,7 @@
 
 ### Requirement: Deleting an account keeps its applied amounts
 
-Deleting an account SHALL store its currency as `deletedAccountCurrency` on the income and expense rows of the account and, for a credit card, on the transfers into it, which SHALL also be marked `fromDeletedCard`, in the same database transaction and without changing the `updatedAt` of a settlement row. Report figures SHALL count the same applied amounts and card credits before and after the deletion. Editing such income or expense without assigning an account SHALL keep its stored applied amount. Rows of accounts deleted earlier SHALL NOT be backfilled; when one holds an applied amount that differs from its amount, the response SHALL disclose `deleted_account_currency_unknown`.
+Deleting an account SHALL store its currency as `deletedAccountCurrency` on the income and expense rows of the account and, for a credit card, on the transfers into it, which SHALL also be marked `fromDeletedCard`, in the same database transaction and without changing the `updatedAt` of a settlement row. Report figures SHALL count the same applied amounts and card credits before and after the deletion. Editing such income or expense without assigning an account SHALL keep its stored applied amount. Rows of accounts deleted earlier SHALL NOT be backfilled; when one holds an applied amount that differs from its amount and was entered in another currency than the figure, the response (reports, personal category budgets and the group summary) SHALL disclose `deleted_account_currency_unknown`.
 
 #### Scenario: Foreign charge on a deleted account
 - **WHEN** an account with a 100 USD expense applied as 1,700 MXN is deleted

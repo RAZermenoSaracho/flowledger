@@ -217,7 +217,12 @@ async function computeSavingsRate(
     ? ["past_month_current_rates"]
     : [];
   const lost = rows.some(
-    (row) => !row.accountId && !row.deletedAccountCurrency && row.accountAmount && !row.accountAmount.equals(row.amount)
+    (row) =>
+      !row.accountId &&
+      !row.deletedAccountCurrency &&
+      row.executionCurrency !== currency &&
+      row.accountAmount &&
+      !row.accountAmount.equals(row.amount)
   );
   if (lost) disclosures.push("deleted_account_currency_unknown");
   const converter = createDisplayConverter(currency);

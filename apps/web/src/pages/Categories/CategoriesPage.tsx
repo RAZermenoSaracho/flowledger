@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { AddRecordButton } from "../../components/AddRecordButton";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
+import { RateNotice } from "../../components/RateNotice";
 import { BudgetProgress } from "./components/BudgetProgress";
 import { CategoryCard } from "./components/CategoryCard";
 import { CategoryForm } from "./components/CategoryForm";
@@ -176,6 +177,7 @@ export function CategoriesPage() {
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
+          <RateNotice notes={[budgetsQuery.data]} />
           {budgetsQuery.data.total ? (
             <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
           ) : (

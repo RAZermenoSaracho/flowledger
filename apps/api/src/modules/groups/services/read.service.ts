@@ -2,6 +2,7 @@ import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { chargedSums } from "../../reports/services/chargedAmount.service.js";
+import { reportNotes } from "../../reports/services/read.service.js";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
@@ -146,21 +147,17 @@ export async function getGroupById(userId: string, groupId: string) {
   if (!group) throw notFound("Group");
 
   const currency = viewer.preferredCurrency ?? "USD";
-  const transactionTotals = await chargedSums(
+  const where: Prisma.TransactionWhereInput = {
     userId,
-    ["type", "expenseOffsetCategoryId"],
-    {
-      userId,
-      groupId,
-      // The rule personal reports use: refunds and other offset income reduce expense; card credits are not income.
-      OR: [
-        { type: "expense" },
-        { type: "income", expenseOffsetCategoryId: { not: null } },
-        { type: "income", AND: [nonCardIncomeWhere] }
-      ]
-    },
-    currency
-  );
+    groupId,
+    // The rule personal reports use: refunds and other offset income reduce expense; card credits are not income.
+    OR: [
+      { type: "expense" },
+      { type: "income", expenseOffsetCategoryId: { not: null } },
+      { type: "income", AND: [nonCardIncomeWhere] }
+    ]
+  };
+  const transactionTotals = await chargedSums(userId, ["type", "expenseOffsetCategoryId"], where, currency);
   const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
   const converter = createDisplayConverter(currency);
   for (const row of transactionTotals) {
@@ -178,7 +175,7 @@ export async function getGroupById(userId: string, groupId: string) {
       ...summary,
       currency,
       balance: totals.income.minus(totals.expense).toNumber(),
-      ...converter.notes()
+      ...(await reportNotes(converter, where))
     }
   };
 }

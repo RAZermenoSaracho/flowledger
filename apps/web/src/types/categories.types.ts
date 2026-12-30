@@ -1,3 +1,4 @@
+import type { RateNotes } from "@flowledger/shared";
 import type { CategoryType } from "@flowledger/shared";
 
 /** Category record shape as returned by the API. */
@@ -49,6 +50,8 @@ export type CategoryBudgetsResponse = {
   currency: string;
   budgets: CategoryBudget[];
   total: BudgetFigures | null;
+  /** Caveats of the figures, as on the reports. */
+  disclosures?: RateNotes["disclosures"];
 };
 
 /** Handlers and pending flags behind a `CategoryCard`'s Edit / Archive / Restore / Delete menu. */

@@ -124,9 +124,9 @@ async function getCreditCardCredits(
 }
 
 /** The converter's notes, plus the caveat for rows under `where` whose deleted account's currency is unknown. */
-async function reportNotes(converter: DisplayConverter, where: Prisma.TransactionWhereInput) {
+export async function reportNotes(converter: DisplayConverter, where: Prisma.TransactionWhereInput) {
   const notes = converter.notes();
-  return (await hasUnknownAccountCurrency(where))
+  return (await hasUnknownAccountCurrency(where, converter.currency))
     ? { ...notes, disclosures: [...notes.disclosures, "deleted_account_currency_unknown" as const] }
     : notes;
 }

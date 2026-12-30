@@ -22,7 +22,8 @@ export function chargedAmount(
     executionCurrency: string;
     accountAmount?: Prisma.Decimal | null;
     account?: { currency?: string } | null;
-    deletedAccountCurrency?: string | null;
+    /** Required so that a caller that forgets to select it fails typecheck. */
+    deletedAccountCurrency: string | null;
   },
   currency: string
 ) {
@@ -98,9 +99,10 @@ export async function chargedSums<K extends "type" | "categoryId" | "expenseOffs
 
 /**
  * Whether income or expense under `where` lost the currency of its applied amount: its account was deleted before that
- * currency was stored. Only an applied amount that differs from `amount` proves it was in another currency.
+ * currency was stored. Only an applied amount that differs from `amount` proves it was in another currency. A row entered
+ * in `currency` counts its exact `amount` in a figure of that currency, so it loses nothing there.
  */
-export async function hasUnknownAccountCurrency(where: Prisma.TransactionWhereInput) {
+export async function hasUnknownAccountCurrency(where: Prisma.TransactionWhereInput, currency: string) {
   const row = await prisma.transaction.findFirst({
     where: {
       AND: [
@@ -109,6 +111,7 @@ export async function hasUnknownAccountCurrency(where: Prisma.TransactionWhereIn
           type: { in: ["income", "expense"] },
           accountId: null,
           deletedAccountCurrency: null,
+          executionCurrency: { not: currency },
           accountAmount: { not: { equals: prisma.transaction.fields.amount } }
         }
       ]

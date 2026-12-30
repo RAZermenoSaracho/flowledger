@@ -6,4 +6,4 @@
 
 ## Limits
 
-Accounts deleted earlier cannot be recovered. A row is disclosed only when its applied amount differs from its amount; a transfer into a card deleted earlier cannot be recognised at all. Budgets and group totals show no disclosure.
+Accounts deleted earlier cannot be recovered. A row is disclosed only when its applied amount differs from its amount; a transfer into a card deleted earlier cannot be recognised at all. A row entered in the figure's own currency is exact and not disclosed. Personal budgets and the group summary carry the same disclosure.
