@@ -56,26 +56,14 @@ describe("report currency with a group filter", () => {
 });
 
 describe("getGroupCategoryTotals", () => {
-  it("reads every member's rows of the group and leaves both settlement transactions out", async () => {
+  it("reads every member's rows of the group and leaves records marked as settlements out", async () => {
     groupByMock
       .mockResolvedValueOnce([groupByRow(3000, "MXN", { categoryId: "food" })])
       .mockResolvedValueOnce([groupByRow(100, "MXN", { expenseOffsetCategoryId: "food" })]);
     const converter = { convert: async (value: Prisma.Decimal) => ({ value }) } as never;
 
     const result = await getGroupCategoryTotals("user-1", "g", {}, converter);
-    // The relation outlives the settlement request, which is deleted with the shared expense.
-    const scope = {
-      groupId: "g",
-      group: { members: { some: { userId: "user-1" } } },
-      NOT: {
-        OR: [
-          { debtorSettlementRequest: { isNot: null } },
-          { creditorSettlementRequest: { isNot: null } },
-          { relations: { some: { relationType: "settlement_payment" } } },
-          { relatedBy: { some: { relationType: "settlement_payment" } } }
-        ]
-      }
-    };
+    const scope = { groupId: "g", group: { members: { some: { userId: "user-1" } } }, isSettlement: false };
 
     const calls = (prismaMock.transaction.groupBy as unknown as { mock: { calls: [{ where: object }][] } }).mock.calls;
     const wheres = calls.map(([args]) => args.where);

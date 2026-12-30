@@ -24,7 +24,7 @@ A user can set one standing monthly limit on their own active personal expense c
 - `groupSpending` lists the user's own net expense of the month in Group categories, their records and accepted shares, without personal limits. After leaving a Group its amounts stay, named "Former group".
 - `remaining` is negative when over budget; `percent` is rounded down.
 - `limit`, `spent` and `remaining` are exact decimal strings.
-- `partial` marks a budget with an amount that had no exchange rate and is left out; `note` says so, in the same words on every surface. `note` also says when `spent` includes an amount converted with an outdated crypto price. `total` is `null` unless every budget uses one currency.
+- `partial` marks a budget with an amount that had no exchange rate and is left out; `note` says so, in the same words on every surface. When nothing could be converted, `spent`, `remaining` and `percent` are `null` and the web says "Unknown", for group figures too. `note` also says when `spent` includes an amount converted with an outdated crypto price. `total` is `null` unless every budget uses one currency.
 - Archived categories and categories changed to income are left out; the stored limit returns if reverted. Deleting the category deletes the limit.
 
 There are no alerts, per-month amounts, rollover or past-month view.

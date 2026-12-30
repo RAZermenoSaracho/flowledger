@@ -22,12 +22,13 @@ export function useGroupForm(group: Group | null) {
   return useFormDraft<GroupDraft>({
     initial,
     validate: validateGroupDraft,
-    save: async (values) => {
+    save: async (values, changedKeys) => {
       if (!group) return;
       await groupsClient.updateGroup(group.id, {
         name: values.name.trim(),
         description: values.description.trim() || null,
-        ...(values.currency ? { currency: values.currency } : {})
+        // Only when changed, so a stale form does not restore an older currency.
+        ...(values.currency && changedKeys.includes("currency") ? { currency: values.currency } : {})
       });
       await queryClient.invalidateQueries({ queryKey: ["category-budgets"] });
       await queryClient.invalidateQueries({ queryKey: ["groups"] });

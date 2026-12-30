@@ -64,5 +64,5 @@ Transaction responses include the group without `currency`, since a former membe
 ## Risks
 
 - A category with one purchase reveals its amount. Accepted by the owner.
-- After a direct settle no transaction is created. If the debtor records their share by hand under the group it counts again, unless the creditor records an offsetting income.
+- After a direct settle no transaction is created. If the debtor records their share by hand under the group it counts again, unless they mark it as a settlement.
 - Current exchange rates move foreign-currency figures.

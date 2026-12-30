@@ -17,14 +17,19 @@ const joinNotes = (...notes: (string | false)[]) => {
   return note ? { note } : {};
 };
 
+/** A spent figure, `null` when an amount has no rate and nothing could be converted: unknown is never zero. */
+function knownSpent(spent: Prisma.Decimal, partial: boolean, converted: boolean) {
+  return partial && !converted ? null : spent;
+}
+
 // Amounts leave as exact decimal strings; a partial or outdated figure also says so in words.
-function figures(limit: Prisma.Decimal, spent: Prisma.Decimal, partial: boolean, outdated: boolean) {
+function figures(limit: Prisma.Decimal, spent: Prisma.Decimal | null, partial: boolean, outdated: boolean) {
   return {
     limit: limit.toFixed(),
-    spent: spent.toFixed(),
-    remaining: limit.minus(spent).toFixed(),
+    spent: spent?.toFixed() ?? null,
+    remaining: spent ? limit.minus(spent).toFixed() : null,
     // Rounded down so the figure never reads 100 before the limit is reached.
-    percent: spent.div(limit).times(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN),
+    percent: spent ? spent.div(limit).times(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN) : null,
     partial,
     ...joinNotes(partial && PARTIAL_NOTE, outdated && OUTDATED_NOTE)
   };
@@ -41,13 +46,16 @@ function categoryFigures(categoryId: string, limit: Prisma.Decimal, totals: Tota
   const spent = (totals.rowTotals.get(key) ?? zero).minus(totals.reimbursementsByCategoryId.get(categoryId) ?? zero);
   const outdated = totals.outdated.has(key) || totals.outdated.has(categoryId);
   const partial = totals.unconverted.has(key) || totals.unconverted.has(categoryId);
-  return { ...figures(limit, spent, partial, outdated), outdated };
+  const converted = totals.rowTotals.has(key) || totals.reimbursementsByCategoryId.has(categoryId);
+  return { ...figures(limit, knownSpent(spent, partial, converted), partial, outdated), outdated, converted };
 }
 
 /** The sum of the listed limits and their spending, always derived from the categories. */
 function totalFigures(valued: ReturnType<typeof categoryFigures>[], pending = false) {
   const sum = (pick: (budget: (typeof valued)[number]) => string) => valued.reduce((acc, budget) => acc.plus(pick(budget)), zero);
-  const total = figures(sum((b) => b.limit), sum((b) => b.spent), valued.some((b) => b.partial), valued.some((b) => b.outdated));
+  const unrated = valued.some((b) => b.spent === null);
+  const spent = knownSpent(sum((b) => b.spent ?? "0"), unrated, valued.some((b) => b.converted));
+  const total = figures(sum((b) => b.limit), spent, valued.some((b) => b.partial), valued.some((b) => b.outdated));
   if (!pending) return total;
   return { ...total, partial: true, note: [total.note, PENDING_NOTE].filter(Boolean).join(" ") };
 }
@@ -56,12 +64,21 @@ function totalFigures(valued: ReturnType<typeof categoryFigures>[], pending = fa
 function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
   const idOfKey = (key: string) => key.slice("expense:".length);
   let spent = zero;
-  for (const [key, value] of totals.rowTotals) if (!countedIds.has(idOfKey(key!))) spent = spent.plus(value);
-  for (const [id, value] of totals.reimbursementsByCategoryId) if (!countedIds.has(id!)) spent = spent.minus(value);
+  let converted = false;
+  for (const [key, value] of totals.rowTotals) {
+    if (countedIds.has(idOfKey(key!))) continue;
+    spent = spent.plus(value);
+    converted = true;
+  }
+  for (const [id, value] of totals.reimbursementsByCategoryId) {
+    if (countedIds.has(id!)) continue;
+    spent = spent.minus(value);
+    converted = true;
+  }
   const touches = (keys: Set<string | null>) =>
     [...keys].some((key) => !countedIds.has(key!.startsWith("expense:") ? idOfKey(key!) : key!));
   const partial = touches(totals.unconverted);
-  return { currency, spent: spent.toFixed(), partial, ...joinNotes(partial && PARTIAL_NOTE, touches(totals.outdated) && OUTDATED_NOTE) };
+  return { currency, spent: knownSpent(spent, partial, converted)?.toFixed() ?? null, partial, ...joinNotes(partial && PARTIAL_NOTE, touches(totals.outdated) && OUTDATED_NOTE) };
 }
 
 /**
@@ -95,7 +112,12 @@ async function groupSpending(userId: string, currency: string, totals: Totals) {
         ? { name: category.name, color: category.color, groupId: category.group!.id, groupName: category.group!.name }
         : { name: "Former group", color: null, groupId: null, groupName: "" }),
       currency,
-      spent: (totals.rowTotals.get(key) ?? new Prisma.Decimal(0)).minus(totals.reimbursementsByCategoryId.get(category.id) ?? 0).toFixed(),
+      spent:
+        knownSpent(
+          (totals.rowTotals.get(key) ?? zero).minus(totals.reimbursementsByCategoryId.get(category.id) ?? zero),
+          partial,
+          totals.rowTotals.has(key) || totals.reimbursementsByCategoryId.has(category.id)
+        )?.toFixed() ?? null,
       partial,
       ...(note ? { note } : {})
     };
@@ -157,7 +179,7 @@ async function listGroupBudgets(userId: string, groupId: string) {
     .filter((row) => row.currency !== currency)
     .map((row) => ({ categoryId: row.categoryId, name: row.category.name, limit: row.amount.toFixed(), currency: row.currency }));
   const valued = counted.map((row) => categoryFigures(row.categoryId, row.amount, totals));
-  const budgets = valued.map(({ outdated: _outdated, ...budget }, index) => {
+  const budgets = valued.map(({ outdated: _outdated, converted: _converted, ...budget }, index) => {
     const row = counted[index]!;
     return { categoryId: row.categoryId, name: row.category.name, color: row.category.color, currency, ...budget };
   });
@@ -218,7 +240,7 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
   const valued = rows.map((row) =>
     categoryFigures(row.categoryId, row.monthlyBudget!, totalsByCurrency.get(row.monthlyBudgetCurrency!)!)
   );
-  const budgets = valued.map(({ outdated: _outdated, ...budget }, index) => {
+  const budgets = valued.map(({ outdated: _outdated, converted: _converted, ...budget }, index) => {
     const row = rows[index]!;
     return {
       categoryId: row.categoryId,

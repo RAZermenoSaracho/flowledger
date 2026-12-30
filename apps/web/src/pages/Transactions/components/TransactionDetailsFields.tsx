@@ -347,11 +347,12 @@ export function TransactionDetailsFields({
                   Archived group: category can&apos;t be changed
                 </p>
               ) : null}
-              {values.groupId && values.type === "expense" ? (
-                <p className="px-2 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
-              ) : null}
             </div>
           )}
+          {/* A refund lowers the group's totals, also a card refund, which has no category field. */}
+          {values.groupId && (values.type === "expense" || values.expenseOffsetCategoryId) ? (
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
+          ) : null}
           <EditableField label="Group" {...field("groupId")}>
             <select
               className={editableControlClassName}

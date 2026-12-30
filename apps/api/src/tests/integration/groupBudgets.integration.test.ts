@@ -266,6 +266,30 @@ describe("group category budgets (real Postgres)", () => {
     }
   });
 
+  it("reads spending with no rate at all as unknown, and no spending as zero", async () => {
+    const g = await setup();
+    await g.admin.setBudget(g.food, "5000");
+    await g.admin.setBudget(g.rent, "3000");
+    const usd = (await request(app).post("/accounts").set(g.admin.auth).send({ name: "USD", type: "checking", currency: "USD" })).body.account.id as string;
+    await g.admin.tx({ amount: "5", categoryId: g.food, groupId: g.groupId, accountId: usd });
+
+    rates.missing.add("USD");
+    try {
+      const body = (await g.member.budgets(g.groupId)).body;
+      const unknown = { spent: null, remaining: null, percent: null, partial: true };
+      expect(body.budgets.map((budget: { name: string }) => budget.name)).toEqual(["Food", "Rent"]);
+      expect(body.budgets[0]).toMatchObject(unknown);
+      expect(body.budgets[1]).toMatchObject({ spent: "0", remaining: "3000", partial: false });
+      expect(body.total).toMatchObject(unknown);
+      expect(body.spending).toMatchObject({ spent: null, partial: true });
+      expect(body.unbudgeted).toMatchObject({ spent: "0", partial: false });
+      const personal = (await request(app).get("/categories/budgets").query({ timeZone: "UTC" }).set(g.admin.auth)).body;
+      expect(personal.groupSpending).toEqual([expect.objectContaining({ name: "Food", spent: null, partial: true })]);
+    } finally {
+      rates.missing.clear();
+    }
+  });
+
   it("ignores transfers, hides an archived category's limit and keeps a former member's spending", async () => {
     const g = await setup();
     await g.admin.setBudget(g.food, "5000");

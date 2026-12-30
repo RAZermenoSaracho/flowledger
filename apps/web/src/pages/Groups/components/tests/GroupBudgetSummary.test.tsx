@@ -31,4 +31,15 @@ describe("GroupBudgetSummary", () => {
     expect(screen.getByText(/Outside budget limits:/)).toHaveTextContent("250");
     expect(screen.getByText("Partial figure.")).toBeInTheDocument();
   });
+
+  it("says unknown, never zero or unspent, when nothing could be converted", () => {
+    const figures = { currency: "MXN", spent: null, partial: true };
+    const total = { ...figures, limit: "5000", remaining: null, percent: null };
+    render(<GroupBudgetSummary data={{ ...empty, currency: "MXN", total, spending: figures }} failed={false} canManage />);
+
+    expect(screen.getByText(/All group spending:/)).toHaveTextContent("Unknown");
+    expect(screen.getByText(/of .* this month/)).toHaveTextContent(/^Unknown of/);
+    expect(screen.queryByText(/remaining/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
 });

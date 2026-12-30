@@ -517,7 +517,7 @@ describe("category monthly budgets (real Postgres)", () => {
     expect(await d.a.reportTotal(d.food)).toBe(120);
     rates.missing.add("USD");
     try {
-      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: "0", partial: true });
+      expect(await d.a.budgetOf(d.food)).toMatchObject({ spent: null, partial: true });
     } finally {
       rates.missing.clear();
     }
@@ -800,7 +800,7 @@ describe("category monthly budgets (real Postgres)", () => {
     await prisma.user.update({ where: { id: d.b.user.id }, data: { preferredCurrency: "EUR" } });
     rates.missing.add("EUR");
     try {
-      expect(await d.spending()).toEqual([expect.objectContaining({ categoryId: d.meals, spent: "0", partial: true })]);
+      expect(await d.spending()).toEqual([expect.objectContaining({ categoryId: d.meals, spent: null, partial: true })]);
     } finally {
       rates.missing.delete("EUR");
     }

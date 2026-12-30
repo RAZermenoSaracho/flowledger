@@ -15,7 +15,7 @@ import {
   createConditionWithValue,
   createEmptyGroup
 } from "../../utils/searchDomain";
-import { formatMoney } from "../../utils/currency";
+import { formatKnownMoney } from "../../utils/currency";
 import * as categoriesClient from "../../services/categories.client";
 import type { Category, CategoryFormValues } from "../../types/categories.types";
 import { useCategoryRecordActions } from "./hooks/useCategoryRecordActions";
@@ -201,7 +201,7 @@ export function CategoriesPage() {
                 <span className="min-w-0 break-words">
                   {line.groupName ? `${line.groupName} · ${line.name}` : line.name}
                 </span>
-                <span className="break-all font-semibold">{formatMoney(line.spent, line.currency)}</span>
+                <span className="break-all font-semibold">{formatKnownMoney(line.spent, line.currency)}</span>
                 {line.note ? <span className="w-full text-slate-500 dark:text-slate-400">{line.note}</span> : null}
                 <div className="w-full">
                   <ShowRecords

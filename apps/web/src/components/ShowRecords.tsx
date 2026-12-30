@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { routes } from "../constants/routes";
 import { getCategoryRecords, type ReportQuery } from "../services/reports.client";
 import type { CategoryRecord, CategoryRecords } from "../types/reports.types";
-import { formatMoney } from "../utils/currency";
+import { formatKnownMoney, formatMoney } from "../utils/currency";
 import { formatTransactionDate } from "../utils/dateTime";
 import { Button } from "./Button";
 import { RateNotice } from "./RateNotice";
@@ -27,12 +27,6 @@ function conversionNote(row: CategoryRecord, currency: string) {
   if (!row.rate) return "Rate unknown";
   const asOf = row.rateAsOf ? `as of ${new Date(row.rateAsOf).toLocaleDateString()}` : "date unknown";
   return `${row.outdated ? "Outdated rate" : "Rate"} ${row.rate}, ${asOf}`;
-}
-
-/** A figure that is never shown as zero for amounts that have no rate. */
-function figure(value: string | null, partial: boolean, currency: string) {
-  if (value === null) return "Unknown";
-  return `${formatMoney(value, currency)}${partial ? " (incomplete)" : ""}`;
 }
 
 /**
@@ -92,7 +86,7 @@ export function ShowRecords({
             return (
             <details key={line.key} className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700">
               <summary className="cursor-pointer break-words">
-                {LINE_LABELS[line.key]}: <strong>{figure(line.subtotal, line.partial, data.currency)}</strong>
+                {LINE_LABELS[line.key]}: <strong>{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
               </summary>
               <div className="mt-2 min-w-0 break-words">
                 <RelatedList
@@ -155,7 +149,7 @@ export function ShowRecords({
             </details>
             );
           })}
-          <p className="break-words font-semibold">Total: {figure(data.total, data.partial, data.currency)}</p>
+          <p className="break-words font-semibold">Total: {formatKnownMoney(data.total, data.currency, data.partial)}</p>
           <RateNotice notes={[data]} />
         </div>
       )}

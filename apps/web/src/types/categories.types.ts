@@ -29,9 +29,10 @@ export type BudgetFigures = {
   currency: string;
   /** Amounts are exact decimal strings. */
   limit: string;
-  spent: string;
-  remaining: string;
-  percent?: number;
+  /** `null`, with `remaining` and `percent`, when nothing could be converted: unknown, not zero. */
+  spent: string | null;
+  remaining: string | null;
+  percent?: number | null;
   partial: boolean;
   /** The API's sentence for a partial figure. */
   note?: string;
@@ -62,7 +63,7 @@ export type GroupSpending = Pick<CategoryBudget, "categoryId" | "name" | "color"
 };
 
 /** A group's spending in the group currency. */
-export type GroupSpendingTotal = { currency: string; spent: string; partial: boolean; note?: string };
+export type GroupSpendingTotal = { currency: string; spent: string | null; partial: boolean; note?: string };
 
 /** A group limit stored in another currency: not counted until it is set again. */
 export type PendingBudget = { categoryId: string; name: string; limit: string; currency: string };

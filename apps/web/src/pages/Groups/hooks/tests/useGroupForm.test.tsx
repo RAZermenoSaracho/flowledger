@@ -94,4 +94,23 @@ describe("useGroupForm", () => {
     await waitFor(() => expect(result.current.values.name).toBe("Mine"));
     expect(result.current.isDirty).toBe(true);
   });
+
+  it("sends no currency when only the name changed, so a stale form cannot restore an old one", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/groups/group-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ group: makeGroup() });
+      })
+    );
+    const group = makeGroup({ currency: "MXN" });
+    const { result } = renderHook(() => useGroupForm(group), { wrapper });
+
+    act(() => result.current.setField("name", "Flat"));
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(body).toEqual({ name: "Flat", description: "Shared apartment" });
+  });
 });

@@ -201,6 +201,17 @@ describe("TransactionDetailsFields", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(["a1", "card"])("shows the group totals notice on a group refund into %s", (accountId) => {
+    mockCurrencies();
+    renderWithProviders(
+      <Harness
+        initial={{ ...initial(), type: "income", accountId, groupId: "g1", expenseOffsetCategoryId: "gc1", creditCardKind: accountId === "card" ? "refund" : "" }}
+      />
+    );
+
+    expect(screen.getByText(GROUP_TOTALS_NOTICE)).toBeInTheDocument();
+  });
+
   describe("archived categories", () => {
     const archived = { id: "c9", name: "Old stuff", type: "expense", isArchived: true } as Category;
     const active = { id: "c1", name: "Food", type: "expense", isArchived: false } as Category;

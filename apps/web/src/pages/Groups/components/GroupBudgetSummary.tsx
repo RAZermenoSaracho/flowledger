@@ -1,7 +1,7 @@
 import { GROUP_TOTALS_NOTICE } from "@flowledger/shared";
 import { Card } from "../../../components/Card";
 import type { GroupBudgetsResponse } from "../../../types/categories.types";
-import { formatMoney } from "../../../utils/currency";
+import { formatKnownMoney } from "../../../utils/currency";
 import { BudgetProgress } from "../../Categories/components/BudgetProgress";
 
 /**
@@ -54,7 +54,7 @@ export function GroupBudgetSummary({
         figures ? (
           <div key={label} className="mt-2 text-sm">
             <p>
-              {label}: {formatMoney(figures.spent, figures.currency)}
+              {label}: {formatKnownMoney(figures.spent, figures.currency)}
             </p>
             {figures.note ? <p className="text-amber-700 dark:text-amber-400">{figures.note}</p> : null}
           </div>
