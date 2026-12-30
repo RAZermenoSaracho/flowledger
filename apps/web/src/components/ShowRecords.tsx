@@ -34,14 +34,34 @@ function Rounding({ value, currency }: { value: string; currency: string }) {
   return Number(value) ? <p className="text-slate-500 dark:text-slate-400">Rounding: {formatMoney(value, currency)}</p> : null;
 }
 
-/** How a row's counted amount was reached, or that it cannot be. */
+/** A conversion's rate and how current it is. */
+function rateText({ rate, rateAsOf, outdated }: { rate: string | null; rateAsOf: string | null; outdated: boolean }) {
+  if (!rate) return "rate unknown";
+  const asOf = rateAsOf ? `as of ${new Date(rateAsOf).toLocaleDateString()}` : "date unknown";
+  return `${outdated ? "outdated rate" : "rate"} ${rate}, ${asOf}`;
+}
+
+/** What a row's summed amount is worth on its own, or why it says nothing more. */
 function conversionNote(row: CategoryRecord, currency: string) {
   if (row.counted === null) return "No exchange rate: not included";
   if (row.applied) return "Amount applied to your account";
-  if (row.currency === currency) return null;
-  if (!row.rate) return "Rate unknown";
-  const asOf = row.rateAsOf ? `as of ${new Date(row.rateAsOf).toLocaleDateString()}` : "date unknown";
-  return `${row.outdated ? "Outdated rate" : "Rate"} ${row.rate}, ${asOf}`;
+  if (row.from === currency) return null;
+  return `Approximately ${formatMoney(row.counted, currency)}`;
+}
+
+/** Each currency's exact sum and its single conversion, which are what the subtotal adds up. */
+function CurrencySubtotals({ line, currency }: { line: CategoryRecords["lines"][number]; currency: string }) {
+  if (line.currencies.every((sum) => sum.currency === currency)) return null;
+  return (
+    <ul className="mb-2 grid gap-1">
+      {line.currencies.map((sum) => (
+        <li key={sum.currency} className="break-words">
+          {formatMoney(sum.amount, sum.currency)}
+          {sum.currency === currency ? "" : sum.converted === null ? ": no exchange rate, not included" : ` at ${rateText(sum)} = ${formatMoney(sum.converted, currency)}`}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**
@@ -68,6 +88,9 @@ export function ShowRecords({
   const [own, setOwn] = useState(CLOSED);
   const { open, limits, lines: openLines } = view ?? own;
   const change = (next: Partial<RecordsView>) => (onViewChange ?? setOwn)({ open, limits, lines: openLines, ...next });
+  const toggle = (key: RecordsView["lines"][number], isOpen: boolean) => {
+    if (isOpen !== openLines.includes(key)) change({ lines: isOpen ? [...openLines, key] : openLines.filter((other) => other !== key) });
+  };
   // A record's Back link returns here, with this page's history state.
   const linkState = { from: location.pathname, list: ownedState(location.state), owner: historyOwner() };
   const limit = Math.max(PAGE, ...Object.values(limits));
@@ -120,11 +143,7 @@ export function ShowRecords({
               key={line.key}
               className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700"
               open={openLines.includes(line.key)}
-              onToggle={(event) => {
-                const isOpen = event.currentTarget.open;
-                if (isOpen === openLines.includes(line.key)) return;
-                change({ lines: isOpen ? [...openLines, line.key] : openLines.filter((key) => key !== line.key) });
-              }}
+              onToggle={(event) => toggle(line.key, event.currentTarget.open)}
             >
               <summary className="cursor-pointer break-words">
                 {LINE_LABELS[line.key]}: <strong>{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
@@ -133,6 +152,8 @@ export function ShowRecords({
                 {line.key === "othersShares" || line.key === "ownShares" ? (
                   <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Records open in full; only the share is counted here.</p>
                 ) : null}
+                <CurrencySubtotals line={line} currency={data.currency} />
+                <Rounding value={line.rounding} currency={data.currency} />
                 <RelatedList
                   title={LINE_LABELS[line.key]}
                   tableFrom="xl"
@@ -157,11 +178,11 @@ export function ShowRecords({
                     { key: "amount", header: "Original", align: "right", cell: (row) => formatMoney(row.amount, row.currency) },
                     {
                       key: "counted",
-                      header: "Counted",
+                      header: "Summed",
                       align: "right",
                       cell: (row) => (
                         <>
-                          {row.counted === null ? "Unknown" : formatMoney(row.counted, data.currency)}
+                          {formatMoney(row.summed, row.from)}
                           <span className="block text-xs text-slate-500 dark:text-slate-400">{conversionNote(row, data.currency)}</span>
                         </>
                       )
@@ -187,13 +208,41 @@ export function ShowRecords({
                     </div>
                   }
                 />
-                <Rounding value={line.rounding} currency={data.currency} />
               </div>
             </details>
             );
           })}
           <Rounding value={data.rounding} currency={data.currency} />
           <p className="break-words font-semibold">Total: {formatKnownMoney(data.total, data.currency, data.partial)}</p>
+          {data.reconciled ? null : (
+            <p role="alert" className="text-coral dark:text-orange-300">
+              These lines do not add up to the total. Please report this.
+            </p>
+          )}
+          {data.settlements.count ? (
+            <details
+              className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700"
+              open={openLines.includes("settlements")}
+              onToggle={(event) => toggle("settlements", event.currentTarget.open)}
+            >
+              <summary className="cursor-pointer break-words">Settlement, not counted: {data.settlements.count}</summary>
+              <ul className="mt-2 grid min-w-0 gap-1">
+                {data.settlements.rows.slice(0, limits.settlements ?? PAGE).map((row) => (
+                  <li key={row.transactionId} className="min-w-0 break-words">
+                    <Link className="font-semibold text-pine underline dark:text-emerald-300" to={routes.transaction(row.transactionId)} state={linkState}>
+                      {row.name}
+                    </Link>{" "}
+                    · {formatTransactionDate(row)} · {formatMoney(row.amount, row.currency)}
+                  </li>
+                ))}
+              </ul>
+              {(limits.settlements ?? PAGE) < data.settlements.count ? (
+                <Button type="button" variant="secondary" onClick={() => change({ limits: { ...limits, settlements: (limits.settlements ?? PAGE) + PAGE } })}>
+                  Show more
+                </Button>
+              ) : null}
+            </details>
+          ) : null}
           <RateNotice notes={[data]} />
         </div>
       )}

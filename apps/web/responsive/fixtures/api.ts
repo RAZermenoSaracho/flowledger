@@ -60,7 +60,11 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
       from: "987654321.99", to: "0", paid: "987654321.99", acceptance: "accepted", pendingRequestIds: ["sr-1"]
     }))
   } })],
-  ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
+  ["GET", /^\/categories$/, (c) => {
+    // A Group's categories carry its id, which is what offers their budget's calculation.
+    const groupId = c.params.get("groupId");
+    return J({ categories: none(c) ? [] : CATEGORIES.map((category) => (groupId ? { ...category, groupId } : category)) });
+  }],
   ["GET", /^\/categories\/budgets$/, (c) => c.params.get("groupId") ? J({
     month: "2026-11", currency: "MXN", timeZone: "America/Argentina/ComodRivadavia",
     budgets: [{ categoryId: "cat-food", name: "Hotels", color: null, currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included." }],
@@ -79,9 +83,9 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
-  ["GET", /^\/reports\/category-records$/, () => J({ categoryId: "c", scope: "group", currency: "MXN", total: "98765432109.76", rounding: "0.01", partial: true, excluded: ["SHIB"], disclosures: ["rates_missing"], lines: [
-    { key: "expenses", subtotal: "123456789.75", partial: true, rounding: "-0.01", count: 1, rows: [{ id: "t", name: "A very long dinner name that must wrap on a narrow phone screen without scrolling", date: null, amount: "123456789012.123456", currency: "USD", counted: null, applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "tx-long" }] },
-    { key: "otherMembers", subtotal: "98641975320.01", partial: true, rounding: "0", count: null, rows: [] }] })],
+  ["GET", /^\/reports\/category-records$/, () => J({ categoryId: "c", scope: "group", currency: "MXN", total: "98765432109.76", rounding: "0.01", reconciled: false, partial: true, settlements: { count: 1, rows: [{ transactionId: "tx-long", name: "A very long settlement record name that must wrap on a narrow phone screen without scrolling", date: "2026-12-01T12:00:00.000Z", amount: "123456789012.123456", currency: "USD" }] }, excluded: ["SHIB"], disclosures: ["rates_missing"], lines: [
+    { key: "expenses", subtotal: "123456789.75", partial: true, rounding: "-0.01", count: 1, currencies: [{ currency: "USD", amount: "123456789012.123456", converted: null, rate: null, rateAsOf: null, outdated: false }], rows: [{ id: "t", name: "A very long dinner name that must wrap on a narrow phone screen without scrolling", date: null, amount: "123456789012.123456", currency: "USD", from: "USD", summed: "123456789012.123456", counted: null, applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "tx-long" }] },
+    { key: "otherMembers", subtotal: "98641975320.01", partial: true, rounding: "0", count: null, currencies: [], rows: [] }] })],
   ["GET", /^\/transactions\/summary$/, (c) => J({ currency: "MXN", income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99,
     byCurrency: none(c) ? [] : [{ currency: "MXN", income: 45000, expenses: 987654321.99 }, { currency: "USD", income: 123456789012.5, expenses: 98765432109.75 }],
     estimated: !none(c), partial: !none(c), excluded: none(c) ? [] : ["XMR", "DAI", "SHIB"], disclosures: none(c) ? [] : ["rates_missing"] })],

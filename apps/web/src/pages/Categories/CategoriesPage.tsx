@@ -193,7 +193,12 @@ export function CategoriesPage() {
           <h2 className="text-lg font-semibold">Budgets this month</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">Only you: your expenses and the shares you accepted.</p>
           {budgetsQuery.data.total ? (
-            <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+            <>
+              <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                The sum of your category cards with a budget. Filters or paging can hide some of them.
+              </p>
+            </>
           ) : (
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Your budgets use different currencies, so there is no total.

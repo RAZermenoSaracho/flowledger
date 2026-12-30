@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "../../../../tests/helpers/prismaMock.js";
 
 vi.mock("../shareOffsets.service.js", () => ({ getShareEntries: vi.fn(async () => []) }));
@@ -14,7 +14,7 @@ vi.mock("../../../currencies/services/read.service.js", () => ({
   )
 }));
 
-const { getCategoryRecords } = await import("../categoryRecords.service.js");
+const { getCategoryRecords, roundingOf } = await import("../categoryRecords.service.js");
 
 const record = (id: string) => ({
   id,
@@ -27,7 +27,13 @@ const record = (id: string) => ({
 });
 
 describe("getCategoryRecords", () => {
-  it("converts each currency's sum once, so the subtotal is not the sum of rounded rows", async () => {
+  // The last query lists settlement records.
+  beforeEach(() => {
+    prismaMock.transaction.findMany.mockResolvedValue([]);
+    prismaMock.transaction.count.mockResolvedValue(0);
+  });
+
+  it("converts each currency's sum once, so rows never add rounding", async () => {
     prismaMock.transaction.findMany.mockResolvedValueOnce([record("a"), record("b")] as never).mockResolvedValueOnce([]);
 
     const result = await getCategoryRecords("u", { categoryId: "food" });
@@ -35,9 +41,33 @@ describe("getCategoryRecords", () => {
     const [expenses] = result.lines;
     expect(expenses!.rows.map((row) => row.counted)).toEqual(["6.11", "6.11"]);
     expect(expenses!.subtotal).toBe("12.21");
-    // 6.11 + 6.11 is listed; the difference is named, not hidden.
-    expect([expenses!.rounding, result.rounding]).toEqual(["-0.01", "0"]);
+    expect(expenses!.currencies).toEqual([expect.objectContaining({ currency: "USD", amount: "0.66", converted: "12.21", rate: "18.504" })]);
+    expect([expenses!.rounding, result.rounding, result.reconciled]).toEqual(["0", "0", true]);
     expect(result.total).toBe("12.21");
+  });
+
+  it("keeps a thousand foreign rows within a cent", async () => {
+    const rows = Array.from({ length: 1000 }, (_, n) => ({ ...record(`r${n}`), amount: new Prisma.Decimal("0.35"), executionCurrency: "EUR" }));
+    prismaMock.transaction.findMany.mockResolvedValueOnce(rows as never).mockResolvedValueOnce([]);
+
+    const result = await getCategoryRecords("u", { categoryId: "food", limit: 2 });
+
+    expect(result.lines[0]).toMatchObject({ subtotal: "6476.4", rounding: "0", count: 1000, currencies: [expect.objectContaining({ amount: "350" })] });
+    expect(result.reconciled).toBe(true);
+  });
+
+  it("calls a difference larger than rounding can explain a defect, not rounding", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const of = (total: string, ...parts: string[]) =>
+      roundingOf(new Prisma.Decimal(total), parts.map((part) => new Prisma.Decimal(part)), "USD", "total");
+
+    // Two halves round up to 0.02 against a total of 0.01: the most two parts can explain.
+    expect(of("0.01", "0.005", "0.005")).toMatchObject({ reconciled: true });
+    expect(warn).not.toHaveBeenCalled();
+    const broken = of("10", "9.98");
+    expect([broken.rounding.toFixed(), broken.reconciled]).toEqual(["0", false]);
+    expect(warn).toHaveBeenCalledWith("Category breakdown does not reconcile", { figure: "total", currency: "USD" });
+    warn.mockRestore();
   });
 
   it("never counts an unrated amount as zero and dates an outdated rate", async () => {

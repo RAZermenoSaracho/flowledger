@@ -6,10 +6,12 @@ A budget or report figure must be checkable by hand (#300 step 3). "Show records
 
 - "How is this calculated?" (the renamed "Show records") on personal budgets, group budgets and every report category, income and gross mode included.
 - A group budget lists the viewer's own records and one "Other members' records" amount that cannot be opened.
-- Each breakdown says whose records it counts and shows an explicit "Rounding" line when the shown amounts differ from the shown total by cents.
-- `GET /reports/category-records` adds `recordType`, `scope=group`, `scope` and `rounding` (web, `/v1`, MCP).
+- Each breakdown says whose records it counts, sums exact amounts per currency and converts each sum once, and shows an explicit "Rounding" line only for cents.
+- "All group spending" and "Outside budget limits" open the same way; "All budgets" and "Group budget" say they are the sum of the cards.
+- Settlement records left out are listed.
+- `GET /reports/category-records` adds `recordType`, `scope=group`, `outsideBudgets`, `scope`, `rounding`, `reconciled`, `settlements` and `currencies` (web, `/v1`, MCP).
 
-Out of scope: budget totals ("All budgets", group total, unbudgeted and all group spending), report summary cards, cashflow months (later steps).
+Out of scope: report summary cards, cashflow months (later steps).
 
 ## Impact
 

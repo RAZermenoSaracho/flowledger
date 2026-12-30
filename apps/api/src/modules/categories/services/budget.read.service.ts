@@ -69,7 +69,7 @@ function totalFigures(valued: ReturnType<typeof categoryFigures>[], pending = fa
 }
 
 /** Spending of every category not in `countedIds`, including spending with no category. */
-function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
+export function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
   const idOfKey = (key: string) => key.slice("expense:".length);
   let spent = zero;
   let converted = false;
@@ -155,6 +155,15 @@ export async function groupTimeZone(groupId: string) {
   return admin?.user.timeZone ?? "UTC";
 }
 
+/** The limits of the group's active expense categories, for a member. */
+export function groupBudgetRows(userId: string, groupId: string) {
+  return prisma.groupCategoryBudget.findMany({
+    where: { category: { groupId, type: "expense", isArchived: false, group: { members: { some: { userId } } } } },
+    select: { categoryId: true, amount: true, currency: true, category: { select: { name: true, color: true } } },
+    orderBy: { category: { name: "asc" } }
+  });
+}
+
 /**
  * A group's shared budgets for a member: every member's spending in the group currency. Returns only category names,
  * limits and sums, never anything that identifies a transaction or who made it. A limit stored in another currency is
@@ -172,11 +181,7 @@ async function listGroupBudgets(userId: string, groupId: string) {
   const { month, filters } = currentMonth(timeZone);
   if (!currency) return { month, timeZone, currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [], disclosures: [] };
 
-  const rows = await prisma.groupCategoryBudget.findMany({
-    where: { category: { groupId, type: "expense", isArchived: false, group: { members: { some: { userId } } } } },
-    select: { categoryId: true, amount: true, currency: true, category: { select: { name: true, color: true } } },
-    orderBy: { category: { name: "asc" } }
-  });
+  const rows = await groupBudgetRows(userId, groupId);
   const gaps = { unconverted: new Set<string | null>(), outdated: new Set<string | null>() };
   const date = dateRangeWhere(filters);
   const totals = {

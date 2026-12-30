@@ -13,7 +13,7 @@ const API_URL = "http://localhost:4000";
 
 function mockReports() {
   const json = (path: string, body: object) => http.get(`${API_URL}${path}`, () => HttpResponse.json(body));
-  const empty = { subtotal: "0", partial: false, rounding: "0", count: 0, rows: [] };
+  const empty = { subtotal: "0", partial: false, rounding: "0", count: 0, currencies: [], rows: [] };
   server.use(
     http.post(`${API_URL}/auth/refresh`, () => new HttpResponse(null, { status: 401 })),
     json("/categories", { categories: [] }),
@@ -33,6 +33,8 @@ function mockReports() {
     json("/reports/category-records", {
       scope: "you",
       rounding: "0",
+      reconciled: true,
+      settlements: { count: 0, rows: [] },
       currency: "USD",
       total: "5",
       partial: false,

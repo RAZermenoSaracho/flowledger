@@ -67,6 +67,9 @@ export type CategoryRecord = {
   date: string | null;
   amount: string;
   currency: string;
+  /** The exact signed amount the line sums, in `from`; `counted` is only its approximate conversion. */
+  from: string;
+  summed: string;
   counted: string | null;
   applied: boolean;
   rate: string | null;
@@ -80,8 +83,8 @@ export type CategoryRecord = {
 export type RecordsView = {
   open: boolean;
   /** Rows asked for per expanded line. */
-  limits: Partial<Record<CategoryRecords["lines"][number]["key"], number>>;
-  lines: CategoryRecords["lines"][number]["key"][];
+  limits: Partial<Record<CategoryRecords["lines"][number]["key"] | "settlements", number>>;
+  lines: (CategoryRecords["lines"][number]["key"] | "settlements")[];
 };
 
 /** The lines that add up to one category figure: a budget's, or a report's expense or income. */
@@ -90,6 +93,13 @@ export type CategoryRecords = RateNotes & {
   scope: "you" | "group";
   /** What the shown subtotals lack to add up to the shown total. */
   rounding: string;
+  /** `false` when the lines miss the total by more than rounding can explain. */
+  reconciled: boolean;
+  /** The viewer's records that match but are left out as settlements. */
+  settlements: {
+    count: number;
+    rows: { transactionId: string; name: string; date: string; amount: string; currency: string }[];
+  };
   currency: string;
   /** `null` when nothing could be converted; with `partial`, only the known part. */
   total: string | null;
@@ -101,6 +111,8 @@ export type CategoryRecords = RateNotes & {
     rounding: string;
     /** `null` when the records are not listed: other members'. */
     count: number | null;
+    /** The exact sum per currency the records are in, each converted once; the subtotal adds these. */
+    currencies: { currency: string; amount: string; converted: string | null; rate: string | null; rateAsOf: string | null; outdated: boolean }[];
     rows: CategoryRecord[];
   }[];
 };
