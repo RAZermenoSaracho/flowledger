@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIsMounted } from "../../hooks/useIsMounted";
 import { ActionError, actionMenuItems } from "../../components/ActionMenu";
@@ -39,6 +40,7 @@ export function GroupDetailPage() {
   const group = groupQuery.data ?? null;
 
   const draft = useGroupForm(group);
+  const [categoryDirty, setCategoryDirty] = useState(false);
   const management = useGroupManagement({
     selectedGroupId: id,
     onLeave: (removed) => {
@@ -108,6 +110,7 @@ export function GroupDetailPage() {
           groupId={group.id}
           canManageActive={canManageActive}
           categoryManagement={categoryManagement}
+          onDirtyChange={setCategoryDirty}
         />
       )
     },
@@ -133,6 +136,10 @@ export function GroupDetailPage() {
         tabs={tabs}
         backLink={{ to: routes.groups, label: "Back to groups" }}
         recordPager={recordPager}
+        unsaved={{
+          dirty: categoryDirty,
+          saving: categoryManagement.addCategory.isPending || categoryManagement.updateCategory.isPending
+        }}
         actions={actionMenuItems(recordActions.actionsFor(group))}
       />
       <ActionError message={recordActions.errorFor(group.id)} />

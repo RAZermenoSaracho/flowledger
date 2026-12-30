@@ -3,6 +3,7 @@
 - [x] 1.1 Data router wrapper in `main.tsx`; `renderWithProviders` and affected suites on `createMemoryRouter`
 - [x] 1.2 `LeaveGuard` in `FormView`; remove the back-arrow dialog state and `onBackClick`
 - [x] 1.3 `discard` state on create, delete and leave redirects
+- [x] 1.4 Personal category create form and group category create and edit forms
 
 ## 2. Verify
 

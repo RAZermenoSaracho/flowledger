@@ -46,6 +46,7 @@ export function CategoriesPage() {
     null
   );
   const [isEditDirty, setIsEditDirty] = useState(false);
+  const [isCreateDirty, setIsCreateDirty] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
 
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
@@ -163,6 +164,7 @@ export function CategoriesPage() {
               <CategoryForm
                 submitLabel="Save category"
                 pending={createCategory.isPending}
+                onDirtyChange={setIsCreateDirty}
                 onSubmit={async (values) => {
                   await createCategory.mutateAsync(values);
                 }}
@@ -236,9 +238,12 @@ export function CategoriesPage() {
       />
       {recordActions.dialog}
       <LeaveGuard
-        when={isEditingCard && isEditDirty}
-        saving={updateCategory.isPending}
-        onDiscard={() => setEditingCategoryId(null)}
+        when={(isEditingCard && isEditDirty) || (isFormOpen && isCreateDirty)}
+        saving={updateCategory.isPending || createCategory.isPending}
+        onDiscard={() => {
+          setEditingCategoryId(null);
+          setIsFormOpen(false);
+        }}
       />
     </div>
   );

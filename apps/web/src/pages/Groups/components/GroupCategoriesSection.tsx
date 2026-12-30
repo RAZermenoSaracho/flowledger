@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CategoryCard } from "../../Categories/components/CategoryCard";
 import { CategoryForm } from "../../Categories/components/CategoryForm";
 import { ListView } from "../../../components/ListView";
@@ -28,20 +28,24 @@ const initialGroupCategoryDomain = {
  * Card grid of a group's shared categories with its own search/filter controls (a query scoped
  * to this group). Managers get a "+" that opens a create modal and a per-card menu with in-place
  * edit; every change saves on its own through `categoryManagement` and never touches the Group
- * draft. Closing the create modal with unsaved input asks for confirmation first.
+ * draft. Closing the create modal with unsaved input asks for confirmation first; `onDirtyChange`
+ * reports unsaved create or edit input, for the page's leave guard.
  */
 export function GroupCategoriesSection({
   groupId,
   canManageActive,
-  categoryManagement
+  categoryManagement,
+  onDirtyChange
 }: {
   groupId: string;
   canManageActive: boolean;
   categoryManagement: ReturnType<typeof useGroupCategoryManagement>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [categoryQuery, setCategoryQuery] = useState<SearchBarQuery>({});
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
   const categorySearchFields = useMemo(() => buildCategorySearchFields(), []);
 
   const groupCategoriesQuery = useQuery({
@@ -66,6 +70,13 @@ export function GroupCategoriesSection({
   const { editingCategoryId } = categoryManagement;
   // Opening another card would discard the unsaved form; a card a search has hidden no longer has one.
   const isEditingCard = categories.some((category) => category.id === editingCategoryId);
+
+  const dirty = (isEditingCard && editDirty) || (isCreateOpen && createDirty);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    // A tab switch unmounts the forms, and their input with them.
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   function requestCloseCreate() {
     if (createDirty && !window.confirm("Discard unsaved changes?")) return;
@@ -115,6 +126,7 @@ export function GroupCategoriesSection({
               })
             }
             onCancelEdit={categoryManagement.closeCategoryEditForm}
+            onDirtyChange={setEditDirty}
             actions={
               canManageActive
                 ? recordActions.actionsFor(

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { OTHER_USERS_GROUP_RECORDS_MESSAGE } from "@flowledger/shared";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { server } from "../../../tests/mocks/server";
@@ -328,5 +328,67 @@ describe("GroupDetailPage", () => {
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(/^\/groups$/)
     );
+  });
+});
+
+describe("GroupDetailPage unsaved category forms", () => {
+  async function openCategories(user: ReturnType<typeof userEvent.setup>, categories: object[]) {
+    mock(makeGroup());
+    server.use(http.get(`${API_URL}/categories`, () => HttpResponse.json({ categories })));
+    renderWithProviders(
+      <>
+        <Link to="/groups">Elsewhere</Link>
+        <Routes>
+          <Route path="/groups" element={<LocationProbe />} />
+          <Route path="/groups/:id" element={<GroupDetailPage />} />
+        </Routes>
+      </>,
+      { withAuth: true, route: "/groups/group-1?tab=categories" }
+    );
+    await screen.findByText("Group categories");
+  }
+
+  const rent = { id: "cat-1", groupId: "group-1", name: "Rent", type: "expense", color: "#176b52", isArchived: false };
+  const unloadPrevented = () => {
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    return unload.defaultPrevented;
+  };
+
+  it("asks before leaving an edited category card, and not once it is cancelled", async () => {
+    const user = userEvent.setup();
+    await openCategories(user, [rent]);
+    await user.click(await screen.findByRole("button", { name: /^Rent/ }));
+    await user.type(screen.getByLabelText("Name"), " more");
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+    expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Rent more");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(unloadPrevented()).toBe(false);
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/groups");
+  });
+
+  it("asks before leaving a filled create form, and not once it is closed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    await openCategories(user, []);
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    await user.type(screen.getByLabelText("Name"), "Food");
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(unloadPrevented()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Add category" }));
+    await user.type(screen.getByLabelText("Name"), "Food");
+    await user.click(screen.getByRole("link", { name: "Elsewhere" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/groups");
   });
 });
