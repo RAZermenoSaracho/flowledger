@@ -32,6 +32,7 @@ Base URL: `${PUBLIC_API_URL}/v1`
 | POST | `/categories/:id/archive` | write | idempotent |
 | POST | `/categories/:id/restore` | write | idempotent |
 | GET | `/debts` | read | each list capped at 100 rows, `totals` has the full counts |
+| GET | `/reports/asset-allocation` | read | `currency` only; returns `{ currency, total, partial, rows: [{ kind, value, percent }], excluded, stale, accountsWithoutHoldings, oldestPriceAt }` for current holdings (no bank balances) at the latest stored or entered prices, `oldestPriceAt` dating the oldest one used; `excluded` names what a partial total leaves out, `stale` lists what uses a price that is not current as `{ name, asOf }` (same data as MCP `get_report` type `asset_allocation`) |
 | GET | `/reports/summary`, `/reports/by-category`, `/reports/monthly-cashflow` | read | report filters as query params; `monthly-cashflow` returns `{ cashflow, currency, partial }`, `partial: true` when more than 100,000 transactions matched and only the oldest were used (the same field is returned over `/v1` and MCP `get_report`, which adds a `note`). The summary's `currentBalance` is gross income minus gross expenses over the filtered period, not an account balance |
 | GET | `/currencies` | read | |
 | GET | `/currencies/rate?from=USD&to=MXN` | read | `502` `Price unavailable for <code>` while a needed crypto price is outdated or not published |

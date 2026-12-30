@@ -150,4 +150,47 @@ describe("/reports routes", () => {
       expect(theirs.body.netWorth).toMatchObject({ status: "ok", total: 0 });
     });
   });
+
+  it("reports holdings by kind for the owner only, without archived accounts", async () => {
+    const owner = await createAuthedUser(app);
+    const other = await createAuthedUser(app);
+    const { prisma } = await import("../../../db/prisma.js");
+
+    async function seedHolding(userId: string, price: string, extra: { isArchived?: boolean; kind?: "etf" | "crypto" } = {}) {
+      const account = await prisma.account.create({
+        data: { userId, name: `Broker ${price}`, type: "investment", currency: "USD", isArchived: extra.isArchived ?? false }
+      });
+      await prisma.holding.create({
+        data: {
+          userId,
+          accountId: account.id,
+          kind: extra.kind ?? "etf",
+          name: `Asset ${price}`,
+          quantity: "1",
+          manualUnitPrice: price,
+          manualPriceCurrency: "USD",
+          manualPricedAt: new Date()
+        }
+      });
+    }
+    await seedHolding(owner.user.id, "250");
+    await seedHolding(owner.user.id, "750", { kind: "crypto" });
+    await seedHolding(owner.user.id, "999", { isArchived: true });
+    await seedHolding(other.user.id, "5000");
+
+    const response = await request(app)
+      .get("/reports/asset-allocation")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .query({ currency: "USD" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      total: 1000,
+      partial: false,
+      rows: [
+        { kind: "crypto", value: 750, percent: 75 },
+        { kind: "etf", value: 250, percent: 25 }
+      ]
+    });
+  });
 });

@@ -23,7 +23,7 @@ interface Actor {
 }
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const readPaths = ["/v1/debts", "/v1/reports/summary", "/v1/reports/by-category",
-  "/v1/reports/monthly-cashflow", "/v1/currencies", "/v1/currencies/rate?from=USD&to=USD",
+  "/v1/reports/monthly-cashflow", "/v1/reports/asset-allocation?currency=USD", "/v1/currencies", "/v1/currencies/rate?from=USD&to=USD",
   "/v1/notifications", "/v1/imported-transactions"];
 
 async function mintKey(jwt: string, allowWrite: boolean) {
