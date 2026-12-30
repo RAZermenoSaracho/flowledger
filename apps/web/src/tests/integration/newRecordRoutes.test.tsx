@@ -97,7 +97,8 @@ function mockApi() {
 
 async function go(path: string) {
   await act(async () => {
-    window.history.pushState(null, "", path);
+    // Numbered like the router's own entries: it can only block Back between those.
+    window.history.pushState({ idx: window.history.state.idx + 1 }, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
 }
@@ -135,7 +136,8 @@ describe("new-record routes of the real app", () => {
       window.history.back();
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(await nameField()).toHaveValue("Stored record");
+    await events.click(screen.getByRole("button", { name: "Discard changes" }));
+    await waitFor(async () => expect(await nameField()).toHaveValue("Stored record"));
 
     await act(async () => {
       held.release();

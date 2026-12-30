@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { routeInventory } from "../../responsive/routeInventory";
 import { routes } from "../constants/routes";
 
-const mainSource = readFileSync(path.resolve(__dirname, "../main.tsx"), "utf8");
+const mainSource = readFileSync(path.resolve(__dirname, "../App.tsx"), "utf8");
 
-/** Collects every router path declared in `main.tsx`, resolving `routes.<key>` constants and the index route. */
+/** Collects every router path declared in `App.tsx`, resolving `routes.<key>` constants and the index route. */
 function declaredRoutePaths(): string[] {
   const paths = new Set<string>();
   for (const match of mainSource.matchAll(/<Route\s+path=(?:"([^"]+)"|\{routes\.(\w+)\})/g)) {

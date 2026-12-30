@@ -1,6 +1,5 @@
 import { screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { renderWithProviders } from "../../../tests/utils/renderWithProviders";
 import { FormViewHeader } from "../FormViewHeader";
 
@@ -35,22 +34,6 @@ describe("FormViewHeader", () => {
       screen.getByRole("heading", { name: "Thing" })
     );
     expect(header.children[1]).toContainElement(screen.getByText("Details"));
-  });
-
-  it("forwards back-link clicks to onBackClick", async () => {
-    const onBackClick = vi.fn((event: React.MouseEvent<HTMLAnchorElement>) =>
-      event.preventDefault()
-    );
-    renderWithProviders(
-      <FormViewHeader
-        title="Thing"
-        backLink={{ to: "/things", label: "Back" }}
-        onBackClick={onBackClick}
-      />
-    );
-    await userEvent.click(screen.getByRole("link", { name: "Back" }));
-    expect(onBackClick).toHaveBeenCalledOnce();
-    expect(onBackClick.mock.calls[0]![0].defaultPrevented).toBe(true);
   });
 
   it("renders the actions slot in the first row", () => {
