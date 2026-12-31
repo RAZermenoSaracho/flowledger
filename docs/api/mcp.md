@@ -8,7 +8,7 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 30 tools (`l
 
 **Tool input schemas.** `tools/list` returns each tool input as a JSON Schema object. Unknown arguments are ignored before the handler runs, so the schemas do not advertise `additionalProperties: false`; alternatives of a union appear as `oneOf`. Validation errors of a tool call use the same Zod 4 wording and datetime and integer limits as the REST API (see [the API overview](README.md)). Update tools change only the fields you send.
 
-**Reports.** `get_report` also takes type `asset_allocation`, the same body as `GET /v1/reports/asset-allocation` (only `currency` applies), and type `recurring_expenses`, the same body as `GET /v1/reports/recurring-expenses` (`currency` and `timeZone` apply).
+**Reports.** `get_report` also takes type `asset_allocation`, the same body as `GET /v1/reports/asset-allocation` (only `currency` applies), type `recurring_expenses`, the same body as `GET /v1/reports/recurring-expenses` (`currency` and `timeZone` apply), and type `account_balance` with `accountId` (required) and `limit`, the same body as `GET /v1/accounts/:id/breakdown`.
 
 **Safe retries.** `create_transaction` accepts an optional `idempotencyKey`; reuse it when retrying so no duplicate is created (rules: [Create a transaction](rest-v1.md#create-a-transaction)).
 

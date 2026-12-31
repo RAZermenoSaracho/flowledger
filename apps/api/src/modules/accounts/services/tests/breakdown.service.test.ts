@@ -20,11 +20,16 @@ describe("getAccountBreakdown", () => {
 
     const result = await getAccountBreakdown("u", "a");
 
-    expect(result.total).toBe("6");
+    expect(result).toMatchObject({ total: "6", partial: true, uncounted: 1, disclosures: [] });
     expect(result.lines.find((line) => line.key === "moneyIn")).toMatchObject({
-      subtotal: "0",
-      rows: [{ summed: "0", note: "No account amount recorded: not in the balance" }]
+      subtotal: null,
+      uncounted: 1,
+      rows: [{ summed: null, counted: null, note: "No account amount recorded: not in the balance" }]
     });
+    // Counted over all records, not only the listed page.
+    const paged = await getAccountBreakdown("u", "a", 0);
+    expect(paged).toMatchObject({ uncounted: 1 });
+    expect(paged.lines.find((line) => line.key === "moneyIn")).toMatchObject({ uncounted: 1, rows: [] });
   });
 
   it("is not found for an account that is not the user's", async () => {

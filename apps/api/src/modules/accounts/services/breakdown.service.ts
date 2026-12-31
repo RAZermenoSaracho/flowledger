@@ -54,6 +54,21 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
   if (!account) throw notFound("Account");
   const records = await prisma.transaction.findMany({
     where: { userId, OR: [{ accountId }, { transferToAccountId: accountId }] },
+    select: {
+      id: true,
+      name: true,
+      date: true,
+      type: true,
+      amount: true,
+      executionCurrency: true,
+      accountId: true,
+      transferToAccountId: true,
+      accountAmount: true,
+      destinationAmount: true,
+      feeAmount: true,
+      feeCurrency: true,
+      isSettlement: true
+    },
     orderBy: [{ date: "desc" }, { id: "asc" }]
   });
 
@@ -88,9 +103,11 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
     ? holding.holdings.reduce((left, { value }) => left.minus(value ?? 0), shown(total).minus(shown(balance)))
     : cashRounding;
 
+  // Without its applied amount a record moves the balance by nothing: it is unknown, not zero.
+  const applied = (record: (typeof records)[number]) => (record.accountId === accountId ? record.accountAmount : record.destinationAmount);
+  const unknownIn = (rows: typeof records) => rows.filter((record) => applied(record) === null).length;
   const row = (record: (typeof records)[number]) => {
-    const applied = record.accountId === accountId ? record.accountAmount : record.destinationAmount;
-    const effect = transactionBalanceDelta(record, accountId).toFixed();
+    const effect = applied(record) === null ? null : transactionBalanceDelta(record, accountId).toFixed();
     return {
       id: record.id,
       transactionId: record.id,
@@ -106,23 +123,30 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
       rateAsOf: null,
       outdated: false,
       note: [
-        applied === null ? "No account amount recorded: not in the balance" : null,
+        effect === null ? "No account amount recorded: not in the balance" : null,
         record.feeAmount && record.accountId === accountId ? `Fee of ${record.feeAmount.toFixed()} ${record.feeCurrency} recorded; the amount applied is not reduced again` : null
       ]
         .filter(Boolean)
         .join(". ") || null
     };
   };
-  const line = (key: "opening" | (typeof KEYS)[number], sum: Prisma.Decimal, rows: typeof records | null) => ({
+  const line = (key: "opening" | (typeof KEYS)[number], sum: Prisma.Decimal, rows: typeof records | null) => {
+    const uncounted = rows ? unknownIn(rows) : 0;
+    return {
     key,
-    subtotal: sum.toFixed(),
-    partial: false,
+    // Nothing known in the line is unknown, not zero.
+    subtotal: uncounted && uncounted === rows!.length ? null : sum.toFixed(),
+    partial: uncounted > 0,
+    uncounted,
     rounding: "0",
     count: rows?.length ?? null,
     currencies: [],
     rows: rows?.slice(0, limit).map(row) ?? []
-  });
-  const partial = (holding?.valuation.missingCount ?? 0) > 0;
+    };
+  };
+  const uncounted = unknownIn(records);
+  const unpriced = (holding?.valuation.missingCount ?? 0) > 0;
+  const partial = unpriced || uncounted > 0;
 
   return {
     scope: "account" as const,
@@ -130,9 +154,10 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
     total: total.toFixed(),
     rounding: rounding.toFixed(),
     partial,
+    uncounted,
     excluded: [],
     disclosures: [
-      ...(partial ? (["rates_missing"] as const) : []),
+      ...(unpriced ? (["rates_missing"] as const) : []),
       ...(holding?.holdings.some((item) => item.outdated) ? (["stale_prices"] as const) : [])
     ],
     settlements: { count: 0, rows: [] },

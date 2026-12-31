@@ -64,12 +64,12 @@ export function getFinancialOverview() {
   });
 }
 
-/** A category figure to explain: the report filters, the category (omitted: Uncategorized) and which figure of it. */
 /** How one account's balance is reached, in the shape of a category breakdown. */
 export function getAccountBreakdown(accountId: string, limit: number) {
   return apiRequest<CategoryRecords>(`/accounts/${accountId}/breakdown`, { query: { limit: String(limit) } });
 }
 
+/** A category figure to explain: the report filters, the category (omitted: Uncategorized) and which figure of it. */
 export type CategoryRecordsRequest = ReportQuery & {
   groupId?: string;
   categoryId?: string;

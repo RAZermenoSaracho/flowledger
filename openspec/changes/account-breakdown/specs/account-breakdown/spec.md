@@ -8,6 +8,10 @@ The system SHALL explain any account balance in the account's currency with the 
 - **WHEN** the user opens the calculation of a bank account
 - **THEN** each appears once, with the amount applied to the account, and the lines add up to the balance
 
+#### Scenario: A record has no account amount
+- **WHEN** a record on the account has no applied amount
+- **THEN** its amount is unknown, never zero, and the line and the total say how many records are not counted
+
 ### Requirement: An investment account value is reconcilable
 
 The system SHALL show the cash balance and one line per holding with quantity, price, price date, rate and value, adding up to the account value. A missing price or rate SHALL be disclosed, never counted as zero.

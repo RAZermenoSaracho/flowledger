@@ -153,6 +153,31 @@ describe("an account balance's breakdown", () => {
     expect((await send("get", `/accounts/${broker}/holdings`)).valuation.value).toBe("1600.00");
   });
 
+  it("counts a refund, a settlement received and a transfer in from another currency", async () => {
+    const { send, account, record, breakdown } = await actor();
+    const bank = await account("checking", "100");
+    const euros = (await send("post", "/accounts", { name: "Euros", type: "cash", currency: "EUR", initialBalance: "50" })).account.id as string;
+    const spend = (await send("post", "/categories", { name: "Refunded", type: "expense" })).category.id as string;
+    await record({ type: "income", amount: "15", accountId: bank, expenseOffsetCategoryId: spend });
+    await record({ type: "income", amount: "25", accountId: bank, isSettlement: true });
+    await record({ type: "transfer", amount: "10", executionCurrency: "EUR", destinationAmount: "12.5", accountId: euros, transferToAccountId: bank });
+
+    const body = await breakdown(bank);
+    expect(lines(body)).toEqual({ moneyIn: ["15", ["15"]], settlements: ["25", ["25"]], transfersIn: ["12.5", ["12.5"]] });
+    expect(body).toMatchObject({ total: "152.5", uncounted: 0 });
+  });
+
+  it("names the rounding of holdings shown one by one", async () => {
+    const { send, account, breakdown } = await actor();
+    const broker = await account("investment", "0");
+    const half = (name: string) => ({ kind: "other", name, quantity: "1", manualUnitPrice: "0.005", manualPriceCurrency: "USD" });
+    await send("patch", `/accounts/${broker}/holdings`, { upsert: [half("a"), half("b")] });
+
+    const body = await breakdown(broker);
+    expect((body.holdings as Json[]).map((holding) => holding.value)).toEqual(["0.01", "0.01"]);
+    expect(body).toMatchObject({ cash: "0", total: "0.01", rounding: "-0.01" });
+  });
+
   it("answers the same not found for another user's account, over /v1 too", async () => {
     const owner = await actor();
     const stranger = await actor();

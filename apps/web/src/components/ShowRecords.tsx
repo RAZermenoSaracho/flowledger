@@ -51,6 +51,9 @@ function HoldingLine({ holding, currency }: { holding: NonNullable<CategoryRecor
   );
 }
 
+/** How many records are left out of an amount for want of an applied amount. */
+const notCounted = (count: number) => `${count} ${count === 1 ? "record" : "records"} not counted: no account amount`;
+
 /** The difference left by showing each amount rounded, so what is listed adds up exactly. */
 function Rounding({ value, currency }: { value: string; currency: string }) {
   return Number(value) ? <p className="text-slate-500 dark:text-slate-400">Rounding: {formatMoney(value, currency)}</p> : null;
@@ -65,6 +68,8 @@ function rateText({ rate, rateAsOf, outdated }: { rate: string | null; rateAsOf:
 
 /** What a row's summed amount is worth on its own, or why it says nothing more. */
 function conversionNote(row: CategoryRecord, currency: string) {
+  // The row's own note says why its amount is unknown.
+  if (row.summed === null) return null;
   if (row.counted === null) return "No exchange rate: not included";
   if (row.applied) return "Amount applied to your account";
   if (row.from === currency) return null;
@@ -96,7 +101,7 @@ export function ShowRecords({
   scope,
   view,
   onViewChange,
-  openingHistory
+  openingNote
 }: {
   label: string;
   query: CategoryRecordsRequest | { accountId: string };
@@ -105,8 +110,8 @@ export function ShowRecords({
   /** Given with `onViewChange`, the page keeps what is open; otherwise the panel does. */
   view?: RecordsView;
   onViewChange?: (view: RecordsView) => void;
-  /** An account's recorded opening-balance changes, shown under that line. */
-  openingHistory?: ReactNode;
+  /** Said under an account's opening balance line, such as where its changes are listed. */
+  openingNote?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -161,7 +166,7 @@ export function ShowRecords({
                   <p>
                     {LINE_LABELS[line.key]}: <strong className="inline-block max-w-full">{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
                   </p>
-                  {line.key === "opening" ? openingHistory : null}
+                  {line.key === "opening" ? openingNote : null}
                 </div>
               );
             }
@@ -175,6 +180,7 @@ export function ShowRecords({
             >
               <summary className="cursor-pointer break-words">
                 {LINE_LABELS[line.key]}: <strong className="inline-block max-w-full">{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
+                {line.uncounted ? ` · ${notCounted(line.uncounted)}` : ""}
               </summary>
               <div className="mt-2 min-w-0 break-words">
                 {line.key === "othersShares" || line.key === "ownShares" ? (
@@ -211,7 +217,7 @@ export function ShowRecords({
                       align: "right",
                       cell: (row) => (
                         <>
-                          {formatMoney(row.summed, row.from)}
+                          {row.summed === null ? "Unknown" : formatMoney(row.summed, row.from)}
                           <span className="block text-xs text-slate-500 dark:text-slate-400">{[conversionNote(row, data.currency), row.note].filter(Boolean).join(". ")}</span>
                         </>
                       )
@@ -256,6 +262,7 @@ export function ShowRecords({
           ) : null}
           <Rounding value={data.rounding} currency={data.currency} />
           <p className="break-words font-semibold">Total: {formatKnownMoney(data.total, data.currency, data.partial)}</p>
+          {data.uncounted ? <p className="break-words text-coral dark:text-orange-300">{notCounted(data.uncounted)}</p> : null}
           {data.settlements.count ? (
             <details
               className="min-w-0 rounded-md border border-slate-200 p-2 dark:border-slate-700"

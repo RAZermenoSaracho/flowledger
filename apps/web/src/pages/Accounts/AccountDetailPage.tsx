@@ -391,7 +391,7 @@ export function AccountDetailPage() {
                   scope="accounts"
                   label={`the balance of ${account.name}`}
                   query={{ accountId: account.id }}
-                  openingHistory={<OpeningBalanceHistory account={account} />}
+                  openingNote={account.openingBalance?.changes.length ? <p>Its changes are listed under Initial balance.</p> : null}
                 />
               </div>
             ) : undefined

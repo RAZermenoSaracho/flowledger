@@ -154,7 +154,7 @@ describe("ShowRecords", () => {
         })
       )
     );
-    renderWithProviders(<ShowRecords label="the balance" query={{ accountId: "a1" }} scope="accounts" openingHistory={<p>Edited once</p>} />);
+    renderWithProviders(<ShowRecords label="the balance" query={{ accountId: "a1" }} scope="accounts" openingNote={<p>Edited once</p>} />);
 
     await userEvent.click(screen.getByRole("button", { name: "How is the balance calculated?" }));
 
@@ -165,5 +165,30 @@ describe("ShowRecords", () => {
     expect(screen.getByText(/^Cash:/)).toHaveTextContent("$1,300.00");
     expect(screen.getByText(/^Flat:/)).toHaveTextContent("Flat: 2 × €100.00, rate 1.25, date unknown = $250.00");
     expect(screen.getByText(/^AAPL:/)).toHaveTextContent("Unknown (price unavailable)");
+  });
+
+  it("shows an amount without an account amount as unknown and counts it on the line and at the total", async () => {
+    server.use(
+      http.get("http://localhost:4000/accounts/a1/breakdown", () =>
+        HttpResponse.json({
+          ...none,
+          scope: "account",
+          currency: "USD",
+          total: "6",
+          rounding: "0",
+          partial: true,
+          uncounted: 2,
+          lines: [{ key: "moneyIn", subtotal: null, partial: true, uncounted: 2, rounding: "0", count: 2, currencies: [], rows: [{ ...row, from: "USD", summed: null, counted: null, note: "No account amount recorded: not in the balance" }] }]
+        })
+      )
+    );
+    renderWithProviders(<ShowRecords label="the balance" query={{ accountId: "a1" }} scope="accounts" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "How is the balance calculated?" }));
+
+    expect((await screen.findByText(/^Money in:/)).textContent).toBe("Money in: Unknown · 2 records not counted: no account amount");
+    expect(screen.getByText("2 records not counted: no account amount")).toBeInTheDocument();
+    expect(screen.getByText("No account amount recorded: not in the balance")).toBeInTheDocument();
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
   });
 });

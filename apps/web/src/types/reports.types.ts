@@ -69,7 +69,8 @@ export type CategoryRecord = {
   currency: string;
   /** The exact signed amount the line sums, in `from`; `counted` is only its approximate conversion. */
   from: string;
-  summed: string;
+  /** `null` for an account record with no applied amount: unknown, never zero. */
+  summed: string | null;
   /** What else the row's amount needs said, such as an included fee. */
   note?: string | null;
   counted: string | null;
@@ -109,6 +110,8 @@ export type CategoryRecords = RateNotes & {
     value: string | null;
     missingReason: string | null;
   }[];
+  /** Account records that are not in the balance for want of an applied amount. */
+  uncounted?: number;
   /** What the shown subtotals lack to add up to the shown total. */
   rounding: string;
   /** The viewer's records that match but are left out as settlements. */
@@ -136,6 +139,7 @@ export type CategoryRecords = RateNotes & {
       | "settlements";
     subtotal: string | null;
     partial: boolean;
+    uncounted?: number;
     /** What the shown rows lack to add up to the shown subtotal. */
     rounding: string;
     /** `null` when the records are not listed: other members'. */
