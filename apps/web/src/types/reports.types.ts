@@ -70,6 +70,8 @@ export type CategoryRecord = {
   /** The exact signed amount the line sums, in `from`; `counted` is only its approximate conversion. */
   from: string;
   summed: string;
+  /** What else the row's amount needs said, such as an included fee. */
+  note?: string | null;
   counted: string | null;
   applied: boolean;
   rate: string | null;
@@ -90,7 +92,23 @@ export type RecordsView = {
 /** The lines that add up to one category figure: a budget's, or a report's expense or income. */
 export type CategoryRecords = RateNotes & {
   /** Whose records the figure counts: only the user's, or every group member's. */
-  scope: "you" | "group";
+  scope: "you" | "group" | "account";
+  /** An investment or crypto account's balance before its holdings, and what its cash lines lack to add up to it. */
+  cash?: string;
+  cashRounding?: string;
+  holdings?: {
+    id: string;
+    label: string;
+    quantity: string;
+    unitPrice: string | null;
+    priceCurrency: string | null;
+    pricedAt: string | null;
+    rate: string | null;
+    rateAsOf: string | null;
+    outdated: boolean;
+    value: string | null;
+    missingReason: string | null;
+  }[];
   /** What the shown subtotals lack to add up to the shown total. */
   rounding: string;
   /** The viewer's records that match but are left out as settlements. */
@@ -102,7 +120,20 @@ export type CategoryRecords = RateNotes & {
   /** `null` when nothing could be converted; with `partial`, only the known part. */
   total: string | null;
   lines: {
-    key: "expenses" | "income" | "refunds" | "incomeRefunds" | "othersShares" | "ownShares" | "otherMembers";
+    key:
+      | "expenses"
+      | "income"
+      | "refunds"
+      | "incomeRefunds"
+      | "othersShares"
+      | "ownShares"
+      | "otherMembers"
+      | "opening"
+      | "moneyIn"
+      | "moneyOut"
+      | "transfersIn"
+      | "transfersOut"
+      | "settlements";
     subtotal: string | null;
     partial: boolean;
     /** What the shown rows lack to add up to the shown subtotal. */

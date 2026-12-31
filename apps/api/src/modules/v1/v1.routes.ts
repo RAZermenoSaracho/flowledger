@@ -3,6 +3,7 @@ import {
   updateBillingPeriodSchema,
   accountSchema,
   accountDeleteQuerySchema,
+  accountBreakdownQuerySchema,
   accountsQueryParamSchema,
   categoriesQueryParamSchema,
   categoryBudgetsQuerySchema,
@@ -33,7 +34,7 @@ import { postAccount } from "../accounts/controllers/create.controller.js";
 import { getCreditCard } from "../accounts/controllers/creditCard.read.controller.js";
 import { patchBillingPeriod } from "../accounts/controllers/creditCard.update.controller.js";
 import { getHoldings, patchHoldings } from "../accounts/controllers/holdings.controller.js";
-import { getAccounts } from "../accounts/controllers/read.controller.js";
+import { getAccountBreakdownHandler, getAccounts } from "../accounts/controllers/read.controller.js";
 import { deleteAccountHandler } from "../accounts/controllers/delete.controller.js";
 import {
   postArchiveAccount,
@@ -90,6 +91,12 @@ v1Router.get(
   asyncHandler(getAccounts)
 );
 v1Router.get("/accounts/:id/credit-card", requireScope("read"), asyncHandler(getCreditCard));
+v1Router.get(
+  "/accounts/:id/breakdown",
+  requireScope("read"),
+  validate(accountBreakdownQuerySchema, "query"),
+  asyncHandler(getAccountBreakdownHandler)
+);
 v1Router.patch(
   "/accounts/:id/credit-card/periods/:key",
   auditV1Write("account.credit-card.period.update"),

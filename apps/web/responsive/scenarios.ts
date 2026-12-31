@@ -203,6 +203,16 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "account: how the balance is calculated",
+    url: "/accounts/acc-invest",
+    open: async (page) => {
+      await page.getByRole("button", { name: /^How is the balance of .* calculated\?$/ }).click();
+      await page.getByText(/^Money out:/).click();
+      await page.getByText(/^Cash:/).last().waitFor();
+      await page.getByText(/^SupercalifragilisticexpialidociousHoldingName:/).waitFor();
+    }
+  },
+  {
     name: "group general: currency change warning",
     url: "/groups/grp-1",
     open: async (page) => {

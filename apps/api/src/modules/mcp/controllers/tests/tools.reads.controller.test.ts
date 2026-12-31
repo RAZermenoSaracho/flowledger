@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../../utils/httpError.js";
 import type { McpAuth } from "../../types/mcp.types.js";
 
+vi.mock("../../../accounts/services/breakdown.service.js", () => ({ getAccountBreakdown: vi.fn(async () => ({ total: "1" })) }));
 vi.mock("../../../accounts/services/creditCard.read.service.js", () => ({ getCreditCardBilling: vi.fn() }));
 vi.mock("../../../accounts/services/holdings.read.service.js", () => ({ getAccountHoldings: vi.fn() }));
 vi.mock("../../../currencies/providers/twelveData/services/search.service.js", () => ({ searchSecurities: vi.fn() }));
@@ -27,6 +28,7 @@ vi.mock("../../../transactions/services/importedTransactionRead.service.js", () 
 }));
 
 const { getCreditCardBilling } = await import("../../../accounts/services/creditCard.read.service.js");
+const { getAccountBreakdown } = await import("../../../accounts/services/breakdown.service.js");
 const { getAccountHoldings } = await import("../../../accounts/services/holdings.read.service.js");
 const { searchSecurities } = await import("../../../currencies/providers/twelveData/services/search.service.js");
 const { listDebts } = await import("../../../debts/services/read.service.js");
@@ -211,6 +213,14 @@ describe("registerPersonalReadTools", () => {
 
     expect(searchSecurities).toHaveBeenCalledWith("AAPL");
     expect(result.structuredContent).toEqual(body);
+  });
+
+  it("get_report account_balance explains the named account of the credential's user", async () => {
+    const result = await run("get_report", { type: "account_balance", accountId: "a1", limit: 5 });
+
+    expect(getAccountBreakdown).toHaveBeenCalledWith("u1", "a1", 5);
+    expect(result.structuredContent).toEqual({ total: "1" });
+    expect((await run("get_report", { type: "account_balance" })).isError).toBe(true);
   });
 
   it("list_holdings maps a foreign account's not-found to an error result", async () => {

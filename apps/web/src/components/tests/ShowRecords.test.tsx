@@ -122,4 +122,48 @@ describe("ShowRecords", () => {
     expect(await screen.findByText("Settlement, not counted: 1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Paid back" })).toHaveAttribute("href", "/transactions/s1");
   });
+
+  it("explains an account balance: opening history, lines, cash and each holding", async () => {
+    server.use(
+      http.get("http://localhost:4000/accounts/a1/breakdown", () =>
+        HttpResponse.json({
+          ...none,
+          scope: "account",
+          currency: "USD",
+          total: "1600",
+          rounding: "0",
+          partial: true,
+          cash: "1300",
+          cashRounding: "0",
+          lines: [
+            { key: "opening", subtotal: "500", partial: false, rounding: "0", count: null, currencies: [], rows: [] },
+            {
+              key: "transfersIn",
+              subtotal: "800",
+              partial: false,
+              rounding: "0",
+              count: 1,
+              currencies: [],
+              rows: [{ ...row, currency: "USD", from: "USD", summed: "800", counted: "800", rate: null, note: "Fee of 2 USD recorded" }]
+            }
+          ],
+          holdings: [
+            { id: "h1", label: "Flat", quantity: "2", unitPrice: "100", priceCurrency: "EUR", pricedAt: null, rate: "1.25", rateAsOf: null, outdated: false, value: "250.00", missingReason: null },
+            { id: "h2", label: "AAPL", quantity: "2", unitPrice: null, priceCurrency: null, pricedAt: null, rate: null, rateAsOf: null, outdated: false, value: null, missingReason: "price_unavailable" }
+          ]
+        })
+      )
+    );
+    renderWithProviders(<ShowRecords label="the balance" query={{ accountId: "a1" }} scope="accounts" openingHistory={<p>Edited once</p>} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "How is the balance calculated?" }));
+
+    expect(await screen.findByText(/^Opening balance:/)).toHaveTextContent("$500.00");
+    expect(screen.getByText("Edited once")).toBeInTheDocument();
+    expect(screen.getByText(/^Transfers in:/)).toHaveTextContent("$800.00");
+    expect(screen.getByText("Fee of 2 USD recorded")).toBeInTheDocument();
+    expect(screen.getByText(/^Cash:/)).toHaveTextContent("$1,300.00");
+    expect(screen.getByText(/^Flat:/)).toHaveTextContent("Flat: 2 × €100.00, rate 1.25, date unknown = $250.00");
+    expect(screen.getByText(/^AAPL:/)).toHaveTextContent("Unknown (price unavailable)");
+  });
 });

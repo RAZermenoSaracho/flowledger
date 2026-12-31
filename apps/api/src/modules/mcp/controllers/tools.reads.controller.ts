@@ -1,4 +1,6 @@
 import { getCategoryRecords } from "../../reports/services/categoryRecords.service.js";
+import { getAccountBreakdown } from "../../accounts/services/breakdown.service.js";
+import { badRequest } from "../../../utils/httpError.js";
 import {
   GROUP_TOTALS_NOTICE,
   categoryBudgetsQuerySchema,
@@ -54,13 +56,17 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow`, `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20), `recurring_expenses` (estimate of expenses that look monthly, from the last 12 months; only `currency` and `timeZone` apply; items with `inEstimate: false` have no rate) or `asset_allocation` (current investment and crypto value per asset kind, their cash under fiat; only `currency` applies; `negativeCash` names accounts whose negative cash is left out; `excluded` names what a partial total leaves out, `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow`, `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20), `account_balance` (how the balance of `accountId` is reached: opening balance, money in and out, transfers, settlements and, for investment and crypto accounts, cash plus each holding; `limit` rows per line), `recurring_expenses` (estimate of expenses that look monthly, from the last 12 months; only `currency` and `timeZone` apply; items with `inEstimate: false` have no rate) or `asset_allocation` (current investment and crypto value per asset kind, their cash under fiat; only `currency` applies; `negativeCash` names accounts whose negative cash is left out; `excluded` names what a partial total leaves out, `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
     (args) =>
       runRead(async () => {
-        const { type, ...filters } = args;
+        const { type, accountId, ...filters } = args;
+        if (type === "account_balance") {
+          if (!accountId) throw badRequest("accountId is required");
+          return { ...(await getAccountBreakdown(userId, accountId, filters.limit)) };
+        }
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
         if (type === "category_records") return { ...(await getCategoryRecords(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };

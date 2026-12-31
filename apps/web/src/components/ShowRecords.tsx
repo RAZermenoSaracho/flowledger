@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { routes } from "../constants/routes";
-import { getCategoryRecords, type CategoryRecordsRequest } from "../services/reports.client";
+import { getAccountBreakdown, getCategoryRecords, type CategoryRecordsRequest } from "../services/reports.client";
 import type { CategoryRecord, CategoryRecords, RecordsView } from "../types/reports.types";
 import { formatKnownMoney, formatMoney } from "../utils/currency";
 import { formatTransactionDate } from "../utils/dateTime";
@@ -21,13 +21,35 @@ const LINE_LABELS: Record<CategoryRecords["lines"][number]["key"], string> = {
   incomeRefunds: "Refunds, counted against expenses",
   othersShares: "Others' accepted shares",
   ownShares: "Shares you accepted",
-  otherMembers: "Other members' records"
+  otherMembers: "Other members' records",
+  opening: "Opening balance",
+  moneyIn: "Money in",
+  moneyOut: "Money out",
+  transfersIn: "Transfers in",
+  transfersOut: "Transfers out",
+  settlements: "Settlements"
 };
 
 const SCOPE_LABELS = {
   you: "Counts only your records and shares.",
-  group: "Counts the whole group. Only your own records can be opened."
+  group: "Counts the whole group. Only your own records can be opened.",
+  account: "Every record of this account, in its currency."
 };
+
+/** One holding's quantity, price and rate, up to its value; an unknown value says why, never zero. */
+function HoldingLine({ holding, currency }: { holding: NonNullable<CategoryRecords["holdings"]>[number]; currency: string }) {
+  const price = holding.unitPrice && holding.priceCurrency ? formatMoney(holding.unitPrice, holding.priceCurrency) : null;
+  const rate = holding.rate ? `, ${rateText({ ...holding, outdated: Boolean(holding.rateAsOf) })}` : "";
+  const priced = holding.pricedAt ? `, priced ${new Date(holding.pricedAt).toLocaleDateString()}` : "";
+  return (
+    <li className="min-w-0 break-words">
+      {holding.label}: {holding.quantity}
+      {price ? ` × ${price}${priced}${rate}` : ""} ={" "}
+      <strong>{holding.value === null ? `Unknown (${holding.missingReason?.replaceAll("_", " ")})` : formatMoney(holding.value, currency)}</strong>
+      {holding.outdated ? " · Outdated price" : ""}
+    </li>
+  );
+}
 
 /** The difference left by showing each amount rounded, so what is listed adds up exactly. */
 function Rounding({ value, currency }: { value: string; currency: string }) {
@@ -73,15 +95,18 @@ export function ShowRecords({
   query,
   scope,
   view,
-  onViewChange
+  onViewChange,
+  openingHistory
 }: {
   label: string;
-  query: CategoryRecordsRequest;
+  query: CategoryRecordsRequest | { accountId: string };
   /** The query key of the page's own total, so the total and its records are always refreshed together. */
-  scope: "category-budgets" | "category-report";
+  scope: "category-budgets" | "category-report" | "accounts";
   /** Given with `onViewChange`, the page keeps what is open; otherwise the panel does. */
   view?: RecordsView;
   onViewChange?: (view: RecordsView) => void;
+  /** An account's recorded opening-balance changes, shown under that line. */
+  openingHistory?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -98,7 +123,7 @@ export function ShowRecords({
   const refreshTotal = () => queryClient.invalidateQueries({ queryKey: [scope], predicate: (q) => q.queryKey[1] !== "records" });
   const records = useQuery({
     queryKey: [scope, "records", query, limit],
-    queryFn: () => getCategoryRecords({ ...query, limit }),
+    queryFn: () => ("accountId" in query ? getAccountBreakdown(query.accountId, limit) : getCategoryRecords({ ...query, limit })),
     enabled: open,
     placeholderData: keepPreviousData
   });
@@ -132,9 +157,12 @@ export function ShowRecords({
           {data.lines.map((line) => {
             if (line.count === null) {
               return (
-                <p key={line.key} className="break-words p-2">
-                  {LINE_LABELS[line.key]}: <strong>{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
-                </p>
+                <div key={line.key} className="min-w-0 break-words p-2">
+                  <p>
+                    {LINE_LABELS[line.key]}: <strong className="inline-block max-w-full">{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
+                  </p>
+                  {line.key === "opening" ? openingHistory : null}
+                </div>
               );
             }
             const rows = line.rows.slice(0, limits[line.key] ?? PAGE);
@@ -146,7 +174,7 @@ export function ShowRecords({
               onToggle={(event) => toggle(line.key, event.currentTarget.open)}
             >
               <summary className="cursor-pointer break-words">
-                {LINE_LABELS[line.key]}: <strong>{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
+                {LINE_LABELS[line.key]}: <strong className="inline-block max-w-full">{formatKnownMoney(line.subtotal, data.currency, line.partial)}</strong>
               </summary>
               <div className="mt-2 min-w-0 break-words">
                 {line.key === "othersShares" || line.key === "ownShares" ? (
@@ -184,7 +212,7 @@ export function ShowRecords({
                       cell: (row) => (
                         <>
                           {formatMoney(row.summed, row.from)}
-                          <span className="block text-xs text-slate-500 dark:text-slate-400">{conversionNote(row, data.currency)}</span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">{[conversionNote(row, data.currency), row.note].filter(Boolean).join(". ")}</span>
                         </>
                       )
                     }
@@ -213,6 +241,19 @@ export function ShowRecords({
             </details>
             );
           })}
+          {data.holdings ? (
+            <>
+              <Rounding value={data.cashRounding ?? "0"} currency={data.currency} />
+              <p className="break-words p-2">
+                Cash: <strong>{formatMoney(data.cash ?? "0", data.currency)}</strong>
+              </p>
+              <ul className="grid min-w-0 gap-1 p-2">
+                {data.holdings.map((holding) => (
+                  <HoldingLine key={holding.id} holding={holding} currency={data.currency} />
+                ))}
+              </ul>
+            </>
+          ) : null}
           <Rounding value={data.rounding} currency={data.currency} />
           <p className="break-words font-semibold">Total: {formatKnownMoney(data.total, data.currency, data.partial)}</p>
           {data.settlements.count ? (

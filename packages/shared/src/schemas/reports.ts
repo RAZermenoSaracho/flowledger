@@ -43,6 +43,10 @@ export const categoryRecordsQuerySchema = reportFiltersSchema.extend({
 
 export type CategoryRecordsQuery = z.infer<typeof categoryRecordsQuerySchema>;
 
+/** Query of `GET /accounts/:id/breakdown`: `limit` caps the rows per line. */
+export const accountBreakdownQuerySchema = categoryRecordsQuerySchema.pick({ limit: true });
+export type AccountBreakdownQuery = z.infer<typeof accountBreakdownQuerySchema>;
+
 /** Query for `GET /reports/financial-overview`: only the IANA time zone used to pick the last complete month. */
 export const financialOverviewQuerySchema = z.object({
   timeZone: timeZoneSchema.optional()

@@ -66,7 +66,9 @@ export const updateCategoryToolSchema = categorySchema
 
 /** Input of the MCP `get_report` tool: which report to run plus the shared report filters. */
 export const getReportToolSchema = categoryRecordsQuerySchema.extend({
-  type: z.enum(["summary", "by_category", "monthly_cashflow", "category_records", "asset_allocation", "recurring_expenses"])
+  type: z.enum(["summary", "by_category", "monthly_cashflow", "category_records", "asset_allocation", "recurring_expenses", "account_balance"]),
+  /** The account `account_balance` explains. */
+  accountId: z.string().min(1).optional()
 });
 
 /** Input of the MCP `get_exchange_rate` tool: the REST rate query, strict so unknown keys are rejected. */

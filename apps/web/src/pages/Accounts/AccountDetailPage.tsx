@@ -27,6 +27,8 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
+import { formatMoney } from "../../utils/currency";
+import { ShowRecords } from "../../components/ShowRecords";
 import { AccountGoalSection } from "./components/AccountGoalSection";
 import { OpeningBalanceHistory } from "./components/OpeningBalanceHistory";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
@@ -374,8 +376,24 @@ export function AccountDetailPage() {
               : undefined
           }
           headerExtra={
-            account?.holdingsValuation ? (
-              <HoldingsValueSummary valuation={account.holdingsValuation} />
+            account ? (
+              <div className="grid min-w-0 gap-2">
+                {account.holdingsValuation ? (
+                  <HoldingsValueSummary valuation={account.holdingsValuation} />
+                ) : (
+                  <dl className="text-sm">
+                    <dt className="text-slate-500 dark:text-slate-400">Balance</dt>
+                    <dd className="break-all font-semibold">{formatMoney(account.currentBalance ?? 0, account.currency)}</dd>
+                  </dl>
+                )}
+                <ShowRecords
+                  key={account.id}
+                  scope="accounts"
+                  label={`the balance of ${account.name}`}
+                  query={{ accountId: account.id }}
+                  openingHistory={<OpeningBalanceHistory account={account} />}
+                />
+              </div>
             ) : undefined
           }
           draft={draft}

@@ -50,3 +50,7 @@ Confirming a link records when we fetched the bank balance (`ProviderAccount.bal
 ## Web
 
 Accounts open in a shared Form View with type-specific sections (holdings tab, credit-card billing, net contributions). The behavior is specified in `openspec/specs/account-form-view/spec.md`.
+
+## How a balance is calculated
+
+"How is this calculated?" on the account page (`GET /accounts/:id/breakdown`, also `/v1` and MCP `get_report` type `account_balance`) lists the opening balance with its changes, money in, money out, transfers in and out and settlement records, each with its transactions, in the account's currency. It uses the balance's own calculation, so the lines add up to the balance; a fee is only named on its row, never subtracted again. An investment or crypto account then adds each holding with its quantity, price, price date, rate and value, up to the account value. A holding without a price or rate is shown as unknown, never zero. Credit card statement periods and savings goals are not covered yet.
