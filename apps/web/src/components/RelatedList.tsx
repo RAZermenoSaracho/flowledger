@@ -3,6 +3,7 @@ import { Button } from "./Button";
 
 /** Literal class names per breakpoint, so Tailwind can see them. */
 const LAYOUT = {
+  never: { table: "", head: "", headRow: "", headCell: "", body: "", row: "", cell: "", right: "", label: "" },
   sm: {
     table: "sm:table",
     head: "sm:table-header-group sm:not-sr-only",
@@ -28,7 +29,8 @@ const LAYOUT = {
 };
 
 /**
- * A titled list of rows with caller-rendered cells: a `<table>` from `tableFrom` (default `sm`) up, stacked
+ * A titled list of rows with caller-rendered cells: a `<table>` from `tableFrom` (default `sm`; `never` for a list in a
+ * narrow column) up, stacked
  * label/value rows below (same DOM, switched by CSS, so an `EditableField` in a cell exists once). While stacked the header
  * row is for screen readers only and each cell shows its column label.
  * Holds no domain logic; whether rows live in a draft or are saved immediately is the caller's

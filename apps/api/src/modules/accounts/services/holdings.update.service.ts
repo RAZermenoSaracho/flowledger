@@ -1,4 +1,5 @@
 import {
+  allowedHoldingKinds,
   exceedsCurrencyPrecision,
   HOLDING_ACCOUNT_TYPES,
   MANUALLY_PRICED_HOLDING_KINDS,
@@ -53,6 +54,21 @@ function fieldError(field: string, message: string) {
   return badRequest(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
 }
 
+/** Adds the holding's current manual price to its history. */
+async function recordPrice(
+  tx: Prisma.TransactionClient,
+  holding: { id: string; manualUnitPrice: Prisma.Decimal | null; manualPriceCurrency: string | null; manualPricedAt: Date | null }
+) {
+  await tx.manualPricePoint.create({
+    data: {
+      holdingId: holding.id,
+      price: holding.manualUnitPrice!,
+      currency: holding.manualPriceCurrency!,
+      pricedAt: holding.manualPricedAt!
+    }
+  });
+}
+
 /** Builds the Prisma `update` data for one upsert item against the stored holding, enforcing the rules that depend on stored kind/code. */
 function updateData(item: HoldingUpsertInput, stored: ExistingHolding, now: Date): Prisma.HoldingUpdateInput {
   const data: Prisma.HoldingUpdateInput = {};
@@ -99,8 +115,9 @@ function updateData(item: HoldingUpsertInput, stored: ExistingHolding, now: Date
  * Applies an atomic holdings change set to an account in one Serializable transaction (retried on a serialization failure, 409 if contention persists), so a concurrent account type change cannot leave holdings on a type that cannot hold them: creates items without `id`, updates those with `id`
  * (quantity and/or manual valuation; a quantity-only edit keeps `manualPricedAt`), and deletes `remove` ids. Unmentioned holdings are untouched.
  * 404 for a foreign account or an id not belonging to this account and user; 400 when the account type cannot hold holdings,
- * or on a fiat precision or manual-price violation. Crypto accounts accept crypto only;
- * incompatible stored holdings may be removed but not updated. Unlinked stock/ETF and other require manual prices;
+ * or on a fiat precision or manual-price violation. Which kinds the account accepts is {@link allowedHoldingKinds};
+ * incompatible stored holdings may be removed but not updated. Every write of a manual price, currency or date also adds a
+ * `ManualPricePoint` in the same transaction. Unlinked stock/ETF and other require manual prices;
  * provider-linked stock/ETF (created with `exchange` + `quoteCurrency`, immutable afterwards) may omit or clear them.
  * A create whose `(kind, code, exchange)` the account already holds (NULL exchange included) is rejected with a 409
  * `duplicate_holding` naming the instrument (see `duplicateHolding`). The pre-check gives early feedback; the database unique
@@ -122,7 +139,7 @@ export async function applyHoldingChanges(
       toRefresh.length = 0;
       const account = await tx.account.findFirst({
         where: { id: accountId, userId },
-        select: { id: true, type: true }
+        select: { id: true, type: true, acceptsCrypto: true }
       });
       if (!account) throw notFound("Account");
       if (!(HOLDING_ACCOUNT_TYPES as readonly string[]).includes(account.type)) {
@@ -142,10 +159,16 @@ export async function applyHoldingChanges(
       const storedById = new Map(stored.map((holding) => [holding.id, holding]));
       if (new Set(ids).size !== storedById.size) throw notFound("Holding");
 
+      const allowed = allowedHoldingKinds(account);
       for (const item of changeSet.upsert) {
-        const kind = item.id ? storedById.get(item.id)!.kind : item.kind;
-        if (account.type === "crypto" && kind !== "crypto") {
-          throw fieldError("kind", "This asset type is not allowed in a crypto account; remove it or change the account type to Investment");
+        const kind = item.id ? storedById.get(item.id)!.kind : item.kind!;
+        if (!allowed.includes(kind)) {
+          throw fieldError(
+            "kind",
+            account.type === "crypto"
+              ? "This asset type is not allowed in a crypto account; remove it or change the account type to Investment"
+              : "This account does not accept crypto; turn on Accepts crypto for the account or remove the holding"
+          );
         }
       }
 
@@ -164,10 +187,9 @@ export async function applyHoldingChanges(
       for (const item of changeSet.upsert) {
         if (item.id) {
           const current = storedById.get(item.id)!;
-          await tx.holding.update({
-            where: { id: item.id, accountId, userId },
-            data: updateData(item, current, now)
-          });
+          const data = updateData(item, current, now);
+          const updated = await tx.holding.update({ where: { id: item.id, accountId, userId }, data });
+          if (data.manualPricedAt) await recordPrice(tx, updated);
           if (item.manualUnitPrice === null && current.exchange && current.code) {
             toRefresh.push({ symbol: current.code, exchange: current.exchange, quoteCurrency: current.quoteCurrency });
           }
@@ -183,7 +205,7 @@ export async function applyHoldingChanges(
           if (item.exchange && item.code && !item.manualUnitPrice) {
             toRefresh.push({ symbol: item.code, exchange: item.exchange, quoteCurrency: item.quoteCurrency ?? null });
           }
-          await tx.holding.create({
+          const created = await tx.holding.create({
             data: {
               userId,
               accountId,
@@ -203,6 +225,7 @@ export async function applyHoldingChanges(
                 : {})
             }
           });
+          if (item.manualUnitPrice) await recordPrice(tx, created);
         }
       }
     }, "The account was changed at the same time. Please retry", { retry: true });

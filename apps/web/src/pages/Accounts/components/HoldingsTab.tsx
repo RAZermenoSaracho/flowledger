@@ -1,9 +1,10 @@
 import { formatValuationTime } from "../../../utils/dateTime";
-import type {
-  AccountType,
-  Holding,
-  HoldingKind,
-  HoldingMissingReason
+import {
+  allowedHoldingKinds,
+  type AccountType,
+  type Holding,
+  type HoldingKind,
+  type HoldingMissingReason
 } from "@flowledger/shared";
 import { CurrencySelect } from "../../../components/CurrencySelect";
 import {
@@ -21,7 +22,6 @@ import type {
 } from "../types/accounts.types";
 import {
   addHoldingRow,
-  allowedHoldingKinds,
   isHoldingRowEdited,
   listingPatch,
   newHoldingDraft,
@@ -53,7 +53,7 @@ const MISSING_TEXT: Record<HoldingMissingReason, string> = {
 /**
  * Holdings tab of the account Form View (investment and crypto accounts). Rows live in `draft.values.holdings`, so
  * adding, editing and removing only change the draft; the page's Save sends them as one change set and Discard drops
- * them. Which asset types can be added follows `accountType` (crypto accounts: crypto only, no selector); a saved
+ * them. Which asset types can be added follows the saved `accountType` and `acceptsCrypto` (`allowedHoldingKinds`); a saved
  * holding of a type the account does not allow stays visible with a note and can only be removed. Quantities and
  * prices are shown exactly as stored; every value and timestamp comes from the API. A row edited since the last save
  * shows "Updates on Save" instead of its now-outdated value. A missing value reads "Price unavailable", never 0.
@@ -65,6 +65,7 @@ export function HoldingsTab({
   accountId,
   draft,
   accountType,
+  acceptsCrypto,
   accountCurrency,
   saved,
   isLoading,
@@ -73,6 +74,7 @@ export function HoldingsTab({
   accountId: string;
   draft: FormDraft<AccountDraft>;
   accountType: AccountType;
+  acceptsCrypto?: boolean;
   accountCurrency: string;
   saved: Holding[];
   isLoading: boolean;
@@ -82,7 +84,7 @@ export function HoldingsTab({
   const rows = draft.values.holdings;
   const savedById = new Map(saved.map((holding) => [holding.id, holding]));
   const liveErrors = validateHoldingRows(rows);
-  const allowedKinds = allowedHoldingKinds(accountType);
+  const allowedKinds = allowedHoldingKinds({ type: accountType, acceptsCrypto });
   const showTypes = allowedKinds.length > 1;
 
   function rowError(index: number, field: string, value: string) {
@@ -155,8 +157,9 @@ export function HoldingsTab({
           {badge}
           {isIncompatible(row) ? (
             <p className={mutedClassName}>
-              Not allowed in a crypto account. Remove it or change the account
-              type to Investment.
+              {accountType === "crypto"
+                ? "Not allowed in a crypto account. Remove it or change the account type to Investment."
+                : "This account does not accept crypto. Remove it or turn on Accepts crypto."}
             </p>
           ) : null}
         </div>
@@ -397,7 +400,7 @@ export function HoldingsTab({
       error={error}
       emptyText="No holdings yet. Add holdings to value this account."
       addLabel="Add holding"
-      onAdd={() => draft.update(addHoldingRow)}
+      onAdd={() => draft.update((current) => addHoldingRow(current, allowedKinds))}
       onRemove={(row) =>
         draft.update((current) => removeHoldingRow(current, row.draftId))
       }

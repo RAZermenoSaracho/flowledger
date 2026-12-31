@@ -100,7 +100,7 @@ export function GroupCategoriesSection({
 
   return (
     <>
-      <GroupBudgetSummary data={budgetsQuery.data} failed={budgetsQuery.isError} canManage={canManageActive} />
+      <GroupBudgetSummary groupId={groupId} data={budgetsQuery.data} failed={budgetsQuery.isError} canManage={canManageActive} />
       <ListView
         title="Group categories"
         actions={

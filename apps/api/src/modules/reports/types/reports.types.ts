@@ -23,6 +23,8 @@ export type ReportAmountMode = "net" | "gross";
 export type CurrencyGroupedSum = {
   _sum: { amount: import("@prisma/client").Prisma.Decimal | null };
   executionCurrency: string;
+  /** Set on accepted shares: others' and the user's own are each converted apart, as the category records list them. */
+  line?: "others" | "own";
 };
 
 /** One expense considered by recurring detection. */

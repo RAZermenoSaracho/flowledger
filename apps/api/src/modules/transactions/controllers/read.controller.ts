@@ -34,7 +34,7 @@ export async function getImportedTransactionsPendingCountHandler(
 /** Lists transactions matching the DSQL expression in the `query` query param. */
 export async function getTransactions(req: Request, res: Response) {
   const rawQuery = req.query.query as string | undefined;
-  const result = await listTransactions(req.user!.id, rawQuery);
+  const result = await listTransactions(req.user!.id, rawQuery, req.query.timeZone as string | undefined);
   res.json({ data: serialize(result.data), meta: result.meta });
 }
 
@@ -44,7 +44,7 @@ export async function getTransactionsSummaryHandler(
   res: Response
 ) {
   const rawQuery = req.query.query as string | undefined;
-  const summary = await getTransactionsSummary(req.user!.id, rawQuery);
+  const summary = await getTransactionsSummary(req.user!.id, rawQuery, req.query.timeZone as string | undefined);
   res.json(summary);
 }
 

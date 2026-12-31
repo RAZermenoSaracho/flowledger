@@ -69,6 +69,7 @@ function mockTx(overrides: Record<string, unknown> = {}) {
     transaction: {
       update: vi.fn().mockResolvedValue({ id: "txn-1", type: "expense", amount: 50 })
     },
+    providerImportedTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     transactionCorrection: { create: vi.fn() },
     sharedExpense: { updateMany: vi.fn() },
     ...overrides

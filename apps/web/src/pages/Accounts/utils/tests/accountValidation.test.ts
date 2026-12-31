@@ -8,6 +8,7 @@ const valid: AccountDraft = {
   identifier: "",
   currency: "USD",
   initialBalance: "10",
+  acceptsCrypto: false,
   creditLimit: "",
   statementClosingDay: "",
   paymentDueRule: "",
