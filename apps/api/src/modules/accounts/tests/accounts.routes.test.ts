@@ -255,12 +255,12 @@ describe("/accounts/:id/holdings", () => {
   async function setupHoldings(type: "crypto" | "investment" | "checking" = "investment") {
     const { token } = await createAuthedUser(app);
     const auth = (req: request.Test) => req.set("Authorization", `Bearer ${token}`);
-    const accountId = (await auth(request(app).post("/accounts")).send({ name: "Wallet", type, currency: "USD" })).body
+    const accountId = (await auth(request(app).post("/accounts")).send({ name: "Wallet", type, currency: "USD", ...(type === "investment" ? { acceptsCrypto: true } : {}) })).body
       .account.id as string;
     return { auth, accountId };
   }
 
-  const cash = { kind: "fiat", code: "USD", quantity: "250.50" };
+  const cash = { kind: "crypto", code: "USDT", quantity: "250.50", manualUnitPrice: "1", manualPriceCurrency: "USD" };
   const btc = {
     kind: "crypto",
     code: "BTC",
@@ -279,7 +279,7 @@ describe("/accounts/:id/holdings", () => {
     const patched = await auth(request(app).patch(`/accounts/${accountId}/holdings`)).send({ upsert: [cash, btc] });
 
     expect(patched.status).toBe(200);
-    expect(patched.body.valuation).toMatchObject({ currency: "USD", value: "850.50", status: "complete", missingCount: 0 });
+    expect(patched.body.valuation).toMatchObject({ currency: "USD", value: "850.50", cash: "0.00", status: "complete", missingCount: 0 });
     const hBtc = patched.body.holdings.find((h: { code: string }) => h.code === "BTC");
     expect(hBtc).toMatchObject({ quantity: "0.010000000000000001", manualUnitPrice: "60000" });
     expect(hBtc.valuation).toMatchObject({ source: "manual", priceCurrency: "USD" });
@@ -296,7 +296,7 @@ describe("/accounts/:id/holdings", () => {
     const byCode = (code: string) => created.body.holdings.find((h: { code: string }) => h.code === code);
 
     const next = await auth(request(app).patch(`/accounts/${accountId}/holdings`)).send({
-      upsert: [{ id: byCode("USD").id, quantity: "100" }],
+      upsert: [{ id: byCode("USDT").id, quantity: "100" }],
       remove: [byCode("BTC").id]
     });
     expect(next.status).toBe(200);
@@ -307,7 +307,7 @@ describe("/accounts/:id/holdings", () => {
   it("returns 400 for an invalid body or an ineligible account type, and 409 for a duplicate asset", async () => {
     const { auth, accountId } = await setupHoldings();
     const path = `/accounts/${accountId}/holdings`;
-    expect((await auth(request(app).patch(path)).send({ upsert: [{ kind: "fiat", code: "USD", quantity: "10.005" }] })).status).toBe(400);
+    expect((await auth(request(app).patch(path)).send({ upsert: [{ kind: "fiat", code: "EUR", quantity: "10.005" }] })).status).toBe(400);
     expect((await auth(request(app).patch(path)).send({})).status).toBe(400);
     expect((await auth(request(app).patch(path)).send({ upsert: [cash, cash] })).status).toBe(409);
 
@@ -340,7 +340,7 @@ describe("/accounts/:id/holdings", () => {
     const cashId = created.body.holdings[0].id as string;
 
     const failed = await auth(request(app).patch(path)).send({
-      upsert: [{ id: cashId, quantity: "1" }, { kind: "fiat", code: "USD", quantity: "5" }]
+      upsert: [{ id: cashId, quantity: "1" }, cash]
     });
     expect(failed.status).toBe(409);
     expect((await auth(request(app).get(path))).body.holdings[0].quantity).toBe("250.5");
@@ -386,10 +386,10 @@ describe("/accounts/:id/holdings", () => {
     expect((await auth(request(app).delete(`/accounts/${to}?confirm=true`))).status).toBe(204);
     expect(await prisma.transaction.count({ where: { accountId: from, transferToAccountId: null } })).toBe(1);
   });
-  it.each(["fiat", "stock"])("rejects %s in a crypto account without persisting it", async (kind) => {
+  it.each(["etf", "stock"])("rejects %s in a crypto account without persisting it", async (kind) => {
     const { auth, accountId } = await setupHoldings("crypto");
     const path = `/accounts/${accountId}/holdings`;
-    const response = await auth(request(app).patch(path)).send({ upsert: [{ kind, code: kind === "fiat" ? "USD" : "AAPL", quantity: "1", ...(kind === "stock" ? { manualUnitPrice: "10", manualPriceCurrency: "USD" } : {}) }] });
+    const response = await auth(request(app).patch(path)).send({ upsert: [{ kind, code: "AAPL", quantity: "1", manualUnitPrice: "10", manualPriceCurrency: "USD" }] });
     expect(response.status).toBe(400);
     expect((await auth(request(app).get(path))).body).toMatchObject({ holdings: [], valuation: { value: "0.00", status: "empty", holdingCount: 0 } });
   });
@@ -410,11 +410,11 @@ describe("/accounts/:id/holdings", () => {
     expect((await auth(request(app).put(`/accounts/${accountId}`)).send({ type: "crypto" })).status).toBe(400);
   });
 
-  it("keeps incompatible stored cash readable, rejects updates and allows removal", async () => {
+  it("keeps an incompatible stored holding readable, rejects updates and allows removal", async () => {
     const { auth, accountId } = await setupHoldings("crypto");
     const { prisma } = await import("../../../db/prisma.js");
     const account = await prisma.account.findUniqueOrThrow({ where: { id: accountId } });
-    const holding = await prisma.holding.create({ data: { accountId, userId: account.userId, kind: "fiat", code: "USD", quantity: "10" } });
+    const holding = await prisma.holding.create({ data: { accountId, userId: account.userId, kind: "stock", code: "AAPL", quantity: "1", manualUnitPrice: "10", manualPriceCurrency: "USD", manualPricedAt: new Date() } });
     const path = `/accounts/${accountId}/holdings`;
     expect((await auth(request(app).get(path))).body.valuation).toMatchObject({ value: "10.00", holdingCount: 1 });
     expect((await auth(request(app).patch(path)).send({ upsert: [{ id: holding.id, quantity: "20" }] })).status).toBe(400);

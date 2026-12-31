@@ -134,9 +134,14 @@ export function CategoryCard({
           Limit {formatMoney(pendingBudget.limit, pendingBudget.currency)} is not counted until it is set again in the group currency.
         </p>
       ) : null}
-      {budget && budgetMonth ? (
+      {budget && (budgetMonth || category.groupId) ? (
         <div className="relative z-10 mt-2">
-          <ShowRecords scope="category-budgets" label={category.name} query={{ categoryId: category.id, currency: budget.currency, ...monthDays(budgetMonth) }} />
+          <ShowRecords
+            scope="category-budgets"
+            label={category.name}
+            // A group budget's month and currency are the group's own, which the server applies.
+            query={{ categoryId: category.id, currency: budget.currency, ...(category.groupId ? { scope: "group" as const } : monthDays(budgetMonth!)) }}
+          />
         </div>
       ) : null}
       <ActionError message={error} />

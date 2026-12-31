@@ -142,6 +142,7 @@ A financial account owned by a user. Can be manual (user-created) or linked to a
 | `initialBalance` | Decimal(30,18) | Starting balance; locked currency once any transaction references the account |
 | `isArchived` | Boolean | Soft delete |
 | `archivedAt` | DateTime? | When archived |
+| `acceptsCrypto` | Boolean | Default `false`; whether an `investment` account may hold crypto, always `false` for other types |
 | `creditLimit` | Decimal(38,18)? | Credit cards only; card limit in the account currency |
 | `statementClosingDay` | Int? | Credit cards only; day of month (1-31) the statement closes, clamped to short months |
 | `paymentDueRule` | PaymentDueRule? | Credit cards only; how the due date derives from the closing date |
@@ -155,7 +156,7 @@ The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `b
 
 Relations: `transactions` (from account), `transferDestinationTransactions` (to account in transfers), `providerAccounts`, `holdings`
 
-Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept only crypto holdings; investment accounts accept all five kinds.
+Only `investment` and `crypto` accounts may have holdings. Their value is the account balance (their cash) plus the sum of known holding values (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept crypto and cash holdings; investment accounts accept every kind, crypto only with `acceptsCrypto`.
 
 ---
 
@@ -183,6 +184,19 @@ One position in an `investment` or `crypto` account. Quantities are manual; valu
 | `manualPriceCurrency` | String? | Currency of the manual price, stored as entered |
 | `manualPricedAt` | DateTime? | When the manual valuation was set (or the date the user entered); unchanged by quantity-only edits |
 | `createdAt` / `updatedAt` | DateTime | |
+
+### ManualPricePoint
+
+History of a holding's manual prices, written in the same transaction as the holding. Nothing reads it yet. It has no `userId`: any future read goes through the owned holding.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String | PK |
+| `holdingId` | String | FK → Holding (cascade), indexed |
+| `price` | Decimal(38,18) | Manual unit price |
+| `currency` | String | Currency of the price |
+| `pricedAt` | DateTime | Valuation date of the price |
+| `createdAt` | DateTime | |
 
 ### SecurityQuote
 
@@ -433,7 +447,7 @@ Deleting a user deletes the reversal rows they are a party of (cascade on both u
 
 ### TransactionCorrection
 
-Append-only history of financial edits and deletions. Forward-only: nothing is backfilled and creation writes no row.
+Append-only history of financial edits and deletions. Changes of an account's `initialBalance` are stored here too, with the account id as `transactionId`, `previous` `{initialBalance}` and `corrected` `{initialBalance, reason, transactionIds}` (`bank_link`, `manual_edit`, `historical_import`, `transaction_edit`, `transaction_delete`, `cash_migration`). Forward-only: nothing is backfilled and creation writes no row.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -518,6 +532,7 @@ A bank account imported from a provider. Links to a user's FlowLedger Account on
 | `providerAccountId` | String | Provider's account ID |
 | `institutionMetadata` | Json? | Raw institution data |
 | `accountMetadata` | Json? | `{name, type, currency, balance}` |
+| `balanceAsOf` | DateTime? | When we fetched the bank balance behind the linked account; set on confirming a link, `null` when unknown ([Accounts](../domains/accounts/README.md#bank-balance-snapshot)) |
 | `status` | String | `active`, `sync_failed`, `reconnect_required` |
 | `failureReason` | String? | Error message if failed |
 | `requiresManualReconnect` | Boolean | True when connection requires re-auth |
@@ -674,7 +689,7 @@ Index: `lastSeenAt`. Removed on graceful shutdown; stale rows are deleted after 
 
 ```
 User
- ├── Account (manual or linked to ProviderAccount) → Holding (investment/crypto only)
+ ├── Account (manual or linked to ProviderAccount) → Holding (investment/crypto only) → ManualPricePoint
  │                                                └── CreditCardPeriodOverride (credit cards only)
  ├── Transaction → SharedExpense → SharedExpenseParticipant → SettlementRequest
  ├── Category (personal)

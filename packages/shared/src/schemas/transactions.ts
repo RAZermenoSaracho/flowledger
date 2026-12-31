@@ -205,7 +205,9 @@ export const updateTransactionSchema = baseTransactionSchema
 // `classificationSchema`/`transactionFilterTypeSchema` below as it
 // rewrites it into a real condition.
 export const transactionsQueryParamSchema = z.object({
-  query: z.string().max(4000).optional()
+  query: z.string().max(4000).optional(),
+  /** IANA zone in which a bare `YYYY-MM-DD` date condition is a calendar day; omitted: the profile zone, else UTC. */
+  timeZone: timeZoneSchema.optional()
 });
 
 export const transactionFilterTypeSchema = z.enum(TRANSACTION_FILTER_TYPES);

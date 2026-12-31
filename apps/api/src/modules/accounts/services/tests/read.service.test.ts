@@ -248,7 +248,7 @@ describe("listAccounts — holdings valuation", () => {
     expect(byId.plain!.currentBalance).toBe("10");
     expect(byId.inv!.holdingsValuation).toEqual({
       currency: "USD",
-      value: "850.00",
+      cash: "1000.00", value: "1850.00",
       status: "complete",
       missingCount: 0,
       holdingCount: 1, outdatedAsOf: null
@@ -258,11 +258,11 @@ describe("listAccounts — holdings valuation", () => {
 });
 
 describe("empty holding accounts", () => {
-  it.each(["investment", "crypto"])("returns an empty valuation for %s despite ledger funds", async (type) => {
+  it.each(["investment", "crypto"])("counts the cash of an empty %s account", async (type) => {
     prismaMock.account.findMany.mockResolvedValue([{ id: "inv", type, currency: "USD", initialBalance: new Prisma.Decimal("1000"), providerAccounts: [] }] as never);
     prismaMock.holding.findMany.mockResolvedValue([]);
     const result = await listAccounts("user-1", undefined);
-    expect(result[0]!.holdingsValuation).toEqual({ currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null });
+    expect(result[0]!.holdingsValuation).toEqual({ currency: "USD", cash: "1000.00", value: "1000.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null });
   });
 });
 
@@ -279,8 +279,8 @@ describe("listAccounts — contributions", () => {
     const result = serialize(await listAccounts("user-1", undefined));
     expect(result[0]!.contributions).toBeNull();
     expect(result[1]!.contributions).toBeNull();
-    expect(result[2]!).toMatchObject({ contributions: { incoming: "20.00", outgoing: "0.00", net: "20.00", transferCount: 1, excludedCount: 0 }, holdingsValuation: { value: "0.00", status: "empty" } });
-    expect(result[3]!).toMatchObject({ contributions: { incoming: "0.00", outgoing: "3.00", net: "-3.00" }, holdingsValuation: { value: "0.00", status: "empty" } });
+    expect(result[2]!).toMatchObject({ contributions: { incoming: "20.00", outgoing: "0.00", net: "20.00", transferCount: 1, excludedCount: 0 }, holdingsValuation: { value: "119.00", status: "empty" } });
+    expect(result[3]!).toMatchObject({ contributions: { incoming: "0.00", outgoing: "3.00", net: "-3.00" }, holdingsValuation: { value: "96.00", status: "empty" } });
     expect(prismaMock.transaction.findMany).toHaveBeenCalledTimes(1);
   });
 });
@@ -328,9 +328,9 @@ describe("listAccounts — savings goal", () => {
     expect(await goalOf(extra)).toBeNull();
   });
 
-  it("marks a holding account without holdings as partial", async () => {
+  it("measures the goal of a holding account without holdings against its cash", async () => {
     prismaMock.holding.findMany.mockResolvedValue([]);
-    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "0", partial: true });
+    expect(await goalOf({ type: "investment" })).toMatchObject({ current: "250", partial: false });
   });
 
   it("dates the total behind a goal when a market price failed to refresh", async () => {

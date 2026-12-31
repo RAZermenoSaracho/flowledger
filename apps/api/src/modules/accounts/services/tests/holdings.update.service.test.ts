@@ -20,6 +20,8 @@ beforeEach(() => {
   vi.mocked(getAccountHoldings).mockResolvedValue(body);
   prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "crypto" } as never);
   prismaMock.holding.findMany.mockResolvedValue([]);
+  prismaMock.holding.create.mockResolvedValue({ id: "h-new" } as never);
+  prismaMock.holding.update.mockResolvedValue({ id: "h1" } as never);
 });
 
 const apply = (changeSet: Record<string, unknown>) =>
@@ -44,7 +46,7 @@ describe("applyHoldingChanges isolation", () => {
 
 describe("applyHoldingChanges", () => {
   it("creates, updates and removes inside one transaction and returns the GET body", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findMany.mockResolvedValue([stored("h1"), stored("h2")] as never);
 
     const result = await apply({
@@ -129,7 +131,7 @@ describe("applyHoldingChanges", () => {
   });
 
   it("on a unique violation blames the create the account now holds", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.create.mockRejectedValue(p2002());
     prismaMock.holding.findMany.mockResolvedValue([{ kind: "crypto", code: "ETH", exchange: null }] as never);
     await expect(
@@ -141,7 +143,7 @@ describe("applyHoldingChanges", () => {
   });
 
   it("pre-checks a linked create and 409s naming the listing with its exchange", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findFirst.mockResolvedValue({ id: "h1" } as never);
     await expect(apply({ upsert: [linkedAapl] })).rejects.toMatchObject({
       statusCode: 409,
@@ -155,7 +157,7 @@ describe("applyHoldingChanges", () => {
   });
 
   it("propagates a mid-change failure out of the transaction so nothing is committed", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind: "fiat", code: "USD" })] as never);
     await expect(
       apply({
@@ -166,7 +168,7 @@ describe("applyHoldingChanges", () => {
   });
 
   it("re-checks fiat precision and manual price against the stored kind and code", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind: "fiat", code: "USD" })] as never);
     await expect(apply({ upsert: [{ id: "h1", quantity: "10.005" }] })).rejects.toMatchObject({ statusCode: 400 });
     await expect(
@@ -207,7 +209,7 @@ describe("applyHoldingChanges", () => {
 });
 
 describe("holding kind rules", () => {
-  it.each(["fiat", "stock"])("rejects %s creates in crypto accounts before writing", async (kind) => {
+  it.each(["stock", "etf", "other"])("rejects %s creates in crypto accounts before writing", async (kind) => {
     await expect(apply({ upsert: [{ kind, code: "USD", quantity: "1" }] })).rejects.toMatchObject({ statusCode: 400, details: { issues: { fieldErrors: { kind: [expect.any(String)] } } } });
     expect(prismaMock.holding.create).not.toHaveBeenCalled();
     expect(prismaMock.holding.update).not.toHaveBeenCalled();
@@ -215,13 +217,13 @@ describe("holding kind rules", () => {
   });
 
   it.each(["crypto", "fiat", "stock", "etf", "other"])("creates investment kind %s", async (kind) => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     await apply({ upsert: [{ kind, ...(kind === "other" ? { name: "Gold", unit: "oz" } : { code: kind === "fiat" ? "USD" : "BTC" }), quantity: "1", ...(kind !== "fiat" ? { manualUnitPrice: "2", manualPriceCurrency: "EUR" } : {}) }] });
     expect(prismaMock.holding.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ kind, ...(kind === "other" ? { code: null, name: "Gold", unit: "oz" } : {}) }) }));
   });
 
   it("rejects incompatible stored updates but allows removal", async () => {
-    prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind: "fiat", code: "USD" })] as never);
+    prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind: "stock", code: "AAPL" })] as never);
     await expect(apply({ upsert: [{ id: "h1", quantity: "2" }] })).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.holding.update).not.toHaveBeenCalled();
     await apply({ remove: ["h1"] });
@@ -229,14 +231,14 @@ describe("holding kind rules", () => {
   });
 
   it.each(["stock", "etf", "other"])("rejects clearing the manual price on %s", async (kind) => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind, manualUnitPrice: dec("1") })] as never);
     await expect(apply({ upsert: [{ id: "h1", manualUnitPrice: null }] })).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.holding.update).not.toHaveBeenCalled();
   });
 
   it("checks name and unit against stored kind", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     prismaMock.holding.findMany.mockResolvedValue([stored("h1", { kind: "other" })] as never);
     await expect(apply({ upsert: [{ id: "h1", name: null }] })).rejects.toMatchObject({ statusCode: 400 });
     prismaMock.holding.findMany.mockResolvedValue([stored("h1")] as never);
@@ -250,7 +252,7 @@ describe("provider-linked securities", () => {
   const newLinked = { kind: "stock", code: "AAPL", exchange: "XNGS", quoteCurrency: "USD", name: "Apple Inc.", quantity: "10" };
 
   beforeEach(() => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: true } as never);
     vi.mocked(refreshSecurityQuotes).mockResolvedValue(undefined);
   });
 
@@ -336,5 +338,51 @@ describe("refreshAccountHoldings", () => {
     prismaMock.holding.findMany.mockResolvedValue([{ code: "AAPL", exchange: "XNGS", quoteCurrency: "USD" }] as never);
     vi.mocked(refreshSecurityQuotes).mockRejectedValue(new Error("boom"));
     expect(await refreshAccountHoldings("user-1", "acc-1")).toBe(body);
+  });
+});
+
+describe("account asset rules", () => {
+  const btc = { kind: "crypto", code: "BTC", quantity: "1" };
+
+  it("rejects crypto in an investment account that does not accept it, naming kind", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment", acceptsCrypto: false } as never);
+    await expect(apply({ upsert: [btc] })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { kind: [expect.stringContaining("Accepts crypto")] } } }
+    });
+    expect(prismaMock.holding.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts cash in a crypto account", async () => {
+    await apply({ upsert: [{ kind: "fiat", code: "USD", quantity: "10" }] });
+    expect(prismaMock.holding.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.manualPricePoint.create).not.toHaveBeenCalled();
+  });
+
+  const pricedAt = new Date("2026-01-02T00:00:00Z");
+  const row = { id: "h1", manualUnitPrice: dec("9"), manualPriceCurrency: "EUR", manualPricedAt: pricedAt };
+  const point = { data: { holdingId: "h1", price: dec("9"), currency: "EUR", pricedAt } };
+
+  it("records a price point when a create sets a manual price", async () => {
+    prismaMock.holding.create.mockResolvedValue(row as never);
+    await apply({ upsert: [{ ...btc, manualUnitPrice: "9", manualPriceCurrency: "EUR" }] });
+    expect(prismaMock.manualPricePoint.create).toHaveBeenCalledWith(point);
+  });
+
+  it.each([{ manualUnitPrice: "9" }, { manualPriceCurrency: "EUR" }, { manualPricedAt: pricedAt }])(
+    "records a price point when an update writes %o",
+    async (change) => {
+      prismaMock.holding.findMany.mockResolvedValue([stored("h1", { manualUnitPrice: dec("8") })] as never);
+      prismaMock.holding.update.mockResolvedValue(row as never);
+      await apply({ upsert: [{ id: "h1", ...change }] });
+      expect(prismaMock.manualPricePoint.create).toHaveBeenCalledWith(point);
+    }
+  );
+
+  it.each([{ quantity: "2" }, { manualUnitPrice: null }])("records none for %o", async (change) => {
+    prismaMock.holding.findMany.mockResolvedValue([stored("h1", { manualUnitPrice: dec("8") })] as never);
+    prismaMock.holding.update.mockResolvedValue({ ...row, manualUnitPrice: null, manualPricedAt: null } as never);
+    await apply({ upsert: [{ id: "h1", ...change }] });
+    expect(prismaMock.manualPricePoint.create).not.toHaveBeenCalled();
   });
 });

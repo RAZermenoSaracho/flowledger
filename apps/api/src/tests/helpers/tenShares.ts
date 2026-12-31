@@ -48,7 +48,7 @@ export async function groupCategories(app: Express, owner: CorrectionActor, grou
  * The owner's Group expense of 11000 with ten shares of 1000: two proposed, one rejected, three accepted and unpaid, one
  * that paid 400, two that paid in full by request and one the owner settled directly. The owner's account starts at 0.
  */
-export async function tenShares(app: Express) {
+export async function tenShares(app: Express, date = "2024-03-10") {
   const owner = await correctionActor(app, "0");
   const people = await Promise.all(Array.from({ length: 10 }, () => correctionActor(app)));
   const groupId = (await owner.as(request(app).post("/groups")).send({ name: "Trip" })).body.group.id as string;
@@ -58,7 +58,7 @@ export async function tenShares(app: Express) {
   }
   const groupCategory = await groupCategories(app, owner, groupId);
   const created = await owner.as(request(app).post("/transactions")).send({
-    name: "Trip", amount: "11000", type: "expense", date: "2024-03-10", accountId: owner.accountId, groupId,
+    name: "Trip", amount: "11000", type: "expense", date, accountId: owner.accountId, groupId,
     categoryId: groupCategory.expense
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -105,5 +105,5 @@ export async function tenShares(app: Express) {
       .send({ amount, accountId: person.accountId, categoryId: groupCategory.expense });
   };
   const approve = (requestId: string) => owner.approve(requestId, groupCategory.income);
-  return { owner, people, txId, sharedExpenseId, groupId, ids, figures, others, ask, approve };
+  return { owner, people, txId, sharedExpenseId, groupId, groupCategory, ids, figures, others, ask, approve };
 }

@@ -69,7 +69,7 @@ function totalFigures(valued: ReturnType<typeof categoryFigures>[], pending = fa
 }
 
 /** Spending of every category not in `countedIds`, including spending with no category. */
-function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
+export function spendingOutside(currency: string, countedIds: Set<string>, totals: Totals) {
   const idOfKey = (key: string) => key.slice("expense:".length);
   let spent = zero;
   let converted = false;
@@ -134,7 +134,7 @@ async function groupSpending(userId: string, currency: string, totals: Totals) {
 }
 
 /** The local month of `timeZone` as report filters. */
-function currentMonth(timeZone: string) {
+export function currentMonth(timeZone: string) {
   const today = localDateOf(new Date(), timeZone);
   const month = `${today.y}-${String(today.m).padStart(2, "0")}`;
   const lastDay = new Date(Date.UTC(today.y, today.m, 0)).getUTCDate();
@@ -146,13 +146,22 @@ function currentMonth(timeZone: string) {
  * The one zone a group's month follows for every viewer: the profile zone of its earliest admin who has one (the creator
  * while still an admin), else UTC.
  */
-async function groupTimeZone(groupId: string) {
+export async function groupTimeZone(groupId: string) {
   const admin = await prisma.groupMember.findFirst({
     where: { groupId, role: "admin", user: { timeZone: { not: null } } },
     orderBy: { createdAt: "asc" },
     select: { user: { select: { timeZone: true } } }
   });
   return admin?.user.timeZone ?? "UTC";
+}
+
+/** The limits of the group's active expense categories, for a member. */
+export function groupBudgetRows(userId: string, groupId: string) {
+  return prisma.groupCategoryBudget.findMany({
+    where: { category: { groupId, type: "expense", isArchived: false, group: { members: { some: { userId } } } } },
+    select: { categoryId: true, amount: true, currency: true, category: { select: { name: true, color: true } } },
+    orderBy: { category: { name: "asc" } }
+  });
 }
 
 /**
@@ -172,11 +181,7 @@ async function listGroupBudgets(userId: string, groupId: string) {
   const { month, filters } = currentMonth(timeZone);
   if (!currency) return { month, timeZone, currency: null, budgets: [], total: null, unbudgeted: null, spending: null, pending: [], disclosures: [] };
 
-  const rows = await prisma.groupCategoryBudget.findMany({
-    where: { category: { groupId, type: "expense", isArchived: false, group: { members: { some: { userId } } } } },
-    select: { categoryId: true, amount: true, currency: true, category: { select: { name: true, color: true } } },
-    orderBy: { category: { name: "asc" } }
-  });
+  const rows = await groupBudgetRows(userId, groupId);
   const gaps = { unconverted: new Set<string | null>(), outdated: new Set<string | null>() };
   const date = dateRangeWhere(filters);
   const totals = {

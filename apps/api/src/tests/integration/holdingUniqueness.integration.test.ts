@@ -118,8 +118,8 @@ describe("concurrent creates of the same holding", () => {
 
   it("lets exactly one of five simultaneous fiat cash creates win", async () => {
     const accountId = await newAccount();
-    expectOneWinner(await race(accountId, { kind: "fiat", code: "USD", quantity: "10" }, 5), "USD", {
-      kind: "fiat", code: "USD", exchange: null
+    expectOneWinner(await race(accountId, { kind: "fiat", code: "EUR", quantity: "10" }, 5), "EUR", {
+      kind: "fiat", code: "EUR", exchange: null
     });
     expect(await rows(accountId)).toHaveLength(1);
   });
@@ -166,14 +166,13 @@ describe("concurrent creates of the same holding", () => {
     const before = await prisma.transaction.findMany({ where: { accountId } });
     expect(before).toHaveLength(1);
 
-    expectOneWinner(await race(accountId, { kind: "fiat", code: "USD", quantity: "100" }, 5), "USD", {
-      kind: "fiat", code: "USD", exchange: null
-    });
+    const item = { kind: "stock", code: "ACME", quantity: "100", manualUnitPrice: "1", manualPriceCurrency: "USD" };
+    expectOneWinner(await race(accountId, item, 5), "ACME", { kind: "stock", code: "ACME", exchange: null });
 
     const read = await request(app).get(`/accounts/${accountId}/holdings`).set(auth);
     expect(read.status).toBe(200);
     expect(read.body.holdings).toHaveLength(1);
-    expect(read.body.valuation).toMatchObject({ value: "100.00", holdingCount: 1 });
+    expect(read.body.valuation).toMatchObject({ cash: "-5.00", value: "95.00", holdingCount: 1 });
     expect(await prisma.transaction.findMany({ where: { accountId } })).toEqual(before);
   });
 });

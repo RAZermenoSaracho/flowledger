@@ -6,6 +6,7 @@ export const DISCLOSURE_TEXT: Record<FinancialOverviewDisclosure, string> = {
   rates_missing: "Some items have no price or exchange rate and are excluded.",
   past_month_current_rates: "Last month's amounts in other currencies are converted at current rates.",
   investment_recorded_balance: "Investment and crypto accounts without holdings count at recorded balance, not market value.",
+  negative_account_cash: "An investment or crypto account has negative cash, which lowers net worth. Check for a missing deposit or a wrong initial balance.",
   investment_without_holdings: "Investment and crypto accounts without holdings count as zero until you add holdings.",
   crypto_usdt_as_usd: "Crypto prices are Binance USDT quotes, converted as USDT = USD.",
   stale_prices: "Includes a price that is not current: the last one received is used.",

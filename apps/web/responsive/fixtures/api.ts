@@ -60,7 +60,11 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
       from: "987654321.99", to: "0", paid: "987654321.99", acceptance: "accepted", pendingRequestIds: ["sr-1"]
     }))
   } })],
-  ["GET", /^\/categories$/, (c) => J({ categories: none(c) ? [] : CATEGORIES })],
+  ["GET", /^\/categories$/, (c) => {
+    // A Group's categories carry its id, which is what offers their budget's calculation.
+    const groupId = c.params.get("groupId");
+    return J({ categories: none(c) ? [] : CATEGORIES.map((category) => (groupId ? { ...category, groupId } : category)) });
+  }],
   ["GET", /^\/categories\/budgets$/, (c) => c.params.get("groupId") ? J({
     month: "2026-11", currency: "MXN", timeZone: "America/Argentina/ComodRivadavia",
     budgets: [{ categoryId: "cat-food", name: "Hotels", color: null, currency: "MXN", limit: "1000", spent: "987654321.99", remaining: "-987653321.99", percent: 98765432.19, partial: true, note: "Partial figure: amounts without an exchange rate are not included." }],
@@ -74,12 +78,17 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
-  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null } })],
+  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", cash: "0.00", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null } })],
   ["GET", /^\/accounts\/acc-card\/credit-card$/, () => J(CARD_BILLING)],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
   ["GET", /^\/providers\/connectors$/, () => J({ connectors: [] })],
-  ["GET", /^\/transactions\/summary$/, (c) => J({ income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99 })],
+  ["GET", /^\/reports\/category-records$/, () => J({ categoryId: "c", scope: "group", currency: "MXN", total: "98765432109.76", rounding: "0.01", partial: true, settlements: { count: 1, rows: [{ transactionId: "tx-long", name: "A very long settlement record name that must wrap on a narrow phone screen without scrolling", date: "2026-12-01T12:00:00.000Z", amount: "123456789012.123456", currency: "USD" }] }, excluded: ["SHIB"], disclosures: ["rates_missing"], lines: [
+    { key: "expenses", subtotal: "123456789.75", partial: true, rounding: "-0.01", count: 1, currencies: [{ currency: "USD", amount: "123456789012.123456", converted: null, rate: null, rateAsOf: null, outdated: false }], rows: [{ id: "t", name: "A very long dinner name that must wrap on a narrow phone screen without scrolling", date: null, amount: "123456789012.123456", currency: "USD", from: "USD", summed: "123456789012.123456", counted: null, applied: false, rate: null, rateAsOf: null, outdated: false, transactionId: "tx-long" }] },
+    { key: "otherMembers", subtotal: "98641975320.01", partial: true, rounding: "0", count: null, currencies: [], rows: [] }] })],
+  ["GET", /^\/transactions\/summary$/, (c) => J({ currency: "MXN", income: none(c) ? 0 : 45000, expenses: none(c) ? 0 : 987654321.99, balance: none(c) ? 0 : -987609321.99,
+    byCurrency: none(c) ? [] : [{ currency: "MXN", income: 45000, expenses: 987654321.99 }, { currency: "USD", income: 123456789012.5, expenses: 98765432109.75 }],
+    estimated: !none(c), partial: !none(c), excluded: none(c) ? [] : ["XMR", "DAI", "SHIB"], disclosures: none(c) ? [] : ["rates_missing"] })],
   ["GET", /^\/transactions\/imported\/pending-count$/, (c) => J({ count: none(c) ? 0 : 2 })],
   ["GET", /^\/transactions\/imported$/, (c) => J({ importedTransactions: none(c) ? [] : [{
     id: "imp-1", provider: "syncfy", providerAccountId: "p-1", providerTransactionId: "t-1", description: `${LONG_SENTENCE} ${UNBROKEN}`,
@@ -99,12 +108,13 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
   ["GET", /^\/reports\/asset-allocation$/, (c) => J(none(c)
-    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null }
+    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], negativeCash: [], accountsWithoutHoldings: [], oldestPriceAt: null }
     : {
       currency: "MXN", total: 987654321.99, partial: true,
       rows: [{ kind: "crypto", value: 987000000, percent: 99.9 }, { kind: "etf", value: 654321.99, percent: 0.1 }],
       excluded: ["Averyveryveryverylonginvestmentaccountnamewithoutanyspaces · UNPRICEDSYMBOLWITHAVERYLONGCODE"],
       stale: [{ name: "International brokerage account · VWRA", asOf: "2025-01-05T10:00:00.000Z" }],
+      negativeCash: ["Averyveryveryverylonginvestmentaccountwithnegativecashandnospaces"],
       accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"],
       oldestPriceAt: "2025-01-05T10:00:00.000Z"
     })],
@@ -120,7 +130,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN",
     netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },
-    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "investment_without_holdings"]
+    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "negative_account_cash"]
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
   ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>
