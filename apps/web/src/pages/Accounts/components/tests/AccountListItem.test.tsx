@@ -86,12 +86,18 @@ describe("AccountListItem", () => {
 describe("AccountListItem holdings value", () => {
   const valuation = {
     currency: "USD",
+    cash: "0.00",
     value: "1600",
     status: "complete" as const,
     missingCount: 0,
     holdingCount: 2,
     outdatedAsOf: null
   };
+
+  it("says when the account's cash is negative", () => {
+    renderItem(makeAccount({ holdingsValuation: { ...valuation, cash: "-100.00" } }));
+    expect(screen.getByText(/Negative cash: -\$100\.00/)).toBeInTheDocument();
+  });
 
   it("shows only the total value, not the ledger balance, for a holdings account", () => {
     renderItem(

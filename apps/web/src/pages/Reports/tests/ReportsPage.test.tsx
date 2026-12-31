@@ -63,7 +63,7 @@ function mockBaseline() {
     ),
     http.get(`${API_URL}/reports/asset-allocation`, () =>
       HttpResponse.json({
-        currency: "USD", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null
+        currency: "USD", total: 0, partial: false, rows: [], excluded: [], stale: [], negativeCash: [], accountsWithoutHoldings: [], oldestPriceAt: null
       })
     ),
     http.get(`${API_URL}/reports/recurring-expenses`, () =>

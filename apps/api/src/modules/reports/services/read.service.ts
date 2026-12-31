@@ -14,7 +14,7 @@ import {
   selectedCategoryIds,
   selectedGroupIds
 } from "../utils/reportFilters.js";
-import { getAcceptedShareRows, getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { getAcceptedShareRows, getShareCashflowRows } from "./shareOffsets.service.js";
 import { prepareCategoryChartRows } from "../utils/categoryChartRows.js";
 import { chargedAmount, chargedSums, hasUnknownAccountCurrency } from "./chargedAmount.service.js";
 
@@ -43,21 +43,31 @@ export async function resolveReportCurrency(userId: string, filters: Pick<Report
   return (user.preferredCurrency || "USD").toUpperCase();
 }
 
-/** Collapses per-currency `groupBy` buckets into a single map keyed by `keyOf`, valuing each bucket in the converter's currency (half-up to its minor units) before summing exactly; a bucket with no rate is left out and recorded by the converter. `gaps` also receives the keys of buckets left out or valued with an outdated price. */
-async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
+/**
+ * Collapses per-currency buckets into one total per `keyOf`: each key's amounts are added per currency (and share line),
+ * then converted and rounded half-up to the converter currency's minor units once, so every report of the same records
+ * gets the same total. A sum with no rate is left out and recorded by the converter. `gaps` also receives the keys of
+ * sums left out or valued with an outdated price.
+ */
+export async function collapseCurrencySums<TRow extends CurrencyGroupedSum, TKey>(
   rows: TRow[],
   keyOf: (row: TRow) => TKey,
   converter: DisplayConverter,
   gaps?: { unconverted: Set<TKey>; outdated: Set<TKey> }
 ): Promise<Map<TKey, Prisma.Decimal>> {
-  const totals = new Map<TKey, Prisma.Decimal>();
-
+  const sums = new Map<string, { key: TKey; currency: string; amount: Prisma.Decimal }>();
   for (const row of rows) {
-    const amount = row._sum.amount ?? new Prisma.Decimal(0);
+    const key = keyOf(row);
+    const id = JSON.stringify([key, row.executionCurrency, row.line]);
+    const amount = (sums.get(id)?.amount ?? new Prisma.Decimal(0)).plus(row._sum.amount ?? 0);
+    sums.set(id, { key, currency: row.executionCurrency, amount });
+  }
+
+  const totals = new Map<TKey, Prisma.Decimal>();
+  for (const { key, currency, amount } of sums.values()) {
     if (amount.isZero()) continue;
 
-    const { value, status } = await converter.convert(amount, row.executionCurrency);
-    const key = keyOf(row);
+    const { value, status } = await converter.convert(amount, currency);
     if (status === "outdated") gaps?.outdated.add(key);
     if (!value) {
       gaps?.unconverted.add(key);
@@ -149,13 +159,13 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
   const baseWhere = baseReportWhere(userId, filters);
   const offsetWhere = offsetReportWhere(userId, filters);
   const converter = createDisplayConverter(targetCurrency);
-  const [incomeRows, netIncomeRows, expenseRows, offsetRows, shareRows] =
+  const [incomeRows, incomeOffsetRows, expenseRows, offsetRows, shareRows] =
     await Promise.all([
       chargedSums(userId, [], { ...baseWhere, type: "income", AND: [nonCardIncomeWhere] }, targetCurrency),
       chargedSums(
         userId,
         [],
-        { ...baseWhere, type: "income", expenseOffsetCategoryId: null, AND: [nonCardIncomeWhere] },
+        { ...baseWhere, type: "income", expenseOffsetCategoryId: { not: null }, AND: [nonCardIncomeWhere] },
         targetCurrency
       ),
       chargedSums(userId, [], { ...baseWhere, type: "expense" }, targetCurrency),
@@ -166,18 +176,18 @@ export async function getSummaryReport(userId: string, requested: ReportFilters)
 
   const [
     totalGrossIncome,
-    ordinaryNetIncome,
+    incomeOffsets,
     totalGrossExpenses,
     totalExpenseReimbursements,
     incomeShares
   ] = await Promise.all([
     sumCurrencyRows(incomeRows, converter),
-    sumCurrencyRows(netIncomeRows, converter),
+    sumCurrencyRows(incomeOffsetRows, converter),
     sumCurrencyRows(expenseRows, converter),
     sumCurrencyRows(expenseReimbursementRows, converter),
     sumCurrencyRows(shareRows.income, converter)
   ]);
-  const totalNetIncome = ordinaryNetIncome.minus(incomeShares);
+  const totalNetIncome = totalGrossIncome.minus(incomeOffsets).minus(incomeShares);
   const totalNetExpenses = totalGrossExpenses.minus(totalExpenseReimbursements);
   // Card credits describe what reduced the card's debt, settlement money included.
   const { isSettlement: _marked, ...cardWhere } = baseWhere;
@@ -397,13 +407,15 @@ export const MAX_CASHFLOW_TRANSACTIONS = 100_000;
 /** Computes month-by-month income/expense/balance rows for the cashflow report; `partial` is true when more than `MAX_CASHFLOW_TRANSACTIONS` rows matched and only the oldest were used, or when rows with no rate are left out (their currencies are in `excluded`). */
 export async function getMonthlyCashflowReport(
   userId: string,
-  requested: ReportFilters
+  requested: ReportFilters,
+  limit = MAX_CASHFLOW_TRANSACTIONS
 ) {
   const filters = await withEffectiveTimeZone(userId, requested);
   const targetCurrency = await resolveReportCurrency(userId, filters);
   const fetched = await prisma.transaction.findMany({
     where: cashflowReportWhere(userId, filters),
     select: {
+      id: true,
       date: true,
       type: true,
       amount: true,
@@ -414,34 +426,33 @@ export async function getMonthlyCashflowReport(
       creditCardKind: true,
       fromDeletedCard: true,
       deletedAccountCurrency: true,
-      account: { select: { type: true, currency: true } },
-      ...shareSelect
+      account: { select: { type: true, currency: true } }
     },
     orderBy: { date: "asc" },
-    take: MAX_CASHFLOW_TRANSACTIONS + 1
+    take: limit + 1
   });
-  const truncated = fetched.length > MAX_CASHFLOW_TRANSACTIONS;
-  const transactions = truncated ? fetched.slice(0, MAX_CASHFLOW_TRANSACTIONS) : fetched;
+  const truncated = fetched.length > limit;
+  const transactions = truncated ? fetched.slice(0, limit) : fetched;
   const converter = createDisplayConverter(targetCurrency);
-  const ownShares = await getOwnShareCashflowRows(baseReportWhere(userId, filters), converter);
-  const convertedTransactions = (
-    await Promise.all(
-      transactions.map(async ({ account, accountAmount, sharedExpense, ...transaction }) => {
-        const charged = chargedAmount({ ...transaction, accountAmount, account }, targetCurrency);
-        const { value } = await converter.convert(charged.amount, charged.from);
-        if (!value) return [];
-        const acceptedShares = await shareAmounts({ ...transaction, accountAmount, account, sharedExpense }, converter);
-        return [{ ...transaction, accountType: account?.type ?? null, amount: value, acceptedShares }];
-      })
-    )
-  ).flat();
-
+  const rows = transactions.map(({ id: _id, account, accountAmount, ...transaction }) => {
+    const charged = chargedAmount({ ...transaction, accountAmount, account }, targetCurrency);
+    return { ...transaction, accountType: account?.type ?? null, amount: charged.amount, currency: charged.from };
+  });
+  let shareRows = await getShareCashflowRows(baseReportWhere(userId, filters), converter);
+  if (truncated) {
+    // A share whose record was cut off would net against nothing. The user's own shares have other people's records, so they stop at the last date read.
+    const ids = new Set(transactions.map((transaction) => transaction.id));
+    const until = transactions.at(-1)!.date;
+    shareRows = shareRows.filter((row) => (row.own ? row.date <= until : ids.has(row.transactionId!)));
+  }
   const amountMode = filters.amountMode ?? "net";
-  const cashflow = calculateMonthlyCashflow(
-    [...convertedTransactions, ...ownShares].sort((a, b) => a.date.getTime() - b.date.getTime()),
+  const months = await calculateMonthlyCashflow(
+    [...rows, ...shareRows].sort((a, b) => a.date.getTime() - b.date.getTime()),
     { categoryIds: selectedCategoryIds(filters) },
-    filters.timeZone
-  ).map((row) => ({
+    filters.timeZone,
+    converter
+  );
+  const cashflow = months.map((row) => ({
     ...row,
     reportIncome: amountMode === "gross" ? row.grossIncome : row.netIncome,
     reportExpenses: amountMode === "gross" ? row.grossExpenses : row.netExpenses

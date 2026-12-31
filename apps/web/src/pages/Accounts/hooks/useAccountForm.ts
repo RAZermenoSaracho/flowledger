@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useFormDraft } from "../../../hooks/useFormDraft";
 import * as accountsClient from "../../../services/accounts.client";
+import { getFieldError } from "../../../services/api.client";
 import type { Holding } from "@flowledger/shared";
 import type { Account, HoldingsChangeSet } from "../../../types/accounts.types";
 import type { AccountDraft } from "../types/accounts.types";
@@ -10,8 +11,7 @@ import { validateAccountDraft } from "../utils/accountValidation";
 import {
   buildHoldingsChangeSet,
   duplicateHoldingRowIndex,
-  holdingsToDrafts,
-  isHoldingType
+  holdingsToDrafts
 } from "../utils/holdingsDraft";
 
 function text(value: string | number | null | undefined) {
@@ -27,7 +27,7 @@ export type AccountHoldingsBinding = {
 /**
  * Account adapter over `useFormDraft`. For an existing account, `initial` comes from the account (`null` while it
  * loads) and `save` sends one `PUT /accounts/:id` with the changed fields only (blank identifier becomes `null`; the
- * cycle fields are always sent together). With `newAccount`, the draft starts empty in `newAccount.currency` and `save`
+ * cycle fields are always sent together; `acceptsCrypto` only for investment accounts). With `newAccount`, the draft starts empty in `newAccount.currency` and `save`
  * sends one `POST /accounts` (card fields only for credit cards), then calls `onCreated`. Both invalidate `accounts`
  * and `transactions`. With `holdings`, the draft also carries the holdings rows; `save` sends the account `PUT` only
  * when an account field changed, then one holdings `PATCH` when the rows changed (a failed `PATCH` rejects, a duplicate-holding conflict on the `code` field of the row that adds it, so the draft
@@ -54,6 +54,7 @@ export function useAccountForm(
         identifier: "",
         currency: newCurrency,
         initialBalance: "0",
+        acceptsCrypto: false,
         creditLimit: "",
         statementClosingDay: "",
         paymentDueRule: "",
@@ -72,6 +73,7 @@ export function useAccountForm(
         identifier: account.identifier ?? "",
         currency: account.currency,
         initialBalance: text(account.initialBalance) || "0",
+        acceptsCrypto: account.acceptsCrypto ?? false,
         creditLimit: text(account.creditLimit),
         statementClosingDay: text(account.statementClosingDay),
         paymentDueRule: account.paymentDueRule ?? "",
@@ -95,10 +97,9 @@ export function useAccountForm(
           type: values.type,
           identifier: values.identifier.trim() || null,
           currency: values.currency,
-          initialBalance: isHoldingType(values.type)
-            ? "0"
-            : values.initialBalance.trim() || "0",
-          ...(values.type === "credit_card" ? creditCardFields(values) : {})
+          initialBalance: values.initialBalance.trim() || "0",
+          ...(values.type === "credit_card" ? creditCardFields(values) : {}),
+          ...(values.type === "investment" ? { acceptsCrypto: values.acceptsCrypto } : {})
         });
         await queryClient.invalidateQueries({ queryKey: ["accounts"] });
         await queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -112,7 +113,7 @@ export function useAccountForm(
         for (const key of accountKeys) {
           if (key === "identifier")
             body.identifier = values.identifier.trim() || null;
-          else if (key === "initialBalance" && !isHoldingType(values.type))
+          else if (key === "initialBalance")
             body.initialBalance = values.initialBalance;
           else if (key === "name") body.name = values.name.trim();
           else if (key === "type") body.type = values.type;
@@ -128,7 +129,16 @@ export function useAccountForm(
         if (values.type === "credit_card") {
           Object.assign(body, creditCardBody(values, accountKeys));
         }
-        await accountsClient.updateAccount(account.id, body);
+        // Sent with every change to investment: the server would otherwise turn it on for a former crypto account.
+        if (values.type === "investment" && (accountKeys.includes("acceptsCrypto") || accountKeys.includes("type")))
+          body.acceptsCrypto = values.acceptsCrypto;
+        try {
+          await accountsClient.updateAccount(account.id, body);
+        } catch (error) {
+          const field = getFieldError(error)?.field;
+          if (field === "acceptsCrypto" || field === "currency") throw Object.assign(error as Error, { field });
+          throw error;
+        }
         await queryClient.invalidateQueries({ queryKey: ["accounts"] });
         await queryClient.invalidateQueries({ queryKey: ["transactions"] });
       }

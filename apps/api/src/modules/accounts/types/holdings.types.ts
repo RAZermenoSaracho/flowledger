@@ -43,6 +43,8 @@ export interface AccountForHoldings {
   id: string;
   currency: string;
   type: string;
+  /** The account's cash: its balance, computed as for any account. */
+  currentBalance: Prisma.Decimal;
 }
 
 /** Stored holding fields required to validate an update. */

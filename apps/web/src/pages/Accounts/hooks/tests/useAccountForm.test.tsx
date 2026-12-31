@@ -46,6 +46,7 @@ describe("useAccountForm", () => {
       identifier: "1234",
       currency: "USD",
       initialBalance: "500",
+      acceptsCrypto: false,
       creditLimit: "",
       statementClosingDay: "",
       paymentDueRule: "",
@@ -146,7 +147,7 @@ describe("useAccountForm", () => {
     expect(body).toEqual({ name: "Card" });
   });
 
-  it("never sends initialBalance for an investment account, even when the field is dirty", async () => {
+  it("sends initialBalance for an investment account, its starting cash", async () => {
     let body: unknown;
     server.use(
       http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
@@ -163,7 +164,27 @@ describe("useAccountForm", () => {
     });
     await act(() => result.current.save());
 
-    expect(body).toEqual({ name: "Brokerage" });
+    expect(body).toEqual({ name: "Brokerage", initialBalance: "1" });
+  });
+
+  it("shows a refused currency change at the currency field and keeps the edits", async () => {
+    const message = "This account still holds EUR as a cash holding. Remove it and save, then change the currency.";
+    server.use(
+      http.put(`${API_URL}/accounts/acc-1`, () =>
+        HttpResponse.json({ message, issues: { formErrors: [], fieldErrors: { currency: [message] } } }, { status: 400 })
+      )
+    );
+    const saveHoldings = vi.fn();
+    const binding = { saved: [], save: saveHoldings };
+    const { result } = renderHook(() => useAccountForm({ ...account, type: "investment" }, undefined, binding), { wrapper });
+
+    act(() => result.current.setField("currency", "EUR"));
+    await act(() => result.current.save());
+
+    expect(result.current.fieldErrors.currency).toBe(message);
+    expect(result.current.values.currency).toBe("EUR");
+    expect(result.current.isDirty).toBe(true);
+    expect(saveHoldings).not.toHaveBeenCalled();
   });
 
   describe("new account", () => {
@@ -185,6 +206,7 @@ describe("useAccountForm", () => {
         identifier: "",
         currency: "MXN",
         initialBalance: "0",
+        acceptsCrypto: false,
         creditLimit: "",
         statementClosingDay: "",
         paymentDueRule: "",
@@ -226,7 +248,7 @@ describe("useAccountForm", () => {
       expect(onCreated).toHaveBeenCalledWith(created);
     });
 
-    it("posts initialBalance 0 for a crypto account whatever the hidden field holds", async () => {
+    it("posts the initial balance of a crypto account, its starting cash", async () => {
       const bodies: Record<string, unknown>[] = [];
       server.use(
         http.post(`${API_URL}/accounts`, async ({ request }) => {
@@ -243,7 +265,7 @@ describe("useAccountForm", () => {
       });
       await act(() => result.current.save());
 
-      expect(bodies[0]).toMatchObject({ type: "crypto", initialBalance: "0" });
+      expect(bodies[0]).toMatchObject({ type: "crypto", initialBalance: "250" });
     });
 
     it("posts the card settings for a credit card", async () => {

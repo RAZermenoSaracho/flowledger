@@ -8,6 +8,7 @@ const valid: AccountDraft = {
   identifier: "",
   currency: "USD",
   initialBalance: "10",
+  acceptsCrypto: false,
   creditLimit: "",
   statementClosingDay: "",
   paymentDueRule: "",
@@ -43,9 +44,9 @@ describe("validateAccountDraft", () => {
     expect(validateAccountDraft({ ...valid, currency: "BTC", initialBalance: "0.000000000000000001" })).toEqual({});
   });
 
-  it("ignores an invalid initial balance hidden for an investment account", () => {
+  it("validates the initial balance of an investment account like any other", () => {
     expect(
       validateAccountDraft({ ...valid, type: "investment", initialBalance: "abc" })
-    ).toEqual({});
+    ).toHaveProperty("initialBalance");
   });
 });

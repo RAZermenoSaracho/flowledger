@@ -1,7 +1,9 @@
 import type { Prisma } from "@prisma/client";
-import { notFound } from "../../../utils/httpError.js";
+import { isTradeType, TRADE_READ_ONLY_MESSAGE } from "@flowledger/shared";
+import { badRequest, notFound } from "../../../utils/httpError.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
+import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
 import { lowestShare, removeSharedExpense } from "../../shared-expenses/services/apply.service.js";
 import { assertConfirmed, consequenceOf, isCancelled, mustKeep } from "../../shared-expenses/utils/corrections.js";
@@ -60,6 +62,8 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
     include: { sharedExpense: { select: { id: true } }, account: { select: { type: true } } }
   });
   if (!existing) throw notFound("Transaction");
+  // Deleting a trade would undo its cash and leave the units it moved.
+  if (isTradeType(existing.type)) throw badRequest(TRADE_READ_ONLY_MESSAGE);
 
   if (existing.sharedExpense) {
     await tx.sharedExpense.update({
@@ -99,5 +103,7 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
     }
   });
 
-  await tx.transaction.delete({ where: { id: existing.id } });
+  await keepingBankBalances(tx, userId, [existing.id], "transaction_delete", () =>
+    tx.transaction.delete({ where: { id: existing.id } })
+  );
 }

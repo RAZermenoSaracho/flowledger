@@ -7,6 +7,7 @@ function valuation(overrides: Partial<HoldingsValuation> = {}): HoldingsValuatio
   return {
     status: "complete",
     currency: "USD",
+    cash: "0.00",
     value: "1500",
     missingCount: 0,
     holdingCount: 2,
@@ -16,6 +17,15 @@ function valuation(overrides: Partial<HoldingsValuation> = {}): HoldingsValuatio
 }
 
 describe("HoldingsValueSummary", () => {
+  it("shows the cash in the total, and says when it is negative", () => {
+    const { rerender } = render(<HoldingsValueSummary valuation={valuation({ cash: "300" })} />);
+    expect(screen.getByText("Cash")).toBeInTheDocument();
+    expect(screen.getByText("$300.00")).toBeInTheDocument();
+    expect(screen.queryByText(/Negative cash/)).not.toBeInTheDocument();
+    rerender(<HoldingsValueSummary valuation={valuation({ cash: "-100.00" })} />);
+    expect(screen.getByText(/Negative cash/)).toBeInTheDocument();
+  });
+
   it("renders only the total value", () => {
     render(<HoldingsValueSummary valuation={valuation()} />);
     expect(screen.getByText("Total value")).toBeInTheDocument();
@@ -49,7 +59,7 @@ describe("HoldingsValueSummary", () => {
         valuation={valuation({ status: "empty", value: "0", holdingCount: 0 })}
       />
     );
-    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.getAllByText("$0.00")).toHaveLength(2);
     expect(screen.getByText("No holdings yet")).toBeInTheDocument();
   });
 });

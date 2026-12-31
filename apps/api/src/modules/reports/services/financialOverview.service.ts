@@ -16,7 +16,7 @@ import {
   calculateAccountBalance,
   calculateMonthlyCashflow
 } from "../../transactions/utils/transactionCalculations.js";
-import { getOwnShareCashflowRows, shareAmounts, shareSelect } from "./shareOffsets.service.js";
+import { getShareCashflowRows } from "./shareOffsets.service.js";
 import { chargedAmount } from "./chargedAmount.service.js";
 
 type NetWorth = FinancialOverview["netWorth"];
@@ -88,20 +88,15 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   }
   const holdingsByAccount = await valueAccountHoldings(
     userId,
-    active.map(({ account }) => ({
+    active.map(({ account, balance }) => ({
       id: account.id,
       currency: account.currency,
-      type: account.type
+      type: account.type,
+      currentBalance: balance
     }))
   );
-  if (
-    active.some(
-      ({ account }) =>
-        (account.type === "investment" || account.type === "crypto") &&
-        holdingsByAccount.get(account.id)?.valuation.status === "empty"
-    )
-  ) {
-    disclosures.add("investment_without_holdings");
+  if (active.some(({ account, balance }) => holdingsByAccount.has(account.id) && balance.isNegative() && !balance.isZero())) {
+    disclosures.add("negative_account_cash");
   }
   if (active.some(({ account }) => account.providerAccounts.length > 0)) {
     disclosures.add("synced_balances");
@@ -194,7 +189,7 @@ async function computeSavingsRate(
   const inMonth = (row: { date: Date }) => monthOf(row.date, timeZone) === month;
   const where = { userId, isSettlement: false, date: { gte: from, lt: to } };
   const converter = createDisplayConverter(currency);
-  const shareRows = (await getOwnShareCashflowRows(where, converter)).filter(inMonth);
+  const shareRows = (await getShareCashflowRows(where, converter)).filter(inMonth);
   const rows = (
     await prisma.transaction.findMany({
       where: { ...where, type: { in: ["income", "expense"] } },
@@ -210,8 +205,7 @@ async function computeSavingsRate(
         fromDeletedCard: true,
         deletedAccountCurrency: true,
         accountId: true,
-        account: { select: { type: true, currency: true } },
-        ...shareSelect
+        account: { select: { type: true, currency: true } }
       }
     })
   ).filter(inMonth);
@@ -233,24 +227,26 @@ async function computeSavingsRate(
       !row.accountAmount.equals(row.amount)
   );
   if (lost) disclosures.push("deleted_account_currency_unknown");
-  const converted = await Promise.allSettled(
-    rows.map(async ({ account, accountAmount, sharedExpense, ...row }, index) => {
-      const amount = await convert(converter, charged[index]!.amount, charged[index]!.from);
-      const acceptedShares = await shareAmounts({ ...row, account, accountAmount, sharedExpense }, converter);
-      return { ...row, accountType: account?.type ?? null, amount, acceptedShares };
-    })
-  );
-  if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
-  // A share or settled amount without a rate is not rejected above, only recorded by the converter.
-  if (converted.some((result) => result.status === "rejected") || converter.notes().partial) {
-    return { value: { status: "unavailable_rate", month }, disclosures };
-  }
-
-  const cashflow = calculateMonthlyCashflow(
-    [...converted.map((result) => (result as Exclude<typeof result, PromiseRejectedResult>).value), ...shareRows],
-    {},
-    timeZone
+  const cashflow = (
+    await calculateMonthlyCashflow(
+      [
+        ...rows.map(({ account, accountAmount: _applied, ...row }, index) => ({
+          ...row,
+          accountType: account?.type ?? null,
+          amount: charged[index]!.amount,
+          currency: charged[index]!.from
+        })),
+        ...shareRows
+      ],
+      {},
+      timeZone,
+      converter
+    )
   ).find((row) => row.month === month);
+  if (converter.notes().disclosures.includes("stale_prices")) disclosures.push("stale_prices");
+  // A sum without a rate is left out of the month, so the rate would be wrong.
+  if (converter.notes().partial) return { value: { status: "unavailable_rate", month }, disclosures };
+
   const netIncome = cashflow?.netIncome ?? 0;
   const netExpenses = cashflow?.netExpenses ?? 0;
   if (netIncome <= 0) {

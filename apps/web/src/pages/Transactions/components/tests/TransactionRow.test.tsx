@@ -213,4 +213,15 @@ describe("TransactionRow settlement mark", () => {
 
     expect(screen.getByText(/Settlement, not counted/)).toBeInTheDocument();
   });
+
+  it("shows an investment trade as one: its type, a neutral amount, no category to add and nothing to delete", () => {
+    renderWithProviders(
+      <TransactionRow transaction={makeTransaction({ type: "asset_transfer", categoryId: null, category: null })} isDeleting={false} onDelete={vi.fn()} />
+    );
+
+    expect(screen.getByText(/Asset transfer/)).toBeInTheDocument();
+    expect(screen.getByText("$42.50")).not.toHaveClass("text-coral");
+    expect(screen.queryByText(/Pending classification/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });

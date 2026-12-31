@@ -1,4 +1,6 @@
 import { getCategoryRecords } from "../../reports/services/categoryRecords.service.js";
+import { getAccountBreakdown } from "../../accounts/services/breakdown.service.js";
+import { badRequest } from "../../../utils/httpError.js";
 import {
   GROUP_TOTALS_NOTICE,
   categoryBudgetsQuerySchema,
@@ -54,13 +56,17 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "get_report",
     {
       description:
-        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow`, `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20), `recurring_expenses` (estimate of expenses that look monthly, from the last 12 months; only `currency` and `timeZone` apply; items with `inEstimate: false` have no rate) or `asset_allocation` (current holdings value per asset kind, holdings only; only `currency` applies; `excluded` names what a partial total leaves out, `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
+        "Run a report: `summary` (income/expense/balance), `by_category` (per-category breakdown), `monthly_cashflow`, `category_records` (the records behind the net expense of `categoryId`, omitted for Uncategorized: expenses, refunds, others' and your accepted shares, whose signed subtotals add up to the total; `limit` rows per line, default 20), `account_balance` (how the balance of `accountId` is reached: opening balance, money in and out, transfers, settlements and, for investment and crypto accounts, cash plus each holding; `limit` rows per line), `recurring_expenses` (estimate of expenses that look monthly, from the last 12 months; only `currency` and `timeZone` apply; items with `inEstimate: false` have no rate) or `asset_allocation` (current investment and crypto value per asset kind, their cash under fiat; only `currency` applies; `negativeCash` names accounts whose negative cash is left out; `excluded` names what a partial total leaves out, `stale` names outdated prices and `oldestPriceAt` dates the oldest price used). Optional date range, group/category and currency filters. When `partial` is true, amounts in the `excluded` currencies (no rate) are not in the totals; `disclosures` `stale_prices` means a total uses an outdated price. A YYYY-MM-DD date is a whole local day in `timeZone` (default: the profile time zone, else UTC); a datetime dateTo is exclusive. `timeZone` also sets the local month used by monthly_cashflow.",
       inputSchema: getReportToolSchema.shape,
       annotations: READ_ONLY
     },
     (args) =>
       runRead(async () => {
-        const { type, ...filters } = args;
+        const { type, accountId, ...filters } = args;
+        if (type === "account_balance") {
+          if (!accountId) throw badRequest("accountId is required");
+          return { ...(await getAccountBreakdown(userId, accountId, filters.limit)) };
+        }
         if (type === "summary") return { ...(await getSummaryReport(userId, filters)) };
         if (type === "category_records") return { ...(await getCategoryRecords(userId, filters)) };
         if (type === "by_category") return { ...(await getByCategoryReport(userId, filters)) };
@@ -181,7 +187,7 @@ export function registerPersonalReadTools(server: McpServer, auth: McpAuth) {
     "list_holdings",
     {
       description:
-        "List the holdings of one of the user's investment or crypto accounts by account id, with each holding's exact quantity, unit price in its original currency, source (cash, manual or market), last-updated time, value in the account currency (null when missing, with a reason) and the account aggregate (`value`, `status` complete, partial or empty, `holdingCount`, `missingCount`, and `outdatedAsOf`: the oldest time of an outdated quote or rate behind `value`, null when current). Kinds are crypto, fiat (cash), stock, etf and other. Crypto accounts accept crypto only. Cash is at par, crypto uses Binance unless manually priced, provider-linked stock/etf (with `exchange`, `quoteCurrency`, and a `marketQuote` of price, quote time, last check and stale flag) use a stored Twelve Data quote unless manually priced (market-priced crypto also carries a `marketQuote`, stale once over two minutes old), and unlinked stock/etf and other require manual prices. Empty accounts have value zero. Quantities and prices are exact decimal strings. Same data as GET /accounts/:id/holdings.",
+        "List the holdings of one of the user's investment or crypto accounts by account id, with each holding's exact quantity, unit price in its original currency, source (cash, manual or market), last-updated time, value in the account currency (null when missing, with a reason) and the account aggregate (`value`, `status` complete, partial or empty, `holdingCount`, `missingCount`, and `outdatedAsOf`: the oldest time of an outdated quote or rate behind `value`, null when current). Kinds are crypto, fiat (cash in another currency than the account), stock, etf and other. The aggregate `cash` is the account balance and `value` is cash plus holdings. Crypto accounts accept crypto and cash; investment accounts accept crypto only when `acceptsCrypto` is true. Cash is at par, crypto uses Binance unless manually priced, provider-linked stock/etf (with `exchange`, `quoteCurrency`, and a `marketQuote` of price, quote time, last check and stale flag) use a stored Twelve Data quote unless manually priced (market-priced crypto also carries a `marketQuote`, stale once over two minutes old), and unlinked stock/etf and other require manual prices. Accounts without holdings are worth their cash. Quantities and prices are exact decimal strings. Same data as GET /accounts/:id/holdings.",
       inputSchema: transactionIdToolSchema.shape,
       annotations: READ_ONLY
     },

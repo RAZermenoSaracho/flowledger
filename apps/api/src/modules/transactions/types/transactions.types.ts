@@ -1,3 +1,4 @@
+import type { TransactionType, WritableTransactionType } from "@flowledger/shared";
 import type { Prisma } from "@prisma/client";
 import type { PublicUser } from "@flowledger/shared";
 import type { DataSieveQuery } from "datasieve";
@@ -43,7 +44,7 @@ export interface TransactionRecord {
   exchangeRate: number | null;
   amountInPreferredCurrency: number | null;
   valueCurrency: string | null;
-  type: "income" | "expense" | "transfer";
+  type: TransactionType;
   date: Date;
   categoryId: string | null;
   expenseOffsetCategoryId: string | null;
@@ -211,7 +212,7 @@ export interface SettlementOriginSummary {
 
 /** Merged (request over stored) financial state handed to `resolveAppliedAmounts`; stated amounts are decimal strings. */
 export type AppliedAmountsInput = {
-  type: "income" | "expense" | "transfer";
+  type: WritableTransactionType;
   amount: string;
   executionCurrency: string;
   /** Currency of `accountId`'s account, or null/undefined when the transaction has no account. */

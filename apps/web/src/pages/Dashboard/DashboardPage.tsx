@@ -1,3 +1,4 @@
+import { isTradeType } from "@flowledger/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "../../components/Card";
@@ -110,7 +111,7 @@ export function DashboardPage() {
                   className={
                     transaction.type === "income"
                       ? "shrink-0 whitespace-nowrap tabular-nums font-semibold text-pine dark:text-emerald-300"
-                      : transaction.type === "transfer"
+                      : transaction.type === "transfer" || isTradeType(transaction.type)
                         ? "shrink-0 whitespace-nowrap tabular-nums font-semibold text-slate-700 dark:text-slate-200"
                         : "shrink-0 whitespace-nowrap tabular-nums font-semibold text-coral dark:text-orange-300"
                   }

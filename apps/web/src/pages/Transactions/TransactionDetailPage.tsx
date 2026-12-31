@@ -1,3 +1,4 @@
+import { isTradeType } from "@flowledger/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -32,6 +33,7 @@ import { hasRelatedSettlements, TransactionSettlementsTab } from "./components/T
 import { TransactionSharingTab } from "./components/TransactionSharingTab";
 import { useTransactionForm } from "./hooks/useTransactionForm";
 import { draftFromTransaction, newTransactionDraft } from "./utils/transactionDraft";
+import { TradeRecord } from "./components/TradeRecord";
 import { transactionRecordPager } from "./utils/transactionRecordPager";
 import { transactionBackTarget } from "./utils/transactionBackTarget";
 import { parseTransactionPrefill } from "./utils/transactionPrefill";
@@ -168,6 +170,9 @@ export function TransactionDetailPage() {
   }
   if (!initial) {
     return <Card>Loading transaction...</Card>;
+  }
+  if (transaction && isTradeType(transaction.type)) {
+    return <TradeRecord transaction={transaction} backLink={backLink} recordPager={recordPager} />;
   }
 
   const selectedGroup = (groupsQuery.data ?? []).find((group) => group.id === draft.values.groupId);

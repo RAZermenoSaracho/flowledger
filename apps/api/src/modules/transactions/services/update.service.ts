@@ -1,3 +1,4 @@
+import { isTradeType, TRADE_READ_ONLY_MESSAGE } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { isBareDate, resolveDateInput, type UpdateTransactionInput } from "@flowledger/shared";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
@@ -13,6 +14,7 @@ import {
 } from "./transactionValidation.service.js";
 import { isCancelled } from "../../shared-expenses/utils/corrections.js";
 import { resolveAppliedAmounts } from "../utils/appliedAmounts.js";
+import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { financialFieldsChanged, financialSnapshot } from "../utils/transactionCorrection.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
@@ -27,6 +29,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
   const existing = await prisma.transaction.findFirst({
     where: { id, userId },
     include: {
+      providerImportedTransaction: { select: { id: true } },
       sharedExpense: {
         include: {
           participants: {
@@ -37,6 +40,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     }
   });
   if (!existing) throw notFound("Transaction");
+  if (isTradeType(existing.type)) throw badRequest(TRADE_READ_ONLY_MESSAGE);
 
   // Shares are stored in the currency they were proposed in, so it only moves when the same edit restates them.
   const currencyChanged =
@@ -247,31 +251,37 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     Boolean(mergedType === "transfer" ? relationInput.transferToAccountId : relationInput.accountId);
 
   const run = <T,>(fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
-    sharedExpenseInput || existing.sharedExpense ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE) : prisma.$transaction(fn);
+    // Both a shared record's corrections and an imported row's opening balance are judged against what was read before
+    // writing, so neither edit may interleave with another.
+    sharedExpenseInput || existing.sharedExpense || existing.providerImportedTransaction
+      ? runSerializable(fn, SHARED_EXPENSE_RETRY_MESSAGE)
+      : prisma.$transaction(fn);
   return run(async (tx) => {
-    const updatedTransaction = await tx.transaction.update({
-      where: { id: existing.id },
-      data: {
-        ...body,
-        amountInPreferredCurrency: undefined,
-        valueCurrency: undefined,
-        ...(clearsCategory ? { categoryId: null } : {}),
-        ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
-        ...(date ? { date } : {}),
-        ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
-        ...(existing.fromDeletedCard && replacesDeletedAccount ? { fromDeletedCard: false } : {}),
-        ...(existing.deletedAccountCurrency && replacesDeletedAccount ? { deletedAccountCurrency: null } : {}),
-        ...currencyFields,
-        ...appliedAmounts
-      },
-      include: {
-        account: true,
-        transferToAccount: true,
-        category: true,
-        expenseOffsetCategory: true,
-        group: { omit: { currency: true } }
-      }
-    });
+    const updatedTransaction = await keepingBankBalances(tx, userId, [existing.id], "transaction_edit", () =>
+      tx.transaction.update({
+        where: { id: existing.id },
+        data: {
+          ...body,
+          amountInPreferredCurrency: undefined,
+          valueCurrency: undefined,
+          ...(clearsCategory ? { categoryId: null } : {}),
+          ...(removesGroup && body.expenseOffsetCategoryId === undefined ? { expenseOffsetCategoryId: null } : {}),
+          ...(date ? { date } : {}),
+          ...(explicitKind || existing.creditCardKind ? { creditCardKind } : {}),
+          ...(existing.fromDeletedCard && replacesDeletedAccount ? { fromDeletedCard: false } : {}),
+          ...(existing.deletedAccountCurrency && replacesDeletedAccount ? { deletedAccountCurrency: null } : {}),
+          ...currencyFields,
+          ...appliedAmounts
+        },
+        include: {
+          account: true,
+          transferToAccount: true,
+          category: true,
+          expenseOffsetCategory: true,
+          group: { omit: { currency: true } }
+        }
+      })
+    );
 
     const previous = financialSnapshot(existing);
     const corrected = financialSnapshot(updatedTransaction);

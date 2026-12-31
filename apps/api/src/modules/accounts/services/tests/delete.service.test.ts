@@ -72,7 +72,7 @@ describe("deleteAccount", () => {
         [{ transferToAccountId: "acc-1", type: "transfer" }, card]
       ]
     ],
-    ["checking", [[{ accountId: "acc-1", type: { in: ["income", "expense"] } }, { ...kept, creditCardKind: null }]]]
+    ["checking", [[{ accountId: "acc-1", type: { not: "transfer" } }, { ...kept, creditCardKind: null }]]]
   ])("marks the rows of a deleted %s account, keeping updatedAt on settlement rows", async (type, marks) => {
     const updatedAt = new Date("2026-01-02T00:00:00Z");
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type, currency: "MXN" } as never);

@@ -1,5 +1,6 @@
 import type { SortDirection, WhereNode } from "../utils/searchDomain";
 import type { OffsetPagination, RangePagination } from "../types/common.types";
+import { activeTimeZone } from "../utils/dateTime";
 import { ApiError, apiRequest } from "./api.client";
 import type {
   DataSieveMeta,
@@ -43,7 +44,7 @@ export type TransactionsQuery = {
 export function listTransactions(query: TransactionsQuery = {}) {
   return apiRequest<{ data: Transaction[]; meta: DataSieveMeta }>(
     "/transactions",
-    { query: { query: JSON.stringify(query) } }
+    { query: { query: JSON.stringify(query), timeZone: activeTimeZone() } }
   );
 }
 
@@ -52,7 +53,7 @@ export function getTransactionsSummary(
   query: Omit<TransactionsQuery, "sort"> = {}
 ) {
   return apiRequest<TransactionsSummary>("/transactions/summary", {
-    query: { query: JSON.stringify(query) }
+    query: { query: JSON.stringify(query), timeZone: activeTimeZone() }
   });
 }
 

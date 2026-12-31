@@ -1,7 +1,6 @@
-import { currencyFractionDigits, type AccountContributions } from "@flowledger/shared";
+import { currencyFractionDigits, type AccountContributions, type TransactionType } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
-
-type TransactionType = "income" | "expense" | "transfer";
+import type { DisplayConverter } from "../../currencies/utils/displayConverter.js";
 
 type AmountValue = Prisma.Decimal.Value;
 
@@ -25,6 +24,10 @@ type CashflowTransaction = {
    * shared income, negative for the user's own share of someone else's.
    */
   acceptedShares?: AmountValue;
+  /** `acceptedShares` is the user's own share: it is summed and converted apart from others' shares, as in the other reports. */
+  own?: boolean;
+  /** The currency of `amount` and `acceptedShares`; needed with a converter. */
+  currency?: string;
   creditCardKind?: string | null;
   fromDeletedCard?: boolean;
 };
@@ -39,8 +42,10 @@ function isReportTransactionType(
 }
 
 /**
- * The signed effect of one transaction on `accountId`'s native balance: income and transfer-in add
- * (`accountAmount` / `destinationAmount`), expense and transfer-out subtract `accountAmount`, and an unrelated transaction is zero.
+ * The signed effect of one transaction on `accountId`'s native balance: income, a `sell` and transfer-in add
+ * (`accountAmount` / `destinationAmount`); expense, transfer-out and the other trades subtract `accountAmount`, which for
+ * a trade is only the cash it moved (none for a `swap` or `asset_transfer` without a cash fee); an unrelated transaction is
+ * zero. Throws on a type this code does not know, so no such row is ever counted as something else.
  */
 export function transactionBalanceDelta(
   transaction: AccountBalanceTransaction,
@@ -48,9 +53,20 @@ export function transactionBalanceDelta(
 ): Prisma.Decimal {
   if (transaction.accountId === accountId) {
     const applied = new Prisma.Decimal(transaction.accountAmount ?? 0);
-    if (transaction.type === "income") return applied;
-    if (transaction.type === "expense" || transaction.type === "transfer") {
-      return applied.negated();
+    switch (transaction.type) {
+      case "income":
+      case "sell":
+        return applied;
+      case "expense":
+      case "transfer":
+      case "buy":
+      case "swap":
+      case "asset_transfer":
+        return applied.negated();
+      default: {
+        const unknown: never = transaction.type;
+        throw new Error(`Unknown transaction type: ${String(unknown)}`);
+      }
     }
   }
 
@@ -133,15 +149,30 @@ export function withAccountBalances<
   }));
 }
 
+/** The sums a month's figures are made of. Each is added per currency and converted once, as the other reports do. */
+type CashflowLine =
+  | "grossIncome"
+  | "incomeRefunds"
+  | "incomeOthers"
+  | "incomeOwn"
+  | "grossExpenses"
+  | "refunds"
+  | "expenseOthers"
+  | "expenseOwn";
+
 /**
  * Aggregates transactions into per-month cashflow buckets, optionally narrowed by category.
  * Income on a `credit_card` account (`accountType`), or unlinked from a deleted card (`fromDeletedCard`, or a `creditCardKind`), is a debt credit, not income: it is skipped for income totals but still counts as an expense reimbursement when it has an offset category.
- * Months are bucketed in `timeZone` (an IANA name), defaulting to UTC. Sums are exact `Decimal`s; the returned figures are numbers.
+ * Months are bucketed in `timeZone` (an IANA name), defaulting to UTC. Amounts are added per month, figure part and
+ * `currency`, then converted once by `converter` (omitted: every row is already in one currency). A part with no rate is
+ * left out and recorded by the converter; a month with nothing convertible has no row. Sums are exact `Decimal`s; the
+ * returned figures are numbers.
  */
-export function calculateMonthlyCashflow(
+export async function calculateMonthlyCashflow(
   transactions: CashflowTransaction[],
   filters: { categoryId?: string | null; categoryIds?: string[] | null } = {},
-  timeZone = "UTC"
+  timeZone = "UTC",
+  converter?: Pick<DisplayConverter, "currency" | "convert">
 ) {
   const monthFormat = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -155,21 +186,7 @@ export function calculateMonthlyCashflow(
         ? [filters.categoryId]
         : [];
   const categoryIdSet = new Set(categoryIds);
-  const monthly = new Map<
-    string,
-    {
-      month: string;
-      income: Prisma.Decimal;
-      expenses: Prisma.Decimal;
-      grossExpenses: Prisma.Decimal;
-      expenseReimbursements: Prisma.Decimal;
-      netExpenses: Prisma.Decimal;
-      grossIncome: Prisma.Decimal;
-      incomeOffsets: Prisma.Decimal;
-      netIncome: Prisma.Decimal;
-      balance: Prisma.Decimal;
-    }
-  >();
+  const monthly = new Map<string, Map<CashflowLine, Map<string, Prisma.Decimal>>>();
 
   for (const transaction of transactions) {
     if (!isReportTransactionType(transaction.type)) {
@@ -178,19 +195,16 @@ export function calculateMonthlyCashflow(
 
     const parts = monthFormat.formatToParts(transaction.date);
     const month = `${parts.find(({ type }) => type === "year")!.value}-${parts.find(({ type }) => type === "month")!.value}`;
-    const row = monthly.get(month) ?? {
-      month,
-      income: new Prisma.Decimal(0),
-      expenses: new Prisma.Decimal(0),
-      grossExpenses: new Prisma.Decimal(0),
-      expenseReimbursements: new Prisma.Decimal(0),
-      netExpenses: new Prisma.Decimal(0),
-      grossIncome: new Prisma.Decimal(0),
-      incomeOffsets: new Prisma.Decimal(0),
-      netIncome: new Prisma.Decimal(0),
-      balance: new Prisma.Decimal(0)
+    const lines = monthly.get(month) ?? new Map<CashflowLine, Map<string, Prisma.Decimal>>();
+    monthly.set(month, lines);
+    const add = (line: CashflowLine, value: AmountValue) => {
+      if (new Prisma.Decimal(value).isZero()) return;
+      const sums = lines.get(line) ?? new Map<string, Prisma.Decimal>();
+      const currency = transaction.currency ?? "";
+      sums.set(currency, (sums.get(currency) ?? new Prisma.Decimal(0)).plus(value));
+      lines.set(line, sums);
     };
-    const amount = new Prisma.Decimal(transaction.amount);
+    const shares = transaction.acceptedShares ?? 0;
     const matchesCategory =
       !categoryIdSet.size ||
       (transaction.categoryId
@@ -202,47 +216,59 @@ export function calculateMonthlyCashflow(
         ? categoryIdSet.has(transaction.expenseOffsetCategoryId)
         : false);
 
+    if (transaction.type === "expense") {
+      if (!matchesCategory) continue;
+      add("grossExpenses", transaction.amount);
+      add(transaction.own ? "expenseOwn" : "expenseOthers", shares);
+      continue;
+    }
+
     const isCardIncome =
-      transaction.type === "income" &&
-      (transaction.accountType === "credit_card" || (!transaction.accountType && Boolean(transaction.fromDeletedCard || transaction.creditCardKind)));
-
-    if (transaction.type === "income" && matchesCategory && !isCardIncome) {
-      row.income = row.income.plus(amount);
-      row.grossIncome = row.grossIncome.plus(amount);
+      transaction.accountType === "credit_card" || (!transaction.accountType && Boolean(transaction.fromDeletedCard || transaction.creditCardKind));
+    if (transaction.expenseOffsetCategoryId && matchesOffsetCategory) {
+      add("refunds", transaction.amount);
     }
-    if (
-      transaction.type === "income" &&
-      transaction.expenseOffsetCategoryId &&
-      matchesOffsetCategory
-    ) {
-      // Shares of a refund give part of the reimbursement to the participants; it was never income.
-      row.expenseReimbursements = row.expenseReimbursements.plus(amount).minus(transaction.acceptedShares ?? 0);
+    if (matchesCategory && !isCardIncome) {
+      add("grossIncome", transaction.amount);
+      if (transaction.expenseOffsetCategoryId) add("incomeRefunds", transaction.amount);
+      else add(transaction.own ? "incomeOwn" : "incomeOthers", shares);
     }
-    if (transaction.type === "income" && matchesCategory && !isCardIncome) {
-      row.incomeOffsets = row.incomeOffsets.plus(transaction.expenseOffsetCategoryId ? amount : (transaction.acceptedShares ?? 0));
-    }
-    if (transaction.type === "expense" && matchesCategory) {
-      row.expenses = row.expenses.plus(amount);
-      row.grossExpenses = row.grossExpenses.plus(amount);
-      row.expenseReimbursements = row.expenseReimbursements.plus(transaction.acceptedShares ?? 0);
-    }
-
-    row.netExpenses = row.grossExpenses.minus(row.expenseReimbursements);
-    row.netIncome = row.grossIncome.minus(row.incomeOffsets);
-    row.balance = row.income.minus(row.expenses);
-    monthly.set(month, row);
   }
 
-  return [...monthly.values()].map((row) => ({
-    month: row.month,
-    income: row.income.toNumber(),
-    expenses: row.expenses.toNumber(),
-    grossExpenses: row.grossExpenses.toNumber(),
-    expenseReimbursements: row.expenseReimbursements.toNumber(),
-    netExpenses: row.netExpenses.toNumber(),
-    grossIncome: row.grossIncome.toNumber(),
-    incomeOffsets: row.incomeOffsets.toNumber(),
-    netIncome: row.netIncome.toNumber(),
-    balance: row.balance.toNumber()
-  }));
+  const months = [];
+  for (const [month, lines] of monthly) {
+    const totals = new Map<CashflowLine, Prisma.Decimal>();
+    let converted = 0;
+    let missing = 0;
+    for (const [line, sums] of lines) {
+      for (const [currency, sum] of sums) {
+        const value = converter ? (await converter.convert(sum, currency)).value : sum;
+        if (!value) {
+          missing += 1;
+          continue;
+        }
+        converted += 1;
+        totals.set(line, (totals.get(line) ?? new Prisma.Decimal(0)).plus(value));
+      }
+    }
+    if (missing && !converted) continue;
+    const total = (...names: CashflowLine[]) => names.reduce((sum, name) => sum.plus(totals.get(name) ?? 0), new Prisma.Decimal(0));
+    const grossIncome = total("grossIncome");
+    const grossExpenses = total("grossExpenses");
+    const expenseReimbursements = total("refunds", "expenseOthers", "expenseOwn");
+    const incomeOffsets = total("incomeRefunds", "incomeOthers", "incomeOwn");
+    months.push({
+      month,
+      income: grossIncome.toNumber(),
+      expenses: grossExpenses.toNumber(),
+      grossExpenses: grossExpenses.toNumber(),
+      expenseReimbursements: expenseReimbursements.toNumber(),
+      netExpenses: grossExpenses.minus(expenseReimbursements).toNumber(),
+      grossIncome: grossIncome.toNumber(),
+      incomeOffsets: incomeOffsets.toNumber(),
+      netIncome: grossIncome.minus(incomeOffsets).toNumber(),
+      balance: grossIncome.minus(grossExpenses).toNumber()
+    });
+  }
+  return months;
 }

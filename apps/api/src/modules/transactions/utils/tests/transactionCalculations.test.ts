@@ -1,3 +1,4 @@
+import { TRANSACTION_TYPES, type TransactionType } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,7 +14,7 @@ const amount = (value: number | string) => new Prisma.Decimal(value);
 describe("transactionBalanceDelta", () => {
   const base = { accountId: "a", transferToAccountId: null, destinationAmount: null };
 
-  it("adds income and subtracts expense and transfer-out using accountAmount", () => {
+  it("adds income and subtracts expense and transfer-out using accountAmount", async () => {
     expect(transactionBalanceDelta({ ...base, type: "income", accountAmount: "10.5" }, "a")).toEqual(amount("10.5"));
     expect(transactionBalanceDelta({ ...base, type: "expense", accountAmount: "4" }, "a")).toEqual(amount(-4));
     expect(
@@ -21,13 +22,33 @@ describe("transactionBalanceDelta", () => {
     ).toEqual(amount(-7));
   });
 
-  it("adds destinationAmount for the transfer-in side", () => {
+  // Typed by every type, so adding one without deciding its effect on cash does not compile.
+  const EFFECT: Record<TransactionType, number> = {
+    income: 5,
+    expense: -5,
+    transfer: -5,
+    buy: -5,
+    sell: 5,
+    swap: -5,
+    asset_transfer: -5
+  };
+
+  it.each(TRANSACTION_TYPES)("decides what a %s does to its account's cash", (type) => {
+    expect(transactionBalanceDelta({ ...base, type, accountAmount: "5" }, "a")).toEqual(amount(EFFECT[type]));
+  });
+
+  it("moves no cash for a swap without a fee, and refuses a type it does not know", () => {
+    expect(transactionBalanceDelta({ ...base, type: "swap", accountAmount: null }, "a").isZero()).toBe(true);
+    expect(() => transactionBalanceDelta({ ...base, type: "dividend" as TransactionType, accountAmount: "1" }, "a")).toThrow("Unknown transaction type");
+  });
+
+  it("adds destinationAmount for the transfer-in side", async () => {
     expect(
       transactionBalanceDelta({ ...base, type: "transfer", transferToAccountId: "b", accountAmount: "7", destinationAmount: "6" }, "b")
     ).toEqual(amount(6));
   });
 
-  it("is zero for an unrelated account or a null accountAmount", () => {
+  it("is zero for an unrelated account or a null accountAmount", async () => {
     expect(transactionBalanceDelta({ ...base, type: "income", accountAmount: "10" }, "z").isZero()).toBe(true);
     expect(transactionBalanceDelta({ ...base, type: "expense", accountAmount: null }, "a").isZero()).toBe(true);
   });
@@ -63,31 +84,31 @@ describe("calculateAccountBalance", () => {
     }
   ];
 
-  it("adds income and subtracts expense/outgoing transfers for the matching account", () => {
+  it("adds income and subtracts expense/outgoing transfers for the matching account", async () => {
     expect(calculateAccountBalance("checking", accountTransactions).toFixed()).toBe("700");
   });
 
-  it("adds an optional initialBalance", () => {
+  it("adds an optional initialBalance", async () => {
     expect(
       calculateAccountBalance("checking", accountTransactions, amount(25)).toFixed()
     ).toBe("725");
   });
 
-  it("credits the destination account for an incoming transfer", () => {
+  it("credits the destination account for an incoming transfer", async () => {
     expect(calculateAccountBalance("savings", accountTransactions).toFixed()).toBe("200");
   });
 
-  it("debits the source account for an outgoing transfer", () => {
+  it("debits the source account for an outgoing transfer", async () => {
     expect(calculateAccountBalance("cash", accountTransactions).toFixed()).toBe("-50");
   });
 
-  it("returns the initial balance alone for an account with no transactions", () => {
+  it("returns the initial balance alone for an account with no transactions", async () => {
     expect(
       calculateAccountBalance("unused", accountTransactions, amount(10)).toFixed()
     ).toBe("10");
   });
 
-  it("accepts a decimal string amount", () => {
+  it("accepts a decimal string amount", async () => {
     expect(
       calculateAccountBalance("checking", [
         { accountId: "checking", type: "income", accountAmount: "50.25" }
@@ -95,7 +116,7 @@ describe("calculateAccountBalance", () => {
     ).toBe("50.25");
   });
 
-  it("applies a USD to MXN transfer as 100 out of the source and 1712.50 into the destination", () => {
+  it("applies a USD to MXN transfer as 100 out of the source and 1712.50 into the destination", async () => {
     const transfer = [
       {
         accountId: "usd",
@@ -110,7 +131,7 @@ describe("calculateAccountBalance", () => {
     expect(calculateAccountBalance("mxn", transfer, 0).toFixed()).toBe("1712.5");
   });
 
-  it("applies a USD expense on an MXN account by its accountAmount", () => {
+  it("applies a USD expense on an MXN account by its accountAmount", async () => {
     expect(
       calculateAccountBalance(
         "mxn",
@@ -120,7 +141,7 @@ describe("calculateAccountBalance", () => {
     ).toBe("657.9");
   });
 
-  it("sums 18-decimal crypto amounts exactly", () => {
+  it("sums 18-decimal crypto amounts exactly", async () => {
     const sats = "0.000000000000000001";
     const rows = Array.from({ length: 3 }, () => ({
       accountId: "btc",
@@ -133,7 +154,7 @@ describe("calculateAccountBalance", () => {
     ).toBe("1.234567890123456792");
   });
 
-  it("does not subtract a transfer fee again: only the applied amounts move balances", () => {
+  it("does not subtract a transfer fee again: only the applied amounts move balances", async () => {
     const transfer = [
       {
         accountId: "usd",
@@ -152,7 +173,7 @@ describe("calculateAccountBalance", () => {
 });
 
 describe("withAccountBalances", () => {
-  it("attaches a Decimal currentBalance to each account", () => {
+  it("attaches a Decimal currentBalance to each account", async () => {
     const accounts = [
       { id: "checking", initialBalance: amount(100) },
       { id: "savings" }
@@ -168,8 +189,8 @@ describe("withAccountBalances", () => {
 });
 
 describe("calculateMonthlyCashflow", () => {
-  it("aggregates income/expenses/offsets by month, excluding transfers", () => {
-    const cashflow = calculateMonthlyCashflow([
+  it("aggregates income/expenses/offsets by month, excluding transfers", async () => {
+    const cashflow = await calculateMonthlyCashflow([
       {
         date: new Date("2026-06-01T00:00:00.000Z"),
         type: "income",
@@ -220,8 +241,8 @@ describe("calculateMonthlyCashflow", () => {
     ]);
   });
 
-  it("filters to a single category, still counting matching expense offsets", () => {
-    const foodCashflow = calculateMonthlyCashflow(
+  it("filters to a single category, still counting matching expense offsets", async () => {
+    const foodCashflow = await calculateMonthlyCashflow(
       [
         {
           date: new Date("2026-06-02T00:00:00.000Z"),
@@ -263,8 +284,8 @@ describe("calculateMonthlyCashflow", () => {
     ]);
   });
 
-  it("filters to multiple categories via categoryIds", () => {
-    const multiCategoryCashflow = calculateMonthlyCashflow(
+  it("filters to multiple categories via categoryIds", async () => {
+    const multiCategoryCashflow = await calculateMonthlyCashflow(
       [
         {
           date: new Date("2026-06-01T00:00:00.000Z"),
@@ -311,9 +332,9 @@ describe("calculateMonthlyCashflow", () => {
     ]);
   });
 
-  it("returns an empty array when there are no income/expense transactions", () => {
+  it("returns an empty array when there are no income/expense transactions", async () => {
     expect(
-      calculateMonthlyCashflow([
+      await calculateMonthlyCashflow([
         {
           date: new Date("2026-06-01T00:00:00.000Z"),
           type: "transfer",
@@ -325,8 +346,8 @@ describe("calculateMonthlyCashflow", () => {
 });
 
 describe("calculateMonthlyCashflow Decimal sums", () => {
-  it("sums 18-decimal amounts exactly before returning numbers", () => {
-    const [row] = calculateMonthlyCashflow([
+  it("sums 18-decimal amounts exactly before returning numbers", async () => {
+    const [row] = await calculateMonthlyCashflow([
       { date: new Date("2026-06-01T00:00:00.000Z"), type: "income", amount: "0.100000000000000001" },
       { date: new Date("2026-06-02T00:00:00.000Z"), type: "income", amount: "0.200000000000000002" },
       { date: new Date("2026-06-03T00:00:00.000Z"), type: "expense", amount: "0.1" }
@@ -336,40 +357,42 @@ describe("calculateMonthlyCashflow Decimal sums", () => {
     expect(row?.balance).toBeCloseTo(0.2, 15);
   });
 
-  it("does not accumulate float error across many small amounts", () => {
+  it("does not accumulate float error across many small amounts", async () => {
     const rows = Array.from({ length: 10 }, (_, day) => ({
       date: new Date(Date.UTC(2026, 5, day + 1)),
       type: "income" as const,
       amount: "0.1"
     }));
 
-    expect(calculateMonthlyCashflow(rows)[0]?.income).toBe(1);
+    expect((await calculateMonthlyCashflow(rows))[0]?.income).toBe(1);
   });
 });
 
 describe("calculateMonthlyCashflow month bucketing by timeZone", () => {
-  const monthsFor = (iso: string, timeZone?: string) =>
-    calculateMonthlyCashflow(
-      [{ date: new Date(iso), type: "income", amount: amount(10), categoryId: null }],
-      {},
-      timeZone
+  const monthsFor = async (iso: string, timeZone?: string) =>
+    (
+      await calculateMonthlyCashflow(
+        [{ date: new Date(iso), type: "income", amount: amount(10), categoryId: null }],
+        {},
+        timeZone
+      )
     ).map((row) => row.month);
 
-  it("buckets a negative-offset local month before the UTC month", () => {
-    expect(monthsFor("2026-06-01T03:00:00.000Z", "America/Mexico_City")).toEqual(["2026-05"]);
+  it("buckets a negative-offset local month before the UTC month", async () => {
+    expect(await monthsFor("2026-06-01T03:00:00.000Z", "America/Mexico_City")).toEqual(["2026-05"]);
   });
 
-  it("buckets a positive-offset local month after the UTC month", () => {
-    expect(monthsFor("2026-05-31T15:00:00.000Z", "Australia/Sydney")).toEqual(["2026-06"]);
+  it("buckets a positive-offset local month after the UTC month", async () => {
+    expect(await monthsFor("2026-05-31T15:00:00.000Z", "Australia/Sydney")).toEqual(["2026-06"]);
   });
 
-  it("defaults to UTC when no timeZone is given", () => {
-    expect(monthsFor("2026-06-01T03:00:00.000Z")).toEqual(["2026-06"]);
+  it("defaults to UTC when no timeZone is given", async () => {
+    expect(await monthsFor("2026-06-01T03:00:00.000Z")).toEqual(["2026-06"]);
   });
 
-  it("splits at the exact instant of a month start across a DST change", () => {
-    expect(monthsFor("2026-04-01T06:59:59.999Z", "America/Los_Angeles")).toEqual(["2026-03"]);
-    expect(monthsFor("2026-04-01T07:00:00.000Z", "America/Los_Angeles")).toEqual(["2026-04"]);
+  it("splits at the exact instant of a month start across a DST change", async () => {
+    expect(await monthsFor("2026-04-01T06:59:59.999Z", "America/Los_Angeles")).toEqual(["2026-03"]);
+    expect(await monthsFor("2026-04-01T07:00:00.000Z", "America/Los_Angeles")).toEqual(["2026-04"]);
   });
 });
 
@@ -378,13 +401,13 @@ describe("calculateAccountContributions", () => {
   const incoming = { type: "transfer" as const, accountId: "checking", transferToAccountId: "a", accountAmount: "100", destinationAmount: "1700" };
   const outgoing = { type: "transfer" as const, accountId: "a", transferToAccountId: "checking", accountAmount: "102", destinationAmount: "100" };
 
-  it("uses destinationAmount for cross-currency incoming and fee-inclusive accountAmount for outgoing", () => {
+  it("uses destinationAmount for cross-currency incoming and fee-inclusive accountAmount for outgoing", async () => {
     expect(calculateAccountContributions("a", "MXN", [incoming, outgoing])).toEqual({
       currency: "MXN", incoming: "1700.00", outgoing: "102.00", net: "1598.00", transferCount: 2, excludedCount: 0
     });
   });
 
-  it("excludes self-transfers, unrelated transfers, income and expense", () => {
+  it("excludes self-transfers, unrelated transfers, income and expense", async () => {
     expect(calculateAccountContributions("a", "USD", [
       { ...incoming, accountId: "a" },
       { ...incoming, transferToAccountId: "other" },
@@ -393,14 +416,14 @@ describe("calculateAccountContributions", () => {
     ])).toEqual({ currency: "USD", incoming: "0.00", outgoing: "0.00", net: "0.00", transferCount: 0, excludedCount: 0 });
   });
 
-  it("counts missing relevant amounts without guessing from the counterpart", () => {
+  it("counts missing relevant amounts without guessing from the counterpart", async () => {
     expect(calculateAccountContributions("a", "USD", [
       { ...incoming, destinationAmount: null },
       { ...outgoing, accountAmount: null }
     ])).toMatchObject({ net: "0.00", transferCount: 0, excludedCount: 2 });
   });
 
-  it("includes deleted counterparts and zero amounts", () => {
+  it("includes deleted counterparts and zero amounts", async () => {
     expect(calculateAccountContributions("a", "USD", [
       { ...incoming, accountId: null, destinationAmount: "5" },
       { ...outgoing, transferToAccountId: null, accountAmount: "7" },
@@ -408,14 +431,14 @@ describe("calculateAccountContributions", () => {
     ])).toMatchObject({ incoming: "5.00", outgoing: "7.00", net: "-2.00", transferCount: 3, excludedCount: 0 });
   });
 
-  it.each([["USD", "0.01"], ["JPY", "0"], ["BTC", "0.012000000000000000"]])("rounds only the aggregate to %s minor units", (currency, expected) => {
+  it.each([["USD", "0.01"], ["JPY", "0"], ["BTC", "0.012000000000000000"]])("rounds only the aggregate to %s minor units", async (currency, expected) => {
     expect(calculateAccountContributions("a", currency, [
       { ...incoming, destinationAmount: "0.006" },
       { ...incoming, destinationAmount: "0.006" }
     ]).incoming).toBe(expected);
   });
 
-  it("rounds net from exact totals independently", () => {
+  it("rounds net from exact totals independently", async () => {
     expect(calculateAccountContributions("a", "USD", [
       { ...incoming, destinationAmount: "1.004" },
       { ...outgoing, accountAmount: "0.005" }
@@ -426,25 +449,25 @@ describe("calculateAccountContributions", () => {
 describe("calculateMonthlyCashflow with shared expenses", () => {
   const row = (extra: object) => ({ date: new Date("2026-01-10T12:00:00Z"), type: "expense" as const, amount: 3000, categoryId: "food", ...extra });
 
-  it("takes others' shares off the net figure and adds the user's own shares, by month and category", () => {
+  it("takes others' shares off the net figure and adds the user's own shares, by month and category", async () => {
     const transactions = [
       row({ acceptedShares: 2000 }),
       row({ type: "income", amount: 500, categoryId: "salary", acceptedShares: 200 }),
       row({ amount: 0, acceptedShares: -400, date: new Date("2026-02-01T12:00:00Z") })
     ];
 
-    const [january, february] = calculateMonthlyCashflow(transactions);
+    const [january, february] = await calculateMonthlyCashflow(transactions);
 
     expect(january).toMatchObject({ grossExpenses: 3000, netExpenses: 1000, grossIncome: 500, netIncome: 300 });
     expect(february).toMatchObject({ grossExpenses: 0, netExpenses: 400, netIncome: 0 });
-    expect(calculateMonthlyCashflow(transactions, { categoryIds: ["food"] })[0]).toMatchObject({ netExpenses: 1000 });
+    expect((await calculateMonthlyCashflow(transactions, { categoryIds: ["food"] }))[0]).toMatchObject({ netExpenses: 1000 });
   });
 });
 
 describe("calculateMonthlyCashflow and deleted cards", () => {
-  it("counts unlinked income only when it has no card kind", () => {
+  it("counts unlinked income only when it has no card kind", async () => {
     const date = new Date("2026-03-05T12:00:00Z");
-    const [month] = calculateMonthlyCashflow([
+    const [month] = await calculateMonthlyCashflow([
       { date, type: "income", amount: 300, accountType: null, creditCardKind: "payment" },
       { date, type: "income", amount: 70, accountType: null, fromDeletedCard: true },
       { date, type: "income", amount: 50, accountType: null, creditCardKind: null }

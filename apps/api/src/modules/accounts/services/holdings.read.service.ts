@@ -7,7 +7,7 @@ import {
   type SecurityMarketQuote,
   type SecurityQuoteFailureReason
 } from "@flowledger/shared";
-import type { Prisma, SecurityQuote } from "@prisma/client";
+import { Prisma, type SecurityQuote } from "@prisma/client";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
@@ -17,6 +17,7 @@ import { getDisplayRate, getExchangeRate } from "../../currencies/services/read.
 import { isQuoteStale } from "../../currencies/providers/twelveData/utils/isQuoteStale.js";
 import type { AccountForHoldings, HoldingQuote } from "../types/holdings.types.js";
 import { valueHoldings } from "../utils/holdingValuation.js";
+import { withAccountBalances } from "../../transactions/utils/transactionCalculations.js";
 
 async function marketQuote(code: string): Promise<HoldingQuote> {
   try {
@@ -57,10 +58,22 @@ function toCryptoQuote({ source, unitPrice, valuedAt }: HoldingValuation): Secur
   };
 }
 
+/** Attaches each account's cash (its `currentBalance`), reading only the user's transactions that touch these accounts. */
+export async function withCashBalances<T extends { id: string; initialBalance: Prisma.Decimal }>(userId: string, accounts: T[]) {
+  if (accounts.length === 0) return withAccountBalances(accounts, []);
+  const ids = accounts.map((account) => account.id);
+  const transactions = await prisma.transaction.findMany({
+    where: { userId, OR: [{ accountId: { in: ids } }, { transferToAccountId: { in: ids } }] },
+    select: { accountId: true, transferToAccountId: true, type: true, accountAmount: true, destinationAmount: true }
+  });
+  return withAccountBalances(accounts, transactions);
+}
+
 /**
  * Values the holdings of every given account (one `holding.findMany` scoped by `userId`) and returns the full
  * holdings response for every investment or crypto account, including empty accounts.
- * This is the single valuation used by the account endpoints, net worth and the asset allocation report.
+ * The aggregate `value` is the account's cash (`currentBalance`) plus its holdings, summed exactly and rounded once.
+ * This is the single valuation used by the account endpoints, goals, net worth and the asset allocation report.
  * `onExact` receives each valued holding's unrounded value in its account currency; unvalued holdings are skipped.
  */
 export async function valueAccountHoldings(
@@ -156,7 +169,10 @@ export async function valueAccountHoldings(
         holdings,
         valuation: {
           currency: account.currency,
-          value: valued.value.toFixed(currencyFractionDigits(account.currency)),
+          cash: account.currentBalance.toFixed(currencyFractionDigits(account.currency)),
+          value: Prisma.Decimal.sum(account.currentBalance, ...valued.exact.filter((exact) => exact !== null)).toFixed(
+            currencyFractionDigits(account.currency)
+          ),
           status: own.length === 0 ? "empty" : valued.missingCount > 0 ? "partial" : "complete",
           missingCount: valued.missingCount,
           holdingCount: own.length,
@@ -168,20 +184,21 @@ export async function valueAccountHoldings(
   return result;
 }
 
-/** Returns one account's holdings with valuations and aggregate; 404 when the account is not the user's. An account with no holdings gets an empty list and a zero empty aggregate. */
+/** Returns one account's holdings with valuations and aggregate; 404 when the account is not the user's. An account with no holdings gets an empty list, worth its cash. A type that holds no holdings gets a zero aggregate. */
 export async function getAccountHoldings(userId: string, accountId: string): Promise<AccountHoldings> {
   const account = await prisma.account.findFirst({
     where: { id: accountId, userId },
-    select: { id: true, currency: true, type: true }
+    select: { id: true, currency: true, type: true, initialBalance: true }
   });
   if (!account) throw notFound("Account");
 
-  const valued = await valueAccountHoldings(userId, [account]);
+  const valued = await valueAccountHoldings(userId, await withCashBalances(userId, [account]));
   return valued.get(account.id) ?? {
     accountId: account.id,
     holdings: [],
     valuation: {
       currency: account.currency,
+      cash: (0).toFixed(currencyFractionDigits(account.currency)),
       value: (0).toFixed(currencyFractionDigits(account.currency)),
       status: "empty",
       missingCount: 0,

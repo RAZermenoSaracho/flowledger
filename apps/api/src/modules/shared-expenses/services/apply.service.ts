@@ -1,3 +1,4 @@
+import type { TransactionType } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { SENDER_PLACEHOLDER } from "../../notifications/utils/senderPlaceholder.js";
 import { createDedupedNotifications } from "../../notifications/services/create.service.js";
@@ -40,7 +41,7 @@ type SharedTransaction = {
   id: string;
   name: string;
   amount: Prisma.Decimal;
-  type: "income" | "expense" | "transfer";
+  type: TransactionType;
   executionCurrency: string;
   accountId?: string | null;
 };
@@ -87,7 +88,7 @@ export async function applySharedExpenseToTransaction(
     Boolean(existing) && previousType !== "transfer" && transaction.type !== "transfer" && previousType !== transaction.type;
   if (existing) assertTypeChangeAllowed(existing.participants, previousType, transaction.type);
 
-  if (transaction.type === "transfer") {
+  if (transaction.type !== "income" && transaction.type !== "expense") {
     if (input?.enabled) assertShareableTransaction(transaction);
     if (existing) await removeSharedExpense(tx, ownerUserId, existing, { confirm, type: previousType });
     return null;

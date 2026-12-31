@@ -19,7 +19,17 @@ export const CREDIT_CARD_KINDS = [
   "cashback",
   "interest"
 ] as const;
-export const TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
+/** The types a client can create and edit. */
+export const WRITABLE_TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
+/** Investment trades. Their `accountAmount` is the cash they move on `accountId` (fees included): in for `sell`, out for the rest. */
+export const TRADE_TRANSACTION_TYPES = ["buy", "sell", "swap", "asset_transfer"] as const;
+/** Every type a stored transaction can have. */
+export const TRANSACTION_TYPES = [...WRITABLE_TRANSACTION_TYPES, ...TRADE_TRANSACTION_TYPES] as const;
+/** Whether a stored type is an investment trade. */
+export function isTradeType(type: string): type is (typeof TRADE_TRANSACTION_TYPES)[number] {
+  return (TRADE_TRANSACTION_TYPES as readonly string[]).includes(type);
+}
+export const TRADE_READ_ONLY_MESSAGE = "Investment trades (buy, sell, swap, asset transfer) cannot be created, changed or deleted yet";
 export const PROVIDER_IMPORTED_TRANSACTION_STATUSES = [
   "pending",
   "processed",
@@ -129,11 +139,18 @@ export const HOLDING_KINDS = ["crypto", "fiat", "stock", "etf", "other"] as cons
 /** Account types that hold holdings; their value is always the sum of their holdings, zero when they have none. */
 export const HOLDING_ACCOUNT_TYPES = ["investment", "crypto"] as const;
 
-/** The holding kinds each holding account type may contain: crypto accounts hold crypto only. */
-export const HOLDING_KINDS_BY_ACCOUNT_TYPE = {
-  crypto: ["crypto"],
-  investment: HOLDING_KINDS
-} as const satisfies Record<(typeof HOLDING_ACCOUNT_TYPES)[number], readonly (typeof HOLDING_KINDS)[number][]>;
+/**
+ * The holding kinds an account accepts, in selector order; empty for types without holdings. `investment` accounts
+ * accept crypto only with `acceptsCrypto`; `crypto` accounts accept crypto and cash, whatever the flag says.
+ */
+export function allowedHoldingKinds(account: {
+  type: string;
+  acceptsCrypto?: boolean;
+}): readonly (typeof HOLDING_KINDS)[number][] {
+  if (account.type === "crypto") return ["crypto", "fiat"];
+  if (account.type !== "investment") return [];
+  return account.acceptsCrypto ? HOLDING_KINDS : HOLDING_KINDS.filter((kind) => kind !== "crypto");
+}
 
 /** Holding kinds that need a manual unit price unless provider-linked: `stock`/`etf` with an `exchange` are priced automatically. */
 export const MANUALLY_PRICED_HOLDING_KINDS = ["stock", "etf", "other"] as const;

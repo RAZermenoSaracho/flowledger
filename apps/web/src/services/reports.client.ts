@@ -64,7 +64,21 @@ export function getFinancialOverview() {
   });
 }
 
-/** Fetches the records behind one category's net expense, in the active time zone; no `categoryId` means Uncategorized. */
-export function getCategoryRecords(query: ReportQuery & { categoryId?: string; limit?: number }) {
+/** How one account's balance is reached, in the shape of a category breakdown. */
+export function getAccountBreakdown(accountId: string, limit: number) {
+  return apiRequest<CategoryRecords>(`/accounts/${accountId}/breakdown`, { query: { limit: String(limit) } });
+}
+
+/** A category figure to explain: the report filters, the category (omitted: Uncategorized) and which figure of it. */
+export type CategoryRecordsRequest = ReportQuery & {
+  groupId?: string;
+  categoryId?: string;
+  recordType?: "expense" | "income";
+  scope?: "group";
+  outsideBudgets?: "true";
+};
+
+/** Fetches the records behind one category figure, in the active time zone. */
+export function getCategoryRecords(query: CategoryRecordsRequest & { limit?: number }) {
   return apiRequest<CategoryRecords>("/reports/category-records", { query: { ...query, limit: query.limit?.toString(), timeZone: activeTimeZone() } });
 }

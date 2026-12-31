@@ -42,7 +42,7 @@ A transaction can always be saved. Without a current price (missing, or a crypto
 
 `calculateAccountBalance` in `transactionCalculations.ts` is the only balance function (accounts list and financial overview). It sums in exact `Prisma.Decimal` using persisted native amounts:
 
-`initialBalance + Σ income.accountAmount − Σ (expense | transfer-out).accountAmount + Σ transfer-in.destinationAmount`
+`initialBalance + Σ (income | sell).accountAmount − Σ (expense | transfer-out | buy | swap | asset_transfer).accountAmount + Σ transfer-in.destinationAmount`
 
 - **Native amounts:** `resolveAppliedAmounts()` in `transactions/utils/appliedAmounts.ts` sets `accountAmount`/`destinationAmount` on every write path (web, `/v1`, MCP, import, settlement). Equal currencies copy `amount`; different currencies require the stated value (400 otherwise). No rate lookup is involved, so a current rate is only ever a suggestion.
 - **Valuations:** `currentBalanceInPreferredCurrency` converts the native balance at the current rate after the sum. A rate change never alters a native balance or a recorded amount.
@@ -50,9 +50,22 @@ A transaction can always be saved. Without a current price (missing, or a crypto
 - **Account currency lock:** an account's currency cannot change once any transaction references it (400 naming `currency`).
 - **Any currency is shareable:** shared-expense and settlement columns are `Decimal(38,18)`; shares and settlement amounts are exact decimal strings validated against the transaction/debt currency's minor units (`exceedsCurrencyPrecision`, 400 otherwise). All share, paid and outstanding arithmetic is `Prisma.Decimal` (precision 50, half-up, set in `db/prisma.ts`).
 
+## Investment trades
+
+`buy`, `sell`, `swap` and `asset_transfer` are stored types the app reads and shows but cannot yet write: create, update, delete and share answer `400` on web, `/v1` and MCP. `accountAmount` is the cash a trade moved on `accountId`, fees included (`null` for a swap or asset transfer with no cash fee); `destinationAmount` is unused. A trade is not income or expense, takes no category or group, is never shared, and appears on its own line of the [balance breakdown](../accounts/README.md). The web shows it read-only.
+
 ## Related pages
 
 - [Categories](categories.md): personal and group categories, expense offsets.
 - [Corrections and relations](corrections-and-relations.md): the correction audit and transaction relationships.
 - [Imported-transaction review](imports.md): how provider transactions become transactions.
 - [Shared expenses](../sharing/shared-expenses.md): sharing a transaction with participants.
+
+## Checking totals
+
+The Transactions page shows the totals of every record its filters match, not only the page shown: income and expenses apart, per currency the records happened in, and their converted total in the preferred currency when those differ (labelled estimated or partial). Transfers, settlements and card credits are not counted.
+
+A link opens the page with filters applied: `/transactions?filters=` followed by URL-encoded JSON, a list of `[field, operator, value]` conditions that all apply, where `{"any": [...]}` holds alternatives (`apps/web/src/pages/Transactions/utils/transactionLink.ts`). Only conditions the filter panel offers are applied; others are ignored. The API scopes every query to the signed-in user, so another user's id matches nothing. A search changed on the page is kept in its history entry and wins over the link.
+
+Reports keeps its filters, amount mode, currency, open "How is this calculated?" panels and scroll position when you return to it with Back.
+

@@ -23,6 +23,8 @@ function appliedSide(transaction: Transaction) {
     }
     return null;
   }
+  // A swap's or asset transfer's account amount is only a fee: it implies no rate.
+  if (transaction.type === "swap" || transaction.type === "asset_transfer") return null;
   const currency = transaction.account?.currency;
   if (currency && currency !== transaction.executionCurrency && transaction.accountAmount) {
     return { amount: transaction.accountAmount, currency };
