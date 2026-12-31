@@ -103,12 +103,12 @@ describe("an account balance's breakdown", () => {
     expect(owed.total).toBe("-200");
   });
 
-  it("starts from the opening balance an imported history adjusted", async () => {
+  it.each(["checking", "investment"])("starts a %s account from the opening balance an imported history adjusted", async (type) => {
     const { user, send, breakdown, spend } = await actor();
     const link = await prisma.providerAccount.create({
       data: {
         userId: user.id, provider: "test", providerCredentialId: `${user.id}-cred`, providerAccountId: "a",
-        accountMetadata: { name: "Bank", type: "checking", currency: "USD", balance: 1000 },
+        accountMetadata: { name: "Bank", type, currency: "USD", balance: 1000 },
         lastSyncSuccessAt: new Date("2026-03-10T12:00:00Z")
       }
     });
@@ -122,6 +122,7 @@ describe("an account balance's breakdown", () => {
     });
     await send("post", `/transactions/imported/${row.id}/import`, {});
 
+    expect((await prisma.account.findUniqueOrThrow({ where: { id } })).type).toBe(type);
     const body = await breakdown(id);
     expect(body.lines[0].subtotal).toBe("1050");
     expect(lines(body)).toMatchObject({ moneyOut: ["-50", ["-50"]] });
