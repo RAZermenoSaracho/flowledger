@@ -1,6 +1,6 @@
 ## 1. Data
 
-- [ ] 1.1 Migration with the approved statement (blocked: owner approval of the SQL); test on a seeded database: values unchanged, history rows, stop on a transaction or link, rollback
+- [x] 1.1 Migration with the approved statement; test on empty and seeded databases: cash kept, history rows, stops; rollback rehearsed on a backup copy
 - [x] 1.2 `cash_migration` history reason and label
 
 ## 2. API

@@ -17,7 +17,7 @@ Out of scope: releases 8.3 to 8.8.
 
 Approved: cash is mandatory for every investment and crypto account, computed like a bank balance from the existing opening balance; no mode, activation date, new column, parallel ledger or artificial transactions; account-currency cash is never also a holding, while other currencies and stablecoins stay holdings; future Buys reject insufficient cash from the trade date onwards; release 8.1 goes out unchanged before 8.2. For the existing accounts, the two ignored opening balances become 0, the previous values are kept in account history, and the owner enters the actual cash after deployment.
 
-**Open:** approval of the exact migration statement and rollback in `design.md`. Until then they are not executed anywhere and no migration folder is added.
+**Approved, 2026-12-30:** the exact migration statement and rollback in `design.md`; they were rehearsed on a private copy of a production backup and go to staging and then production only through the signed release.
 
 ## Capabilities
 

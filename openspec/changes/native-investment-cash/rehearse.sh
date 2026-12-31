@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearses the native cash migration and its rollback (design.md) on a restored backup, in a temporary Postgres of its
 # own (new data directory, socket only), so no running server is touched. Run only after the owner has approved the SQL.
-# Prints counts, never names or amounts. Needs initdb and pg_ctl on PATH.
+# Prints counts, never names or amounts. Needs initdb and pg_ctl on PATH and the repository's node_modules.
 set -euo pipefail
 
 dump=${1:?usage: rehearse.sh <pg_dump -Fc file>}
@@ -25,11 +25,18 @@ block 1 >"$work/up.sql"
 block 2 >"$work/count.sql"
 block 3 >"$work/down.sql"
 
-initdb -D "$work/data" --auth=trust >/dev/null
+export LC_ALL=C
+initdb -D "$work/data" --auth=trust --locale=C --encoding=UTF8 >/dev/null
 pg_ctl -D "$work/data" -l "$work/server.log" -w -o "-c listen_addresses='' -k $work -p $PGPORT" start >/dev/null
 createdb "$db"
 pg_restore --no-owner --no-privileges -d "$db" "$dump"
 run() { psql -X -q -v ON_ERROR_STOP=1 -d "$db" "$@"; }
+
+# The migrations the release applies before this one, from a copy without it (run from $work: no .env is read).
+cp -R "$here/../../../database/prisma/schema.prisma" "$here/../../../database/prisma/migrations" "$work/"
+find "$work/migrations" -maxdepth 1 -name '*_native_investment_cash' -exec rm -r {} +
+(cd "$work" && DATABASE_URL="postgresql://$(id -un)@localhost:$PGPORT/$db?host=$work" \
+  "$here/../../../node_modules/.bin/prisma" migrate deploy --schema "$work/schema.prisma" | grep -E 'migration|[0-9]{14}_')
 
 run <<'SQL'
 CREATE SCHEMA rehearsal;
@@ -77,6 +84,13 @@ BEGIN
   END IF;
 END $$;
 SQL
+run -At <<'SQL'
+SELECT 'entries turned into opening balances: ' || count(*) FILTER (WHERE c."previous" ->> 'cashHolding' IS NOT NULL)
+    || ', ignored openings set to 0: ' || count(*) FILTER (WHERE c."previous" ->> 'cashHolding' IS NULL
+         AND c."corrected" ->> 'initialBalance' = '0' AND (c."previous" ->> 'initialBalance')::numeric = s."initialBalance")
+    || ', untouched: ' || (SELECT count(*) FROM rehearsal.expected WHERE NOT recorded)
+FROM public."TransactionCorrection" c JOIN rehearsal.account s ON c."id" = 'cash-migration-' || s."id";
+SQL
 echo "migration: ok"
 
 run -f "$work/down.sql"
@@ -98,6 +112,10 @@ stops() {
   grep -q 'native cash migration stopped' "$work/guard.log"
   echo "guard ($1): stopped"
 }
+holding_account='SELECT a."id" FROM "Account" a WHERE a."type" IN ('\''investment'\'', '\''crypto'\'') LIMIT 1'
+stops "transaction" "UPDATE \"Transaction\" SET \"accountId\" = ($holding_account) WHERE \"id\" = (SELECT \"id\" FROM \"Transaction\" LIMIT 1)"
+stops "bank link" "INSERT INTO \"ProviderAccount\" (\"id\", \"userId\", \"accountId\", \"provider\", \"providerCredentialId\", \"providerAccountId\", \"updatedAt\")
+  SELECT 'rehearsal', a.\"userId\", a.\"id\", 'syncfy', 'rehearsal', 'rehearsal', now() FROM \"Account\" a WHERE a.\"id\" = ($holding_account)"
 if [ "$(run -At -c 'SELECT count(*) FROM rehearsal.expected WHERE cash <> 0')" != "0" ]; then
   stops "code case" "UPDATE \"Holding\" h SET \"code\" = lower(h.\"code\") $own"
   stops "price history" "INSERT INTO \"ManualPricePoint\" (\"id\", \"holdingId\", \"price\", \"currency\", \"pricedAt\")

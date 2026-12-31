@@ -24,7 +24,7 @@ Line numbers refer to 3810b42b. Every account already gets `currentBalance` from
 
 ## Migration
 
-**Not approved for execution.** The statement and its rollback are text here only: they have never been run, and no Prisma migration folder exists for them until the owner approves them. This branch must not be released without it, or the ignored opening balances would start to count.
+**Approved by the owner on 2026-12-30**, the statement and its rollback exactly as written below: rehearsal on a private copy of a production backup, then staging, then production only through the signed release. Any change to the SQL needs a new approval. The statement is `database/prisma/migrations/20261231100000_native_investment_cash/migration.sql`, byte for byte (SHA-256 `9d97588f7f0811c5b6be23b94a05e9d4c50e57d3c0bf775e1b6e6dcd34f4b975`).
 
 Measured on a restored backup: 8 accounts (7 investment, 1 crypto), all manual, none archived, none with a transaction; 2 with a cash entry and opening balance 0; 2 with a nonzero, ignored opening balance, holdings and no cash entry; 4 with neither; no other-currency cash, goals or pending imports.
 
@@ -136,7 +136,9 @@ END $$;
 
 ## Rehearsal
 
-`rehearse.sh <backup dump>` (this folder), after the SQL is approved, on a private production backup on the local server. It starts its own temporary Postgres (a new data directory, a socket in it, no TCP port), restores there, takes a snapshot, runs the statement read from this file, asserts, runs the rollback, asserts that `Account`, `Holding` and `TransactionCorrection` are identical to the snapshot, checks that a mismatched cash code and a price history on a cash entry each stop the statement, and removes the temporary server. It prints counts only. Net worth and balances are then compared through the application: previous code on the snapshot, this code on a migrated copy.
+`rehearse.sh <backup dump>` (this folder), on a private production backup. It starts its own temporary Postgres (a new data directory, a socket in it, no TCP port), restores there, applies the migrations that precede this one, takes a snapshot, runs the statement read from this file, asserts, runs the rollback, asserts that `Account`, `Holding` and `TransactionCorrection` are identical to the snapshot, checks that a transaction, a bank link, a mismatched cash code and a price history on a cash entry each stop the statement, and removes the temporary server. It prints counts only. Net worth and balances are then compared through the application: previous code on the snapshot, this code on a migrated copy.
+
+**Result, 2026-12-30, passed:** of 8 holding accounts, 2 cash entries became opening balances, 2 ignored opening balances became 0 with the old value in the history and 4 were untouched; the rollback left the three tables identical; all four stop cases stopped. Through the application, with the same fixed rates in both runs, all 45 account values and the net worth of all 12 users were equal before (8.1 code) and after.
 
 ## Risks
 
