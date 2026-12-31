@@ -272,6 +272,8 @@ model Account {
   identifier                      String?
   currency                        String                     @default("USD")
   initialBalance                  Decimal                    @default(0) @db.Decimal(38, 18)
+  /// Whether an investment account may hold crypto; always false for every other type.
+  acceptsCrypto                   Boolean                    @default(false)
   isArchived                      Boolean                    @default(false)
   archivedAt                      DateTime?
   creditLimit                     Decimal?                   @db.Decimal(38, 18)
@@ -344,9 +346,23 @@ model Holding {
   updatedAt           DateTime    @updatedAt
   user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   account             Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  pricePoints         ManualPricePoint[]
 
   @@unique([accountId, kind, code, exchange])
   @@index([userId])
+}
+
+/// Every manual price a holding has been given, written with the holding. Nothing reads it yet.
+model ManualPricePoint {
+  id        String   @id @default(cuid())
+  holdingId String
+  price     Decimal  @db.Decimal(38, 18)
+  currency  String
+  pricedAt  DateTime
+  createdAt DateTime @default(now())
+  holding   Holding  @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+
+  @@index([holdingId])
 }
 
 /// Shared cache of the last market quote of a stock/ETF listing, for every user holding it. Public market data, not user
@@ -773,6 +789,8 @@ model ProviderAccount {
   lastSyncAt              DateTime?
   lastSyncSuccessAt       DateTime?
   lastSyncFailureAt       DateTime?
+  /// When the bank balance that the linked account's `initialBalance` rests on was read; null when unknown.
+  balanceAsOf             DateTime?
   rawData                 Json?
   createdAt               DateTime                      @default(now())
   updatedAt               DateTime                      @updatedAt

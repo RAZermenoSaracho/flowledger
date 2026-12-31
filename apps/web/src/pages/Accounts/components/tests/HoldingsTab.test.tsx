@@ -32,6 +32,7 @@ function makeAccount(overrides: Partial<Account> = {}): Account {
     id: "acc-1",
     name: "Broker",
     type: "investment",
+    acceptsCrypto: true,
     currency: "USD",
     initialBalance: "0",
     currentBalance: "1000",
@@ -183,15 +184,24 @@ describe("HoldingsTab", () => {
     expect(within(row).getByText("Crypto")).toBeInTheDocument();
   });
 
-  it("shows no type badge or selector in a crypto account", async () => {
-    mockApi(makeAccount({ type: "crypto" }), [makeHolding()]);
+  it("offers Crypto and Cash in a crypto account, with Crypto preselected", async () => {
+    mockApi(makeAccount({ type: "crypto", acceptsCrypto: false }), [makeHolding()]);
     const user = userEvent.setup();
     await openHoldings(user);
-    const row = (await screen.findByLabelText("BTC quantity")).closest("tr") as HTMLElement;
-    expect(within(row).queryByText("Crypto")).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Add holding" }));
+    const select = screen.getByLabelText("New holding 2 type");
+    expect(select).toHaveValue("crypto");
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(["Crypto", "Cash"]);
+  });
+
+  it("does not offer Crypto in a stock-only account, and leaves its crypto removable only", async () => {
+    mockApi(makeAccount({ acceptsCrypto: false }), [makeHolding()]);
+    const user = userEvent.setup();
+    await openHoldings(user);
+    expect(await screen.findByText(/This account does not accept crypto/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("BTC quantity")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add holding" }));
-    expect(screen.queryByLabelText(/type$/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("New holding 2 code")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("New holding 2 type")).queryByRole("option", { name: "Crypto" })).not.toBeInTheDocument();
   });
 
   it("offers the five asset types in an investment account", async () => {
@@ -411,7 +421,7 @@ describe("HoldingsTab", () => {
   });
 
   it("keeps an incompatible holding in a crypto account removable only", async () => {
-    mockApi(makeAccount({ type: "crypto" }), [cashHolding]);
+    mockApi(makeAccount({ type: "crypto" }), [{ ...cashHolding, kind: "stock", code: "AAPL" }]);
     const bodies = captureHoldingsPatches();
     const user = userEvent.setup();
     await openHoldings(user);
@@ -865,5 +875,50 @@ describe("account header", () => {
       await waitFor(() => expect(bodies).toHaveLength(1));
       expect(bodies[0]).toEqual({ upsert: [{ id: "h-aapl", quantity: "3" }], remove: [] });
     });
+  });
+});
+
+describe("Accepts crypto setting", () => {
+  function captureAccountPuts(response: () => Response) {
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API}/accounts/acc-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return response();
+      })
+    );
+    return bodies;
+  }
+
+  it("ticks the box when a crypto account is retyped to investment, and sends an untick", async () => {
+    mockApi(makeAccount({ type: "crypto", acceptsCrypto: false }), []);
+    const bodies = captureAccountPuts(() => HttpResponse.json({ account: makeAccount() }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.selectOptions(await screen.findByLabelText("Type"), "investment");
+    const box = screen.getByRole("checkbox", { name: "Accepts crypto" });
+    expect(box).toBeChecked();
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ type: "investment", acceptsCrypto: false });
+  });
+
+  it("shows a refused untick at the checkbox and keeps the draft", async () => {
+    mockApi(makeAccount(), []);
+    const message = "Remove the account's crypto holdings before it stops accepting crypto";
+    captureAccountPuts(() =>
+      HttpResponse.json(
+        { message, issues: { formErrors: [], fieldErrors: { acceptsCrypto: [message] } } },
+        { status: 400 }
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: "Accepts crypto" });
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(box).toHaveAccessibleDescription(message));
+    expect(box).not.toBeChecked();
   });
 });

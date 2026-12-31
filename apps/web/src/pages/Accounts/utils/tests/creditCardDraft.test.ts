@@ -9,6 +9,7 @@ const draft: AccountDraft = {
   identifier: "",
   currency: "MXN",
   initialBalance: "0",
+  acceptsCrypto: false,
   creditLimit: "30000",
   statementClosingDay: "20",
   paymentDueRule: "day_of_next_month",

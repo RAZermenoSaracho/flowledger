@@ -21,12 +21,15 @@ export const SERIALIZABLE_MAX_ATTEMPTS = 3;
 export async function runSerializable<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
   conflictMessage: string,
-  options: { retry?: boolean } = {}
+  options: { retry?: boolean; timeout?: number } = {}
 ): Promise<T> {
   const attempts = options.retry ? SERIALIZABLE_MAX_ATTEMPTS : 1;
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await prisma.$transaction(fn, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        ...(options.timeout ? { timeout: options.timeout } : {})
+      });
     } catch (error) {
       if (!isRetryableConflict(error)) throw error;
       if (attempt >= attempts) throw conflict(conflictMessage);

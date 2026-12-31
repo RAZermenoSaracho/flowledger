@@ -2,7 +2,18 @@
 
 `investment` and `crypto` accounts can hold positions (`Holding`: `kind` `fiat` | `crypto` | `stock` | `etf` | `other`, nullable `code`, optional `name`/`unit`, exact `quantity`). Uninvested cash is a `fiat` holding. **Their value always equals the sum of known holding values**. An empty account has value zero, `status: "empty"` and `holdingCount: 0`. Transaction-derived balances retain their API compatibility meaning but never contribute to these account types' presented value or net worth. Bank, cash and credit-card valuation is unchanged.
 
-Investment accounts accept all five holding kinds. Crypto accounts accept only crypto; incompatible stored holdings remain visible, valued and counted, but updates are rejected and removal is allowed. Investment → crypto is rejected while any non-crypto holding exists; crypto → investment is allowed. Changing to a non-holding type requires removing all holdings. The type change (check plus write) and every holdings edit run in Serializable transactions, so a concurrent pair cannot violate these rules; a lost race answers 409 (holdings edits retry up to three times first).
+Which kinds an account accepts is decided by one function, `allowedHoldingKinds` in `packages/shared`, used by the API services and the web pickers:
+
+| Account | `fiat` | `stock` | `etf` | `crypto` | `other` |
+|---|---|---|---|---|---|
+| `investment` | yes | yes | yes | only with `acceptsCrypto` | yes |
+| `crypto` | yes | no | no | yes | no |
+
+Stablecoins are `crypto`, not cash. A rejected kind is a 400 with a `kind` field error. Incompatible stored holdings remain visible, valued and counted, but updates are rejected and removal is allowed.
+
+**`acceptsCrypto`** is an account setting for `investment` accounts (default `false`; "Accepts crypto" on the General tab). `true` is rejected unless the resulting type is `investment`, leaving `investment` resets it, and changing `crypto` → `investment` sets it unless the request says `false`. A change of `type` or `acceptsCrypto` that would stop accepting a held kind is rejected with a field error on the changed field, and changing to a non-holding type requires removing all holdings. Such changes (check plus write) and every holdings edit run in Serializable transactions, so a concurrent pair cannot violate these rules; a lost race answers 409 (holdings edits retry up to three times first).
+
+**Manual price history.** Every write of a manual price, price currency or date also stores them in `ManualPricePoint`, in the same transaction; clearing a price or editing only the quantity adds nothing. It is deleted only with its holding, does not affect valuation and nothing reads it yet.
 
 Transfers and income preserve the ledger; they do not edit holdings. Purchases and sales are manual holdings edits, including any cash position. Between a transfer and a corresponding holdings edit, net worth can temporarily decrease.
 

@@ -537,6 +537,22 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "investment account: Accepts crypto checkbox",
+    url: "/accounts/acc-invest",
+    open: async (page) => {
+      await page.getByRole("checkbox", { name: "Accepts crypto" }).check();
+    }
+  },
+  {
+    name: "crypto account: new holding with the Crypto or Cash selector",
+    url: "/accounts/acc-wallet",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Holdings" }).click();
+      await page.getByRole("button", { name: "Add holding" }).click();
+      await page.getByLabel("New holding 1 type").selectOption("fiat");
+    }
+  },
+  {
     name: "account transactions: long filter chips do not widen the page",
     url: "/accounts/acc-checking",
     open: async (page) => {

@@ -33,10 +33,17 @@ export const providerConnectionParamsSchema = z.object({
 export const confirmProviderAccountsSchema = z.object({
   accounts: z
     .array(
-      z.object({
-        providerAccountId: z.string().trim().min(1),
-        accountId: z.string().trim().min(1).optional()
-      })
+      z
+        .object({
+          providerAccountId: z.string().trim().min(1),
+          accountId: z.string().trim().min(1).optional(),
+          /** Confirms that this account's balance becomes the bank's; it must repeat `accountId`. */
+          replaceBalanceOfAccountId: z.string().trim().min(1).optional()
+        })
+        .refine((value) => !value.replaceBalanceOfAccountId || value.replaceBalanceOfAccountId === value.accountId, {
+          message: "The confirmed account is not the one being linked",
+          path: ["replaceBalanceOfAccountId"]
+        })
     )
     .min(1)
     .max(50)
