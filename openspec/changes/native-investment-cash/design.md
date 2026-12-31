@@ -39,13 +39,13 @@ With no transactions, "opening balance = cash shown today" needs no arithmetic o
 | Other-currency cash, stablecoins | untouched | unchanged | nothing |
 | Anything in the stop list | migration stops | - | nothing changes |
 
-It stops, changing nothing, if any investment or crypto account has: a transaction on either leg; a bank link (imported rows reach an account only through one); more than one cash entry in its currency; a cash entry whose code differs from its currency only by case or spaces; or a holding owned by another user. Deleted accounts no longer exist, so nothing applies to them.
+It stops, changing nothing, if any investment or crypto account has: a transaction on either leg; a bank link (imported rows reach an account only through one); more than one cash entry in its currency; a cash entry whose code differs from its currency only by case or spaces; a holding owned by another user; or a price history on its own-currency cash entry, which deleting the entry would erase. Deleted accounts no longer exist, so nothing applies to them.
 
 ```sql
 DO $$
 DECLARE n integer;
 BEGIN
-  LOCK TABLE "Account", "Holding", "Transaction", "ProviderAccount" IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE "Account", "Holding", "ManualPricePoint", "Transaction", "ProviderAccount" IN SHARE ROW EXCLUSIVE MODE;
 
   SELECT count(*) INTO n FROM "Account" a
   WHERE a."type" IN ('investment', 'crypto') AND (
@@ -55,6 +55,8 @@ BEGIN
     OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat'
                AND h."code" <> a."currency" AND upper(trim(h."code")) = upper(trim(a."currency")))
     OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."userId" <> a."userId")
+    OR EXISTS (SELECT 1 FROM "Holding" h JOIN "ManualPricePoint" p ON p."holdingId" = h."id"
+               WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency")
   );
   IF n > 0 THEN
     RAISE EXCEPTION 'native cash migration stopped: % investment or crypto account(s) need a manual look', n;
@@ -93,12 +95,14 @@ WHERE a."type" IN ('investment', 'crypto') AND (
   OR (SELECT count(*) FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency") > 1
   OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat'
              AND h."code" <> a."currency" AND upper(trim(h."code")) = upper(trim(a."currency")))
-  OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."userId" <> a."userId"));
+  OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."userId" <> a."userId")
+  OR EXISTS (SELECT 1 FROM "Holding" h JOIN "ManualPricePoint" p ON p."holdingId" = h."id"
+             WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency"));
 ```
 
 **Rejected alternative:** keep every opening balance and only delete cash entries. The 2 cash amounts would become 0 and the 2 ignored openings would suddenly count.
 
-**Rollback** (run by hand with the previous code). It restores the holdings with their ids and timestamps and the exact opening balances. It stops if a migrated account has since been given another opening balance or a transaction; accounts deleted since are skipped. Prisma still records the migration as applied.
+**Rollback** (run by hand with the previous code). It restores the holdings with their ids and timestamps and the exact opening balances. It stops if a migrated account has since been given another opening balance, another currency than its restored cash entry, or a transaction; accounts deleted since are skipped. Prisma still records the migration as applied.
 
 ```sql
 DO $$
@@ -109,6 +113,7 @@ BEGIN
   SELECT count(*) INTO n FROM "TransactionCorrection" c
   JOIN "Account" a ON c."id" = 'cash-migration-' || a."id"
   WHERE a."initialBalance" <> (c."corrected" ->> 'initialBalance')::numeric
+     OR (a."currency" <> (c."previous" -> 'cashHolding' ->> 'code'))
      OR EXISTS (SELECT 1 FROM "Transaction" t WHERE t."accountId" = a."id" OR t."transferToAccountId" = a."id");
   IF n > 0 THEN
     RAISE EXCEPTION 'native cash rollback stopped: % account(s) changed since the migration', n;
@@ -131,9 +136,9 @@ END $$;
 
 ## Rehearsal
 
-`rehearse.sh <backup dump>` (this folder), after the SQL is approved, on a private production backup on the local server. It restores into a new scratch database, takes a snapshot, runs the statement read from this file, asserts, runs the rollback, asserts that `Account`, `Holding` and `TransactionCorrection` are identical to the snapshot, checks that a mismatched cash code stops the statement, and drops the scratch database. It prints counts only. Net worth and balances are then compared through the application: previous code on the snapshot, this code on a migrated copy.
+`rehearse.sh <backup dump>` (this folder), after the SQL is approved, on a private production backup on the local server. It starts its own temporary Postgres (a new data directory, a socket in it, no TCP port), restores there, takes a snapshot, runs the statement read from this file, asserts, runs the rollback, asserts that `Account`, `Holding` and `TransactionCorrection` are identical to the snapshot, checks that a mismatched cash code and a price history on a cash entry each stop the statement, and removes the temporary server. It prints counts only. Net worth and balances are then compared through the application: previous code on the snapshot, this code on a migrated copy.
 
 ## Risks
 
-- [Between migration and restart the old code shows those accounts without their cash] -> seconds, during the deploy.
+- [The old code keeps running between the migration and the restart, which includes the build] -> minutes, not seconds. It shows the migrated accounts without their cash, and a cash entry written then is shown by the new code, which only allows removing it. Do not edit investment or crypto accounts during the deploy.
 - [A negative cash balance lowers the account value] -> shown and disclosed; it points at a missing deposit or a wrong opening balance.

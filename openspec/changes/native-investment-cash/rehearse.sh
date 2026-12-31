@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Rehearses the native cash migration and its rollback (design.md) on a restored backup, in a new scratch database on
-# the local server. Run only after the owner has approved the SQL. Prints counts, never names or amounts.
+# Rehearses the native cash migration and its rollback (design.md) on a restored backup, in a temporary Postgres of its
+# own (new data directory, socket only), so no running server is touched. Run only after the owner has approved the SQL.
+# Prints counts, never names or amounts. Needs initdb and pg_ctl on PATH.
 set -euo pipefail
 
 dump=${1:?usage: rehearse.sh <pg_dump -Fc file>}
 here=$(cd "$(dirname "$0")" && pwd)
-db="flowledger_rehearsal_$(date +%s)_$$"
-work=$(mktemp -d)
-export PGHOST=localhost
+db="flowledger_rehearsal"
+# A short path: a Unix socket path is limited to about 100 characters.
+work=$(mktemp -d /tmp/rehearse.XXXXXX)
+# Nothing inherited may point a client at another server.
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGDATABASE PGUSER PGPASSWORD
+export PGHOST="$work" PGPORT=54329
 
 cleanup() {
-  dropdb --if-exists "$db"
+  if [ -f "$work/data/postmaster.pid" ]; then pg_ctl -D "$work/data" -m immediate stop >/dev/null; fi
   rm -r "$work"
 }
 trap cleanup EXIT
@@ -21,6 +25,8 @@ block 1 >"$work/up.sql"
 block 2 >"$work/count.sql"
 block 3 >"$work/down.sql"
 
+initdb -D "$work/data" --auth=trust >/dev/null
+pg_ctl -D "$work/data" -l "$work/server.log" -w -o "-c listen_addresses='' -k $work -p $PGPORT" start >/dev/null
 createdb "$db"
 pg_restore --no-owner --no-privileges -d "$db" "$dump"
 run() { psql -X -q -v ON_ERROR_STOP=1 -d "$db" "$@"; }
@@ -82,12 +88,19 @@ for pair in 'Account account' 'Holding holding' 'TransactionCorrection correctio
 done
 echo "rollback: identical"
 
-# A cash code that differs only by case must stop the statement; the change is rolled back with the failed session.
-matching=$(run -At -c 'SELECT count(*) FROM rehearsal.expected WHERE cash <> 0')
-if [ "$matching" != "0" ]; then
-  if { echo 'BEGIN;'; echo 'UPDATE "Holding" h SET "code" = lower(h."code") FROM "Account" a WHERE a."id" = h."accountId" AND h."kind" = '\''fiat'\'' AND h."code" = a."currency";'; cat "$work/up.sql"; echo 'ROLLBACK;'; } | run 2>/dev/null; then
-    echo "guard: did NOT stop" >&2
+# Each case the statement must stop on; the change is rolled back with the failed session.
+own='FROM "Account" a WHERE a."id" = h."accountId" AND h."kind" = '\''fiat'\'' AND h."code" = a."currency"'
+stops() {
+  if { echo 'BEGIN;'; echo "$2;"; cat "$work/up.sql"; echo 'ROLLBACK;'; } | run >/dev/null 2>"$work/guard.log"; then
+    echo "guard ($1): did NOT stop" >&2
     exit 1
   fi
-  echo "guard: stopped"
+  grep -q 'native cash migration stopped' "$work/guard.log"
+  echo "guard ($1): stopped"
+}
+if [ "$(run -At -c 'SELECT count(*) FROM rehearsal.expected WHERE cash <> 0')" != "0" ]; then
+  stops "code case" "UPDATE \"Holding\" h SET \"code\" = lower(h.\"code\") $own"
+  stops "price history" "INSERT INTO \"ManualPricePoint\" (\"id\", \"holdingId\", \"price\", \"currency\", \"pricedAt\")
+    SELECT 'rehearsal-' || h.\"id\", h.\"id\", 1, h.\"code\", now() FROM \"Holding\" h, \"Account\" a
+    WHERE a.\"id\" = h.\"accountId\" AND h.\"kind\" = 'fiat' AND h.\"code\" = a.\"currency\""
 fi
