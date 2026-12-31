@@ -7,7 +7,7 @@ import { deleteTransaction, deleteTransactionInTx } from "../delete.service.js";
 function mockTx(found: unknown) {
   const tx = {
     notification: { deleteMany: vi.fn() },
-    sharedExpense: { update: vi.fn() },
+    sharedExpense: { update: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
     settlementRequest: { updateMany: vi.fn() },
     transactionCorrection: { create: vi.fn() },
     transaction: { findFirst: vi.fn().mockResolvedValue(found), delete: vi.fn() }
@@ -77,7 +77,8 @@ describe("deleteTransaction", () => {
           feeCurrency: null,
           date: "2026-11-05T00:00:00.000Z",
           amountInPreferredCurrency: null,
-          valueCurrency: null
+          valueCurrency: null,
+          isSettlement: null
         }
       }
     });
@@ -125,6 +126,7 @@ describe("deleteTransaction", () => {
         originCurrency: "MXN",
         originGroupId: "group-1",
         originCategoryId: "cat-1",
+        originCardIncome: false,
         originTransactionDeletedAt: expect.any(Date)
       }
     });

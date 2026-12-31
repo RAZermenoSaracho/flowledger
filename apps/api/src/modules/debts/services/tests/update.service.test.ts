@@ -14,7 +14,6 @@ vi.mock("../../../transactions/utils/transactionCurrency.js", () => ({
 vi.mock("../settlementValidation.service.js", () => ({
   assertSettlementAccount: vi.fn(),
   assertSettlementCategory: vi.fn(),
-  resolveSettlementExpenseOffsetCategoryId: vi.fn()
 }));
 
 const { createNotifications } = await import(
@@ -26,16 +25,12 @@ const { resolveTransactionCurrencyFields } = await import(
 const {
   assertSettlementAccount,
   assertSettlementCategory,
-  resolveSettlementExpenseOffsetCategoryId
 } = await import("../settlementValidation.service.js");
 
 const createNotificationsMock = vi.mocked(createNotifications);
 const resolveTransactionCurrencyFieldsMock = vi.mocked(resolveTransactionCurrencyFields);
 const assertSettlementAccountMock = vi.mocked(assertSettlementAccount);
 const assertSettlementCategoryMock = vi.mocked(assertSettlementCategory);
-const resolveSettlementExpenseOffsetCategoryIdMock = vi.mocked(
-  resolveSettlementExpenseOffsetCategoryId
-);
 
 const {
   approveBatchSettlements,
@@ -182,7 +177,7 @@ describe("settleDebtDirectly", () => {
         expect.objectContaining({
           userId: "user-1",
           type: "settlement_payment_registration_needed",
-          message: expect.stringContaining("No transaction was created automatically and your account balances did not change")
+          message: expect.stringMatching(/No transaction was created automatically.*Settlement, not counted/)
         })
       ])
     );
@@ -347,7 +342,6 @@ function arrangeApproval(options: { debtCurrency?: string; accounts?: { debtor: 
     .mockResolvedValueOnce({ currency: accounts.debtor } as never)
     .mockResolvedValueOnce({ currency: accounts.creditor } as never);
   assertSettlementCategoryMock.mockResolvedValue(undefined as never);
-  resolveSettlementExpenseOffsetCategoryIdMock.mockResolvedValue(null);
   prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: null } as never);
   resolveTransactionCurrencyFieldsMock.mockResolvedValue({
     executionCurrency: debtCurrency,

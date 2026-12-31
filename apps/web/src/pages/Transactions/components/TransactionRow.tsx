@@ -79,6 +79,7 @@ export function TransactionRow({
                 transaction.category ? ` / ${transaction.category.name}` : ""
               }`
             : ""}
+          {transaction.isSettlement ? <strong className="font-semibold"> · Settlement, not counted</strong> : null}
         </p>
       }
       trailing={

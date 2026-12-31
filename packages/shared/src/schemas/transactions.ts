@@ -9,7 +9,9 @@ import {
   dateStringSchema,
   timeZoneSchema,
   decimalAmountSchema,
-  positiveDecimalAmountSchema
+  positiveDecimalAmountSchema,
+  confirmSchema,
+  nonNegativeDecimalAmountSchema
 } from "./common.js";
 import { sharedExpenseParticipantSchema } from "./sharedExpenses.js";
 
@@ -48,7 +50,9 @@ export const baseTransactionSchema =z.object({
   transferToAccountId: z.string().min(1).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
   creditCardKind: z.enum(CREDIT_CARD_KINDS).optional().nullable(),
-  sharedExpense: transactionSharedExpenseSchema.optional()
+  sharedExpense: transactionSharedExpenseSchema.optional(),
+  /** Money moving between people (a settlement payment): kept out of every income and expense figure. */
+  isSettlement: z.boolean().optional()
 });
 
 /** Adds an issue unless `feeAmount` and `feeCurrency` are both present or both absent. */
@@ -68,6 +72,13 @@ function requireFeePair(
 export const transactionSchema = baseTransactionSchema.superRefine(
   (transaction, ctx) => {
     requireFeePair(transaction, ctx);
+    if (transaction.isSettlement && (transaction.type === "transfer" || transaction.sharedExpense)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["isSettlement"],
+        message: "Only an income or expense that is not shared can be a settlement"
+      });
+    }
     if (transaction.type === "transfer" && transaction.sharedExpense) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -158,7 +169,8 @@ export const updateTransactionSharedExpenseSchema = z.discriminatedUnion("enable
             id: z.string().min(1).optional(),
             userId: z.string().min(1).optional(),
             manualName: z.string().trim().min(1).max(120).optional(),
-            share: positiveDecimalAmountSchema
+            share: positiveDecimalAmountSchema,
+            paidAmount: nonNegativeDecimalAmountSchema.optional()
           })
           .refine((p) => Boolean(p.userId) !== Boolean(p.manualName), {
             message: "Provide either userId or manualName"
@@ -175,7 +187,8 @@ export const updateTransactionSchema = baseTransactionSchema
     // null clears the stored fee; feeAmount and feeCurrency must then be cleared together (checked against the merged state by the API).
     feeAmount: decimalAmountSchema.nullable().optional(),
     feeCurrency: currencyCodeSchema.nullable().optional(),
-    sharedExpense: updateTransactionSharedExpenseSchema.optional()
+    sharedExpense: updateTransactionSharedExpenseSchema.optional(),
+    confirm: confirmSchema
   });
 
 // The /transactions and /transactions/summary endpoints accept a single
@@ -263,3 +276,9 @@ export type ImportedTransactionsQueryParam = z.infer<
 >;
 export type TransactionFilterType = z.infer<typeof transactionFilterTypeSchema>;
 export type Classification = z.infer<typeof classificationSchema>;
+
+/** Query of `DELETE /transactions/:id` for a shared record: cancel the shares (default) or only remove the caller's record. */
+export const deleteTransactionQuerySchema = z.object({
+  shares: z.enum(["cancel", "keep"]).default("cancel"),
+  confirm: confirmSchema
+});

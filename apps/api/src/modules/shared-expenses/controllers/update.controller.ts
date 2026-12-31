@@ -14,7 +14,7 @@ export async function putSharedExpense(req: Request, res: Response) {
 
 /** Accepts the caller's own proposed share(s) (optional body `participantId` narrows to one allocation) of the shared expense in `req.params.id`. */
 export async function postAcceptSharedExpense(req: Request, res: Response) {
-  const sharedExpense = await respondToSharedExpense(req.user!.id, req.params.id!, "accepted", req.body?.participantId);
+  const sharedExpense = await respondToSharedExpense(req.user!.id, req.params.id!, "accepted", req.body?.participantId, req.body?.categoryId);
   res.json({ sharedExpense: serialize(sharedExpense) });
 }
 

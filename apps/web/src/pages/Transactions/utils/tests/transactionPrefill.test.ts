@@ -68,3 +68,9 @@ describe("parseTransactionPrefill", () => {
     expect(parseTransactionPrefill(new URLSearchParams("creditCardKind=bogus"))).toEqual({});
   });
 });
+
+describe("settlement prefill", () => {
+  it("presets the mark from ?settlement=1", () => {
+    expect(parseTransactionPrefill(new URLSearchParams("type=income&settlement=1"))).toEqual({ type: "income", isSettlement: true });
+  });
+});

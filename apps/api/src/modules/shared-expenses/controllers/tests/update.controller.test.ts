@@ -32,7 +32,7 @@ describe("accept and reject controllers", () => {
     await postAcceptSharedExpense(mockRequest({ params: { id: "se-1" } }), mockResponse());
     await postRejectSharedExpense(mockRequest({ params: { id: "se-1" } }), mockResponse());
 
-    expect(respondToSharedExpense).toHaveBeenNthCalledWith(1, "user-1", "se-1", "accepted", undefined);
+    expect(respondToSharedExpense).toHaveBeenNthCalledWith(1, "user-1", "se-1", "accepted", undefined, undefined);
     expect(respondToSharedExpense).toHaveBeenNthCalledWith(2, "user-1", "se-1", "rejected", undefined);
   });
 

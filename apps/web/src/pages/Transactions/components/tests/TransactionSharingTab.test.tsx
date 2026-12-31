@@ -213,19 +213,28 @@ describe("TransactionSharingTab", () => {
     expect(screen.getByTestId("values")).toHaveTextContent('["20","30"]');
   });
 
-  it("locks a fully paid share and its removal, and the unshare toggle while a payment exists", () => {
+  it("lets a paid or settled share be lowered, removed or unshared", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <Harness {...stored([stub("sam", { paidAmount: "20", status: "paid", acceptance: "accepted" }), stub("kim")])} />
     );
 
-    expect(screen.getAllByLabelText("Share")[0]).toBeDisabled();
-    expect(screen.getAllByLabelText("Share")[1]).toBeEnabled();
-    expect(screen.getByText("Settled")).toBeInTheDocument();
-    expect(screen.getByText(/Fully settled/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
-    const toggle = screen.getByRole("checkbox", { name: "Shared transaction" });
-    expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAccessibleDescription(/cannot be turned off/);
+    expect(screen.getAllByLabelText("Share")[0]).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
+    await user.click(screen.getByRole("checkbox", { name: "Shared transaction" }));
+    expect(screen.queryByText("@sam")).not.toBeInTheDocument();
+  });
+
+  it("offers a paid amount input for a manual participant only", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness {...stored([stub("pat", { userId: undefined, participantName: "Pat", source: "manual" }), stub("kim")])} />);
+
+    const paid = screen.getByLabelText("Paid by Pat");
+    await user.clear(paid);
+    await user.type(paid, "7");
+
+    expect(paid).toHaveValue(7);
+    expect(screen.queryByLabelText("Paid by @kim")).not.toBeInTheDocument();
   });
 
   it("lists two lines of one user separately and offers Add allocation on a paid line", async () => {
@@ -242,7 +251,7 @@ describe("TransactionSharingTab", () => {
 
     expect(screen.getAllByText("@sam")).toHaveLength(2);
     expect(screen.getByText("Additional allocation")).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Share")[0]).toBeDisabled();
+    expect(screen.getAllByLabelText("Share")[0]).toBeEnabled();
     expect(screen.getAllByLabelText("Share")[1]).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Add allocation" })).not.toBeInTheDocument();
   });

@@ -108,3 +108,6 @@ export const nonNegativeDecimalAmountSchema = decimalAmountSchema.refine(
   (value) => !value.startsWith("-") || !/[1-9]/.test(value),
   "Amount must not be negative"
 );
+
+/** The hash returned by a 409 `confirmation_required`, resent to apply exactly the consequences it listed. */
+export const confirmSchema = z.string().length(64).optional();

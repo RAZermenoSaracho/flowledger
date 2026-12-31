@@ -19,6 +19,10 @@ The debt view (`GET /debts`) returns:
 Each debt is also converted to the viewer's `preferredCurrency` at the live rate, returned as `outstandingAmountInPreferredCurrency` — `balances` totals are computed from this converted amount so debts in different currencies can be summed per counterparty.
 
 
+## Money owed back
+
+When `paidAmount` exceeds `shareAmount`, the excess is owed back: `debtPosition` swaps debtor and creditor, `outstandingAmount` is the absolute difference and the share's status is `partial`. A return uses the same flows. The party owing it requests a settlement, which approval or reversal applies with the opposite sign (`settlementSign`: a request whose debtor is the debt's natural creditor lowers `paidAmount`), and both records carry the settlement mark, so they are never income or expense. The person owed can instead record it as already returned (direct settlement) or keep it (direct settlement with `keep`, noted on the request). Nothing in the app lowers a paid share yet; share corrections will.
+
 ## Settlement workflow
 
 ### Settlement request (debtor-initiated)
@@ -38,15 +42,15 @@ Each debt is also converted to the viewer's `preferredCurrency` at the live rate
 Body: `{ accountId, categoryId, accountAmount?, expenseOffsetCategoryId? }`
 - `accountId` — creditor's income account
 - `categoryId` — creditor's income category
-- `expenseOffsetCategoryId` — optional; if the original transaction was an expense, this links the income to offset that expense category
+- `expenseOffsetCategoryId` — deprecated and ignored: both created records are marked and count in [no total](../reports.md#settlement-records)
 
 Approval always creates the debtor's expense and the creditor's income `Transaction` automatically; there is no optional or manual recording step. `planSettlementApproval` (`debts/services/settlementPlan.service.ts`) is the single validation/planning step shared by approval and `GET /settlements/:requestId/approval-preview` (REST and `/v1`, creditor only, read-only). The preview returns the creditor's own income Transaction in full and the debtor's expense only as role, amount, currency and "at approval" date rule, plus the debt before/after and `blockers` (`side: "you" | "requester"`, no ids); it never exposes the debtor's account, category or applied amount.
 
 Rate lookups run first, then one database transaction does the rest and rolls back as a whole on any failure:
-1. Re-runs the plan: direction still matches, the amount fits the remaining balance, the debtor's stored account and expense category and the creditor's account, category and offset category are active and owned (failures name the side, never ids; a debtor-side failure tells the creditor to reject and ask for a new request)
+1. Re-runs the plan: direction still matches, the amount fits the remaining balance, the debtor's stored account and expense category and the creditor's account and category are active and owned (failures name the side, never ids; a debtor-side failure tells the creditor to reject and ask for a new request)
 2. Claims the request (compare-and-set `pending` to `approved`; a loser gets 409) and compare-and-sets `SharedExpenseParticipant.paidAmount += amount`, recalculating `status`
 3. Applied amounts are stated, never converted at a live rate: the debtor side uses `SettlementRequest.debtorAccountAmount` and the creditor side the approval's `accountAmount`, each required when that account's currency differs from the debt's `currency` (400 naming `accountAmount` otherwise) and equal to `amount` when it matches
-4. Creates the debtor transaction (`type = "expense"`, date = approval time, account/category from the request) and the creditor transaction (`type = "income"`, account/category from approval, `expenseOffsetCategoryId` if applicable), the paired `settlement_payment` `TransactionRelation` rows, and links both ids on the request
+4. Creates the debtor transaction (`type = "expense"`, date = approval time, account/category from the request) and the creditor transaction (`type = "income"`, account/category from approval), both marked `isSettlement`, the paired `settlement_payment` `TransactionRelation` rows, and links both ids on the request
 5. Marks `SharedExpense.status = "settled"` when no participant is unpaid, in the same transaction
 6. Notifies the debtor (`settlement_approved`, with transaction IDs) in the same transaction
 

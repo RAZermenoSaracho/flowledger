@@ -344,7 +344,8 @@ describe("updateTransaction", () => {
         "user-1",
         expect.objectContaining({ id: "txn-1" }),
         "expense",
-        sharing
+        sharing,
+        undefined
       );
     });
 
@@ -367,7 +368,7 @@ describe("updateTransaction", () => {
 
       await updateTransaction("user-1", "txn-1", { amount: "75" });
 
-      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.anything(), "expense", undefined);
+      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.anything(), "expense", undefined, undefined);
     });
 
     it("re-applies sharing when the type of a shared transaction changes (flip or transfer)", async () => {
@@ -378,7 +379,19 @@ describe("updateTransaction", () => {
 
       await updateTransaction("user-1", "txn-1", { type: "transfer" });
 
-      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.objectContaining({ type: "transfer" }), "expense", undefined);
+      expect(applySharedExpenseMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.objectContaining({ type: "transfer" }), "expense", undefined, undefined);
+    });
+
+    it("refuses a currency change that leaves shares in the old currency", async () => {
+      prismaMock.transaction.findFirst.mockResolvedValue(
+        existingTransaction({ executionCurrency: "USD", sharedExpense: { id: "se-1", participants: [{ id: "p-1", shareAmount: new Prisma.Decimal(10), paidAmount: new Prisma.Decimal(0), settlementRequests: [] }] } }) as never
+      );
+
+      await expect(updateTransaction("user-1", "txn-1", { executionCurrency: "MXN" })).rejects.toMatchObject({
+        statusCode: 400,
+        details: { issues: { fieldErrors: { executionCurrency: [expect.any(String)] } } }
+      });
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
     it("skips the helper for an unrelated edit of a shared transaction", async () => {

@@ -423,6 +423,24 @@ describe("calculateAccountContributions", () => {
   });
 });
 
+describe("calculateMonthlyCashflow with shared expenses", () => {
+  const row = (extra: object) => ({ date: new Date("2026-01-10T12:00:00Z"), type: "expense" as const, amount: 3000, categoryId: "food", ...extra });
+
+  it("takes others' shares off the net figure and adds the user's own shares, by month and category", () => {
+    const transactions = [
+      row({ acceptedShares: 2000 }),
+      row({ type: "income", amount: 500, categoryId: "salary", acceptedShares: 200 }),
+      row({ amount: 0, acceptedShares: -400, date: new Date("2026-02-01T12:00:00Z") })
+    ];
+
+    const [january, february] = calculateMonthlyCashflow(transactions);
+
+    expect(january).toMatchObject({ grossExpenses: 3000, netExpenses: 1000, grossIncome: 500, netIncome: 300 });
+    expect(february).toMatchObject({ grossExpenses: 0, netExpenses: 400, netIncome: 0 });
+    expect(calculateMonthlyCashflow(transactions, { categoryIds: ["food"] })[0]).toMatchObject({ netExpenses: 1000 });
+  });
+});
+
 describe("calculateMonthlyCashflow and deleted cards", () => {
   it("counts unlinked income only when it has no card kind", () => {
     const date = new Date("2026-03-05T12:00:00Z");

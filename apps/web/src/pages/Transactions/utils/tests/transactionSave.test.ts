@@ -356,3 +356,15 @@ describe("transaction save", () => {
     });
   });
 });
+
+describe("settlement mark", () => {
+  const base = newTransactionDraft("USD", "2026-01-01T10:00");
+
+  it("is sent on create only when set, and on update only when changed", () => {
+    expect(buildCreateBody(base)).not.toHaveProperty("isSettlement");
+    expect(buildCreateBody({ ...base, isSettlement: true })).toMatchObject({ isSettlement: true });
+    const original = { date: "2026-01-01T10:00:00.000Z", feeAmount: null, valueCurrency: null };
+    expect(buildUpdateBody(base, ["name"], original)).not.toHaveProperty("isSettlement");
+    expect(buildUpdateBody(base, ["isSettlement"], original)).toEqual({ isSettlement: false });
+  });
+});

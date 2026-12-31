@@ -13,9 +13,9 @@ describe("deleteTransactionHandler", () => {
     vi.mocked(deleteTransaction).mockResolvedValue(undefined);
     const res = mockResponse();
 
-    await deleteTransactionHandler(mockRequest({ params: { id: "txn-1" } }), res);
+    await deleteTransactionHandler(mockRequest({ params: { id: "txn-1" }, query: {} }), res);
 
-    expect(deleteTransaction).toHaveBeenCalledWith("user-1", "txn-1");
+    expect(deleteTransaction).toHaveBeenCalledWith("user-1", "txn-1", { shares: "cancel" });
     expect(res.status).toHaveBeenCalledWith(204);
   });
 });

@@ -23,7 +23,7 @@ describe("useDeleteSharedExpense", () => {
     queryClient.setQueryData(["debts"], {});
     queryClient.setQueryData(["transactions"], {});
 
-    result.current.mutate("se-1");
+    result.current.mutate({ id: "se-1" });
 
     await waitFor(() => expect(queryClient.getQueryState(["debts"])?.isInvalidated).toBe(true));
     expect(queryClient.getQueryState(["transactions"])?.isInvalidated).toBe(false);
@@ -33,7 +33,7 @@ describe("useDeleteSharedExpense", () => {
     server.use(http.delete(`${API_URL}/shared-expenses/se-1`, () => HttpResponse.json({ message: "nope" }, { status: 409 })));
     const { result } = setup();
 
-    result.current.mutate("se-1");
+    result.current.mutate({ id: "se-1" });
 
     await waitFor(() => expect(result.current.error?.message).toBe("nope"));
   });

@@ -18,6 +18,8 @@ export type ParticipantDraft = {
   draftId: string;
   id?: string;
   paidAmount?: string;
+  /** The owner corrected a manual participant's paid amount; only then is it sent. */
+  paidEdited?: boolean;
   status?: ParticipantStatus;
   acceptance?: ShareAcceptance;
   userId?: string | null;
@@ -53,8 +55,12 @@ export type TransactionDraft = {
   creditCardKind: CreditCardKind | "";
   groupId: string;
   notes: string;
+  /** "Settlement, not counted": money moving between people, left out of income and expense totals. */
+  isSettlement: boolean;
   isShared: boolean;
   sharedTitle: string;
+  /** Set once a currency change reset the shares; `equal` shares still follow the amount. */
+  shareReset?: "equal" | "custom";
   participants: ParticipantDraft[];
 };
 

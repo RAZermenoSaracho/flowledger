@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { categorySchema } from "./categories.js";
+import { currencyCodeSchema } from "./common.js";
 
 export const groupSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(500).optional().nullable()
+  description: z.string().trim().max(500).optional().nullable(),
+  /** Currency of group budgets and group figures. It can be changed, never unset. */
+  currency: currencyCodeSchema.optional()
 });
 
 export const updateGroupSchema = groupSchema.partial().refine(

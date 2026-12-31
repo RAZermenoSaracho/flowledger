@@ -10,6 +10,8 @@ import type { TransactionPrefill } from "./transactionPrefill";
 /** Builds the saved-values draft of an existing transaction; the date is its local `datetime-local` value. */
 export function draftFromTransaction(transaction: Transaction): TransactionDraft {
   const shared = transaction.sharedExpense;
+  // Cancelled shares (0) are history: they are left out, and naming the person again restores them.
+  const live = (shared?.participants ?? []).filter((participant) => isNonZero(participant.shareAmount));
   return {
     name: transaction.name,
     amount: transaction.amount,
@@ -40,9 +42,10 @@ export function draftFromTransaction(transaction: Transaction): TransactionDraft
     creditCardKind: transaction.creditCardKind ?? "",
     groupId: transaction.groupId ?? "",
     notes: transaction.notes ?? "",
-    isShared: Boolean(shared),
+    isSettlement: transaction.isSettlement ?? false,
+    isShared: live.length > 0,
     sharedTitle: shared?.title ?? "",
-    participants: (shared?.participants ?? []).map(
+    participants: live.map(
       (participant): ParticipantDraft => ({
         draftId: participant.id,
         id: participant.id,
@@ -82,6 +85,7 @@ export function newTransactionDraft(
     creditCardKind: "",
     groupId: "",
     notes: "",
+    isSettlement: false,
     isShared: false,
     sharedTitle: "",
     participants: [],
@@ -97,7 +101,7 @@ export function sumParticipantShares(participants: ParticipantDraft[], currency:
   );
 }
 
-/** Whether a stored line is settled (accepted and fully paid), so the server rejects any change to it. Judged by stored status, not by the editable input. */
+/** Whether a stored line is settled (accepted and fully paid). Judged by stored status, not by the editable input. */
 export function isShareLocked(participant: ParticipantDraft): boolean {
   return participant.status === "paid" && participant.acceptance === "accepted";
 }
@@ -107,9 +111,4 @@ export function canAddAllocation(participants: ParticipantDraft[], userId: strin
   return participants
     .filter((participant) => participant.userId === userId)
     .every((participant) => isNonZero(participant.paidAmount));
-}
-
-/** Whether a participant may be removed from the draft: stored rows with a payment cannot be (the server also rejects pending settlement requests). */
-export function canRemoveParticipant(participant: ParticipantDraft): boolean {
-  return !isNonZero(participant.paidAmount);
 }

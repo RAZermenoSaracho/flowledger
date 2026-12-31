@@ -53,6 +53,7 @@ export interface TransactionRecord {
   creditCardKind: string | null;
   fromDeletedCard: boolean;
   notes: string | null;
+  isSettlement: boolean;
   createdAt: Date;
   updatedAt: Date;
   account: TransactionAccountRef | null;
@@ -245,6 +246,7 @@ export type TransactionFinancialSnapshot = {
   date: string | null;
   amountInPreferredCurrency: string | null;
   valueCurrency: string | null;
+  isSettlement: string | null;
 };
 
 /** One validated row ready to write: its precomputed type, category, applied amounts and currency fields. */

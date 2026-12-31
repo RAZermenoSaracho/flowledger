@@ -13,6 +13,12 @@ describe("groupSchema", () => {
     expect(groupSchema.safeParse({ name: "Roommates" }).success).toBe(true);
   });
 
+  it("normalizes a currency and never accepts unsetting it", () => {
+    expect(updateGroupSchema.parse({ currency: " mxn " })).toEqual({ currency: "MXN" });
+    expect(updateGroupSchema.safeParse({ currency: null }).success).toBe(false);
+    expect(updateGroupSchema.safeParse({ currency: "" }).success).toBe(false);
+  });
+
   it("accepts a null description", () => {
     expect(
       groupSchema.safeParse({ name: "Roommates", description: null }).success

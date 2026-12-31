@@ -206,3 +206,11 @@ describe("TransactionRow", () => {
     });
   });
 });
+
+describe("TransactionRow settlement mark", () => {
+  it("says a marked record is not counted", () => {
+    renderWithProviders(<TransactionRow transaction={makeTransaction({ isSettlement: true })} isDeleting={false} onDelete={vi.fn()} />);
+
+    expect(screen.getByText(/Settlement, not counted/)).toBeInTheDocument();
+  });
+});

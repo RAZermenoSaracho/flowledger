@@ -2,6 +2,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthedUser } from "../helpers/authTestUser.js";
+import { confirmed } from "../helpers/confirmed.js";
 import { startTestDatabase, stopTestDatabase } from "../helpers/testDatabase.js";
 
 // Cross-module integration test — NOT run in this sandbox (no Docker), see
@@ -95,7 +96,7 @@ describe("shared expense -> debt -> notification chain", () => {
     ).toEqual(expect.arrayContaining(["shared_expense_accepted"]));
   });
 
-  it("deleting the transaction keeps the shared expense and the participant's debt", async () => {
+  it("asks before deleting a shared record, and keeps the invitation when only the record is removed", async () => {
     const owner = await createAuthedUser(app);
     const participant = await createAuthedUser(app);
 
@@ -128,20 +129,41 @@ describe("shared expense -> debt -> notification chain", () => {
     const sharedExpenseId = transactionResponse.body.transaction.sharedExpense
       .id as string;
 
-    const deleteResponse = await request(app)
-      .delete(`/transactions/${transactionId}`)
-      .set("Authorization", `Bearer ${owner.token}`);
-    expect(deleteResponse.status).toBe(204);
+    const remove = (query: Record<string, string> = {}) =>
+      request(app).delete(`/transactions/${transactionId}`).query(query).set("Authorization", `Bearer ${owner.token}`);
+    const sharedExpense = async () =>
+      (await request(app).get(`/shared-expenses/${sharedExpenseId}`).set("Authorization", `Bearer ${owner.token}`)).body.sharedExpense;
+    const invitations = async () =>
+      (await request(app).get("/debts").set("Authorization", `Bearer ${participant.token}`)).body.awaitingAcceptance;
 
-    const getSharedExpenseResponse = await request(app)
-      .get(`/shared-expenses/${sharedExpenseId}`)
-      .set("Authorization", `Bearer ${owner.token}`);
-    expect(getSharedExpenseResponse.status).toBe(200);
-    expect(getSharedExpenseResponse.body.sharedExpense).toMatchObject({ transactionId: null, originTransactionDeleted: true });
+    // Cancelling is the default and would withdraw the invitation.
+    const asked = await remove();
+    expect(asked.status, JSON.stringify(asked.body)).toBe(409);
+    expect(asked.body).toMatchObject({ code: "confirmation_required", consequences: [{ to: null, acceptance: "proposed" }] });
+    expect(await sharedExpense()).toMatchObject({ transactionId, originTransactionDeleted: false });
+    expect(await invitations()).toHaveLength(1);
 
-    const participantDebts = await request(app)
-      .get("/debts")
-      .set("Authorization", `Bearer ${participant.token}`);
-    expect(participantDebts.body.awaitingAcceptance).toHaveLength(1);
+    // Removing only the record changes nothing for the participant, so it does not ask.
+    expect((await remove({ shares: "keep" })).status).toBe(204);
+    expect(await sharedExpense()).toMatchObject({ transactionId: null, originTransactionDeleted: true });
+    expect(await invitations()).toHaveLength(1);
+  });
+
+  it("asks before removing only the record of a share that is owed, and the debt stays", async () => {
+    const owner = await createAuthedUser(app);
+    const participant = await createAuthedUser(app);
+    const category = await request(app).post("/categories").set("Authorization", `Bearer ${owner.token}`).send({ name: "Fuel", type: "expense" });
+    const created = await request(app).post("/transactions").set("Authorization", `Bearer ${owner.token}`).send({
+      name: "Gas", amount: "60", type: "expense", date: "2024-02-01", categoryId: category.body.category.id,
+      sharedExpense: { title: "Gas split", participants: [{ userId: participant.user.id, participantName: "Friend", shareAmount: "30" }] }
+    });
+    const { id, sharedExpense } = created.body.transaction;
+    await request(app).post(`/shared-expenses/${sharedExpense.id}/accept`).set("Authorization", `Bearer ${participant.token}`);
+
+    const res = await confirmed((confirm) =>
+      request(app).delete(`/transactions/${id}`).query({ shares: "keep", ...(confirm ? { confirm } : {}) }).set("Authorization", `Bearer ${owner.token}`));
+    expect(res.status, JSON.stringify(res.body)).toBe(204);
+    const debts = await request(app).get("/debts").set("Authorization", `Bearer ${participant.token}`);
+    expect(debts.body.iOwe).toMatchObject([{ outstandingAmount: "30" }]);
   });
 });

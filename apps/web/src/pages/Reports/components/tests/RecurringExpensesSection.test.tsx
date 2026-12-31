@@ -49,11 +49,11 @@ describe("RecurringExpensesSection", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("says full amounts are shown and which filters do not apply", async () => {
+  it("says the amounts are the own part and which filters do not apply", async () => {
     renderWith({});
 
     expect(await screen.findByText("Netflix")).toBeInTheDocument();
-    expect(screen.getByText(/Full amounts are shown, shared expenses included/)).toBeInTheDocument();
+    expect(screen.getByText(/Amounts are your own part/)).toBeInTheDocument();
     expect(screen.getByText(/Gross\/Net, date, group and category filters do not apply/)).toBeInTheDocument();
   });
 

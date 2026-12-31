@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
-import { badRequest, conflict } from "../../../utils/httpError.js";
+import { badRequest } from "../../../utils/httpError.js";
 import type { GuardParticipant } from "../types/sharedExpenses.types.js";
+import { acceptedCeiling } from "./corrections.js";
 
 /** Builds a 400 whose `details.issues.fieldErrors[field]` carries `message`, the shape the web forms read. */
 export function fieldError(field: string, message: string) {
@@ -24,25 +25,21 @@ export function hasSettlementActivity(participant: GuardParticipant) {
   );
 }
 
-/** Whether an app user (not a manual participant) has accepted their share, which makes it an obligation only a reversal can end. */
-function holdsAcceptedShare(participant: GuardParticipant) {
-  return Boolean(participant.userId) && participant.acceptance === "accepted";
-}
-
-const reverseFirst = "this shared expense has accepted or paid shares. Ask the participants to reverse them first.";
-
-/** Throws 400 on `type` when the transaction type changes (expense/income flip or to transfer) while a payment or pending request exists. */
+/**
+ * Throws 400 on `type` when the transaction type changes (expense/income flip or to transfer) while a payment or a
+ * settlement that was not reversed or closed exists: its sign is read from the current type.
+ */
 export function assertTypeChangeAllowed(participants: GuardParticipant[], previousType: string, nextType: string) {
   if (previousType === nextType) return;
-  const settled = participants.find(isSettledAllocation);
-  if (settled) assertNotSettled(settled, "type");
   const blocking = participants.find(
-    (participant) => participant.paidAmount.gt(0) || pendingRequestAmount(participant).gt(0)
+    (participant) =>
+      participant.paidAmount.gt(0) ||
+      participant.settlementRequests.some((request) => request.status === "pending" || request.status === "approved")
   );
   if (blocking) {
     throw fieldError(
       "type",
-      `Cannot change the transaction type: ${blocking.participantName} has payments or pending settlement requests.`
+      `Cannot change the transaction type: ${blocking.participantName} has payments or settlements. Reverse or withdraw them first.`
     );
   }
 }
@@ -65,23 +62,22 @@ export function assertNotSettled(participant: GuardParticipant, field: string) {
 }
 
 /**
- * Throws 400 on `field` when `participant` is settled and `nextShare` differs, when `nextShare` is below paid plus
- * pending requests, or when it raises a share that already has payment activity (extra amounts need a new allocation).
+ * Guards a new share amount. Lowering is free, except that an income-origin share (the owner pays the participant) never
+ * goes below what was paid plus requested. A share with payment activity is not raised above what was accepted: the extra
+ * needs a new allocation.
  */
-export function assertShareEditable(participant: GuardParticipant, nextShare: Prisma.Decimal.Value, field: string) {
-  const next = new Prisma.Decimal(nextShare);
+export function assertShareEditable(participant: GuardParticipant, nextShare: Prisma.Decimal, field: string, type: string) {
   const current = participant.shareAmount;
-  if (next.eq(current)) return;
-  assertNotSettled(participant, field);
+  if (nextShare.eq(current)) return;
   const paid = participant.paidAmount;
   const pending = pendingRequestAmount(participant);
-  if (next.lt(paid.plus(pending))) {
+  if (type === "income" && nextShare.lt(current) && nextShare.lt(paid.plus(pending))) {
     throw fieldError(
       field,
       `${participant.participantName}'s share cannot be below what was paid plus pending settlement requests.`
     );
   }
-  if (next.gt(current) && (paid.gt(0) || pending.gt(0))) {
+  if (nextShare.gt(current) && nextShare.gt(acceptedCeiling(participant)) && (paid.gt(0) || pending.gt(0))) {
     throw fieldError(
       field,
       `${participant.participantName}'s share already has payments or pending settlement requests; add an additional allocation for the extra amount.`
@@ -89,17 +85,20 @@ export function assertShareEditable(participant: GuardParticipant, nextShare: Pr
   }
 }
 
-/** Throws 409 on `field` when an app user accepted the share; otherwise 400 unless the participant is not settled, has `paidAmount = 0` and no pending request. */
-export function assertRemovable(participant: GuardParticipant, field: string) {
-  if (holdsAcceptedShare(participant)) {
-    const message = `Cannot remove ${participant.participantName}: ${reverseFirst}`;
-    throw conflict(message, { issues: { formErrors: [], fieldErrors: { [field]: [message] } } });
-  }
-  assertNotSettled(participant, field);
-  if (participant.paidAmount.gt(0) || pendingRequestAmount(participant).gt(0)) {
+/** Whether money is recorded on the share, so it stays in its currency: a payment or a pending, approved or reversed request. */
+export function hasMoneyRecorded(participant: GuardParticipant) {
+  return (
+    participant.paidAmount.gt(0) ||
+    participant.settlementRequests.some((request) => ["pending", "approved", "reversed"].includes(request.status))
+  );
+}
+
+/** Throws 400 on `executionCurrency` when {@link hasMoneyRecorded}. */
+export function assertCurrencyMovable(participant: GuardParticipant) {
+  if (hasMoneyRecorded(participant)) {
     throw fieldError(
-      field,
-      `Cannot remove ${participant.participantName}: they have payments or pending settlement requests.`
+      "executionCurrency",
+      "This expense already has payments or settlement requests, so its currency can't be changed. Record a new expense in the right currency."
     );
   }
 }

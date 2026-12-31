@@ -146,10 +146,11 @@ export async function getGroupById(userId: string, groupId: string) {
 
   if (!group) throw notFound("Group");
 
-  const currency = viewer.preferredCurrency ?? "USD";
+  const currency = group.currency ?? viewer.preferredCurrency ?? "USD";
   const where: Prisma.TransactionWhereInput = {
     userId,
     groupId,
+    isSettlement: false,
     // The rule personal reports use: refunds and other offset income reduce expense; card credits are not income.
     OR: [
       { type: "expense" },

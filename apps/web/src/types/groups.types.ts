@@ -19,6 +19,8 @@ export type Group = {
   name: string;
   description?: string | null;
   ownerUserId: string;
+  /** Currency of group budgets and group figures; null until an admin chooses one. */
+  currency?: string | null;
   isArchived: boolean;
   archivedAt?: string | null;
   members: GroupMember[];
@@ -27,6 +29,7 @@ export type Group = {
     totalIncome: number;
     totalExpenses: number;
     balance: number;
+    currency?: string;
   };
   createdAt: string;
   updatedAt: string;

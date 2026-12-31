@@ -1,3 +1,5 @@
+import { confirmSchema } from "./common.js";
+import { deleteTransactionQuerySchema } from "./transactions.js";
 import { z } from "zod";
 import { PROVIDER_IMPORTED_TRANSACTION_STATUSES, TRANSACTION_TYPES } from "../constants/index.js";
 import {
@@ -8,7 +10,7 @@ import {
   updateAccountSchema
 } from "./accounts.js";
 import { categorySchema, monthlyBudgetSchema } from "./categories.js";
-import { optionalDateStringSchema, timeZoneSchema } from "./common.js";
+import { currencyCodeSchema, optionalDateStringSchema, timeZoneSchema } from "./common.js";
 import { currencyRateQuerySchema } from "./currencies.js";
 import {
   approveSettlementReversalFieldsSchema,
@@ -21,7 +23,7 @@ import {
 } from "./debts.js";
 import { groupSchema } from "./groups.js";
 import { updateSharedExpenseSchema } from "./sharedExpenses.js";
-import { reportFiltersSchema } from "./reports.js";
+import { categoryRecordsQuerySchema } from "./reports.js";
 import { updateProviderImportedTransactionSchema, updateTransactionSchema } from "./transactions.js";
 
 /** Structured filter accepted by the MCP `search_transactions` tool; strict so unknown keys are rejected instead of silently ignored. */
@@ -56,11 +58,15 @@ export const updateAccountToolSchema = updateAccountSchema.extend({ id: z.string
 /** Input of the MCP `update_category` tool: the optional category fields plus the target `id` (the at-least-one-field rule is enforced by `updateCategorySchema` on the remainder). */
 export const updateCategoryToolSchema = categorySchema
   .partial()
-  .extend({ id: z.string().min(1), monthlyBudget: monthlyBudgetSchema.nullable().optional() });
+  .extend({
+    id: z.string().min(1),
+    monthlyBudget: monthlyBudgetSchema.nullable().optional(),
+    monthlyBudgetCurrency: currencyCodeSchema.optional()
+  });
 
 /** Input of the MCP `get_report` tool: which report to run plus the shared report filters. */
-export const getReportToolSchema = reportFiltersSchema.extend({
-  type: z.enum(["summary", "by_category", "monthly_cashflow", "asset_allocation", "recurring_expenses"])
+export const getReportToolSchema = categoryRecordsQuerySchema.extend({
+  type: z.enum(["summary", "by_category", "monthly_cashflow", "category_records", "asset_allocation", "recurring_expenses"])
 });
 
 /** Input of the MCP `get_exchange_rate` tool: the REST rate query, strict so unknown keys are rejected. */
@@ -96,6 +102,9 @@ export const updateHoldingsToolSchema = z
 /** Input of the MCP `delete_transaction` tool: the target transaction `id` only. */
 export const transactionIdToolSchema = z.object({ id: z.string().min(1) }).strict();
 
+/** Input of the MCP `delete_transaction` tool: `id` plus the same choice and confirmation as the REST delete. */
+export const deleteTransactionToolSchema = deleteTransactionQuerySchema.extend({ id: z.string().min(1) }).strict();
+
 /** Input of the MCP `delete_account` tool: `id`, plus `confirm: true` to delete an account that transactions or holdings reference. */
 export const deleteAccountToolSchema = z
   .object({ id: z.string().min(1), confirm: z.literal(true).optional() })
@@ -105,12 +114,15 @@ export const deleteAccountToolSchema = z
 export const deleteSettlementToolSchema = z.object({ id: z.string().min(1) }).strict();
 
 /** Input of the MCP `delete_shared_expense` tool: the shared expense `id` only. */
-export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1) }).strict();
+export const deleteSharedExpenseToolSchema = z.object({ id: z.string().min(1), confirm: confirmSchema }).strict();
 
-/** Input of the MCP `accept_shared_expense`/`reject_shared_expense` tools: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
+/** Input of the MCP `reject_shared_expense` tool: the shared expense `id` plus an optional `participantId` to answer one allocation only. */
 export const respondSharedExpenseToolSchema = z
   .object({ id: z.string().min(1), participantId: z.string().min(1).optional() })
   .strict();
+
+/** Input of the MCP `accept_shared_expense` tool: the reject input plus the caller's own `categoryId` for the share (null clears it). */
+export const acceptSharedExpenseToolSchema = respondSharedExpenseToolSchema.extend({ categoryId: z.string().min(1).nullable().optional() });
 
 /** Input of the MCP `update_group` tool: the optional group fields plus the target `id` (the at-least-one-field rule is enforced by `updateGroupSchema` on the remainder). */
 export const updateGroupToolSchema = groupSchema.partial().extend({ id: z.string().min(1) });

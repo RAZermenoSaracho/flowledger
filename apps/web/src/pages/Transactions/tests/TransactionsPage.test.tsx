@@ -118,8 +118,7 @@ function mockBaseline({
   );
 }
 
-const DELETE_MESSAGE =
-  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
+const DELETE_MESSAGE = "cannot be restored";
 
 describe("TransactionsPage", () => {
   it("defaults to the Transactions tab, listing transactions", async () => {

@@ -31,7 +31,8 @@ const groupIdOf = (node: Record<string, unknown>) => {
  * Post-processes shared expenses inside `value` (mutating it) for `viewerUserId`. Every shared expense gets
  * `originTransactionDeleted`. For one the viewer does not own and whose Group the viewer is not a member of, the Group
  * is hidden: `transaction.groupId` when attached, else the snapshot `originGroupId` and `originCategoryId`. A non-owner
- * also never receives the owner's category ids unless the expense belongs to a Group the viewer can see.
+ * also never receives the owner's category ids unless the expense belongs to a Group the viewer can see; every
+ * attached transaction says `isRefund` instead, which decides the category type a participant files the share under.
  * Pass freshly loaded result objects only.
  */
 export async function redactGroupForNonMembers<T>(viewerUserId: string, value: T): Promise<T> {
@@ -51,7 +52,10 @@ export async function redactGroupForNonMembers<T>(viewerUserId: string, value: T
     : [];
   const memberOf = new Set(memberships.map((membership) => membership.groupId));
   walk(value, (node) => {
-    if (!sharedExpenseNode(node) || node.ownerUserId === viewerUserId) return;
+    if (!sharedExpenseNode(node)) return;
+    const transaction = node.transaction as Record<string, unknown> | null | undefined;
+    if (transaction) transaction.isRefund = Boolean(transaction.expenseOffsetCategoryId);
+    if (node.ownerUserId === viewerUserId) return;
     const groupId = groupIdOf(node);
     if (groupId && memberOf.has(groupId)) return;
     stripOwnerCategories(node);

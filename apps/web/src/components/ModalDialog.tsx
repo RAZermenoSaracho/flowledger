@@ -19,6 +19,7 @@ function isOutside(event: MouseEvent<HTMLDialogElement>) {
 export function ModalDialog({
   titleId,
   title,
+  descriptionId,
   onCancel,
   onBackdropClick,
   widthClass = "w-[min(28rem,calc(100vw-2rem))]",
@@ -27,6 +28,7 @@ export function ModalDialog({
 }: {
   titleId: string;
   title: string;
+  descriptionId?: string;
   onCancel?: () => void;
   onBackdropClick?: () => void;
   widthClass?: string;
@@ -54,6 +56,7 @@ export function ModalDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       onCancel={(event) => {
         event.preventDefault();
         onCancel?.();

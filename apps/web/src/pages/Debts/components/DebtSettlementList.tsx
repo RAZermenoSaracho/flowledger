@@ -9,9 +9,11 @@ import { formatEnumLabel } from "../../../utils/enumLabels";
 import { useHideSettlement } from "../hooks/useHideSettlement";
 import { RequestReversalDialog } from "./RequestReversalDialog";
 import {
+  canUndoAlone,
   hasDeletedLinkedTransaction,
   isAppliedSettlementRequest,
   isDirectSettlementRequest,
+  isReturnSettlement,
   LINKED_TRANSACTION_DELETED_LABEL
 } from "../utils/debtDisplay";
 
@@ -92,8 +94,10 @@ export function DebtSettlementList({
                   !isAppliedSettlementRequest(request)
                     ? " · Never applied (history only)"
                     : ""}
-                  {isDirectSettlementRequest(request)
-                    ? " · Settled directly: no transactions were created and no balance changed. Record the payment as a transaction in your own ledger if you want it there."
+                  {isReturnSettlement(debt, request) && !(isDirectSettlementRequest(request) && request.note) ? " · Money returned" : ""}
+                  {isDirectSettlementRequest(request) && request.note ? ` · ${request.note}` : ""}
+                  {isDirectSettlementRequest(request) && !request.note
+                    ? " · Settled directly: no transactions were created and no balance changed. If you record the payment as a transaction in your own ledger, tick \u201cSettlement, not counted\u201d so it is not counted twice."
                     : ""}
                 </>
               )}
@@ -115,31 +119,37 @@ export function DebtSettlementList({
                 isAppliedSettlementRequest(request) ? (
                 <Button
                   variant="secondary"
-                  aria-label={`Request reversal of settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
+                  aria-label={`${canUndoAlone(debt, request, viewerUserId) ? "Undo" : "Request reversal of"} settlement of ${formatMoney(request.amount, debt.currency)} on ${formatTransactionDate({ date: request.approvedAt ?? request.updatedAt })}`}
                   onClick={() => setReversing(request)}
                 >
-                  Request reversal
+                  {canUndoAlone(debt, request, viewerUserId) ? "Undo" : "Request reversal"}
                 </Button>
               ) : null}
             </div>
-            {request.reversals?.map((attempt) => (
-              <div key={attempt.id}>
-                <p>
-                  {formatPublicUser(attempt.requestedBy)} requested a reversal
-                  on {formatTransactionDate({ date: attempt.createdAt })}
+            {request.reversals?.map((attempt) =>
+              attempt.status === "approved" && attempt.resolvedByUserId === attempt.requestedByUserId ? (
+                <p key={attempt.id}>
+                  Undone by {formatPublicUser(attempt.requestedBy)} on {formatTransactionDate({ date: attempt.createdAt })}
                 </p>
-                {attempt.status !== "requested" ? (
+              ) : (
+                <div key={attempt.id}>
                   <p>
-                    {attempt.status === "voided"
-                      ? "Closed because the shared expense was deleted"
-                      : `${attempt.status.charAt(0).toUpperCase()}${attempt.status.slice(1)} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
-                    {attempt.resolvedAt
-                      ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
-                      : ""}
+                    {formatPublicUser(attempt.requestedBy)} requested a reversal
+                    on {formatTransactionDate({ date: attempt.createdAt })}
                   </p>
-                ) : null}
-              </div>
-            ))}
+                  {attempt.status !== "requested" ? (
+                    <p>
+                      {attempt.status === "voided"
+                        ? "Closed because the shared expense was deleted"
+                        : `${attempt.status.charAt(0).toUpperCase()}${attempt.status.slice(1)} by ${formatPublicUser(attempt.status === "cancelled" ? attempt.requestedBy : attempt.counterparty)}`}
+                      {attempt.resolvedAt
+                        ? ` on ${formatTransactionDate({ date: attempt.resolvedAt })}`
+                        : ""}
+                    </p>
+                  ) : null}
+                </div>
+              )
+            )}
           </div>
         );
       })}
@@ -148,6 +158,7 @@ export function DebtSettlementList({
         <RequestReversalDialog
           request={reversing}
           viewerUserId={viewerUserId}
+          undo={canUndoAlone(debt, reversing, viewerUserId)}
           onClose={() => setReversing(null)}
         />
       ) : null}

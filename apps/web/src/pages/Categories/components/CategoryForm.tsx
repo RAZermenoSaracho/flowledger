@@ -74,7 +74,13 @@ export function CategoryForm({
       const otherCurrency = Boolean(currentBudgetCurrency) && currentBudgetCurrency !== budgetCurrency;
       const budgetChanged =
         budgetCurrency && type === "expense" && (budget.trim() !== storedBudget || (otherCurrency && typedBudget !== null));
-      await onSubmit({ name, type, color, ...(budgetChanged ? { monthlyBudget: budget.trim() || null } : {}) });
+      const limit = budget.trim();
+      await onSubmit({
+        name,
+        type,
+        color,
+        ...(budgetChanged ? { monthlyBudget: limit || null, ...(limit ? { monthlyBudgetCurrency: budgetCurrency } : {}) } : {})
+      });
     } catch (err) {
       setError(getFieldError(err)?.message ?? (err instanceof Error ? err.message : "Could not save category."));
     }

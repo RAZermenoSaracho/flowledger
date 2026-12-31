@@ -1,5 +1,6 @@
 import type {
   AssetAllocationQuery,
+  CategoryRecordsQuery,
   FinancialOverviewQuery,
   RecurringExpensesQuery,
   ReportFilters
@@ -7,6 +8,7 @@ import type {
 import type { Request, Response } from "express";
 import { serialize } from "../../../utils/serialize.js";
 import { getAssetAllocationReport } from "../services/assetAllocation.service.js";
+import { getCategoryRecords } from "../services/categoryRecords.service.js";
 import { getFinancialOverview } from "../services/financialOverview.service.js";
 import {
   getByCategoryReport,
@@ -27,6 +29,11 @@ export async function getByCategory(req: Request, res: Response) {
   const filters = req.query as ReportFilters;
   const result = await getByCategoryReport(req.user!.id, filters);
   res.json(result);
+}
+
+/** Returns the records behind one category's net expense. */
+export async function getCategoryRecordsHandler(req: Request, res: Response) {
+  res.json(await getCategoryRecords(req.user!.id, req.query as CategoryRecordsQuery));
 }
 
 /** Returns month-by-month income/expense/balance rows for the filters. */

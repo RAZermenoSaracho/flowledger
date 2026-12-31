@@ -16,7 +16,7 @@ import type {
 import { withSettlementDeletionFlags } from "../../debts/utils/settlementDeletion.js";
 import { publicUserSelect, publicizeUsers, toPublicUser } from "../../users/utils/publicUser.js";
 import { boundedPagination, MAX_TRANSACTION_PAGE_SIZE } from "../utils/boundedPagination.js";
-import { buildTransactionsWhere } from "./transactionWhere.service.js";
+import { buildTransactionsWhere, isSettlementLinked } from "./transactionWhere.service.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { listByValue, valueTargetCurrency } from "./valueCurrency.service.js";
 
@@ -28,6 +28,13 @@ const transactionInclude = {
   group: true,
   providerImportedTransaction: { select: { transactionDate: true } }
 } as const;
+
+/** A member who left still lists their records; done here because the query engine drops Prisma's `omit`. */
+function withoutGroupCurrency(row: TransactionRecord & { group?: { currency?: string | null } | null }): TransactionRecord {
+  if (!row.group) return row;
+  const { currency: _currency, ...group } = row.group as NonNullable<TransactionRecord["group"]> & { currency?: string | null };
+  return { ...row, group };
+}
 
 const transactionsSieve = createSieve(prisma.transaction, {
   fields: LIST_QUERY_FIELDS.transactions,
@@ -53,6 +60,7 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
 
   return {
     ...result,
+    data: result.data.map(withoutGroupCurrency),
     meta: {
       ...result.meta,
       truncated: !input.pagination && (result.meta.total ?? 0) > MAX_TRANSACTION_PAGE_SIZE
@@ -84,11 +92,12 @@ export async function getTransactionsSummary(
       ]
     });
   // Income on a credit-card account, or unlinked from a deleted one, is a debt credit, not income.
+  const counted: WhereInput<TransactionRecord> = { and: [where, { field: "isSettlement", op: "=", value: false }] };
   const [result, incomeResult, unpricedResult] = await Promise.all([
-    totalsQuery(where),
+    totalsQuery(counted),
     totalsQuery({
       and: [
-        where,
+        counted,
         { field: "type", op: "=", value: "income" },
         {
           or: [
@@ -107,7 +116,7 @@ export async function getTransactionsSummary(
     totalsSieve.query<TransactionRecord>({
       where: {
         and: [
-          where,
+          counted,
           { field: "amountInPreferredCurrency", op: "isNull" },
           { field: "type", op: "!=", value: "transfer" }
         ]
@@ -179,14 +188,18 @@ export async function getTransactionById(userId: string, id: string) {
       transferToAccount: true,
       category: true,
       expenseOffsetCategory: true,
-      group: true,
+      group: { omit: { currency: true } },
       providerImportedTransaction: { select: { transactionDate: true } },
       sharedExpense: { include: { participants: { include: { user: { select: publicUserSelect } } } } }
     }
   });
 
   if (!transaction) throw notFound("Transaction");
-  return publicizeUsers({ ...transaction, ...(await loadRelatedTransactions(userId, id)) });
+  return publicizeUsers({
+    ...transaction,
+    settlementMarkLocked: await isSettlementLinked(userId, id),
+    ...(await loadRelatedTransactions(userId, id))
+  });
 }
 
 const relatedTransactionSelect = {

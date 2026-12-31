@@ -1,6 +1,7 @@
 import { RecordCard } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
+import { compare, subtract } from "../../../utils/money";
 import { formatMoney } from "../../../utils/currency";
 import { formatSharedExpenseTotal } from "../../../utils/sharedExpenseOrigin";
 import { splitDirectionLabel } from "../utils/sharedExpenseDisplay";
@@ -60,8 +61,11 @@ export function SharedExpenseListItem({
             </span>{" "}
             · {participant.participantName}:{" "}
             {formatMoney(participant.paidAmount, participant.currency)}{" "}
-            settled of{" "}
+            {compare(participant.paidAmount, participant.shareAmount, participant.currency) > 0 ? "paid on a" : "settled of"}{" "}
             {formatMoney(participant.shareAmount, participant.currency)}
+            {compare(participant.paidAmount, participant.shareAmount, participant.currency) > 0
+              ? ` share, ${formatMoney(subtract(participant.paidAmount, participant.shareAmount, participant.currency), participant.currency)} owed back`
+              : null}
           </div>
         ))}
       </div>

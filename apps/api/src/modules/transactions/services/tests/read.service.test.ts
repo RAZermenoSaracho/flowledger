@@ -339,6 +339,16 @@ describe("listTransactions — query param handling", () => {
     });
   });
 
+  it("leaves the group currency out of each row", async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([{ id: "t", group: { id: "g", name: "Trip", currency: "MXN" } }] as never);
+    prismaMock.transaction.count.mockResolvedValue(1);
+
+    const result = await listTransactions("user-1", undefined);
+
+    expect(result.data[0]).toMatchObject({ group: { id: "g", name: "Trip" } });
+    expect(result.data[0]!.group).not.toHaveProperty("currency");
+  });
+
   it("rejects invalid JSON", async () => {
     await expect(listTransactions("user-1", "not json")).rejects.toThrow(
       "Invalid transactions query: not valid JSON"

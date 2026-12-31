@@ -33,7 +33,7 @@ export function selectedCategoryIds(filters: ReportFilters) {
       : [];
 }
 
-/** Builds the base Prisma `where` shared by income/expense report queries: ownership plus group, category, and date filters. */
+/** Builds the base Prisma `where` shared by income/expense report queries: ownership, no settlement-marked records, plus group, category, and date filters. */
 export function baseReportWhere(
   userId: string,
   filters: ReportFilters
@@ -44,6 +44,7 @@ export function baseReportWhere(
 
   return {
     userId,
+    isSettlement: false,
     ...(groupIds.length ? { groupId: { in: groupIds } } : {}),
     ...(categoryIds.length ? { categoryId: { in: categoryIds } } : {}),
     ...(date ? { date } : {})
@@ -61,6 +62,7 @@ export function offsetReportWhere(
 
   return {
     userId,
+    isSettlement: false,
     type: "income",
     expenseOffsetCategoryId: categoryIds.length
       ? { in: categoryIds }
@@ -81,6 +83,7 @@ export function cashflowReportWhere(
 
   return {
     userId,
+    isSettlement: false,
     type: { in: [...REPORT_TRANSACTION_TYPES] },
     ...(groupIds.length ? { groupId: { in: groupIds } } : {}),
     ...(categoryIds.length

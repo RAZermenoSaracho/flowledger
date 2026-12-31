@@ -54,11 +54,40 @@ beforeEach(() => {
 });
 
 describe("CategoriesPage", () => {
+  it("lists this month's Group category spending without a limit", async () => {
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({
+          month: "2026-12",
+          currency: "MXN",
+          budgets: [],
+          total: null,
+          groupSpending: [{ categoryId: "g-c", name: "Meals", groupId: "g1", groupName: "Flat", currency: "MXN", spent: "120", partial: false }]
+        })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+    expect(await screen.findByText("Flat · Meals")).toBeInTheDocument();
+    expect(screen.getByText(/120\.00/)).toBeInTheDocument();
+  });
+
   it("says when a budget figure lost a deleted account's currency", async () => {
     mockCategories([]);
     server.use(
       http.get(`${API_URL}/categories/budgets`, () =>
         HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [budget], total: null, disclosures: ["deleted_account_currency_unknown"] })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText(/came from a deleted account whose currency was not kept/)).toBeInTheDocument();
+  });
+
+  it("says it for Group category spending when there is no personal limit", async () => {
+    mockCategories([]);
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [], total: null, disclosures: ["deleted_account_currency_unknown"] })
       )
     );
     renderWithProviders(<CategoriesPage />);
@@ -86,6 +115,17 @@ describe("CategoriesPage", () => {
     renderWithProviders(<CategoriesPage />);
 
     await waitFor(() => expect(screen.getByText("Archived")).toBeInTheDocument());
+  });
+
+  it("says which shares are left out because their date is unknown, even with no budgets", async () => {
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency: "MXN", budgets: [], total: null, undatedShares: ["40 MXN"] })
+      )
+    );
+    renderWithProviders(<CategoriesPage />);
+
+    expect(await screen.findByText("Partial total. Shares with an unknown date are not included: 40 MXN")).toBeInTheDocument();
   });
 
   it("opens the create form and creates a category", async () => {
@@ -380,6 +420,28 @@ describe("CategoriesPage", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(body).toMatchObject({ name: "Groceries", monthlyBudget: "750" }));
+  });
+
+  it("relabels the budget field after a save is refused", async () => {
+    mockCategories([makeCategory()]);
+    let currency = "MXN";
+    server.use(
+      http.get(`${API_URL}/categories/budgets`, () =>
+        HttpResponse.json({ month: "2026-12", currency, budgets: [], total: null })
+      ),
+      http.put(`${API_URL}/categories/cat-1`, () => {
+        currency = "USD";
+        return HttpResponse.json({ message: "The budget currency is now USD" }, { status: 409 });
+      })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CategoriesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Groceries" }));
+    await user.type(await screen.findByLabelText("Monthly budget (MXN)"), "750");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByLabelText("Monthly budget (USD)")).toHaveValue("750");
   });
 });
 

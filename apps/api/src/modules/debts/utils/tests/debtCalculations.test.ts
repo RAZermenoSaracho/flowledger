@@ -5,6 +5,7 @@ import {
   debtOutstanding,
   participantStatus,
   pendingSettlementTotal,
+  remainingToSettle,
   settlementNotes
 } from "../debtCalculations.js";
 
@@ -18,18 +19,20 @@ describe("debtOutstanding", () => {
     ).toEqual(new Prisma.Decimal("60"));
   });
 
-  it("floors at 0 when paidAmount exceeds shareAmount", () => {
+  it("is the excess when more was paid than the share, since it is owed back", () => {
     expect(
       debtOutstanding({
         shareAmount: new Prisma.Decimal("50"),
         paidAmount: new Prisma.Decimal("75")
       })
-    ).toEqual(new Prisma.Decimal("0"));
+    ).toEqual(new Prisma.Decimal("25"));
   });
 });
 
 describe("pendingSettlementTotal", () => {
+  const amounts = { shareAmount: new Prisma.Decimal("200"), paidAmount: new Prisma.Decimal(0) };
   const baseDebt = {
+    ...amounts,
     userId: "participant-1",
     sharedExpense: {
       ownerUserId: "owner-1",
@@ -67,6 +70,7 @@ describe("pendingSettlementTotal", () => {
 
   it("returns 0 for a debt with no direction (transfer)", () => {
     const total = pendingSettlementTotal({
+      ...amounts,
       userId: "participant-1",
       sharedExpense: {
         ownerUserId: "owner-1",
@@ -89,6 +93,25 @@ describe("pendingSettlementTotal", () => {
     expect(pendingSettlementTotal({ ...baseDebt, settlementRequests: [] })).toEqual(
       new Prisma.Decimal(0)
     );
+  });
+});
+
+describe("remainingToSettle", () => {
+  it.each([
+    ["40", "10", 1, "30"],
+    ["10", "40", -1, "30"],
+    ["10", "40", 1, "0"],
+    ["40", "10", -1, "0"]
+  ])("share %s, paid %s, sign %d leaves %s", (share, paid, sign, expected) => {
+    const debt = { shareAmount: new Prisma.Decimal(share), paidAmount: new Prisma.Decimal(paid) };
+    expect(remainingToSettle(debt, sign as 1 | -1).toString()).toBe(expected);
+  });
+});
+
+describe("participantStatus beyond the share", () => {
+  it("is partial while an excess is still owed back", () => {
+    expect(participantStatus("10", "40")).toBe("partial");
+    expect(participantStatus("0", "0")).toBe("paid");
   });
 });
 
@@ -119,9 +142,9 @@ describe("balanceDebt", () => {
 });
 
 describe("participantStatus", () => {
-  it("is 'paid' when paidAmount meets or exceeds shareAmount", () => {
+  it("is 'paid' when paidAmount meets shareAmount, and 'partial' while an excess is owed back", () => {
     expect(participantStatus(100, 100)).toBe("paid");
-    expect(participantStatus(100, 150)).toBe("paid");
+    expect(participantStatus(100, 150)).toBe("partial");
   });
 
   it("is 'partial' when paidAmount is between 0 and shareAmount", () => {

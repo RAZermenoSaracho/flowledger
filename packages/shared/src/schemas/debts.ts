@@ -15,7 +15,9 @@ export const settlementRequestSchema = z.object({
 export const settlementParamsSchema = z.object({ id: idSchema });
 
 export const directSettlementSchema = z.object({
-  note: z.string().trim().max(500).optional().nullable()
+  note: z.string().trim().max(500).optional().nullable(),
+  /** The person owed money back keeps it: recorded with a note, nothing is returned. */
+  keep: z.boolean().optional()
 });
 
 /** Maximum entries one batch settlement request or approval may carry, on every interface. */
@@ -25,6 +27,7 @@ export const settlementApprovalSchema = z.object({
   accountAmount: decimalAmountSchema.optional(),
   accountId: z.string().min(1, "Account is required"),
   categoryId: z.string().min(1, "Category is required"),
+  /** Accepted and ignored: settlement records are marked and count in no total, so there is nothing to offset. */
   expenseOffsetCategoryId: z.string().min(1).optional().nullable()
 });
 

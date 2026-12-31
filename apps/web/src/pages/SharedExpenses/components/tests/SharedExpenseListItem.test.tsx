@@ -105,4 +105,14 @@ describe("SharedExpenseListItem", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", "/debts/shared-expenses/se-1");
     expect(screen.queryByRole("button", { name: /Actions for/ })).not.toBeInTheDocument();
   });
+
+  it("shows what is owed back when a share was lowered below what was paid", () => {
+    const shared = makeSharedExpense();
+    shared.participants[0]!.shareAmount = "5";
+    renderWithProviders(
+      <SharedExpenseListItem sharedExpense={shared} isHighlighted={false} highlightedParticipantId={null} currentUserId="user-1" />
+    );
+
+    expect(screen.getByText(/paid on a/)).toHaveTextContent("$20.00 paid on a $5.00 share, $15.00 owed back");
+  });
 });

@@ -266,8 +266,7 @@ async function loaded() {
   );
 }
 
-const DELETE_MESSAGE =
-  "This transaction will be permanently deleted. Related shared expenses, participants, debts, and settlements will be preserved, but may no longer have a link to the original transaction.";
+const DELETE_MESSAGE = "cannot be restored";
 
 describe("TransactionDetailPage (existing transaction)", () => {
   const originalTz = process.env.TZ;
@@ -1114,7 +1113,7 @@ describe("TransactionDetailPage (sharing an existing transaction)", () => {
 
     await user.clear(screen.getAllByLabelText("Share")[0]!);
     await user.type(screen.getAllByLabelText("Share")[0]!, "25");
-    await user.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Remove" })[1]!);
     await user.click(saveButton());
 
     await waitFor(() => expect(put.calls).toBe(1));
@@ -1194,16 +1193,34 @@ describe("TransactionDetailPage (sharing an existing transaction)", () => {
     expect(put.body).toEqual({ sharedExpense: { enabled: false } });
   });
 
-  it("locks the toggle and explains why while a participant has paid", async () => {
+  it("lists what a correction changes and saves it only after confirmation", async () => {
     mockBaseline({ transaction: sharedTransaction() });
-    await openSharing();
+    const put = mockPut(() =>
+      put.calls === 1
+        ? HttpResponse.json(
+            {
+              message: "Confirm it",
+              code: "confirmation_required",
+              confirm: "hash-1",
+              consequences: [
+                { participantId: "p1", participantName: "@kim", currency: "USD", from: "30", to: "10", paid: "0", acceptance: "accepted", pendingRequestIds: [] }
+              ]
+            },
+            { status: 409 }
+          )
+        : HttpResponse.json({ transaction: sharedTransaction() })
+    );
+    const user = await openSharing();
 
-    expect(
-      screen.getByRole("checkbox", { name: "Shared transaction" })
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/cannot be turned off while a participant has paid/)
-    ).toBeInTheDocument();
+    await user.clear(screen.getAllByLabelText("Share")[0]!);
+    await user.type(screen.getAllByLabelText("Share")[0]!, "10");
+    await user.click(saveButton());
+    const dialog = await screen.findByRole("dialog", { name: "Save this correction?" });
+    expect(dialog).toHaveTextContent("@kim");
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+
+    await waitFor(() => expect(put.calls).toBe(2));
+    expect(put.body).toMatchObject({ confirm: "hash-1" });
   });
 
   it("keeps the draft and marks the offending row on a 400 guard error", async () => {

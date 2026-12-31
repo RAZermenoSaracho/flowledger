@@ -1,4 +1,5 @@
-import { TRANSACTION_TYPES } from "@flowledger/shared";
+import { GROUP_TOTALS_NOTICE, TRANSACTION_TYPES } from "@flowledger/shared";
+import { Link } from "react-router-dom";
 import { CurrencySelect } from "../../../components/CurrencySelect";
 import { EditableField, editableControlClassName } from "../../../components/EditableField";
 import type { Account } from "../../../types/accounts.types";
@@ -140,7 +141,7 @@ export function TransactionDetailsFields({
           }
         >
           {TRANSACTION_TYPES.map((type) => (
-            <option key={type} value={type}>
+            <option key={type} value={type} disabled={type === "transfer" && values.isSettlement}>
               {formatEnumLabel(type)}
             </option>
           ))}
@@ -315,22 +316,28 @@ export function TransactionDetailsFields({
             </EditableField>
           ) : null}
           {values.creditCardKind === "refund" ? (
-            <EditableField label="Refunded category" {...field("expenseOffsetCategoryId")}>
-              <select
-                className={editableControlClassName}
-                value={values.expenseOffsetCategoryId}
-                onChange={(event) => draft.setField("expenseOffsetCategoryId", event.target.value)}
-              >
-                <option value="">Select category</option>
-                {categories
-                  .filter((category) => category.type === "expense")
-                  .map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-              </select>
-            </EditableField>
+            <div>
+              <EditableField label="Refunded category" {...field("expenseOffsetCategoryId")}>
+                <select
+                  className={editableControlClassName}
+                  value={values.expenseOffsetCategoryId}
+                  onChange={(event) => draft.setField("expenseOffsetCategoryId", event.target.value)}
+                >
+                  <option value="">Select category</option>
+                  {categories
+                    .filter((category) => category.type === "expense")
+                    .map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                </select>
+              </EditableField>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Accepted shares are already deducted from your expense. If this is someone paying you back, mark it as a
+                settlement instead of a refund.
+              </p>
+            </div>
           ) : null}
           {isCardIncome ? null : (
             <div>
@@ -358,6 +365,10 @@ export function TransactionDetailsFields({
               ) : null}
             </div>
           )}
+          {/* A refund lowers the group's totals, also a card refund, which has no category field. */}
+          {values.groupId && (values.type === "expense" || values.expenseOffsetCategoryId) ? (
+            <p className="px-2 text-xs text-slate-500 dark:text-slate-400">{GROUP_TOTALS_NOTICE}</p>
+          ) : null}
           <EditableField label="Group" {...field("groupId")}>
             <select
               className={editableControlClassName}
@@ -381,6 +392,35 @@ export function TransactionDetailsFields({
             </select>
           </EditableField>
         </>
+      )}
+      {isTransfer ? null : (
+        <div className="sm:col-span-2 xl:col-span-3">
+          <label className="flex items-start gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={values.isSettlement}
+              disabled={transaction?.settlementMarkLocked || (values.isShared && !values.isSettlement)}
+              aria-describedby="settlement-mark-hint"
+              onChange={(event) => draft.setField("isSettlement", event.target.checked)}
+            />
+            Settlement, not counted
+          </label>
+          <p id="settlement-mark-hint" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Money moving between people: it changes account balances but no income or expense total.
+            {values.isShared ? " A shared record cannot be a settlement." : ""}
+            {values.isSettlement && !transaction?.settlementMarkLocked ? " Unmark it to make it a transfer." : ""}
+            {transaction?.settlementMarkLocked ? (
+              <>
+                {" "}
+                Set by its settlement.{" "}
+                <Link className="font-semibold text-pine underline dark:text-emerald-300" to="?tab=related">
+                  View the settlement
+                </Link>
+              </>
+            ) : null}
+          </p>
+        </div>
       )}
       <div className="relative">
         <EditableField label="Date and time" {...field("date")}>

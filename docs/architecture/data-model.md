@@ -233,6 +233,18 @@ Many-to-many join between Category and User. A user must be linked to a category
 
 ---
 
+### GroupCategoryBudget
+
+The shared monthly limit of a group category, apart from `Category` so no category include carries it. Deleted with the category.
+
+| Field | Notes |
+|---|---|
+| `categoryId` | PK, FK → Category |
+| `amount` | Decimal(38, 18) |
+| `currency` | The group currency when it was saved |
+
+---
+
 ### Transaction
 
 A financial transaction. The core financial record.
@@ -309,6 +321,7 @@ A shared group (replaces old "Household" concept). Groups own categories and con
 | `name` | String | Group name |
 | `description` | String? | Optional description |
 | `ownerUserId` | String | FK → User (creator / admin) |
+| `currency` | String? | Currency of group budgets and group figures; null until an admin sets it |
 | `isArchived` | Boolean | Soft delete |
 | `archivedAt` | DateTime? | When archived |
 

@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { GroupBudgetSummary } from "./GroupBudgetSummary";
 import { CategoryCard } from "../../Categories/components/CategoryCard";
 import { CategoryForm } from "../../Categories/components/CategoryForm";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
@@ -61,6 +62,13 @@ export function GroupCategoriesSection({
       ).categories
   });
 
+  const budgetsQuery = useQuery({
+    queryKey: ["category-budgets", groupId],
+    queryFn: () => categoriesClient.listGroupBudgets(groupId)
+  });
+  const budgetById = new Map(budgetsQuery.data?.budgets.map((budget) => [budget.categoryId, budget]));
+  const pendingById = new Map(budgetsQuery.data?.pending.map((budget) => [budget.categoryId, budget]));
+
   const recordActions = useCategoryRecordActions({
     archive: categoryManagement.archiveCategory,
     restore: categoryManagement.restoreCategory,
@@ -92,6 +100,7 @@ export function GroupCategoriesSection({
 
   return (
     <>
+      <GroupBudgetSummary data={budgetsQuery.data} failed={budgetsQuery.isError} canManage={canManageActive} />
       <ListView
         title="Group categories"
         actions={
@@ -123,6 +132,9 @@ export function GroupCategoriesSection({
         renderItem={(category) => (
           <CategoryCard
             category={category}
+            budget={budgetById.get(category.id)}
+            pendingBudget={pendingById.get(category.id)}
+            budgetCurrency={canManageActive ? (budgetsQuery.data?.currency ?? undefined) : undefined}
             isEditing={editingCategoryId === category.id}
             savePending={categoryManagement.updateCategory.isPending}
             onSave={(values) =>

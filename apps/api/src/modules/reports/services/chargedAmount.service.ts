@@ -39,9 +39,10 @@ type Row<K extends keyof Transaction> = ChargedSum<K> & Record<string, unknown> 
  * {@link chargedAmount} for sums: `groupBy` over `where` per `by` and currency, one row per group and currency (so each
  * is converted and rounded once). Rows applied to an account of `userId` held in `currency` are counted at their applied
  * amount under `currency`; those without one keep their execution currency. `side` picks the account that counts.
+ * `userId: null` accepts any owner's account, for a Group total over every member's rows that `where` already scopes.
  */
 export async function chargedSums<K extends "type" | "categoryId" | "expenseOffsetCategoryId" | "creditCardKind" = never>(
-  userId: string,
+  userId: string | null,
   by: K[],
   where: Prisma.TransactionWhereInput,
   currency: string,
@@ -62,7 +63,7 @@ export async function chargedSums<K extends "type" | "categoryId" | "expenseOffs
   );
   if (foreign.length > 0) {
     const accounts = await prisma.account.findMany({
-      where: { userId, id: { in: foreign.flatMap((row) => (row[key] ? [row[key] as string] : [])) }, currency },
+      where: { ...(userId ? { userId } : {}), id: { in: foreign.flatMap((row) => (row[key] ? [row[key] as string] : [])) }, currency },
       select: { id: true }
     });
     const ids = accounts.map((account) => account.id);
