@@ -75,7 +75,7 @@ describe("getTransactions", () => {
 
     await getTransactions(mockRequest({ query: { query: "{}" } }), res);
 
-    expect(listTransactions).toHaveBeenCalledWith("user-1", "{}");
+    expect(listTransactions).toHaveBeenCalledWith("user-1", "{}", undefined);
     expect(res.json).toHaveBeenCalledWith({
       data: [{ id: "txn-1" }],
       meta: undefined
@@ -91,6 +91,7 @@ describe("getTransactionsSummaryHandler", () => {
       currency: "USD",
       estimated: false,
       balance: 60,
+      byCurrency: [],
       partial: false,
       excluded: [],
       disclosures: []
@@ -99,7 +100,7 @@ describe("getTransactionsSummaryHandler", () => {
 
     await getTransactionsSummaryHandler(mockRequest({ query: { query: "{}" } }), res);
 
-    expect(res.json).toHaveBeenCalledWith({ currency: "USD", estimated: false, income: 100, expenses: 40, balance: 60, partial: false, excluded: [], disclosures: [] });
+    expect(res.json).toHaveBeenCalledWith({ currency: "USD", estimated: false, income: 100, expenses: 40, balance: 60, byCurrency: [], partial: false, excluded: [], disclosures: [] });
   });
 });
 

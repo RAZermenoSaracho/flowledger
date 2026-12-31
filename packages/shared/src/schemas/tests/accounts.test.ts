@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { allowedHoldingKinds } from "../../constants/index.js";
 import { z } from "zod";
 import {
   accountDeleteQuerySchema,
@@ -318,6 +319,18 @@ describe("holdingUpsertSchema", () => {
 });
 
 describe("holdingsChangeSetSchema", () => {
+  it("rejects a holding updated twice in one change set, naming the second id", () => {
+    const result = holdingsChangeSetSchema.safeParse({
+      upsert: [
+        { id: "h1", manualUnitPrice: null },
+        { id: "h1", manualPricedAt: "2026-01-01T00:00:00Z" }
+      ]
+    });
+    expect(result.error?.issues).toMatchObject([
+      { path: ["upsert", 1, "id"], message: "Each holding can be updated only once per change set" }
+    ]);
+  });
+
   it("defaults the missing side to an empty list and rejects an empty change set", () => {
     const parsed = holdingsChangeSetSchema.safeParse({ remove: ["h1"] });
     expect(parsed.success && parsed.data).toEqual({ upsert: [], remove: ["h1"] });
@@ -427,5 +440,30 @@ describe("updateAccountSchema savings goal", () => {
 
   it("does not add a goal at account creation", () => {
     expect(accountSchema.parse({ name: "a", type: "savings", goalAmount: "5" })).not.toHaveProperty("goalAmount");
+  });
+});
+
+describe("accepted holding kinds", () => {
+  it.each([
+    ["investment", false, ["fiat", "stock", "etf", "other"]],
+    ["investment", true, ["crypto", "fiat", "stock", "etf", "other"]],
+    ["crypto", false, ["crypto", "fiat"]],
+    ["crypto", true, ["crypto", "fiat"]],
+    ["checking", true, []],
+    ["savings", false, []],
+    ["cash", false, []],
+    ["credit_card", false, []]
+  ] as const)("%s with acceptsCrypto=%s", (type, acceptsCrypto, kinds) => {
+    expect(allowedHoldingKinds({ type, acceptsCrypto })).toEqual(kinds);
+  });
+
+  it("accepts acceptsCrypto on create only for investment accounts, and defaults nothing", () => {
+    expect(accountSchema.safeParse({ name: "A", type: "investment", acceptsCrypto: true }).success).toBe(true);
+    expect(accountSchema.safeParse({ name: "A", type: "checking", acceptsCrypto: false }).success).toBe(true);
+    const refused = accountSchema.safeParse({ name: "A", type: "checking", acceptsCrypto: true });
+    expect(refused.error?.flatten().fieldErrors.acceptsCrypto).toHaveLength(1);
+    expect(accountSchema.parse({ name: "A", type: "investment" }).acceptsCrypto).toBeUndefined();
+    expect(updateAccountSchema.parse({})).toEqual({});
+    expect(updateAccountSchema.parse({ acceptsCrypto: false })).toEqual({ acceptsCrypto: false });
   });
 });

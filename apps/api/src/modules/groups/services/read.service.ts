@@ -2,7 +2,7 @@ import { LIST_QUERY_FIELDS } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { chargedSums } from "../../reports/services/chargedAmount.service.js";
-import { reportNotes } from "../../reports/services/read.service.js";
+import { collapseCurrencySums, reportNotes } from "../../reports/services/read.service.js";
 import { prisma } from "../../../db/prisma.js";
 import { createSieve } from "../../../db/sieve.js";
 import { HttpError, notFound } from "../../../utils/httpError.js";
@@ -159,15 +159,10 @@ export async function getGroupById(userId: string, groupId: string) {
     ]
   };
   const transactionTotals = await chargedSums(userId, ["type", "expenseOffsetCategoryId"], where, currency);
-  const totals = { income: new Prisma.Decimal(0), expense: new Prisma.Decimal(0) };
   const converter = createDisplayConverter(currency);
-  for (const row of transactionTotals) {
-    if (row.type !== "income" && row.type !== "expense") continue;
-    const { value } = await converter.convert(row._sum.amount ?? new Prisma.Decimal(0), row.executionCurrency);
-    if (!value) continue;
-    if (row.expenseOffsetCategoryId) totals.expense = totals.expense.minus(value);
-    else totals[row.type] = totals[row.type].plus(value);
-  }
+  const sums = await collapseCurrencySums(transactionTotals, (row) => (row.expenseOffsetCategoryId ? "offset" : row.type), converter);
+  const zero = new Prisma.Decimal(0);
+  const totals = { income: sums.get("income") ?? zero, expense: (sums.get("expense") ?? zero).minus(sums.get("offset") ?? zero) };
   const summary = { totalIncome: totals.income.toNumber(), totalExpenses: totals.expense.toNumber() };
 
   return {

@@ -211,6 +211,13 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "transactions: opened from a filter link, totals per currency",
+    url: `/transactions?filters=${encodeURIComponent(JSON.stringify([["type", "=", "expense"], ["categoryId", "=", "not-mine-a-long-identifier-0123456789"]]))}`,
+    open: async (page) => {
+      await page.getByRole("region", { name: "Totals of all matching transactions" }).getByText("USD", { exact: true }).waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {
@@ -506,10 +513,13 @@ export const scenarios: Scenario[] = [
     url: "/transactions",
     open: async (page) => {
       const title = page.locator("a[href='/transactions/tx-long']");
-      const amount = page.getByText("987,654,321.99");
       expect((await title.boundingBox())!.width).toBeGreaterThan(140);
-      await amount.scrollIntoViewIfNeeded();
-      await expect(amount).toBeInViewport({ ratio: 1 });
+      // The row's amount, and the same amount in the totals box above the list.
+      for (const text of ["-MX$987,654,321.99", "Expenses MX$987,654,321.99"]) {
+        const amount = page.getByText(text, { exact: true });
+        await amount.scrollIntoViewIfNeeded();
+        await expect(amount).toBeInViewport({ ratio: 1 });
+      }
     }
   },
   {
@@ -524,6 +534,22 @@ export const scenarios: Scenario[] = [
         await expectSingleRowSearchBar(page);
         await page.setViewportSize({ width, height });
       }
+    }
+  },
+  {
+    name: "investment account: Accepts crypto checkbox",
+    url: "/accounts/acc-invest",
+    open: async (page) => {
+      await page.getByRole("checkbox", { name: "Accepts crypto" }).check();
+    }
+  },
+  {
+    name: "crypto account: new holding with the Crypto or Cash selector",
+    url: "/accounts/acc-wallet",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Holdings" }).click();
+      await page.getByRole("button", { name: "Add holding" }).click();
+      await page.getByLabel("New holding 1 type").selectOption("fiat");
     }
   },
   {

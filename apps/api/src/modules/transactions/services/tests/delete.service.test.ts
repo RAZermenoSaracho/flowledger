@@ -6,6 +6,7 @@ import { deleteTransaction, deleteTransactionInTx } from "../delete.service.js";
 /** Runs `$transaction` callbacks against a tx whose `transaction.findFirst` resolves to `found`. */
 function mockTx(found: unknown) {
   const tx = {
+    providerImportedTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     notification: { deleteMany: vi.fn() },
     sharedExpense: { update: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
     settlementRequest: { updateMany: vi.fn() },

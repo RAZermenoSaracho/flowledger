@@ -10,8 +10,12 @@ import { confirmationOf } from "../../utils/confirmation";
 import { DeleteTransactionDialog } from "./components/DeleteTransactionDialog";
 import { ImportedTransactionsTab } from "./components/ImportedTransactionsTab";
 import { TransactionRow } from "./components/TransactionRow";
+import { TransactionTotals } from "./components/TransactionTotals";
 import { useImportedTransactionsWorkflow } from "./hooks/useImportedTransactionsWorkflow";
 import { useTransactionSearchFields } from "./hooks/useTransactionSearchFields";
+import { linkedDomain } from "./utils/transactionLink";
+import { domainToWhere } from "../../utils/searchDomain";
+import { structuralEqual } from "../../utils/structuralEqual";
 import { transactionGroupKey } from "./utils/transactions";
 import {
   TRANSACTION_DEFAULT_SEARCH_FIELD,
@@ -112,6 +116,8 @@ export function TransactionsPage() {
   });
 
   const transactionSearchFields = useTransactionSearchFields();
+  // Read by the SearchBar on mount only; a search saved in this history entry wins over the link.
+  const linked = linkedDomain(searchParams.get("filters"), transactionSearchFields);
 
   const groupedTransactions = useMemo(
     () =>
@@ -122,7 +128,15 @@ export function TransactionsPage() {
       ),
     [transactions.items, transactionQuery.groupBy]
   );
-  useRememberListView("transactions", { query: transactionQuery, offset: transactions.pager.offset });
+  // Once the search differs from the link's, a copied URL must not carry the old filters.
+  const editedLink =
+    Boolean(transactionQuery.domain) &&
+    !structuralEqual(transactionQuery.where, linked && domainToWhere(linked, transactionSearchFields));
+  useRememberListView(
+    "transactions",
+    { query: transactionQuery, offset: transactions.pager.offset },
+    editedLink ? "filters" : undefined
+  );
   const displayedIds = (groupedTransactions?.flatMap((group) => group.items) ?? transactions.items).map(
     (transaction) => transaction.id
   );
@@ -187,7 +201,9 @@ export function TransactionsPage() {
                   />
                 }
                 toolbar={
+                  <div className="grid min-w-0 gap-3">
                   <SearchBar
+                    initialDomain={linked}
                     fields={transactionSearchFields}
                     groupableFields={TRANSACTION_GROUPABLE_FIELDS}
                     sortableFields={TRANSACTION_SORTABLE_FIELDS}
@@ -197,6 +213,8 @@ export function TransactionsPage() {
                     onQueryChange={view.setQuery}
                     {...view.searchProps}
                   />
+                  <TransactionTotals where={transactionQuery.where} />
+                  </div>
                 }
                 items={groupedTransactions ? undefined : transactions.items}
                 groups={groupedTransactions}

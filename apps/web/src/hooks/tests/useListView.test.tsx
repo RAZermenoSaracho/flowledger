@@ -2,7 +2,7 @@ import { act, render as renderTree, renderHook, screen, waitFor } from "@testing
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { useListView, useRememberListView } from "../useListView";
+import { useHistoryState, useListView, useRememberListView } from "../useListView";
 
 function render(state?: unknown) {
   return renderHook(
@@ -79,5 +79,44 @@ describe("useListView", () => {
     } finally {
       env.IS_REACT_ACT_ENVIRONMENT = previous;
     }
+  });
+});
+
+describe("useRememberListView with a stale URL parameter", () => {
+  it("drops it in the write that saves the search, keeping the others", async () => {
+    const query = { domain };
+    const { result } = renderHook(
+      () => {
+        useRememberListView("list", { query, offset: 0 }, "filters");
+        return useLocation();
+      },
+      { wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={["/x?tab=a&filters=b"]}>{children}</MemoryRouter> }
+    );
+
+    await waitFor(() => expect(result.current.search).toBe("?tab=a"));
+    expect(result.current.state).toMatchObject({ views: { list: { offset: 0 } } });
+  });
+});
+
+describe("useHistoryState", () => {
+  const read = (state?: unknown) =>
+    renderHook(
+      () => ({ page: useHistoryState("page", { mode: "net" }), location: useLocation() }),
+      { wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[{ pathname: "/x", state }]}>{children}</MemoryRouter> }
+    );
+
+  it("starts from the entry's saved state, and writes changes to it", async () => {
+    const fresh = read();
+    expect(fresh.result.current.page[2]).toBe(false);
+    act(() => fresh.result.current.page[1]({ mode: "gross" }));
+    await waitFor(() => expect(fresh.result.current.location.state).toEqual({ views: { page: { mode: "gross" } } }));
+
+    const returned = read(fresh.result.current.location.state);
+
+    expect([returned.result.current.page[0], returned.result.current.page[2]]).toEqual([{ mode: "gross" }, true]);
+  });
+
+  it("ignores state another user left", () => {
+    expect(read({ owner: "someone-else", views: { page: { mode: "gross" } } }).result.current.page[0]).toEqual({ mode: "net" });
   });
 });

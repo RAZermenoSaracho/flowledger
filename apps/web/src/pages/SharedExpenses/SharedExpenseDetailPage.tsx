@@ -99,7 +99,11 @@ export function SharedExpenseDetailPage() {
         subtitle={`${formatSharedExpenseTotal(sharedExpense)} · ${splitDirectionLabel(sharedExpense, auth.user?.id)}${origin.deleted ? " · Original transaction deleted" : ""}`}
         draft={draft}
         tabs={tabs}
-        backLink={{ to: listLink, label: "Back to shared expenses" }}
+        backLink={
+          location.state?.from === routes.reports || location.state?.from === routes.categories
+            ? { to: location.state.from, label: "Back" }
+            : { to: listLink, label: "Back to shared expenses" }
+        }
         recordPager={recordPager}
         actions={
           isOwner ? (
