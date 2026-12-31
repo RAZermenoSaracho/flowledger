@@ -135,6 +135,10 @@ describe("every breakdown adds up to the figure it explains", () => {
       net: { expense: { [owner.expense]: "20.00", [spend]: "3951.21", [extra]: "30.00" }, income: { [earn]: "80.00" } },
       gross: { expense: { [owner.expense]: "20.00", [spend]: "11001.21", [extra]: "30.00" }, income: { [earn]: "130.00" } }
     });
+    // A corrected opening balance is history of the account, never income or expense.
+    const before = await displayed(owner, groupId);
+    await ok(owner.as(request(app).put(`/accounts/${owner.accountId}`)), { initialBalance: "500" });
+    expect(await displayed(owner, groupId)).toEqual(before);
     await check(owner, "own budget", report(owner.expense), { total: "20", expenses: ["20", ["20 USD"]] });
     const net = await check(owner, "net group category", report(spend), {
       total: "3951.21",
