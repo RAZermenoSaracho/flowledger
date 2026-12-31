@@ -16,7 +16,8 @@ vi.mock("../../../shared-expenses/services/apply.service.js", () => ({
   applySharedExpenseToTransaction: vi.fn()
 }));
 
-vi.mock("../../utils/transactionCurrency.js", () => ({
+vi.mock("../../utils/transactionCurrency.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveTransactionCurrencyFields: vi.fn()
 }));
 
@@ -298,7 +299,7 @@ describe("updateTransaction", () => {
     resolveTransactionCurrencyFieldsMock.mockResolvedValue({
       executionCurrency: "MXN",
       exchangeRate: 17,
-      amountInPreferredCurrency: new Prisma.Decimal("1700")
+      amountInPreferredCurrency: new Prisma.Decimal("1700"), valueCurrency: "USD"
     });
     const tx = mockTx();
     (prismaMock.$transaction.mockImplementation as unknown as (fn: (arg: unknown) => unknown) => unknown)((arg: unknown) =>
@@ -628,6 +629,23 @@ describe("updateTransaction creditCardKind", () => {
     );
     return tx;
   }
+
+  it.each([{ name: "Renamed" }, { creditCardKind: null }])("keeps the kind of card income whose card was deleted (%o)", async (input) => {
+    const tx = setup({ type: "income", accountId: null, creditCardKind: "payment" });
+
+    await updateTransaction("user-1", "txn-1", input);
+
+    expect(resolveCreditCardKindMock).not.toHaveBeenCalled();
+    expect(tx.transaction.update.mock.calls[0]?.[0].data).toMatchObject({ creditCardKind: "payment" });
+  });
+
+  it("drops the deleted-card mark when the income gets an account", async () => {
+    const tx = setup({ type: "income", accountId: null, fromDeletedCard: true });
+
+    await updateTransaction("user-1", "txn-1", { accountId: "acc-2" });
+
+    expect(tx.transaction.update.mock.calls[0]?.[0].data).toMatchObject({ fromDeletedCard: false });
+  });
 
   it("validates an explicit kind strictly against the merged type, account and offset category", async () => {
     const tx = setup({ type: "income", expenseOffsetCategoryId: "cat-9" });

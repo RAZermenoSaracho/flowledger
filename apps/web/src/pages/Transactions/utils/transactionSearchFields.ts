@@ -39,6 +39,12 @@ export function buildTransactionSearchFields(options: {
     { name: "notes", label: "Notes", type: "string" },
     { name: "amount", label: "Amount", type: "number" },
     { name: "amountInPreferredCurrency", label: "Amount (preferred currency)", type: "number" },
+    {
+      name: "valueCurrency",
+      label: "Value currency",
+      type: "enum",
+      options: options.currencyOptions.map((currency) => ({ label: currency, value: currency }))
+    },
     { name: "exchangeRate", label: "Exchange rate", type: "number" },
     {
       name: "executionCurrency",

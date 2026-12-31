@@ -3,7 +3,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
+import { hasUnknownAccountCurrency } from "../../reports/services/chargedAmount.service.js";
 import { getCategoryTotals } from "../../reports/services/read.service.js";
+import { baseReportWhere } from "../../reports/utils/reportFilters.js";
 
 const PARTIAL_NOTE = "Partial figure: amounts without an exchange rate are not included.";
 const OUTDATED_NOTE = "Includes amounts converted with an outdated price.";
@@ -95,5 +97,17 @@ export async function listCategoryBudgets(userId: string, requestedTimeZone?: st
         }
       : null;
 
-  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total };
+  // The same disclosure as the reports, for the records each budget's currency converts.
+  const lost = await Promise.all(
+    currencies.map((currency) => {
+      const ids = rows.filter((row) => row.monthlyBudgetCurrency === currency).map((row) => row.categoryId);
+      return hasUnknownAccountCurrency(
+        { AND: [baseReportWhere(userId, filters), { OR: [{ categoryId: { in: ids } }, { expenseOffsetCategoryId: { in: ids } }] }] },
+        currency
+      );
+    })
+  );
+  const disclosures = lost.some(Boolean) ? (["deleted_account_currency_unknown"] as const) : [];
+
+  return { month, currency: (user.preferredCurrency || "USD").toUpperCase(), budgets, total, disclosures };
 }

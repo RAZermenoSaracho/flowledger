@@ -31,11 +31,14 @@ const INVALIDATED_ON_SAVE = [
 export function useTransactionForm({
   initial,
   original,
-  accounts = []
+  accounts = [],
+  preferredCurrency
 }: {
   initial: TransactionDraft | null;
   original: Transaction | null;
   accounts?: Account[];
+  /** Names the value field of a transaction that has no stored value currency. */
+  preferredCurrency?: string | null;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -46,7 +49,7 @@ export function useTransactionForm({
     initial,
     validate: (values) => validateTransactionDraft(values, accounts, original?.amountInPreferredCurrency),
     save: async (values, changedKeys) => {
-      const saved = await saveTransactionDraft({ draft: values, changedKeys, original });
+      const saved = await saveTransactionDraft({ draft: values, changedKeys, original, preferredCurrency });
       await Promise.all(
         INVALIDATED_ON_SAVE.map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
       );

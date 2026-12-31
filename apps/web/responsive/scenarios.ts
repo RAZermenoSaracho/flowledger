@@ -182,6 +182,17 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "group category: unsaved changes dialog over an edited card",
+    url: "/groups/grp-1",
+    open: async (page) => {
+      await page.getByRole("tab", { name: "Categories" }).click();
+      await page.getByRole("button", { name: /^Food/ }).first().click();
+      await page.getByLabel("Name", { exact: true }).fill("Edited");
+      await page.getByRole("link", { name: "Back to groups" }).click();
+      await page.getByRole("dialog", { name: "Discard unsaved changes?" }).waitFor();
+    }
+  },
+  {
     name: "credit card: statement amount editor open",
     url: "/accounts/acc-card?tab=credit-card",
     open: async (page) => {

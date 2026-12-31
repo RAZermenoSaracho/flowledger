@@ -313,15 +313,16 @@ describe("listTransactions — query param handling", () => {
   });
 
   it.each(["asc", "desc"] as const)("puts records without a value last when sorting by value %s", async (direction) => {
-    prismaMock.transaction.findMany.mockResolvedValue([]);
-    prismaMock.transaction.count.mockResolvedValue(0);
+    const row = (id: string, value: number | null) => ({ id, amount: value ?? 9, executionCurrency: "USD", amountInPreferredCurrency: value, valueCurrency: value === null ? null : "USD" });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "USD" } as never);
+    prismaMock.transaction.findMany.mockResolvedValue([row("none", null), row("low", 1), row("high", 2)] as never);
+    prismaMock.transaction.count.mockResolvedValue(3);
 
-    await listTransactions("user-1", JSON.stringify({ sort: [{ field: "amountInPreferredCurrency", direction }] }));
+    const result = await listTransactions("user-1", JSON.stringify({ sort: [{ field: "amountInPreferredCurrency", direction }] }));
 
-    expect(prismaMock.transaction.findMany.mock.calls[0]?.[0]?.orderBy).toEqual([
-      { amountInPreferredCurrency: { sort: direction, nulls: "last" } },
-      { id: direction }
-    ]);
+    expect(result.data.map((entry) => (entry as { id: string }).id)).toEqual(
+      direction === "asc" ? ["low", "high", "none"] : ["high", "low", "none"]
+    );
   });
 
   it("includes only the provider transactionDate of each linked import", async () => {
@@ -378,10 +379,14 @@ describe("listTransactions — truncation at the page-size cap", () => {
 });
 
 describe("getTransactionsSummary", () => {
+  beforeEach(() => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+  });
+
   it("computes income/expenses/balance from the grouped aggregation", async () => {
     groupByMock.mockResolvedValue([
-      { type: "income", total: "1000" },
-      { type: "expense", total: "400" }
+      { type: "income", valueCurrency: "MXN", total: "1000" },
+      { type: "expense", valueCurrency: "MXN", total: "400" }
     ] as never);
 
     const result = await getTransactionsSummary("user-1", undefined);
@@ -393,9 +398,11 @@ describe("getTransactionsSummary", () => {
     groupByMock.mockResolvedValue([] as never);
 
     expect(await getTransactionsSummary("user-1", undefined)).toEqual({
+      currency: "MXN",
       income: 0,
       expenses: 0,
       balance: 0,
+      estimated: false,
       partial: false,
       excluded: [],
       disclosures: []
@@ -407,7 +414,7 @@ describe("getTransactionsSummary", () => {
       Promise.resolve(
         /"amountInPreferredCurrency":(null|\{"equals":null)/.test(JSON.stringify(args))
           ? [{ executionCurrency: "XMR" }, { executionCurrency: "DAI" }]
-          : [{ type: "expense", total: "400" }]
+          : [{ type: "expense", valueCurrency: "MXN", total: "400" }]
       ));
 
     expect(await getTransactionsSummary("user-1", undefined)).toMatchObject({
@@ -420,8 +427,12 @@ describe("getTransactionsSummary", () => {
 });
 
 describe("getTransactionsSummary — credit-card income", () => {
+  beforeEach(() => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ preferredCurrency: "MXN" } as never);
+  });
+
   it("runs the income bucket with a card-account exclusion that keeps unlinked income", async () => {
-    groupByMock.mockResolvedValue([{ type: "income", total: "8000" }] as never);
+    groupByMock.mockResolvedValue([{ type: "income", valueCurrency: "MXN", total: "8000" }] as never);
 
     await getTransactionsSummary("user-1", undefined);
 
