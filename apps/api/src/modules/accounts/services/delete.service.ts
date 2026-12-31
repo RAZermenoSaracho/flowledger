@@ -36,7 +36,7 @@ export async function deleteAccount(userId: string, id: string, confirm = false)
     const marks: [Prisma.TransactionWhereInput, Prisma.TransactionUpdateManyMutationInput][] = isCard
       ? [
           [{ ...own, type: "income" }, card],
-          [{ ...own, type: { notIn: ["income", "transfer"] } }, kept],
+          [{ ...own, type: "expense" }, kept],
           [{ userId, transferToAccountId: existing.id, type: "transfer" }, card]
         ]
       : // A former card's left-over kinds would wrongly make its income a card credit.
