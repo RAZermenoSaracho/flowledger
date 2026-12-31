@@ -151,6 +151,7 @@ describe("updateAccount credit-card rules", () => {
       where: { id: "acc-1" },
       data: {
         type: "checking",
+        acceptsCrypto: false,
         creditLimit: null,
         statementClosingDay: null,
         paymentDueRule: null,
@@ -201,7 +202,7 @@ describe("updateAccount type-change guard", () => {
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "investment" } as never);
     prismaMock.holding.count.mockResolvedValue(1);
     await expect(updateAccount("user-1", "acc-1", { type: "crypto" })).rejects.toMatchObject({ statusCode: 400 });
-    expect(prismaMock.holding.count).toHaveBeenCalledWith({ where: { accountId: "acc-1", userId: "user-1", kind: { not: "crypto" } } });
+    expect(prismaMock.holding.count).toHaveBeenCalledWith({ where: { accountId: "acc-1", userId: "user-1", kind: { in: ["stock", "etf", "other"] } } });
     expect(prismaMock.account.update).not.toHaveBeenCalled();
     prismaMock.account.findFirst.mockResolvedValue({ id: "acc-1", type: "crypto" } as never);
     await updateAccount("user-1", "acc-1", { type: "investment" });
@@ -408,5 +409,57 @@ describe("updateAccount savings goal", () => {
   it("leaves the goal alone on an unrelated edit", async () => {
     await updateAccount("user-1", "acc-1", { name: "Trip" });
     expect(written()).toEqual({ name: "Trip" });
+  });
+});
+
+describe("updateAccount acceptsCrypto", () => {
+  const investment = { id: "acc-1", type: "investment", acceptsCrypto: true, currency: "USD" };
+  const wallet = { id: "acc-1", type: "crypto", acceptsCrypto: false, currency: "USD" };
+  const written = () => (prismaMock.account.update.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+
+  it("rejects true unless the resulting type is investment, naming acceptsCrypto", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ ...investment, type: "checking", acceptsCrypto: false } as never);
+    await expect(updateAccount("user-1", "acc-1", { acceptsCrypto: true })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { acceptsCrypto: [expect.any(String)] } } }
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to turn it off while crypto is held, in one Serializable transaction", async () => {
+    prismaMock.account.findFirst.mockResolvedValue(investment as never);
+    prismaMock.holding.count.mockResolvedValue(1);
+    await expect(updateAccount("user-1", "acc-1", { acceptsCrypto: false })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: { fieldErrors: { acceptsCrypto: [expect.any(String)] } } }
+    });
+    expect(prismaMock.holding.count).toHaveBeenCalledWith({
+      where: { accountId: "acc-1", userId: "user-1", kind: { in: ["crypto"] } }
+    });
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    });
+    expect(prismaMock.account.update).not.toHaveBeenCalled();
+  });
+
+  it("resets it when the account leaves investment", async () => {
+    prismaMock.account.findFirst.mockResolvedValue(investment as never);
+    prismaMock.holding.count.mockResolvedValue(0);
+    await updateAccount("user-1", "acc-1", { type: "crypto" });
+    expect(written()).toMatchObject({ type: "crypto", acceptsCrypto: false });
+  });
+
+  it("turns it on from crypto to investment unless the request says false", async () => {
+    prismaMock.account.findFirst.mockResolvedValue(wallet as never);
+    prismaMock.holding.count.mockResolvedValue(0);
+    await updateAccount("user-1", "acc-1", { type: "investment" });
+    expect(written()).toMatchObject({ acceptsCrypto: true });
+    prismaMock.account.update.mockClear();
+    await updateAccount("user-1", "acc-1", { type: "investment", acceptsCrypto: false });
+    expect(written()).toMatchObject({ acceptsCrypto: false });
+    prismaMock.holding.count.mockResolvedValue(1);
+    await expect(updateAccount("user-1", "acc-1", { type: "investment", acceptsCrypto: false })).rejects.toMatchObject({
+      details: { issues: { fieldErrors: { acceptsCrypto: [expect.any(String)] } } }
+    });
   });
 });
