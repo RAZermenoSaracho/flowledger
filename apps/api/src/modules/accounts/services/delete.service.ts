@@ -36,11 +36,11 @@ export async function deleteAccount(userId: string, id: string, confirm = false)
     const marks: [Prisma.TransactionWhereInput, Prisma.TransactionUpdateManyMutationInput][] = isCard
       ? [
           [{ ...own, type: "income" }, card],
-          [{ ...own, type: "expense" }, kept],
+          [{ ...own, type: { notIn: ["income", "transfer"] } }, kept],
           [{ userId, transferToAccountId: existing.id, type: "transfer" }, card]
         ]
       : // A former card's left-over kinds would wrongly make its income a card credit.
-        [[{ ...own, type: { in: ["income", "expense"] } }, { ...kept, creditCardKind: null }]];
+        [[{ ...own, type: { not: "transfer" } }, { ...kept, creditCardKind: null }]];
 
     for (const [where, data] of marks) {
       // A pending settlement reversal reads a changed `updatedAt` as a user edit, so settlement rows keep theirs (one by one).

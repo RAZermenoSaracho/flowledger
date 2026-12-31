@@ -136,6 +136,7 @@ export type CategoryRecords = RateNotes & {
       | "moneyOut"
       | "transfersIn"
       | "transfersOut"
+      | "trades"
       | "settlements";
     subtotal: string | null;
     partial: boolean;

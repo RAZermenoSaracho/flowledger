@@ -1,8 +1,6 @@
-import { currencyFractionDigits, type AccountContributions } from "@flowledger/shared";
+import { currencyFractionDigits, type AccountContributions, type TransactionType } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import type { DisplayConverter } from "../../currencies/utils/displayConverter.js";
-
-type TransactionType = "income" | "expense" | "transfer";
 
 type AmountValue = Prisma.Decimal.Value;
 
@@ -44,8 +42,10 @@ function isReportTransactionType(
 }
 
 /**
- * The signed effect of one transaction on `accountId`'s native balance: income and transfer-in add
- * (`accountAmount` / `destinationAmount`), expense and transfer-out subtract `accountAmount`, and an unrelated transaction is zero.
+ * The signed effect of one transaction on `accountId`'s native balance: income, a `sell` and transfer-in add
+ * (`accountAmount` / `destinationAmount`); expense, transfer-out and the other trades subtract `accountAmount`, which for
+ * a trade is only the cash it moved (none for a `swap` or `asset_transfer` without a cash fee); an unrelated transaction is
+ * zero. Throws on a type this code does not know, so no such row is ever counted as something else.
  */
 export function transactionBalanceDelta(
   transaction: AccountBalanceTransaction,
@@ -53,9 +53,20 @@ export function transactionBalanceDelta(
 ): Prisma.Decimal {
   if (transaction.accountId === accountId) {
     const applied = new Prisma.Decimal(transaction.accountAmount ?? 0);
-    if (transaction.type === "income") return applied;
-    if (transaction.type === "expense" || transaction.type === "transfer") {
-      return applied.negated();
+    switch (transaction.type) {
+      case "income":
+      case "sell":
+        return applied;
+      case "expense":
+      case "transfer":
+      case "buy":
+      case "swap":
+      case "asset_transfer":
+        return applied.negated();
+      default: {
+        const unknown: never = transaction.type;
+        throw new Error(`Unknown transaction type: ${String(unknown)}`);
+      }
     }
   }
 

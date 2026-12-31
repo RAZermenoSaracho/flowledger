@@ -1,3 +1,4 @@
+import type { WritableTransactionType } from "@flowledger/shared";
 import type { Transaction } from "../../../types/transactions.types";
 import { transactionDateInputValue } from "../../../utils/dateTime";
 import { isNonZero, sum } from "../../../utils/money";
@@ -33,7 +34,8 @@ export function draftFromTransaction(transaction: Transaction): TransactionDraft
     feeAmount: transaction.feeAmount ?? "",
     feeCurrency: transaction.feeCurrency ?? "",
     executionCurrency: transaction.executionCurrency,
-    type: transaction.type,
+    // A trade is shown read-only and never reaches this draft's form.
+    type: transaction.type as WritableTransactionType,
     date: transactionDateInputValue(transaction),
     accountId: transaction.accountId ?? "",
     transferToAccountId: transaction.transferToAccountId ?? "",

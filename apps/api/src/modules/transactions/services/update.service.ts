@@ -1,3 +1,4 @@
+import { isTradeType, TRADE_READ_ONLY_MESSAGE } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { isBareDate, resolveDateInput, type UpdateTransactionInput } from "@flowledger/shared";
 import { resolveEffectiveTimeZone } from "../../../utils/effectiveTimeZone.js";
@@ -39,6 +40,7 @@ export async function updateTransaction(userId: string, id: string, input: Updat
     }
   });
   if (!existing) throw notFound("Transaction");
+  if (isTradeType(existing.type)) throw badRequest(TRADE_READ_ONLY_MESSAGE);
 
   // Shares are stored in the currency they were proposed in, so it only moves when the same edit restates them.
   const currencyChanged =

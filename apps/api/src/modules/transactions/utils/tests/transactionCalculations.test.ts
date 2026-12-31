@@ -1,3 +1,4 @@
+import { TRANSACTION_TYPES, type TransactionType } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
@@ -19,6 +20,26 @@ describe("transactionBalanceDelta", () => {
     expect(
       transactionBalanceDelta({ ...base, type: "transfer", transferToAccountId: "b", accountAmount: "7", destinationAmount: "6" }, "a")
     ).toEqual(amount(-7));
+  });
+
+  // Typed by every type, so adding one without deciding its effect on cash does not compile.
+  const EFFECT: Record<TransactionType, number> = {
+    income: 5,
+    expense: -5,
+    transfer: -5,
+    buy: -5,
+    sell: 5,
+    swap: -5,
+    asset_transfer: -5
+  };
+
+  it.each(TRANSACTION_TYPES)("decides what a %s does to its account's cash", (type) => {
+    expect(transactionBalanceDelta({ ...base, type, accountAmount: "5" }, "a")).toEqual(amount(EFFECT[type]));
+  });
+
+  it("moves no cash for a swap without a fee, and refuses a type it does not know", () => {
+    expect(transactionBalanceDelta({ ...base, type: "swap", accountAmount: null }, "a").isZero()).toBe(true);
+    expect(() => transactionBalanceDelta({ ...base, type: "dividend" as TransactionType, accountAmount: "1" }, "a")).toThrow("Unknown transaction type");
   });
 
   it("adds destinationAmount for the transfer-in side", async () => {

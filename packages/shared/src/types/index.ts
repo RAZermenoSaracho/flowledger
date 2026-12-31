@@ -17,10 +17,14 @@ import type {
   SETTLEMENT_REVERSAL_STATUSES,
   SETTLEMENT_STATUSES,
   SHARED_EXPENSE_STATUSES,
-  TRANSACTION_TYPES
+  TRADE_TRANSACTION_TYPES,
+  TRANSACTION_TYPES,
+  WRITABLE_TRANSACTION_TYPES
 } from "../constants/index.js";
 
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+export type WritableTransactionType = (typeof WRITABLE_TRANSACTION_TYPES)[number];
+export type TradeTransactionType = (typeof TRADE_TRANSACTION_TYPES)[number];
 export type PaymentDueRule = (typeof PAYMENT_DUE_RULES)[number];
 export type CreditCardKind = (typeof CREDIT_CARD_KINDS)[number];
 export type CategoryType = (typeof CATEGORY_TYPES)[number];

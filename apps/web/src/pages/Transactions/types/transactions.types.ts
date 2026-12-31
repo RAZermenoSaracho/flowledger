@@ -1,3 +1,4 @@
+import type { WritableTransactionType } from "@flowledger/shared";
 import type { Account } from "../../../types/accounts.types";
 import type { useImportedTransactionsWorkflow } from "../hooks/useImportedTransactionsWorkflow";
 import type { Category } from "../../../types/categories.types";
@@ -44,7 +45,7 @@ export type TransactionDraft = {
   feeAmount: string;
   feeCurrency: string;
   executionCurrency: string;
-  type: "income" | "expense" | "transfer";
+  type: WritableTransactionType;
   date: string;
   accountId: string;
   transferToAccountId: string;

@@ -27,6 +27,7 @@ const LINE_LABELS: Record<CategoryRecords["lines"][number]["key"], string> = {
   moneyOut: "Money out",
   transfersIn: "Transfers in",
   transfersOut: "Transfers out",
+  trades: "Investment trades",
   settlements: "Settlements"
 };
 

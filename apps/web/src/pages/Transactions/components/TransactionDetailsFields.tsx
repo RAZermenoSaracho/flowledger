@@ -1,4 +1,4 @@
-import { GROUP_TOTALS_NOTICE, TRANSACTION_TYPES } from "@flowledger/shared";
+import { GROUP_TOTALS_NOTICE, WRITABLE_TRANSACTION_TYPES } from "@flowledger/shared";
 import { Link } from "react-router-dom";
 import { CurrencySelect } from "../../../components/CurrencySelect";
 import { EditableField, editableControlClassName } from "../../../components/EditableField";
@@ -140,7 +140,7 @@ export function TransactionDetailsFields({
             )
           }
         >
-          {TRANSACTION_TYPES.map((type) => (
+          {WRITABLE_TRANSACTION_TYPES.map((type) => (
             <option key={type} value={type} disabled={type === "transfer" && values.isSettlement}>
               {formatEnumLabel(type)}
             </option>

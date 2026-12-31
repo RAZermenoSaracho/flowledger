@@ -1,3 +1,4 @@
+import { TRADE_TRANSACTION_TYPES } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import {
   classificationSchema,
@@ -83,6 +84,7 @@ function classificationCondition(
   if (classification === "needsClassification") {
     return {
       or: [
+        { and: [{ field: "type", op: "in", value: [...TRADE_TRANSACTION_TYPES] }, { field: "accountId", op: "isNull" }] },
         {
           and: [
             { field: "type", op: "=", value: "transfer" },
@@ -96,7 +98,7 @@ function classificationCondition(
         },
         {
           and: [
-            { field: "type", op: "!=", value: "transfer" },
+            { field: "type", op: "in", value: ["income", "expense"] },
             {
               or: [
                 { field: "accountId", op: "isNull" },
@@ -130,9 +132,11 @@ function classificationCondition(
           { field: "transferToAccountId", op: "isNotNull" }
         ]
       },
+      // A trade takes no category: its account is all it needs.
+      { and: [{ field: "type", op: "in", value: [...TRADE_TRANSACTION_TYPES] }, { field: "accountId", op: "isNotNull" }] },
       {
         and: [
-          { field: "type", op: "!=", value: "transfer" },
+          { field: "type", op: "in", value: ["income", "expense"] },
           { field: "accountId", op: "isNotNull" },
           { field: "categoryId", op: "isNotNull" }
         ]

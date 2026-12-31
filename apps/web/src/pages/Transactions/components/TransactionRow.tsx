@@ -1,14 +1,19 @@
+import { isTradeType } from "@flowledger/shared";
 import {
   RecordCard,
   type RecordCardAction
 } from "../../../components/RecordCard";
 import { routes } from "../../../constants/routes";
 import { formatMoney } from "../../../utils/currency";
+import { formatEnumLabel } from "../../../utils/enumLabels";
 import { formatTransactionDate, formatTransactionTimeZone } from "../../../utils/dateTime";
 import { parseTransactionAmount } from "../utils/transactions";
 import type { Transaction } from "../../../types/transactions.types";
 
 function needsClassification(transaction: Transaction) {
+  // A trade takes no category.
+  if (isTradeType(transaction.type)) return !transaction.accountId;
+
   if (transaction.type === "transfer") {
     return !transaction.accountId || !transaction.transferToAccountId;
   }
@@ -40,6 +45,7 @@ export function TransactionRow({
   onDelete: (transaction: Transaction) => void;
 }) {
   const isPendingClassification = needsClassification(transaction);
+  const isTrade = isTradeType(transaction.type);
   const actions: RecordCardAction[] = [
     {
       key: "delete",
@@ -70,8 +76,8 @@ export function TransactionRow({
             {formatTransactionTimeZone(transaction.date)}
           </span>{" "}
           ·{" "}
-          {transaction.type === "transfer"
-            ? "Transfer"
+          {transaction.type === "transfer" || isTrade
+            ? formatEnumLabel(transaction.type)
             : (transaction.category?.name ?? "Uncategorized")}{" "}
           · {transactionAccountLabel(transaction)}
           {transaction.group
@@ -87,7 +93,7 @@ export function TransactionRow({
           className={
             transaction.type === "income"
               ? "font-semibold text-pine dark:text-emerald-300"
-              : transaction.type === "transfer"
+              : transaction.type === "transfer" || isTrade
                 ? "font-semibold text-slate-700 dark:text-slate-200"
                 : "font-semibold text-coral dark:text-orange-300"
           }
@@ -98,7 +104,7 @@ export function TransactionRow({
           )}
         </span>
       }
-      actions={actions}
+      actions={isTrade ? undefined : actions}
       actionsDisplay="menu"
       actionsLabel={`Actions for ${transaction.name}`}
     >
@@ -106,7 +112,9 @@ export function TransactionRow({
         <p className="mt-1 text-sm font-semibold text-amber-800 dark:text-amber-200">
           {transaction.type === "transfer"
             ? "Pending classification: add from and to accounts."
-            : "Pending classification: add a category and account."}
+            : isTrade
+              ? "Pending classification: its account was deleted."
+              : "Pending classification: add a category and account."}
         </p>
       ) : null}
     </RecordCard>

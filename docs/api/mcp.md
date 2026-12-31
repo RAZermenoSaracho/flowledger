@@ -10,6 +10,8 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 30 tools (`l
 
 **Reports.** `get_report` also takes type `asset_allocation`, the same body as `GET /v1/reports/asset-allocation` (only `currency` applies), type `recurring_expenses`, the same body as `GET /v1/reports/recurring-expenses` (`currency` and `timeZone` apply), and type `account_balance` with `accountId` (required) and `limit`, the same body as `GET /v1/accounts/:id/breakdown`.
 
+**Investment trades.** `search_transactions` and `get_transaction` return [investment trades](../domains/transactions/README.md#investment-trades) (`type` `buy`, `sell`, `swap`, `asset_transfer`); `create_transaction`, `update_transaction` and `delete_transaction` refuse them.
+
 **Safe retries.** `create_transaction` accepts an optional `idempotencyKey`; reuse it when retrying so no duplicate is created (rules: [Create a transaction](rest-v1.md#create-a-transaction)).
 
 **Account asset rules.** `list_accounts` returns `acceptsCrypto`; `create_account` and `update_account` accept it, and `update_holdings` rejects kinds the account does not accept and cash in the account's own currency (that is `holdingsValuation.cash`, moved by transactions), with the [REST rules](rest-v1.md#holding-instruments-and-valuation).

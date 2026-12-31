@@ -1,4 +1,4 @@
-import { CREDIT_CARD_KINDS, TRANSACTION_TYPES, currencyCodeSchema, dateStringSchema } from "@flowledger/shared";
+import { CREDIT_CARD_KINDS, WRITABLE_TRANSACTION_TYPES, currencyCodeSchema, dateStringSchema } from "@flowledger/shared";
 import { transactionDateInputValue } from "../../../utils/dateTime";
 import type { TransactionDraft } from "../types/transactions.types";
 
@@ -33,7 +33,7 @@ export function parseTransactionPrefill(params: URLSearchParams): TransactionPre
   if (params.get("settlement") === "1") prefill.isSettlement = true;
 
   const type = params.get("type");
-  const knownType = TRANSACTION_TYPES.find((item) => item === type);
+  const knownType = WRITABLE_TRANSACTION_TYPES.find((item) => item === type);
   if (knownType) prefill.type = knownType;
 
   const amount = params.get("amount")?.trim();

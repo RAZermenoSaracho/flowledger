@@ -19,7 +19,17 @@ export const CREDIT_CARD_KINDS = [
   "cashback",
   "interest"
 ] as const;
-export const TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
+/** The types a client can create and edit. */
+export const WRITABLE_TRANSACTION_TYPES = ["income", "expense", "transfer"] as const;
+/** Investment trades. Their `accountAmount` is the cash they move on `accountId` (fees included): in for `sell`, out for the rest. */
+export const TRADE_TRANSACTION_TYPES = ["buy", "sell", "swap", "asset_transfer"] as const;
+/** Every type a stored transaction can have. */
+export const TRANSACTION_TYPES = [...WRITABLE_TRANSACTION_TYPES, ...TRADE_TRANSACTION_TYPES] as const;
+/** Whether a stored type is an investment trade. */
+export function isTradeType(type: string): type is (typeof TRADE_TRANSACTION_TYPES)[number] {
+  return (TRADE_TRANSACTION_TYPES as readonly string[]).includes(type);
+}
+export const TRADE_READ_ONLY_MESSAGE = "Investment trades (buy, sell, swap, asset transfer) cannot be created, changed or deleted yet";
 export const PROVIDER_IMPORTED_TRANSACTION_STATUSES = [
   "pending",
   "processed",

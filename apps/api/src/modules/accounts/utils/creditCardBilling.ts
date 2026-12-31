@@ -1,4 +1,4 @@
-import {
+import { type TransactionType,
   currencyFractionDigits,
   type BillingPeriod,
   type BillingPeriodStatus,
@@ -53,7 +53,7 @@ const NO_ESTIMATE: InterestEstimate = {
 
 /** The columns of a ledger row that {@link toCardEntry} reads. */
 export type CardLedgerRow = {
-  type: "income" | "expense" | "transfer";
+  type: TransactionType;
   accountId: string | null;
   transferToAccountId: string | null;
   accountAmount: Prisma.Decimal.Value | null;
@@ -72,7 +72,8 @@ export function toCardEntry(row: CardLedgerRow, accountId: string): CardEntry {
   if (row.type === "transfer" && row.transferToAccountId === accountId) {
     return { date: row.date, delta, role: "credit", creditKind: "transfer" };
   }
-  if (row.type === "income") {
+  // A sale brings cash in, as income does; every other trade is read as a charge of what it took.
+  if (row.type === "income" || row.type === "sell") {
     const kinds: Record<string, CreditKind> = { payment: "payment", refund: "refund", cashback: "cashback" };
     return { date: row.date, delta, role: "credit", creditKind: kinds[row.creditCardKind ?? ""] ?? "other" };
   }

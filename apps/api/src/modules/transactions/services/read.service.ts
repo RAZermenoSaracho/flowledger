@@ -1,3 +1,4 @@
+import type { TransactionType } from "@flowledger/shared";
 import { sharedExpenseOrigin } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { Prisma } from "@prisma/client";
 import type { WhereInput } from "datasieve";
@@ -116,13 +117,13 @@ export async function getTransactionsSummary(
   const [result, incomeResult, unpricedResult, unpricedIncomeResult] = await Promise.all([
     totalsQuery(counted),
     totalsQuery(countedIncome),
-    totalsQuery({ and: [counted, { field: "type", op: "!=", value: "transfer" }] }, "isNull"),
+    totalsQuery({ and: [counted, { field: "type", op: "in", value: ["income", "expense"] }] }, "isNull"),
     totalsQuery(countedIncome, "isNull")
   ]);
 
   // Not serialize(): its JSON replacer never sees Decimal (toJSON runs first); sums are rebuilt exactly below.
   type Row = {
-    type: "income" | "expense" | "transfer";
+    type: TransactionType;
     valueCurrency: string | null;
     executionCurrency: string;
     total: unknown;

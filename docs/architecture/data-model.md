@@ -11,7 +11,7 @@ Source of truth: `database/prisma/schema.prisma`
 | `NotificationModelVisibility` | `private`, `public` |
 | `NotificationRunStatus` | `queued`, `processing`, `completed`, `skipped`, `failed` |
 | `CategoryType` | `income`, `expense` |
-| `TransactionType` | `income`, `expense`, `transfer` |
+| `TransactionType` | `income`, `expense`, `transfer`, `buy`, `sell`, `swap`, `asset_transfer` |
 | `AccountType` | `cash`, `checking`, `savings`, `credit_card`, `investment`, `crypto`, `other` |
 | `HoldingKind` | `crypto`, `fiat`, `stock`, `etf`, `other` |
 | `SharedExpenseStatus` | `open`, `settled`, `cancelled` |
@@ -276,7 +276,7 @@ A financial transaction. The core financial record.
 | `exchangeRate` | Decimal(20,8) | Default `1`; rate from `executionCurrency` to the owner's `preferredCurrency` at creation/edit time |
 | `amountInPreferredCurrency` | Decimal(38,18) | `amount * exchangeRate`, snapshotted at creation/edit time — not re-converted if the user's `preferredCurrency` changes later |
 | `valueCurrency` | String? | Currency of `amountInPreferredCurrency`; null with a value means unknown |
-| `type` | TransactionType | `income`, `expense`, `transfer` |
+| `type` | TransactionType | `income`, `expense`, `transfer`, or an [investment trade](../domains/transactions/README.md#investment-trades) |
 | `date` | DateTime | Transaction date |
 | `categoryId` | String? | FK → Category |
 | `expenseOffsetCategoryId` | String? | For income that offsets an expense category |

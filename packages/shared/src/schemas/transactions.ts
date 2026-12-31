@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   CREDIT_CARD_KINDS,
   TRANSACTION_FILTER_TYPES,
-  TRANSACTION_TYPES
+  TRADE_READ_ONLY_MESSAGE,
+  TRADE_TRANSACTION_TYPES,
+  WRITABLE_TRANSACTION_TYPES
 } from "../constants/index.js";
 import {
   currencyCodeSchema,
@@ -39,7 +41,9 @@ export const baseTransactionSchema =z.object({
   feeAmount: decimalAmountSchema.optional(),
   feeCurrency: currencyCodeSchema.optional(),
   executionCurrency: currencyCodeSchema.optional(),
-  type: z.enum(TRANSACTION_TYPES),
+  type: z.enum(WRITABLE_TRANSACTION_TYPES, {
+    error: (issue) => (TRADE_TRANSACTION_TYPES.some((type) => type === issue.input) ? TRADE_READ_ONLY_MESSAGE : undefined)
+  }),
   date: dateStringSchema,
   /** IANA zone that interprets a bare `date`; defaults to the profile zone, then UTC. Never stored. */
   timeZone: timeZoneSchema.optional(),

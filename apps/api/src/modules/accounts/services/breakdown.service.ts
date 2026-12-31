@@ -1,4 +1,4 @@
-import { currencyFractionDigits, HOLDING_ACCOUNT_TYPES, type Holding } from "@flowledger/shared";
+import { currencyFractionDigits, HOLDING_ACCOUNT_TYPES, isTradeType, type Holding } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { notFound } from "../../../utils/httpError.js";
@@ -8,7 +8,7 @@ import { valueAccountHoldings } from "./holdings.read.service.js";
 /** Rows returned per line when the request names no `limit`. */
 const DEFAULT_LIMIT = 20;
 const zero = new Prisma.Decimal(0);
-const KEYS = ["moneyIn", "moneyOut", "transfersIn", "transfersOut", "settlements"] as const;
+const KEYS = ["moneyIn", "moneyOut", "transfersIn", "transfersOut", "trades", "settlements"] as const;
 
 /** The holdings part of an investment or crypto account: each one as its value uses it, and the account's total value. */
 async function holdingsPart(userId: string, account: { id: string; currency: string; type: string }, cash: Prisma.Decimal) {
@@ -81,13 +81,15 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
     const own = record.accountId === accountId;
     const key = record.isSettlement
       ? "settlements"
-      : !own
-        ? "transfersIn"
-        : record.type === "income"
-          ? "moneyIn"
-          : record.type === "expense"
-            ? "moneyOut"
-            : "transfersOut";
+      : isTradeType(record.type)
+        ? "trades"
+        : !own
+          ? "transfersIn"
+          : record.type === "income"
+            ? "moneyIn"
+            : record.type === "expense"
+              ? "moneyOut"
+              : "transfersOut";
     const line = lines.find((item) => item.key === key)!;
     line.sum = line.sum.plus(transactionBalanceDelta(record, accountId));
     line.rows.push(record);
@@ -104,7 +106,14 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
     : cashRounding;
 
   // Without its applied amount a record moves the balance by nothing: it is unknown, not zero.
-  const applied = (record: (typeof records)[number]) => (record.accountId === accountId ? record.accountAmount : record.destinationAmount);
+  // A trade moves cash only on its own account, and a swap or asset transfer without a fee moves none: known, not missing.
+  const applied = (record: (typeof records)[number]) => {
+    const own = record.accountId === accountId;
+    if (isTradeType(record.type) && (!own || record.type === "swap" || record.type === "asset_transfer")) {
+      return (own ? record.accountAmount : null) ?? zero;
+    }
+    return own ? record.accountAmount : record.destinationAmount;
+  };
   const unknownIn = (rows: typeof records) => rows.filter((record) => applied(record) === null).length;
   const row = (record: (typeof records)[number]) => {
     const effect = applied(record) === null ? null : transactionBalanceDelta(record, accountId).toFixed();
@@ -161,7 +170,11 @@ export async function getAccountBreakdown(userId: string, accountId: string, lim
       ...(holding?.holdings.some((item) => item.outdated) ? (["stale_prices"] as const) : [])
     ],
     settlements: { count: 0, rows: [] },
-    lines: [line("opening", account.initialBalance, null), ...lines.map(({ key, sum, rows }) => line(key, sum, rows))],
+    // Trades get a line only where there are any.
+    lines: [
+      line("opening", account.initialBalance, null),
+      ...lines.filter(({ key, rows }) => key !== "trades" || rows.length > 0).map(({ key, sum, rows }) => line(key, sum, rows))
+    ],
     ...(holding ? { cash: balance.toFixed(), cashRounding: cashRounding.toFixed(), holdings: holding.holdings } : {})
   };
 }

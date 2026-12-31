@@ -16,6 +16,11 @@ enum TransactionType {
   income
   expense
   transfer
+  /// Investment trades: read and shown, not yet written by the app. `accountAmount` is the cash the trade moves on `accountId`.
+  buy
+  sell
+  swap
+  asset_transfer
 }
 
 enum AccountType {

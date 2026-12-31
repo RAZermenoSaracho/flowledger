@@ -42,13 +42,17 @@ A transaction can always be saved. Without a current price (missing, or a crypto
 
 `calculateAccountBalance` in `transactionCalculations.ts` is the only balance function (accounts list and financial overview). It sums in exact `Prisma.Decimal` using persisted native amounts:
 
-`initialBalance + Σ income.accountAmount − Σ (expense | transfer-out).accountAmount + Σ transfer-in.destinationAmount`
+`initialBalance + Σ (income | sell).accountAmount − Σ (expense | transfer-out | buy | swap | asset_transfer).accountAmount + Σ transfer-in.destinationAmount`
 
 - **Native amounts:** `resolveAppliedAmounts()` in `transactions/utils/appliedAmounts.ts` sets `accountAmount`/`destinationAmount` on every write path (web, `/v1`, MCP, import, settlement). Equal currencies copy `amount`; different currencies require the stated value (400 otherwise). No rate lookup is involved, so a current rate is only ever a suggestion.
 - **Valuations:** `currentBalanceInPreferredCurrency` converts the native balance at the current rate after the sum. A rate change never alters a native balance or a recorded amount.
 - **Fee:** `feeAmount` is detail only. The applied amounts already include it, so it is neither subtracted again nor reported as an expense (transfers stay out of reports). The effective rate is `destinationAmount / amount` (or `accountAmount / amount`); the rate before fee is `destinationAmount / (amount − fee)` for a source-currency fee or `(destinationAmount + fee) / amount` for a destination-currency fee.
 - **Account currency lock:** an account's currency cannot change once any transaction references it (400 naming `currency`).
 - **Any currency is shareable:** shared-expense and settlement columns are `Decimal(38,18)`; shares and settlement amounts are exact decimal strings validated against the transaction/debt currency's minor units (`exceedsCurrencyPrecision`, 400 otherwise). All share, paid and outstanding arithmetic is `Prisma.Decimal` (precision 50, half-up, set in `db/prisma.ts`).
+
+## Investment trades
+
+`buy`, `sell`, `swap` and `asset_transfer` are stored types the app reads and shows but cannot yet write: create, update, delete and share answer `400` on web, `/v1` and MCP. `accountAmount` is the cash a trade moved on `accountId`, fees included (`null` for a swap or asset transfer with no cash fee); `destinationAmount` is unused. A trade is not income or expense, takes no category or group, is never shared, and appears on its own line of the [balance breakdown](../accounts/README.md). The web shows it read-only.
 
 ## Related pages
 
