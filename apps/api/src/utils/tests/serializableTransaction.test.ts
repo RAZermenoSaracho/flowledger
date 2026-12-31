@@ -48,6 +48,16 @@ describe("runSerializable", () => {
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(SERIALIZABLE_MAX_ATTEMPTS);
   });
 
+  it("waits between attempts, outlasting a winner whose commit is not yet visible", async () => {
+    const visibleAt = Date.now() + 100;
+    prismaMock.$transaction.mockImplementation((async () => {
+      if (Date.now() < visibleAt) throw new Prisma.PrismaClientKnownRequestError("conflict", { code: "P2034", clientVersion: "x" });
+      return "ok";
+    }) as never);
+
+    await expect(runSerializable(async () => 1, "Try again", { retry: true })).resolves.toBe("ok");
+  });
+
   it("maps a deadlock abort to the same 409", async () => {
     prismaMock.$transaction.mockRejectedValue(
       new Prisma.PrismaClientUnknownRequestError('PostgresError { code: "40P01", message: "deadlock detected" }', { clientVersion: "x" })
