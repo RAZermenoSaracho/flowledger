@@ -635,14 +635,19 @@ describe("financial record independence", () => {
 
     it("still approves while the original is being deleted", async () => {
       const s = await scenario("pending");
+      const path = `/transactions/${s.transactionId}`;
+      // Confirmed beforehand, so the delete writes and really competes with the approval.
+      const { confirm } = (await as(s.a, request(app).delete(path).query({ shares: "keep" }))).body;
       await commitDelay(["ALTER SYSTEM SET commit_delay = 100000", "ALTER SYSTEM SET commit_siblings = 0"]);
 
       const [del, approved] = await Promise.all([
-        as(s.a, request(app).delete(`/transactions/${s.transactionId}`)),
+        as(s.a, request(app).delete(path).query({ shares: "keep", confirm })),
         approve(s, s.requestId!)
       ]);
 
-      expect(del.status).toBe(204);
+      // An approval that commits first changes what was confirmed, so the delete asks again.
+      if (del.status === 409) expect(del.body.code).toBe("confirmation_required");
+      expect(del.status === 409 ? (await removeRecord(s)).status : del.status, JSON.stringify(del.body)).toBe(204);
       expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     });
   });
