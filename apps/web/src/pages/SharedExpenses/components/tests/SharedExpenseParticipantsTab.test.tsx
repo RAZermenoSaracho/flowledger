@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { server } from "../../../../tests/mocks/server";
 import { renderWithProviders } from "../../../../tests/utils/renderWithProviders";
 import { formatMoney } from "../../../../utils/currency";
+import { setProfileTimeZone } from "../../../../utils/dateTime";
 import type { SharedExpense } from "../../../../types/sharedExpenses.types";
 import { SharedExpenseParticipantsTab } from "../SharedExpenseParticipantsTab";
 
@@ -53,5 +54,25 @@ describe("SharedExpenseParticipantsTab", () => {
     renderWithProviders(<SharedExpenseParticipantsTab sharedExpense={moved} currentUserId="me" />);
 
     expect(screen.getAllByText((text) => text.includes(`${formatMoney("50", "USD")} → ${formatMoney("900", "MXN")}`), { normalizer: (t) => t })).not.toHaveLength(0);
+  });
+
+  it("shows recorded instants in the user's time zone", () => {
+    setProfileTimeZone("America/Mexico_City");
+    const at = "2026-12-31T04:00:00.000Z";
+    const deleted = {
+      ...sharedExpense,
+      originTransactionDeleted: true,
+      originDate: "2026-12-31T05:00:00.000Z",
+      originTransactionDeletedAt: "2026-12-31T05:30:00.000Z",
+      participants: [{ ...line, id: "other", userId: "u2", corrections: [{ at, from: "50", to: "90", currency: "USD", ceiling: "0" }] }]
+    } as unknown as SharedExpense;
+    renderWithProviders(<SharedExpenseParticipantsTab sharedExpense={deleted} currentUserId="me" />);
+
+    const local = (iso: string) =>
+      new Date(iso).toLocaleString(undefined, { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
+    expect(document.body.textContent).toContain(`${local(at)}: `);
+    expect(document.body.textContent).toContain(`Original date: ${local(deleted.originDate!)}`);
+    expect(document.body.textContent).toContain(local(deleted.originTransactionDeletedAt!));
+    setProfileTimeZone(null);
   });
 });
