@@ -28,6 +28,7 @@ import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
 import { AccountGoalSection } from "./components/AccountGoalSection";
+import { OpeningBalanceHistory } from "./components/OpeningBalanceHistory";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -201,16 +202,23 @@ export function AccountDetailPage() {
                 onChange={(event) => draft.setField("name", event.target.value)}
               />
             </EditableField>
-            <EditableField label="Type" {...field("type")}>
+            <EditableField
+              label="Type"
+              {...field("type")}
+              onRevert={() => {
+                draft.revertField("type");
+                draft.revertField("acceptsCrypto");
+              }}
+            >
               <select
                 className={editableControlClassName}
                 value={values.type}
-                onChange={(event) =>
-                  draft.setField(
-                    "type",
-                    event.target.value as AccountDraft["type"]
-                  )
-                }
+                onChange={(event) => {
+                  const type = event.target.value as AccountDraft["type"];
+                  draft.setField("type", type);
+                  // A crypto account turned into an investment one keeps what it holds.
+                  if (account?.type === "crypto") draft.setField("acceptsCrypto", type === "investment");
+                }}
               >
                 {ACCOUNT_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -253,6 +261,8 @@ export function AccountDetailPage() {
               </EditableField>
             )}
           </div>
+
+          {account ? <OpeningBalanceHistory account={account} /> : null}
 
           <AccountTypeSections type={values.type} draft={draft} />
 
@@ -336,6 +346,7 @@ export function AccountDetailPage() {
                       accountId={id}
                       draft={draft}
                       accountType={account.type}
+                      acceptsCrypto={account.acceptsCrypto}
                       accountCurrency={account.currency}
                       saved={savedHoldings ?? []}
                       isLoading={holdings.query.isLoading}

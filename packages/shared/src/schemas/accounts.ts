@@ -15,6 +15,9 @@ import {
   timeZoneSchema
 } from "./common.js";
 
+/** Refusal of `acceptsCrypto: true` on an account that is not, or will not be, an investment account. */
+export const ACCEPTS_CRYPTO_TYPE_MESSAGE = "Only investment accounts can set Accepts crypto";
+
 const percentRateSchema = decimalAmountSchema.refine(
   (value) => !value.startsWith("-") && Number(value) <= 1000,
   "Rate must be between 0 and 1000"
@@ -27,6 +30,8 @@ const accountFields = {
   identifier: z.string().trim().max(120).optional().nullable(),
   currency: currencyCodeSchema,
   initialBalance: decimalAmountSchema,
+  /** Whether an `investment` account may hold crypto; `true` is rejected for every other type. */
+  acceptsCrypto: z.boolean().optional(),
   creditLimit: positiveDecimalAmountSchema.optional().nullable(),
   statementClosingDay: z.number().int().min(1).max(31).optional().nullable(),
   paymentDueRule: z.enum(PAYMENT_DUE_RULES).optional().nullable(),
@@ -130,9 +135,13 @@ export function refineCreditCardAccount(
   }
 }
 
-export const accountSchema = accountBaseSchema.superRefine(
-  refineCreditCardAccount
-);
+export const accountSchema = accountBaseSchema
+  .superRefine(refineCreditCardAccount)
+  .superRefine((account, ctx) => {
+    if (account.acceptsCrypto && account.type !== "investment") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["acceptsCrypto"], message: ACCEPTS_CRYPTO_TYPE_MESSAGE });
+    }
+  });
 
 const calendarDateSchema = z
   .string()
@@ -315,7 +324,21 @@ export const holdingsChangeSetSchema = z
     upsert: z.array(holdingUpsertSchema).max(200).default([]),
     remove: z.array(z.string().min(1)).max(200).default([])
   })
-  .refine((body) => body.upsert.length + body.remove.length > 0, "The change set is empty");
+  .refine((body) => body.upsert.length + body.remove.length > 0, "The change set is empty")
+  .superRefine((body, ctx) => {
+    const seen = new Set<string>();
+    body.upsert.forEach(({ id }, index) => {
+      if (!id) return;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["upsert", index, "id"],
+          message: "Each holding can be updated only once per change set"
+        });
+      }
+      seen.add(id);
+    });
+  });
 
 export type HoldingUpsertInput = z.infer<typeof holdingUpsertSchema>;
 export type HoldingsChangeSetInput = z.infer<typeof holdingsChangeSetSchema>;
