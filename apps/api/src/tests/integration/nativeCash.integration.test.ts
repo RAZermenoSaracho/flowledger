@@ -107,15 +107,6 @@ describe("native cash of investment accounts", () => {
     const changed = await send("put", `/accounts/${broker}`, { currency: "EUR" }, 400);
     expect(changed.issues.fieldErrors.currency).toBeDefined();
     expect(await listed(broker)).toMatchObject({ currency: "USD" });
-
-    const [euros] = (await send("get", `/accounts/${broker}/holdings`)).holdings;
-    const other = await account("investment", "0");
-    await send("put", `/accounts/${other}`, { name: "Not mine to empty", removeHoldingIds: [euros.id] }, 404);
-    // A request refused after the removal keeps the holding.
-    await send("put", `/accounts/${broker}`, { currency: "EUR", goalAmount: "1.001", removeHoldingIds: [euros.id] }, 400);
-    expect((await listed(broker)).holdingsValuation.holdingCount).toBe(1);
-    await send("put", `/accounts/${broker}`, { currency: "EUR", removeHoldingIds: [euros.id] });
-    expect(await listed(broker)).toMatchObject({ currency: "EUR", holdingsValuation: { cash: "100.00", holdingCount: 0 } });
   });
 
   it("still reads a stored own-currency cash holding, counted apart, which can only be removed", async () => {

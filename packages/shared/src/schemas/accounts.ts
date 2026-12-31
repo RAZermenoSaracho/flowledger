@@ -152,13 +152,12 @@ const calendarDateSchema = z
     return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
   }, "Not a valid calendar date");
 
-/** `PUT /accounts/:id` body: every field optional and none defaulted. `goalAmount`/`goalDate` set the account's savings goal; `null` clears. `removeHoldingIds` deletes those holdings in the same transaction. */
+/** `PUT /accounts/:id` body: every field optional and none defaulted. `goalAmount`/`goalDate` set the account's savings goal; `null` clears. */
 export const updateAccountSchema = z
   .object({
     ...accountFields,
     goalAmount: positiveDecimalAmountSchema.nullable(),
-    goalDate: calendarDateSchema.nullable(),
-    removeHoldingIds: z.array(z.string().min(1)).max(200)
+    goalDate: calendarDateSchema.nullable()
   })
   .partial();
 

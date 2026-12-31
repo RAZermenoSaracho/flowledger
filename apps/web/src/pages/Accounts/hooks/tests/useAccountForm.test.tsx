@@ -1,4 +1,3 @@
-import type { Holding } from "@flowledger/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -168,30 +167,23 @@ describe("useAccountForm", () => {
     expect(body).toEqual({ name: "Brokerage", initialBalance: "1" });
   });
 
-  it("removes the cash of the new currency in the account update itself", async () => {
-    let body: unknown;
+  it("shows a refused currency change at the currency field and keeps the edits", async () => {
+    const message = "This account still holds EUR as a cash holding. Remove it and save, then change the currency.";
     server.use(
-      http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ account });
-      })
+      http.put(`${API_URL}/accounts/acc-1`, () =>
+        HttpResponse.json({ message, issues: { formErrors: [], fieldErrors: { currency: [message] } } }, { status: 400 })
+      )
     );
-    const euros = {
-      id: "h-eur", accountId: "acc-1", kind: "fiat", code: "EUR", name: null, unit: null, quantity: "10",
-      manualUnitPrice: null, manualPriceCurrency: null, manualPricedAt: null, exchange: null, quoteCurrency: null
-    } as unknown as Holding;
     const saveHoldings = vi.fn();
-    const investment: Account = { ...account, type: "investment" };
-    const binding = { saved: [euros], save: saveHoldings };
-    const { result } = renderHook(() => useAccountForm(investment, undefined, binding), { wrapper });
+    const binding = { saved: [], save: saveHoldings };
+    const { result } = renderHook(() => useAccountForm({ ...account, type: "investment" }, undefined, binding), { wrapper });
 
-    act(() => {
-      result.current.setField("currency", "EUR");
-      result.current.setField("holdings", []);
-    });
+    act(() => result.current.setField("currency", "EUR"));
     await act(() => result.current.save());
 
-    expect(body).toEqual({ currency: "EUR", removeHoldingIds: ["h-eur"] });
+    expect(result.current.fieldErrors.currency).toBe(message);
+    expect(result.current.values.currency).toBe("EUR");
+    expect(result.current.isDirty).toBe(true);
     expect(saveHoldings).not.toHaveBeenCalled();
   });
 
