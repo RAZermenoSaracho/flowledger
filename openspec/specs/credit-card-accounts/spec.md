@@ -109,7 +109,7 @@ A transaction MAY carry `creditCardKind`. The allowed values depend on the trans
 | `interest` | expense on a `credit_card` account | a confirmed interest charge |
 | none | any transaction | ordinary entry; on card income it means "other credit" |
 
-A transfer into a card is always a repayment and SHALL NOT carry a value. Any other combination, or a `refund` without `expenseOffsetCategoryId`, SHALL return 400 naming the field. The field SHALL be accepted on create and update through the web API, `/v1` and MCP, and SHALL be cleared when the transaction no longer qualifies.
+A transfer into a card is always a repayment and SHALL NOT carry a value. Any other combination, or a `refund` without `expenseOffsetCategoryId`, SHALL return 400 naming the field. The field SHALL be accepted on create and update through the web API, `/v1` and MCP, and SHALL be cleared when the transaction no longer qualifies, except on income unlinked by deleting its card, which keeps it (see "Card credits survive card deletion").
 
 The classification is informational. It SHALL NOT change any balance, billing figure or debt effect; all card income reduces debt equally.
 
@@ -198,3 +198,31 @@ Provider account type inference SHALL classify names containing "debit" or "déb
 #### Scenario: Synced credit card
 - **WHEN** a provider account named "Tarjeta de Crédito" is synced
 - **THEN** it is created with type `credit_card`
+
+### Requirement: Card credits survive card deletion
+
+Deleting a credit card SHALL NOT turn its income into earned income. Each income row of the card SHALL be marked `fromDeletedCard` without changing the `updatedAt` of a settlement row, and every income total SHALL exclude income that has no account and has the mark or a `creditCardKind`. Editing such a row SHALL keep its kind while it has no account; assigning an account SHALL clear the mark. Clients SHALL NOT set the mark. Account balances and other users' records SHALL NOT change.
+
+#### Scenario: Delete a card with credits
+- **WHEN** a card with 300 `payment` income and 70 unclassified income is deleted
+- **THEN** income in the summary, category, cashflow, savings rate and transaction summary is unchanged
+
+#### Scenario: Former card
+- **WHEN** an account that stopped being a credit card is deleted
+- **THEN** its income is still counted as income
+
+### Requirement: Card credits are not group income
+
+The group summary SHALL exclude from income the income on `credit_card` accounts and on rows unlinked from a deleted card, like personal reports.
+
+#### Scenario: Card payment tagged to a group
+- **WHEN** a group has 1000 income on a checking account, 800 expense and a 500 card payment
+- **THEN** its income is 1000 and its balance 200
+
+### Requirement: Refunds reduce group expenses
+
+The group summary SHALL subtract income that has `expenseOffsetCategoryId` from expenses and SHALL NOT count it as income.
+
+#### Scenario: Card refund in a group
+- **WHEN** a group has a 1000 expense, a 500 card payment and a 200 card refund
+- **THEN** its income is 0 and its expenses 800
