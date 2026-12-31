@@ -49,7 +49,7 @@ export function AccountGoalSection({ account, draft }: { account: Account; draft
         <p className={note}>Changing the currency removes the goal unless you enter a new target amount.</p>
       ) : null}
       {isHoldingType(values.type) ? (
-        <p className={note}>Progress follows the value of the holdings, not transfers.</p>
+        <p className={note}>Progress follows the total value: cash plus holdings.</p>
       ) : null}
       {account.isArchived && account.goalAmount ? (
         <p className={note}>Progress is not shown while the account is archived.</p>

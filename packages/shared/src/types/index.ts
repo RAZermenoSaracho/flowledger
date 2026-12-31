@@ -341,11 +341,13 @@ export interface SavingsGoalProgress {
 /**
  * Value of an investment or crypto account, in the account currency: the sum of its holdings and the account's only value
  * (the transaction-derived balance never counts). `value` is the known subtotal (missing holdings excluded, rounded once);
- * `status` is `partial` when any holding is missing and `empty` (value zero) when the account has no holdings.
+ * `value` is the account's `cash` (its balance) plus its valued holdings. `status` is `partial` when any holding is
+ * missing and `empty` when the account has no holdings.
  * `outdatedAsOf` is the oldest time of an outdated quote or rate behind `value`; null when all of it is current.
  */
 export interface HoldingsValuation {
   currency: string;
+  cash: string;
   value: string;
   status: "complete" | "partial" | "empty";
   missingCount: number;
@@ -394,7 +396,7 @@ export type RateNotes = {
 /** One change of an account's opening balance (the balance before all recorded transactions), as decimal strings. */
 export type OpeningBalanceChange = {
   at: Date;
-  reason: "bank_link" | "manual_edit" | "historical_import" | "transaction_edit" | "transaction_delete";
+  reason: "bank_link" | "manual_edit" | "historical_import" | "transaction_edit" | "transaction_delete" | "cash_migration";
   before: string;
   after: string;
   /** The imported transactions behind the change; empty for `bank_link` and `manual_edit`. */

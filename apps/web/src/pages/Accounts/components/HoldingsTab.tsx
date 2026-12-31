@@ -83,7 +83,7 @@ export function HoldingsTab({
   useRefreshLinkedHoldings(accountId, saved, isLoading);
   const rows = draft.values.holdings;
   const savedById = new Map(saved.map((holding) => [holding.id, holding]));
-  const liveErrors = validateHoldingRows(rows);
+  const liveErrors = validateHoldingRows(rows, accountCurrency);
   const allowedKinds = allowedHoldingKinds({ type: accountType, acceptsCrypto });
   const showTypes = allowedKinds.length > 1;
 
@@ -102,8 +102,12 @@ export function HoldingsTab({
     );
   }
 
+  function isOwnCash(row: HoldingDraft) {
+    return row.kind === "fiat" && row.code === accountCurrency;
+  }
+
   function isIncompatible(row: HoldingDraft) {
-    return Boolean(row.id) && !allowedKinds.includes(row.kind);
+    return Boolean(row.id) && (!allowedKinds.includes(row.kind) || isOwnCash(row));
   }
 
   function changeKind(row: HoldingDraft, kind: HoldingKind) {
@@ -157,7 +161,9 @@ export function HoldingsTab({
           {badge}
           {isIncompatible(row) ? (
             <p className={mutedClassName}>
-              {accountType === "crypto"
+              {isOwnCash(row)
+                ? `${accountCurrency} cash is now the account balance, so this counts it apart. Remove it and check the initial balance.`
+                : accountType === "crypto"
                 ? "Not allowed in a crypto account. Remove it or change the account type to Investment."
                 : "This account does not accept crypto. Remove it or turn on Accepts crypto."}
             </p>

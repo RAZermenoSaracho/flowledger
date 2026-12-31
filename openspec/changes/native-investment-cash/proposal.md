@@ -15,7 +15,9 @@ Out of scope: releases 8.3 to 8.8.
 
 ## Owner decisions
 
-1. **Approve the migration statement** in `design.md`, including what it does to the accounts whose stored opening balance is ignored today (2 measured): recommended, set it to 0 so that no account value changes, keep the old figure in the account history, and let the owner type the real cash afterwards. Alternative: keep it as cash, which raises those accounts and may count the holdings twice.
+Approved: cash is mandatory for every investment and crypto account, computed like a bank balance from the existing opening balance; no mode, activation date, new column, parallel ledger or artificial transactions; account-currency cash is never also a holding, while other currencies and stablecoins stay holdings; future Buys reject insufficient cash from the trade date onwards; release 8.1 goes out unchanged before 8.2. For the existing accounts, the two ignored opening balances become 0, the previous values are kept in account history, and the owner enters the actual cash after deployment.
+
+**Open:** approval of the exact migration statement and rollback in `design.md`. Until then they are not executed anywhere and no migration folder is added.
 
 ## Capabilities
 

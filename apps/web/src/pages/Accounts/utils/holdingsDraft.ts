@@ -229,8 +229,11 @@ export function duplicateHoldingRowIndex(
   );
 }
 
+/** Why cash in the account's own currency cannot be a holding. */
+export const OWN_CURRENCY_CASH_MESSAGE = "This currency's cash is the account balance";
+
 /** Validates the holdings rows; errors are keyed `holdings.<index>.<field>` (field: code, name, unit, quantity, manualUnitPrice, manualPriceCurrency, manualPricedAt). Code rules follow the kind (crypto symbol, stock/ETF ticker, fiat ISO currency); `other` needs a name. A manual source needs a price. Precision errors reuse the shared amount-precision messages. */
-export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
+export function validateHoldingRows(rows: HoldingDraft[], accountCurrency?: string): FormErrors {
   const errors: FormErrors = {};
   const seen = new Map<string, HoldingDraft>();
   rows.forEach((row, index) => {
@@ -243,6 +246,7 @@ export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
         if (row.unit.trim().length > 20) errors[key("unit")] = "At most 20 characters";
       } else if (row.kind === "fiat") {
         if (!isIsoCurrency(code)) errors[key("code")] = "Choose a cash currency";
+        else if (code === accountCurrency) errors[key("code")] = OWN_CURRENCY_CASH_MESSAGE;
       } else if (row.kind === "crypto") {
         if (!SYMBOL.test(code)) errors[key("code")] = "Enter a code such as BTC";
         else if (isIsoCurrency(code))

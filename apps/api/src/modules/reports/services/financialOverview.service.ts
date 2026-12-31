@@ -88,20 +88,15 @@ async function computeNetWorth(userId: string, currency: string): Promise<Metric
   }
   const holdingsByAccount = await valueAccountHoldings(
     userId,
-    active.map(({ account }) => ({
+    active.map(({ account, balance }) => ({
       id: account.id,
       currency: account.currency,
-      type: account.type
+      type: account.type,
+      currentBalance: balance
     }))
   );
-  if (
-    active.some(
-      ({ account }) =>
-        (account.type === "investment" || account.type === "crypto") &&
-        holdingsByAccount.get(account.id)?.valuation.status === "empty"
-    )
-  ) {
-    disclosures.add("investment_without_holdings");
+  if (active.some(({ account, balance }) => holdingsByAccount.has(account.id) && balance.isNegative() && !balance.isZero())) {
+    disclosures.add("negative_account_cash");
   }
   if (active.some(({ account }) => account.providerAccounts.length > 0)) {
     disclosures.add("synced_balances");

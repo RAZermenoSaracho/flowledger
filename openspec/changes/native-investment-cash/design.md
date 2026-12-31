@@ -14,7 +14,7 @@ Line numbers refer to 3810b42b. Every account already gets `currentBalance` from
 
 **D5. Corrections.** The opening balance is edited as on any account and recorded in the history (`update.service.ts:171`). Cash may be negative after ordinary movements; it is shown, never clamped.
 
-**D6. Linked accounts.** A linked holding account would follow the bank rules: the fetched balance is cash (`bank-balance-snapshot`). None exists. ponytail: if a provider ever reports cash plus securities as one balance, holdings entered by hand would count twice; decide with the first such provider.
+**D6. Linked accounts.** A linked holding account would follow the bank rules: the fetched balance is cash (`bank-balance-snapshot`). None exists. The provider balance could include securities: ponytail: if a provider ever reports cash plus securities as one balance, holdings entered by hand would count twice; decide with the first such provider.
 
 **D7. Deletion, archiving, type change.** Unchanged. Archived accounts stay excluded and are already disclosed when their balance is not zero.
 
@@ -24,17 +24,22 @@ Line numbers refer to 3810b42b. Every account already gets `currentBalance` from
 
 ## Migration
 
+**Not approved for execution.** The statement and its rollback are text here only: they have never been run, and no Prisma migration folder exists for them until the owner approves them. This branch must not be released without it, or the ignored opening balances would start to count.
+
 Measured on a restored backup: 8 accounts (7 investment, 1 crypto), all manual, none archived, none with a transaction; 2 with a cash entry and opening balance 0; 2 with a nonzero, ignored opening balance, holdings and no cash entry; 4 with neither; no other-currency cash, goals or pending imports.
 
-With no transactions, "opening balance = cash shown today" needs no arithmetic over transactions, so no account value changes.
+With no transactions, "opening balance = cash shown today" needs no arithmetic over transactions.
 
 | Account | Opening balance after | Value | Lost or recorded |
 |---|---|---|---|
 | Cash entry (2) | the entry's quantity | unchanged | entry kept in the history row |
 | Ignored opening, no cash entry (2) | 0 | unchanged | old figure kept in the history row |
 | Neither (4) | 0, untouched | unchanged | nothing |
+| Archived, or with a savings goal | as above | unchanged | as above |
 | Other-currency cash, stablecoins | untouched | unchanged | nothing |
-| Has a transaction or a bank link (0) | migration stops | - | nothing changes |
+| Anything in the stop list | migration stops | - | nothing changes |
+
+It stops, changing nothing, if any investment or crypto account has: a transaction on either leg; a bank link (imported rows reach an account only through one); more than one cash entry in its currency; a cash entry whose code differs from its currency only by case or spaces; or a holding owned by another user. Deleted accounts no longer exist, so nothing applies to them.
 
 ```sql
 DO $$
@@ -46,9 +51,13 @@ BEGIN
   WHERE a."type" IN ('investment', 'crypto') AND (
     EXISTS (SELECT 1 FROM "Transaction" t WHERE t."accountId" = a."id" OR t."transferToAccountId" = a."id")
     OR EXISTS (SELECT 1 FROM "ProviderAccount" p WHERE p."accountId" = a."id")
+    OR (SELECT count(*) FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency") > 1
+    OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat'
+               AND h."code" <> a."currency" AND upper(trim(h."code")) = upper(trim(a."currency")))
+    OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."userId" <> a."userId")
   );
   IF n > 0 THEN
-    RAISE EXCEPTION 'native cash migration stopped: % investment or crypto account(s) have transactions or a bank link', n;
+    RAISE EXCEPTION 'native cash migration stopped: % investment or crypto account(s) need a manual look', n;
   END IF;
 
   INSERT INTO "TransactionCorrection" ("id", "transactionId", "userId", "action", "previous", "corrected", "createdAt")
@@ -56,16 +65,15 @@ BEGIN
          jsonb_build_object('initialBalance', trim_scale(a."initialBalance")::text, 'cashHolding', to_jsonb(h)),
          jsonb_build_object('initialBalance', trim_scale(COALESCE(h."quantity", 0))::text,
                             'reason', 'cash_migration', 'transactionIds', '[]'::jsonb),
-         now()
+         now() AT TIME ZONE 'UTC'
   FROM "Account" a
   LEFT JOIN "Holding" h ON h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency"
   WHERE a."type" IN ('investment', 'crypto') AND (h."id" IS NOT NULL OR a."initialBalance" <> 0);
 
   UPDATE "Account" a
-  SET "initialBalance" = COALESCE((SELECT h."quantity" FROM "Holding" h
-        WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency"), 0),
-      "updatedAt" = now()
-  WHERE a."id" IN (SELECT "transactionId" FROM "TransactionCorrection" WHERE "id" LIKE 'cash-migration-%');
+  SET "initialBalance" = (c."corrected" ->> 'initialBalance')::numeric
+  FROM "TransactionCorrection" c
+  WHERE c."id" = 'cash-migration-' || a."id";
 
   DELETE FROM "Holding" h USING "Account" a
   WHERE h."accountId" = a."id" AND a."type" IN ('investment', 'crypto')
@@ -73,7 +81,7 @@ BEGIN
 END $$;
 ```
 
-`initialBalance` and `quantity` are both `Decimal(38,18)`, so nothing rounds. `cash_migration` is added to the history reasons.
+`initialBalance` and `quantity` are both `Decimal(38,18)`, so nothing rounds. Times are written in UTC, as the application writes them. `Account.updatedAt` is left alone. The account page lists each row under "Opening balance changes" as "Cash became the account balance, before to after".
 
 **If a case appears before the release**, the statement raises and changes nothing. A failed migration stops the deploy before restart and blocks later migrations until `prisma migrate resolve --rolled-back`, so this read-only count is run before the tag is signed and must return 0:
 
@@ -81,23 +89,39 @@ END $$;
 SELECT count(*) FROM "Account" a
 WHERE a."type" IN ('investment', 'crypto') AND (
   EXISTS (SELECT 1 FROM "Transaction" t WHERE t."accountId" = a."id" OR t."transferToAccountId" = a."id")
-  OR EXISTS (SELECT 1 FROM "ProviderAccount" p WHERE p."accountId" = a."id"));
+  OR EXISTS (SELECT 1 FROM "ProviderAccount" p WHERE p."accountId" = a."id")
+  OR (SELECT count(*) FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency") > 1
+  OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."kind" = 'fiat'
+             AND h."code" <> a."currency" AND upper(trim(h."code")) = upper(trim(a."currency")))
+  OR EXISTS (SELECT 1 FROM "Holding" h WHERE h."accountId" = a."id" AND h."userId" <> a."userId"));
 ```
 
 **Rejected alternative:** keep every opening balance and only delete cash entries. The 2 cash amounts would become 0 and the 2 ignored openings would suddenly count.
 
-**Rollback** (with the previous code, only before anyone edits these accounts):
+**Rollback** (run by hand with the previous code). It restores the holdings with their ids and timestamps and the exact opening balances. It stops if a migrated account has since been given another opening balance or a transaction; accounts deleted since are skipped. Prisma still records the migration as applied.
 
 ```sql
 DO $$
+DECLARE n integer;
 BEGIN
+  LOCK TABLE "Account", "Holding", "Transaction" IN SHARE ROW EXCLUSIVE MODE;
+
+  SELECT count(*) INTO n FROM "TransactionCorrection" c
+  JOIN "Account" a ON c."id" = 'cash-migration-' || a."id"
+  WHERE a."initialBalance" <> (c."corrected" ->> 'initialBalance')::numeric
+     OR EXISTS (SELECT 1 FROM "Transaction" t WHERE t."accountId" = a."id" OR t."transferToAccountId" = a."id");
+  IF n > 0 THEN
+    RAISE EXCEPTION 'native cash rollback stopped: % account(s) changed since the migration', n;
+  END IF;
+
   INSERT INTO "Holding"
   SELECT (jsonb_populate_record(NULL::"Holding", c."previous" -> 'cashHolding')).*
   FROM "TransactionCorrection" c
-  WHERE c."id" LIKE 'cash-migration-%' AND c."previous" ->> 'cashHolding' IS NOT NULL;
+  JOIN "Account" a ON c."id" = 'cash-migration-' || a."id"
+  WHERE c."previous" ->> 'cashHolding' IS NOT NULL;
 
   UPDATE "Account" a
-  SET "initialBalance" = (c."previous" ->> 'initialBalance')::numeric, "updatedAt" = now()
+  SET "initialBalance" = (c."previous" ->> 'initialBalance')::numeric
   FROM "TransactionCorrection" c
   WHERE c."id" = 'cash-migration-' || a."id";
 
@@ -105,7 +129,11 @@ BEGIN
 END $$;
 ```
 
+## Rehearsal
+
+`rehearse.sh <backup dump>` (this folder), after the SQL is approved, on a private production backup on the local server. It restores into a new scratch database, takes a snapshot, runs the statement read from this file, asserts, runs the rollback, asserts that `Account`, `Holding` and `TransactionCorrection` are identical to the snapshot, checks that a mismatched cash code stops the statement, and drops the scratch database. It prints counts only. Net worth and balances are then compared through the application: previous code on the snapshot, this code on a migrated copy.
+
 ## Risks
 
 - [Between migration and restart the old code shows those accounts without their cash] -> seconds, during the deploy.
-- [A negative cash balance lowers the account value] -> shown as is; it points at a missing deposit or a wrong opening balance.
+- [A negative cash balance lowers the account value] -> shown and disclosed; it points at a missing deposit or a wrong opening balance.

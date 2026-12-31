@@ -111,10 +111,9 @@ describe("account savings goals (real Postgres)", () => {
     const a = await actor();
     const id = await a.account({ name: "Broker", type: "investment" });
     await a.put(id, { goalAmount: "1000" });
-    expect((await a.listed(id)).goal).toMatchObject({ current: "0", partial: true });
+    expect((await a.listed(id)).goal).toMatchObject({ current: "0", partial: false });
 
-    const add = (upsert: Json[]) => request(app).patch(`/accounts/${id}/holdings`).set(a.auth).send({ upsert });
-    expect((await add([{ kind: "fiat", code: "USD", quantity: "400" }])).status).toBe(200);
+    await a.put(id, { initialBalance: "400" });
     expect((await a.listed(id)).goal).toMatchObject({ current: "400", percent: 40, partial: false });
 
     await prisma.securityQuote.create({

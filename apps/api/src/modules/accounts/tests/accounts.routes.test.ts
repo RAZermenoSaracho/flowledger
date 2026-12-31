@@ -260,7 +260,7 @@ describe("/accounts/:id/holdings", () => {
     return { auth, accountId };
   }
 
-  const cash = { kind: "fiat", code: "USD", quantity: "250.50" };
+  const cash = { kind: "crypto", code: "USDT", quantity: "250.50", manualUnitPrice: "1", manualPriceCurrency: "USD" };
   const btc = {
     kind: "crypto",
     code: "BTC",
@@ -279,7 +279,7 @@ describe("/accounts/:id/holdings", () => {
     const patched = await auth(request(app).patch(`/accounts/${accountId}/holdings`)).send({ upsert: [cash, btc] });
 
     expect(patched.status).toBe(200);
-    expect(patched.body.valuation).toMatchObject({ currency: "USD", value: "850.50", status: "complete", missingCount: 0 });
+    expect(patched.body.valuation).toMatchObject({ currency: "USD", value: "850.50", cash: "0.00", status: "complete", missingCount: 0 });
     const hBtc = patched.body.holdings.find((h: { code: string }) => h.code === "BTC");
     expect(hBtc).toMatchObject({ quantity: "0.010000000000000001", manualUnitPrice: "60000" });
     expect(hBtc.valuation).toMatchObject({ source: "manual", priceCurrency: "USD" });
@@ -296,7 +296,7 @@ describe("/accounts/:id/holdings", () => {
     const byCode = (code: string) => created.body.holdings.find((h: { code: string }) => h.code === code);
 
     const next = await auth(request(app).patch(`/accounts/${accountId}/holdings`)).send({
-      upsert: [{ id: byCode("USD").id, quantity: "100" }],
+      upsert: [{ id: byCode("USDT").id, quantity: "100" }],
       remove: [byCode("BTC").id]
     });
     expect(next.status).toBe(200);
@@ -307,7 +307,7 @@ describe("/accounts/:id/holdings", () => {
   it("returns 400 for an invalid body or an ineligible account type, and 409 for a duplicate asset", async () => {
     const { auth, accountId } = await setupHoldings();
     const path = `/accounts/${accountId}/holdings`;
-    expect((await auth(request(app).patch(path)).send({ upsert: [{ kind: "fiat", code: "USD", quantity: "10.005" }] })).status).toBe(400);
+    expect((await auth(request(app).patch(path)).send({ upsert: [{ kind: "fiat", code: "EUR", quantity: "10.005" }] })).status).toBe(400);
     expect((await auth(request(app).patch(path)).send({})).status).toBe(400);
     expect((await auth(request(app).patch(path)).send({ upsert: [cash, cash] })).status).toBe(409);
 
@@ -340,7 +340,7 @@ describe("/accounts/:id/holdings", () => {
     const cashId = created.body.holdings[0].id as string;
 
     const failed = await auth(request(app).patch(path)).send({
-      upsert: [{ id: cashId, quantity: "1" }, { kind: "fiat", code: "USD", quantity: "5" }]
+      upsert: [{ id: cashId, quantity: "1" }, cash]
     });
     expect(failed.status).toBe(409);
     expect((await auth(request(app).get(path))).body.holdings[0].quantity).toBe("250.5");

@@ -244,22 +244,20 @@ export function AccountDetailPage() {
                 disabled={draft.isSaving}
               />
             </EditableField>
-            {isHoldingType(values.type) ? null : (
-              <EditableField
-                label="Initial balance"
-                {...field("initialBalance")}
-              >
-                <input
-                  className={editableControlClassName}
-                  type="number"
-                  step="any"
-                  value={values.initialBalance}
-                  onChange={(event) =>
-                    draft.setField("initialBalance", event.target.value)
-                  }
-                />
-              </EditableField>
-            )}
+            <EditableField
+              label="Initial balance"
+              {...field("initialBalance")}
+            >
+              <input
+                className={editableControlClassName}
+                type="number"
+                step="any"
+                value={values.initialBalance}
+                onChange={(event) =>
+                  draft.setField("initialBalance", event.target.value)
+                }
+              />
+            </EditableField>
           </div>
 
           {account ? <OpeningBalanceHistory account={account} /> : null}

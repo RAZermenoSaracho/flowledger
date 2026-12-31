@@ -411,7 +411,7 @@ describe("AccountDetailPage", () => {
     ["an unreferenced account", {}, /0 transactions are kept/, /0 holdings are deleted/],
     [
       "a referenced account",
-      { transactionCount: 4, type: "investment" as const, holdingsValuation: { currency: "USD", value: "1.00", status: "complete", missingCount: 0, holdingCount: 2 } },
+      { transactionCount: 4, type: "investment" as const, holdingsValuation: { currency: "USD", cash: "0.00", value: "1.00", status: "complete", missingCount: 0, holdingCount: 2 } },
       /4 transactions are kept/,
       /2 holdings are deleted/
     ]
@@ -508,28 +508,10 @@ describe("AccountDetailPage", () => {
   });
 
   describe("Initial balance by type", () => {
-    it.each(["investment", "crypto"] as const)("is hidden for a %s account", async (type) => {
-      mockAccounts([makeAccount({ type })]);
-      renderPage();
-      await screen.findByLabelText("Name");
-      expect(screen.queryByLabelText("Initial balance")).not.toBeInTheDocument();
-    });
-
-    it.each(["checking", "credit_card"] as const)("is shown for a %s account", async (type) => {
+    it.each(["checking", "credit_card", "investment", "crypto"] as const)("is shown for a %s account", async (type) => {
       mockAccounts([makeAccount({ type })]);
       renderPage();
       expect(await screen.findByLabelText("Initial balance")).toHaveValue(500);
-    });
-
-    it("hides when the type switches to investment and reappears with the stored value", async () => {
-      mockAccounts([makeAccount()]);
-      const user = userEvent.setup();
-      renderPage();
-      await screen.findByLabelText("Initial balance");
-      await user.selectOptions(screen.getByLabelText("Type"), "investment");
-      expect(screen.queryByLabelText("Initial balance")).not.toBeInTheDocument();
-      await user.selectOptions(screen.getByLabelText("Type"), "checking");
-      expect(screen.getByLabelText("Initial balance")).toHaveValue(500);
     });
 
     it("does not pull the user back when they left while the new account was saving", async () => {
@@ -566,7 +548,7 @@ describe("AccountDetailPage", () => {
       expect(screen.queryByText("Opened")).not.toBeInTheDocument();
     });
 
-    it("is hidden on create for a holding type and the request sends 0", async () => {
+    it("is sent on create for a holding type", async () => {
       mockAccounts([]);
       const bodies: unknown[] = [];
       server.use(
@@ -584,12 +566,12 @@ describe("AccountDetailPage", () => {
         { route: "/accounts/new", withAuth: true }
       );
       await user.type(await screen.findByLabelText("Name"), "Broker");
-      expect(screen.getByLabelText("Initial balance")).toBeInTheDocument();
       await user.selectOptions(screen.getByLabelText("Type"), "investment");
-      expect(screen.queryByLabelText("Initial balance")).not.toBeInTheDocument();
+      await user.clear(screen.getByLabelText("Initial balance"));
+      await user.type(screen.getByLabelText("Initial balance"), "250");
       await user.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(bodies).toHaveLength(1));
-      expect(bodies[0]).toMatchObject({ type: "investment", initialBalance: "0" });
+      expect(bodies[0]).toMatchObject({ type: "investment", initialBalance: "250" });
     });
   });
 

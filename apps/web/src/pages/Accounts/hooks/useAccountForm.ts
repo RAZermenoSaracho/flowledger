@@ -11,8 +11,7 @@ import { validateAccountDraft } from "../utils/accountValidation";
 import {
   buildHoldingsChangeSet,
   duplicateHoldingRowIndex,
-  holdingsToDrafts,
-  isHoldingType
+  holdingsToDrafts
 } from "../utils/holdingsDraft";
 
 function text(value: string | number | null | undefined) {
@@ -98,9 +97,7 @@ export function useAccountForm(
           type: values.type,
           identifier: values.identifier.trim() || null,
           currency: values.currency,
-          initialBalance: isHoldingType(values.type)
-            ? "0"
-            : values.initialBalance.trim() || "0",
+          initialBalance: values.initialBalance.trim() || "0",
           ...(values.type === "credit_card" ? creditCardFields(values) : {}),
           ...(values.type === "investment" ? { acceptsCrypto: values.acceptsCrypto } : {})
         });
@@ -116,7 +113,7 @@ export function useAccountForm(
         for (const key of accountKeys) {
           if (key === "identifier")
             body.identifier = values.identifier.trim() || null;
-          else if (key === "initialBalance" && !isHoldingType(values.type))
+          else if (key === "initialBalance")
             body.initialBalance = values.initialBalance;
           else if (key === "name") body.name = values.name.trim();
           else if (key === "type") body.type = values.type;

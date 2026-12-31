@@ -10,7 +10,7 @@ import { HOLDING_KIND_LABELS } from "../../../utils/enumLabels";
 const WARNING =
   "break-words rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100";
 
-/** Current holdings value per asset kind. Only the currency applies; the page's other filters do not. */
+/** Current value of investment and crypto cash and holdings per asset kind. Only the currency applies; the page's other filters do not. */
 export function AssetAllocationSection({ currency }: { currency: string }) {
   const { data, isError } = useQuery({
     queryKey: ["asset-allocation", currency],
@@ -20,7 +20,7 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="min-w-0 text-lg font-semibold">Holdings only, current estimate</h2>
+        <h2 className="min-w-0 text-lg font-semibold">Holdings and cash, current estimate</h2>
         {data && data.rows.length > 0 ? (
           <span className="min-w-0 break-all text-right text-sm font-semibold text-slate-600 dark:text-slate-300">
             {formatMoney(data.total, data.currency)}
@@ -28,8 +28,8 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
         ) : null}
       </div>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Holdings by asset kind, at the latest stored or entered prices. Bank balances are not included, and the date,
-        group and category filters do not apply.{" "}
+        Investment and crypto accounts by asset kind, their cash included, at the latest stored or entered prices. Other
+        account balances are not included, and the date, group and category filters do not apply.{" "}
         <Link className="underline" to={routes.accounts}>
           Check prices in Accounts
         </Link>
@@ -44,9 +44,14 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
           <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
         ) : (
           <>
-            {data.partial ? (
+            {data.excluded.length > 0 ? (
               <p role="status" className={WARNING}>
                 Partial total. Price unavailable: {data.excluded.join(", ")}
+              </p>
+            ) : null}
+            {data.negativeCash.length > 0 ? (
+              <p role="status" className={WARNING}>
+                Partial total. Negative cash is not in these figures: {data.negativeCash.join(", ")}
               </p>
             ) : null}
             {data.stale.length > 0 ? (
@@ -71,7 +76,7 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
               </ul>
             ) : data.partial ? null : (
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                No holdings yet. Add them to an investment or crypto account.
+                No holdings or cash yet. Add them to an investment or crypto account.
               </p>
             )}
             {data.oldestPriceAt ? (
@@ -81,7 +86,7 @@ export function AssetAllocationSection({ currency }: { currency: string }) {
             ) : null}
             {data.accountsWithoutHoldings.length > 0 ? (
               <p className="break-words text-xs text-slate-500 dark:text-slate-400">
-                No holdings recorded in: {data.accountsWithoutHoldings.join(", ")}.
+                No holdings or cash recorded in: {data.accountsWithoutHoldings.join(", ")}.
               </p>
             ) : null}
           </>

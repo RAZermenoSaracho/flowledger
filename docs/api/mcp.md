@@ -12,7 +12,7 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 30 tools (`l
 
 **Safe retries.** `create_transaction` accepts an optional `idempotencyKey`; reuse it when retrying so no duplicate is created (rules: [Create a transaction](rest-v1.md#create-a-transaction)).
 
-**Account asset rules.** `list_accounts` returns `acceptsCrypto`; `create_account` and `update_account` accept it, and `update_holdings` rejects kinds the account does not accept, with the [REST rules](rest-v1.md#holding-instruments-and-valuation).
+**Account asset rules.** `list_accounts` returns `acceptsCrypto`; `create_account` and `update_account` accept it, and `update_holdings` rejects kinds the account does not accept and cash in the account's own currency (that is `holdingsValuation.cash`, moved by transactions), with the [REST rules](rest-v1.md#holding-instruments-and-valuation).
 
 **Savings goals.** `list_accounts` returns each account's `goal` progress and `update_account` sets it with `goalAmount` / `goalDate` (`null` clears), with the [REST rules](../domains/accounts/README.md#savings-goals). `list_accounts` and `list_holdings` carry the total's `outdatedAsOf` (null when current).
 

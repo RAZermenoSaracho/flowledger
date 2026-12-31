@@ -9,7 +9,8 @@ const REASONS = {
   manual_edit: "Edited",
   historical_import: "Imported history already in the bank balance",
   transaction_edit: "Imported transaction edited",
-  transaction_delete: "Imported transaction deleted"
+  transaction_delete: "Imported transaction deleted",
+  cash_migration: "Cash became the account balance"
 } as const;
 
 /** When an account's bank balance was fetched and every recorded change of its opening balance, before and after. */

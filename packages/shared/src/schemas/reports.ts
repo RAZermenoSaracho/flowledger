@@ -51,6 +51,7 @@ export const financialOverviewDisclosureSchema = z.enum([
   "past_month_current_rates",
   "investment_recorded_balance",
   "investment_without_holdings",
+  "negative_account_cash",
   "synced_balances",
   "crypto_usdt_as_usd",
   "stale_prices",
@@ -108,7 +109,8 @@ export const assetAllocationQuerySchema = reportFiltersSchema.pick({ currency: t
 export type AssetAllocationQuery = z.infer<typeof assetAllocationQuerySchema>;
 
 /**
- * Response of `GET /reports/asset-allocation`: holdings only (no bank balances), current estimate. `excluded` names
+ * Response of `GET /reports/asset-allocation`: investment and crypto cash (under `fiat`) and holdings, current estimate.
+ * `negativeCash` names accounts whose negative cash is left out of the rows (`partial` is then true). `excluded` names
  * holdings or accounts left out (`partial` is then true); `stale` names counted holdings or accounts that use a price that
  * is not current, with its time;
  * `oldestPriceAt` is when the oldest price in the total was stored or entered, `null` when only cash is counted.
@@ -119,6 +121,7 @@ export type AssetAllocationReport = {
   partial: boolean;
   rows: { kind: HoldingKind; value: number; percent: number }[];
   excluded: string[];
+  negativeCash: string[];
   stale: { name: string; asOf: string | null }[];
   accountsWithoutHoldings: string[];
   oldestPriceAt: string | null;

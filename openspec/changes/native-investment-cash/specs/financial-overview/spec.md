@@ -82,6 +82,7 @@ Net worth SHALL equal the values of active accounts, plus what people owe the us
 ### Requirement: Disclosures
 The overview SHALL disclose the following, only when they apply, and grouped in one place:
 - past-month amounts in other currencies are converted at current rates;
+- an active `investment` or `crypto` account has negative cash (`negative_account_cash`);
 - one or more counted crypto holdings use Binance USDT quotations converted as USDT = USD (`crypto_usdt_as_usd`);
 - synced accounts' balances come from recorded transactions and may differ from the bank;
 - the savings rate depends on how transactions were recorded, for example a card payment recorded as an expense counts twice.
@@ -119,3 +120,7 @@ Cross-currency transfers and transactions in a currency other than their account
 #### Scenario: Every holding account has holdings
 - **WHEN** every active `investment` and `crypto` account has holdings
 - **THEN** `investment_without_holdings` is not emitted either
+
+#### Scenario: Negative cash
+- **WHEN** an investment account has cash below zero
+- **THEN** net worth counts it and discloses `negative_account_cash`

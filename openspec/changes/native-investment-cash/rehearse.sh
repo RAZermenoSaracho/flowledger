@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Rehearses the native cash migration and its rollback (design.md) on a restored backup, in a new scratch database on
+# the local server. Run only after the owner has approved the SQL. Prints counts, never names or amounts.
+set -euo pipefail
+
+dump=${1:?usage: rehearse.sh <pg_dump -Fc file>}
+here=$(cd "$(dirname "$0")" && pwd)
+db="flowledger_rehearsal_$(date +%s)_$$"
+work=$(mktemp -d)
+export PGHOST=localhost
+
+cleanup() {
+  dropdb --if-exists "$db"
+  rm -r "$work"
+}
+trap cleanup EXIT
+
+# The migration and the rollback are the 1st and 3rd sql blocks of design.md; the 2nd is the read-only count.
+block() { awk -v want="$1" '/^```sql$/ { n++; on = (n == want); next } /^```$/ { on = 0 } on' "$here/design.md"; }
+block 1 >"$work/up.sql"
+block 2 >"$work/count.sql"
+block 3 >"$work/down.sql"
+
+createdb "$db"
+pg_restore --no-owner --no-privileges -d "$db" "$dump"
+run() { psql -X -q -v ON_ERROR_STOP=1 -d "$db" "$@"; }
+
+run <<'SQL'
+CREATE SCHEMA rehearsal;
+CREATE TABLE rehearsal.account AS TABLE public."Account";
+CREATE TABLE rehearsal.holding AS TABLE public."Holding";
+CREATE TABLE rehearsal.correction AS TABLE public."TransactionCorrection";
+CREATE TABLE rehearsal.expected AS
+  SELECT a."id", COALESCE(h."quantity", 0) AS cash, (h."id" IS NOT NULL OR a."initialBalance" <> 0) AS recorded
+  FROM public."Account" a
+  LEFT JOIN public."Holding" h ON h."accountId" = a."id" AND h."kind" = 'fiat' AND h."code" = a."currency"
+  WHERE a."type" IN ('investment', 'crypto');
+SELECT count(*) AS holding_accounts, count(*) FILTER (WHERE recorded) AS to_record, count(*) FILTER (WHERE cash <> 0) AS with_cash
+FROM rehearsal.expected;
+SQL
+
+test "$(run -At -f "$work/count.sql")" = "0"
+run -f "$work/up.sql"
+
+run <<'SQL'
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM rehearsal.expected e JOIN public."Account" a USING ("id") WHERE a."initialBalance" <> e.cash) THEN
+    RAISE EXCEPTION 'cash after differs from cash shown before';
+  END IF;
+  IF (SELECT count(*) FROM public."Account") <> (SELECT count(*) FROM rehearsal.account)
+     OR EXISTS (SELECT 1 FROM rehearsal.account s JOIN public."Account" a USING ("id")
+                WHERE to_jsonb(a) - 'initialBalance' <> to_jsonb(s) - 'initialBalance'
+                   OR (a."initialBalance" <> s."initialBalance" AND a."type" NOT IN ('investment', 'crypto'))) THEN
+    RAISE EXCEPTION 'something else changed on an account';
+  END IF;
+  IF EXISTS (
+    (SELECT to_jsonb(s) FROM rehearsal.holding s JOIN rehearsal.account a ON a."id" = s."accountId"
+       WHERE NOT (a."type" IN ('investment', 'crypto') AND s."kind" = 'fiat' AND s."code" = a."currency")
+     EXCEPT SELECT to_jsonb(h) FROM public."Holding" h)
+    UNION ALL
+    (SELECT to_jsonb(h) FROM public."Holding" h EXCEPT SELECT to_jsonb(s) FROM rehearsal.holding s)
+  ) OR EXISTS (SELECT 1 FROM public."Holding" h JOIN public."Account" a ON a."id" = h."accountId"
+               WHERE a."type" IN ('investment', 'crypto') AND h."kind" = 'fiat' AND h."code" = a."currency") THEN
+    RAISE EXCEPTION 'holdings differ from the expected ones';
+  END IF;
+  IF (SELECT count(*) FROM public."TransactionCorrection" c JOIN public."Account" a
+        ON c."id" = 'cash-migration-' || a."id" AND c."transactionId" = a."id" AND c."userId" = a."userId")
+     <> (SELECT count(*) FROM rehearsal.expected WHERE recorded) THEN
+    RAISE EXCEPTION 'history rows missing or owned by someone else';
+  END IF;
+END $$;
+SQL
+echo "migration: ok"
+
+run -f "$work/down.sql"
+for pair in 'Account account' 'Holding holding' 'TransactionCorrection correction'; do
+  read -r table copy <<<"$pair"
+  different=$(run -At -c "SELECT count(*) FROM (
+    (TABLE public.\"$table\" EXCEPT ALL TABLE rehearsal.$copy) UNION ALL (TABLE rehearsal.$copy EXCEPT ALL TABLE public.\"$table\")) d")
+  test "$different" = "0"
+done
+echo "rollback: identical"
+
+# A cash code that differs only by case must stop the statement; the change is rolled back with the failed session.
+matching=$(run -At -c 'SELECT count(*) FROM rehearsal.expected WHERE cash <> 0')
+if [ "$matching" != "0" ]; then
+  if { echo 'BEGIN;'; echo 'UPDATE "Holding" h SET "code" = lower(h."code") FROM "Account" a WHERE a."id" = h."accountId" AND h."kind" = '\''fiat'\'' AND h."code" = a."currency";'; cat "$work/up.sql"; echo 'ROLLBACK;'; } | run 2>/dev/null; then
+    echo "guard: did NOT stop" >&2
+    exit 1
+  fi
+  echo "guard: stopped"
+fi

@@ -21,6 +21,7 @@ const OLD_PRICED_AT = "2020-01-01T00:00:00.000Z";
 
 const holdingsValuation = {
   currency: "USD",
+  cash: "0.00",
   value: "1600",
   status: "complete" as const,
   missingCount: 0,
@@ -182,6 +183,14 @@ describe("HoldingsTab", () => {
     await openHoldings(user);
     const row = (await screen.findByLabelText("BTC quantity")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Crypto")).toBeInTheDocument();
+  });
+
+  it("leaves stored cash in the account currency removable only", async () => {
+    mockApi(makeAccount(), [cashHolding]);
+    const user = userEvent.setup();
+    await openHoldings(user);
+    expect(await screen.findByText(/USD cash is now the account balance/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("USD quantity")).not.toBeInTheDocument();
   });
 
   it("offers Crypto and Cash in a crypto account, with Crypto preselected", async () => {
@@ -526,7 +535,7 @@ describe("HoldingsTab", () => {
   });
 
   it("shows inline precision errors", async () => {
-    mockApi(makeAccount(), [cashHolding]);
+    mockApi(makeAccount({ currency: "MXN" }), [cashHolding]);
     const user = userEvent.setup();
     await openHoldings(user);
     const quantity = await screen.findByLabelText("USD quantity");
@@ -576,7 +585,7 @@ describe("account header", () => {
     );
     renderPage();
     expect(await screen.findByText("No holdings yet")).toBeInTheDocument();
-    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.getAllByText("$0.00")).toHaveLength(2);
   });
 
   it("shows no holdings figures for an account without holdings", async () => {

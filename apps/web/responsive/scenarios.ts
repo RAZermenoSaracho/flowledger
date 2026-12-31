@@ -534,6 +534,13 @@ export const scenarios: Scenario[] = [
     }
   },
   {
+    name: "investment account: large negative cash beside its total",
+    url: "/accounts/acc-invest",
+    open: async (page) => {
+      await expect(page.getByText(/Negative cash/)).toBeVisible();
+    }
+  },
+  {
     name: "crypto account: new holding with the Crypto or Cash selector",
     url: "/accounts/acc-wallet",
     open: async (page) => {

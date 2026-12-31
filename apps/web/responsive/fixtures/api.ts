@@ -74,7 +74,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/groups$/, (c) => J({ groups: none(c) ? [] : GROUPS })],
   ["GET", /^\/groups\/([^/]+)$/, (_c, m) => J({ group: GROUPS.find((g) => g.id === m[1]) ?? GROUPS[0] })],
   ["GET", /^\/accounts$/, (c) => J({ accounts: none(c) ? [] : ACCOUNTS })],
-  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null } })],
+  ["GET", /^\/accounts\/([^/]+)\/holdings$/, (_c, m) => J({ accountId: m[1], holdings: [], valuation: { currency: "USD", cash: "0.00", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: null } })],
   ["GET", /^\/accounts\/acc-card\/credit-card$/, () => J(CARD_BILLING)],
   ["GET", /^\/accounts\/([^/]+)\/credit-card$/, () => ({ status: 404, body: { error: "Not found" } })],
   ["GET", /^\/accounts\/([^/]+)$/, (_c, m) => J({ account: ACCOUNTS.find((a) => a.id === m[1]) ?? ACCOUNTS[0] })],
@@ -99,12 +99,13 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
     month, income: 45000, expenses: 30000 + i * 1000, grossExpenses: 30000, expenseReimbursements: 0, netExpenses: 30000, grossIncome: 45000, incomeOffsets: 0, netIncome: 45000, balance: 15000, reportIncome: 45000, reportExpenses: 30000
   })) })],
   ["GET", /^\/reports\/asset-allocation$/, (c) => J(none(c)
-    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], accountsWithoutHoldings: [], oldestPriceAt: null }
+    ? { currency: "MXN", total: 0, partial: false, rows: [], excluded: [], stale: [], negativeCash: [], accountsWithoutHoldings: [], oldestPriceAt: null }
     : {
       currency: "MXN", total: 987654321.99, partial: true,
       rows: [{ kind: "crypto", value: 987000000, percent: 99.9 }, { kind: "etf", value: 654321.99, percent: 0.1 }],
       excluded: ["Averyveryveryverylonginvestmentaccountnamewithoutanyspaces · UNPRICEDSYMBOLWITHAVERYLONGCODE"],
       stale: [{ name: "International brokerage account · VWRA", asOf: "2025-01-05T10:00:00.000Z" }],
+      negativeCash: ["Averyveryveryverylonginvestmentaccountwithnegativecashandnospaces"],
       accountsWithoutHoldings: ["An empty crypto wallet with a long descriptive name"],
       oldestPriceAt: "2025-01-05T10:00:00.000Z"
     })],
@@ -120,7 +121,7 @@ const routes: [string, RegExp, (ctx: Ctx, m: RegExpMatchArray) => Reply][] = [
   ["GET", /^\/reports\/financial-overview$/, () => J({
     currency: "MXN",
     netWorth: { status: "ok", total: -987654321.99, accounts: 123456789.12, owedToMe: 45000, iOwe: 987654321.99, partial: true, excluded: [`Wallet ${UNBROKEN} · XYZ`], awaitingAcceptance: 3 },
-    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "investment_without_holdings"]
+    savingsRate: { status: "no_data", month: "2026-10" }, disclosures: ["rates_missing", "synced_balances", "negative_account_cash"]
   })],
   ["GET", /^\/debts$/, (c) => J(none(c) ? EMPTY_DEBTS : DEBTS)],
   ["POST", /^\/settlement-reversals\/([^/]+)\/(approve|reject|cancel)$/, (_c, m) =>

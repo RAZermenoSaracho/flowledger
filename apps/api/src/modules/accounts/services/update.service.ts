@@ -132,6 +132,7 @@ function goalPatch(
  * that check and the write run in one Serializable transaction, and a serialization failure is a 409.
  * A type or `acceptsCrypto` change runs its holdings check and the write in one Serializable transaction too, so it cannot interleave with a concurrent holdings edit (409 on a serialization failure).
  * The savings goal follows {@link goalPatch}: 400 naming `goalAmount`/`goalDate` for a goal on a card, a date without an amount or excess precision.
+* A currency change to one the account holds as cash is a 400 naming `currency`, checked in a Serializable transaction.
  * A request with a goal field re-reads the row and writes in one Serializable transaction (409 on a serialization failure).
  */
 export async function updateAccount(userId: string, id: string, body: UpdateAccountInput) {
@@ -168,6 +169,13 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
       setsGoal || setsAssets ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
+    if (
+      currencyChanges &&
+      (await tx.holding.count({ where: { accountId: existing.id, userId, kind: "fiat", code: body.currency } })) > 0
+    ) {
+      const message = `This account holds ${body.currency} cash; remove that holding before changing the account to ${body.currency}`;
+      throw badRequest(message, { issues: { formErrors: [], fieldErrors: { currency: [message] } } });
+    }
     if (body.initialBalance !== undefined) {
       const { initialBalance } = await tx.account.findFirstOrThrow({
         where: { id: existing.id, userId },
@@ -216,7 +224,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
       );
   }
 
-  if (leavesCard || setsAssets || changesCardCurrency || setsGoal) {
+  if (leavesCard || setsAssets || changesCurrency || setsGoal) {
     return runSerializable(
       async (tx) => {
         if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);

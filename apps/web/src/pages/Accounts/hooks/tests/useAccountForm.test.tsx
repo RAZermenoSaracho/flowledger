@@ -147,7 +147,7 @@ describe("useAccountForm", () => {
     expect(body).toEqual({ name: "Card" });
   });
 
-  it("never sends initialBalance for an investment account, even when the field is dirty", async () => {
+  it("sends initialBalance for an investment account, its starting cash", async () => {
     let body: unknown;
     server.use(
       http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
@@ -164,7 +164,7 @@ describe("useAccountForm", () => {
     });
     await act(() => result.current.save());
 
-    expect(body).toEqual({ name: "Brokerage" });
+    expect(body).toEqual({ name: "Brokerage", initialBalance: "1" });
   });
 
   describe("new account", () => {
@@ -228,7 +228,7 @@ describe("useAccountForm", () => {
       expect(onCreated).toHaveBeenCalledWith(created);
     });
 
-    it("posts initialBalance 0 for a crypto account whatever the hidden field holds", async () => {
+    it("posts the initial balance of a crypto account, its starting cash", async () => {
       const bodies: Record<string, unknown>[] = [];
       server.use(
         http.post(`${API_URL}/accounts`, async ({ request }) => {
@@ -245,7 +245,7 @@ describe("useAccountForm", () => {
       });
       await act(() => result.current.save());
 
-      expect(bodies[0]).toMatchObject({ type: "crypto", initialBalance: "0" });
+      expect(bodies[0]).toMatchObject({ type: "crypto", initialBalance: "250" });
     });
 
     it("posts the card settings for a credit card", async () => {

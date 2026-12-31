@@ -203,7 +203,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
             current: new Prisma.Decimal(holdings.get(account.id)?.valuation.value ?? account.currentBalance),
             currency: account.currency,
             today,
-            partial: ["partial", "empty"].includes(holdings.get(account.id)?.valuation.status ?? "")
+            partial: holdings.get(account.id)?.valuation.status === "partial"
           })
         : null,
     transactionCount: transactionCounts.get(account.id) ?? 0,

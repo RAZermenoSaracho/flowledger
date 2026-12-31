@@ -86,6 +86,7 @@ describe("AccountListItem", () => {
 describe("AccountListItem holdings value", () => {
   const valuation = {
     currency: "USD",
+    cash: "0.00",
     value: "1600",
     status: "complete" as const,
     missingCount: 0,

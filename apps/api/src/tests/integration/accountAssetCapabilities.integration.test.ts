@@ -104,10 +104,12 @@ describe("account asset rules", () => {
 
   it("lets a crypto account hold cash but not stock, and follows retyping", async () => {
     const account = await create("crypto");
-    expect((await patch(account.id, [btc, { kind: "fiat", code: "USD", quantity: "5" }])).status).toBe(200);
+    expect((await patch(account.id, [btc, { kind: "fiat", code: "USD", quantity: "5" }])).status).toBe(400);
+    expect((await patch(account.id, [btc])).status).toBe(200);
     expect((await patch(account.id, [{ ...btc, kind: "stock", code: "AAPL" }])).status).toBe(400);
     const holdings = await request(app).get(`/accounts/${account.id}/holdings`).set(auth);
-    expect(holdings.body.valuation).toMatchObject({ value: "105.00", status: "complete" });
+    expect((await patch(account.id, [{ kind: "fiat", code: "EUR", quantity: "5" }])).status).toBe(200);
+    expect(holdings.body.valuation).toMatchObject({ value: "100.00", status: "complete" });
 
     expect((await put(account.id, { type: "investment", acceptsCrypto: false })).status).toBe(400);
     expect((await put(account.id, { type: "investment" })).body.account.acceptsCrypto).toBe(true);
@@ -126,7 +128,7 @@ describe("account asset rules", () => {
   it("keeps every manual price, and nothing for quantity edits, clearing or a rejected change set", async () => {
     const account = await create("investment");
     const gold = { kind: "other", name: "Gold", quantity: "1", manualUnitPrice: "100", manualPriceCurrency: "USD" };
-    const cash = { kind: "fiat", code: "USD", quantity: "1" };
+    const cash = { kind: "fiat", code: "EUR", quantity: "1" };
     await patch(account.id, [gold, cash]);
     const id = (await stored(account.id)).holdings.find((holding) => holding.kind === "other")!.id;
     await patch(account.id, [{ id, manualUnitPrice: "120", manualPriceCurrency: "USD" }]);

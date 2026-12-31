@@ -447,7 +447,7 @@ Deleting a user deletes the reversal rows they are a party of (cascade on both u
 
 ### TransactionCorrection
 
-Append-only history of financial edits and deletions. Changes of an account's `initialBalance` are stored here too, with the account id as `transactionId`, `previous` `{initialBalance}` and `corrected` `{initialBalance, reason, transactionIds}` (`bank_link`, `manual_edit`, `historical_import`, `transaction_edit`, `transaction_delete`). Forward-only: nothing is backfilled and creation writes no row.
+Append-only history of financial edits and deletions. Changes of an account's `initialBalance` are stored here too, with the account id as `transactionId`, `previous` `{initialBalance}` and `corrected` `{initialBalance, reason, transactionIds}` (`bank_link`, `manual_edit`, `historical_import`, `transaction_edit`, `transaction_delete`, `cash_migration`). Forward-only: nothing is backfilled and creation writes no row.
 
 | Field | Type | Notes |
 |---|---|---|

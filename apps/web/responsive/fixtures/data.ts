@@ -67,8 +67,8 @@ export const ACCOUNTS: Account[] = [
   },
   { ...baseAccount, id: "acc-wallet", name: "Exchange wallet", type: "crypto", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0 },
   {
-    ...baseAccount, id: "acc-invest", name: "Brokerage", type: "investment", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0,
-    holdingsValuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: "2025-01-05T10:00:00.000Z" },
+    ...baseAccount, id: "acc-invest", name: "Brokerage", type: "investment", currency: "USD", currentBalance: "-9876543210.50", currentBalanceInPreferredCurrency: -9876543210.5,
+    holdingsValuation: { currency: "USD", cash: "-9876543210.50", value: "-9876543210.50", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: "2025-01-05T10:00:00.000Z" },
     goalAmount: "1000000", goalDate: "2026-01-01T00:00:00.000Z",
     goal: { target: "1000000", targetDate: "2026-01-01", current: "0", remaining: "1000000", percent: 0, requiredPerMonth: null, reached: false, overdue: true, partial: true }
   }

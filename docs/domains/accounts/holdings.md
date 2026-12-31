@@ -1,6 +1,8 @@
 # Holdings and valuations
 
-`investment` and `crypto` accounts can hold positions (`Holding`: `kind` `fiat` | `crypto` | `stock` | `etf` | `other`, nullable `code`, optional `name`/`unit`, exact `quantity`). Uninvested cash is a `fiat` holding. **Their value always equals the sum of known holding values**. An empty account has value zero, `status: "empty"` and `holdingCount: 0`. Transaction-derived balances retain their API compatibility meaning but never contribute to these account types' presented value or net worth. Bank, cash and credit-card valuation is unchanged.
+`investment` and `crypto` accounts can hold positions (`Holding`: `kind` `fiat` | `crypto` | `stock` | `etf` | `other`, nullable `code`, optional `name`/`unit`, exact `quantity`). **Their value is their cash plus the sum of known holding values.**
+
+**Cash** is the account balance, computed exactly as for a bank account (`initialBalance` plus its transactions), so transfers, income, expenses, settlements, imports, edits and deletions move it. It is returned as `holdingsValuation.cash` and may be negative, which is shown and disclosed, never clamped. No transaction creates or changes a holding. Cash in the account's own currency is therefore never a holding: the API rejects it (400 on `code`), and an account currency change to a currency the account holds as cash (400 on `currency`). Cash in another currency stays a `fiat` holding. A stored own-currency cash holding, if one exists, is still read and counted apart from the balance; it can only be removed. An account with no holdings is worth its cash, with `status: "empty"` and `holdingCount: 0`. Bank, cash and credit-card valuation is unchanged.
 
 Which kinds an account accepts is decided by one function, `allowedHoldingKinds` in `packages/shared`, used by the API services and the web pickers:
 
@@ -15,7 +17,7 @@ Stablecoins are `crypto`, not cash. A rejected kind is a 400 with a `kind` field
 
 **Manual price history.** Every write of a manual price, price currency or date also stores them in `ManualPricePoint`, in the same transaction; clearing a price or editing only the quantity adds nothing. It is deleted only with its holding, does not affect valuation and nothing reads it yet.
 
-Transfers and income preserve the ledger; they do not edit holdings. Purchases and sales are manual holdings edits, including any cash position. Between a transfer and a corresponding holdings edit, net worth can temporarily decrease.
+Purchases and sales are manual holdings edits; record the money spent or received as a transaction so that the cash follows.
 
 **Valuation precedence** (`accounts/utils/holdingValuation.ts`, one function used by the holdings endpoint, `GET /accounts` and net worth): `fiat` at par → manual override (`manualUnitPrice`, in its own currency) → market quotation (crypto: Binance `{CODE}USDT` via the existing `getCryptoUsdtPrice`, quoted in `USDT`; provider-linked stock/ETF: the stored Twelve Data quote, see below) → missing (`unsupported`, `price_unavailable`, `rate_unavailable`). Every value is converted into the account currency with the existing `getExchangeRate`. Missing values are `null`, never 0; the account aggregate is the known subtotal with `status: "partial"`. Holding values are summed exactly and rounded once to the account currency's minor units.
 

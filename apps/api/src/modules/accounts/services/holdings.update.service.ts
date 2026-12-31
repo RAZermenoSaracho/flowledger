@@ -115,7 +115,7 @@ function updateData(item: HoldingUpsertInput, stored: ExistingHolding, now: Date
  * Applies an atomic holdings change set to an account in one Serializable transaction (retried on a serialization failure, 409 if contention persists), so a concurrent account type change cannot leave holdings on a type that cannot hold them: creates items without `id`, updates those with `id`
  * (quantity and/or manual valuation; a quantity-only edit keeps `manualPricedAt`), and deletes `remove` ids. Unmentioned holdings are untouched.
  * 404 for a foreign account or an id not belonging to this account and user; 400 when the account type cannot hold holdings,
- * or on a fiat precision or manual-price violation. Which kinds the account accepts is {@link allowedHoldingKinds};
+ * on cash in the account's own currency (that is the account balance; a stored one may only be removed), or on a fiat precision or manual-price violation. Which kinds the account accepts is {@link allowedHoldingKinds};
  * incompatible stored holdings may be removed but not updated. Every write of a manual price, currency or date also adds a
  * `ManualPricePoint` in the same transaction. Unlinked stock/ETF and other require manual prices;
  * provider-linked stock/ETF (created with `exchange` + `quoteCurrency`, immutable afterwards) may omit or clear them.
@@ -139,7 +139,7 @@ export async function applyHoldingChanges(
       toRefresh.length = 0;
       const account = await tx.account.findFirst({
         where: { id: accountId, userId },
-        select: { id: true, type: true, acceptsCrypto: true }
+        select: { id: true, type: true, acceptsCrypto: true, currency: true }
       });
       if (!account) throw notFound("Account");
       if (!(HOLDING_ACCOUNT_TYPES as readonly string[]).includes(account.type)) {
@@ -160,8 +160,14 @@ export async function applyHoldingChanges(
       if (new Set(ids).size !== storedById.size) throw notFound("Holding");
 
       const allowed = allowedHoldingKinds(account);
-      for (const item of changeSet.upsert) {
-        const kind = item.id ? storedById.get(item.id)!.kind : item.kind!;
+      for (const [index, item] of changeSet.upsert.entries()) {
+        const { kind, code } = item.id ? storedById.get(item.id)! : { kind: item.kind!, code: item.code };
+        if (kind === "fiat" && code === account.currency) {
+          throw fieldError(
+            item.id ? "code" : `upsert.${index}.code`,
+            `${account.currency} cash is this account's balance, not a holding; change its initial balance or record a transaction`
+          );
+        }
         if (!allowed.includes(kind)) {
           throw fieldError(
             "kind",

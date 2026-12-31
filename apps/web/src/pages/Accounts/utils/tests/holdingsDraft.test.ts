@@ -13,7 +13,8 @@ import {
   newHoldingDraft,
   patchHoldingRow,
   removeHoldingRow,
-  validateHoldingRows
+  validateHoldingRows,
+  OWN_CURRENCY_CASH_MESSAGE
 } from "../holdingsDraft";
 
 const valuation = {
@@ -372,5 +373,13 @@ describe("validateHoldingRows duplicate messages", () => {
   it("keeps the already-listed message for two new rows", () => {
     const row = { ...newHoldingDraft("stock", "USD"), code: "TSLA", ...price };
     expect(validateHoldingRows([row, { ...row }])["holdings.1.code"]).toBe("TSLA is already listed");
+  });
+});
+
+describe("cash in the account currency", () => {
+  it("is refused as a new holding, while another currency is accepted", () => {
+    const row = (code: string) => ({ ...newHoldingDraft("fiat", "USD"), code, quantity: "10" });
+    expect(validateHoldingRows([row("USD")], "USD")["holdings.0.code"]).toBe(OWN_CURRENCY_CASH_MESSAGE);
+    expect(validateHoldingRows([row("EUR")], "USD")).toEqual({});
   });
 });
