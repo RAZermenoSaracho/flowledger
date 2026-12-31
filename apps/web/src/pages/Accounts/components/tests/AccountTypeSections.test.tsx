@@ -23,7 +23,7 @@ describe("AccountTypeSections", () => {
     expect(screen.queryByText("Savings section")).not.toBeInTheDocument();
   });
 
-  it("registers only the credit card section", () => {
-    expect(Object.keys(ACCOUNT_TYPE_SECTIONS)).toEqual(["credit_card"]);
+  it("registers the credit card and investment sections", () => {
+    expect(Object.keys(ACCOUNT_TYPE_SECTIONS)).toEqual(["credit_card", "investment"]);
   });
 });

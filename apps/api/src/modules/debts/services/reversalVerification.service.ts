@@ -40,7 +40,7 @@ export async function verifyReversalTransaction(
       })
     : null;
   const [correction, relation] = await Promise.all([
-    transactionId ? tx.transactionCorrection.count({ where: { transactionId } }) : 0,
+    transactionId ? tx.transactionCorrection.count({ where: { transactionId, userId } }) : 0,
     transactionId && bothLinked
       ? tx.transactionRelation.count({
           where: {

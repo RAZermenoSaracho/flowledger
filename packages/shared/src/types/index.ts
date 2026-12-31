@@ -391,6 +391,16 @@ export type RateNotes = {
   pricesAsOf?: string;
 };
 
+/** One change of an account's opening balance (the balance before all recorded transactions), as decimal strings. */
+export type OpeningBalanceChange = {
+  at: Date;
+  reason: "bank_link" | "manual_edit" | "historical_import" | "transaction_edit" | "transaction_delete";
+  before: string;
+  after: string;
+  /** The imported transactions behind the change; empty for `bank_link` and `manual_edit`. */
+  transactionIds: string[];
+};
+
 /** What one correction does to another person, listed by a 409 `confirmation_required` response. */
 export type ShareConsequence = {
   participantId: string;

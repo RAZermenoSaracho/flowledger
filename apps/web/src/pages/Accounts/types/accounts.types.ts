@@ -39,6 +39,8 @@ export type AccountDraft = {
   identifier: string;
   currency: string;
   initialBalance: string;
+  /** Sent only for investment accounts. */
+  acceptsCrypto: boolean;
   creditLimit: string;
   statementClosingDay: string;
   paymentDueRule: PaymentDueRule | "";

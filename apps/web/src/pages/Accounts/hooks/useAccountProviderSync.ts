@@ -38,6 +38,8 @@ export function useAccountProviderSync() {
     Record<string, string>
   >({});
 
+  const [providerAccountReplacements, setProviderAccountReplacements] = useState<Record<string, string>>({});
+
   const connectorsQuery = useQuery({
     queryKey: ["provider-connectors"],
     queryFn: async () =>
@@ -135,12 +137,18 @@ export function useAccountProviderSync() {
       accountsClient.confirmProviderAccounts(
         selectedProviderAccountIds.map((providerAccountId) => ({
           providerAccountId,
-          accountId: providerAccountLinkTargets[providerAccountId] || undefined
+          accountId: providerAccountLinkTargets[providerAccountId] || undefined,
+          // Only a confirmation naming the account still selected counts.
+          replaceBalanceOfAccountId:
+            providerAccountReplacements[providerAccountId] === providerAccountLinkTargets[providerAccountId]
+              ? providerAccountReplacements[providerAccountId] || undefined
+              : undefined
         }))
       ),
     onSuccess: async () => {
       setSelectedProviderAccountIds([]);
       setProviderAccountLinkTargets({});
+      setProviderAccountReplacements({});
       await queryClient.invalidateQueries({ queryKey: ["accounts"] });
       await queryClient.invalidateQueries({ queryKey: ["provider-accounts"] });
     }
@@ -211,6 +219,7 @@ export function useAccountProviderSync() {
     setSyncfyWidgetError(null);
     setSelectedProviderAccountIds([]);
     setProviderAccountLinkTargets({});
+    setProviderAccountReplacements({});
     setAddMode(null);
     setIsFormOpen(false);
   }
@@ -261,6 +270,8 @@ export function useAccountProviderSync() {
     setSelectedProviderAccountIds,
     providerAccountLinkTargets,
     setProviderAccountLinkTargets,
+    providerAccountReplacements,
+    setProviderAccountReplacements,
     connectorsQuery,
     availableProviders,
     isBankSyncAvailable,

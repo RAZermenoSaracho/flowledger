@@ -11,6 +11,8 @@ import { accountListItemWithSyncSummary } from "../utils/accountSyncSummary.js";
 import { goalProgress } from "../utils/goalProgress.js";
 import { valueAccountHoldings } from "./holdings.read.service.js";
 import type { AccountGoalColumns, AccountListRecord, AccountsQueryInput } from "../types/accounts.types.js";
+import { loadOpeningBalanceChanges } from "./openingBalance.service.js";
+import type { OpeningBalanceChange } from "../types/openingBalance.types.js";
 
 const accountInclude = {
   providerAccounts: {
@@ -122,6 +124,21 @@ function expandVirtualConditions(
   return node as WhereInput<AccountListRecord>;
 }
 
+/**
+ * How the account's `initialBalance` relates to its bank and how it changed; null for a manual account never changed.
+ * Imported history of a link without a dated balance may be counted twice.
+ */
+function openingBalanceSummary(
+  account: { providerAccounts?: { balanceAsOf?: Date | null }[] },
+  changes: OpeningBalanceChange[]
+) {
+  const links = account.providerAccounts ?? [];
+  const balanceAsOf = links.find((link) => link.balanceAsOf)?.balanceAsOf ?? null;
+  return links.length || changes.length
+    ? { balanceAsOf, historyMayBeCountedTwice: links.some((link) => !link.balanceAsOf), changes }
+    : null;
+}
+
 /** Lists a user's accounts per a DSQL query, enriched with computed balances (in both native and preferred currency), `transactionCount` (transactions referencing the account as either transfer leg; with `holdingsValuation.holdingCount` it is the delete impact the web confirmation dialog shows), provider sync summaries, native transfer `contributions` (null for non-holding types), `holdingsValuation` (the holdings aggregate, `empty` for holding accounts without positions, `null` for other account types), and `goal` (savings goal progress; `null` without a goal, while archived or on a credit card). A goal's current amount is the holdings value for holding accounts, else the balance. */
 export async function listAccounts(userId: string, rawQuery: string | undefined) {
   const input = parseQueryParam<AccountsQueryInput>(rawQuery, "accounts");
@@ -156,8 +173,11 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
     })
   ]);
 
+  const accounts = accountsResult.data as (AccountListRecord & AccountGoalColumns)[];
+  const changes = await loadOpeningBalanceChanges(userId, accounts.map((account) => account.id));
+
   const accountsWithBalances = await withPreferredCurrencyBalances(
-    withAccountBalances(accountsResult.data as (AccountListRecord & AccountGoalColumns)[], transactions),
+    withAccountBalances(accounts, transactions),
     user.preferredCurrency
   );
 
@@ -173,6 +193,7 @@ export async function listAccounts(userId: string, rawQuery: string | undefined)
 
   return accountsWithBalances.map((account) => ({
     ...accountListItemWithSyncSummary(account),
+    openingBalance: openingBalanceSummary(account, changes.get(account.id) ?? []),
     holdingsValuation: holdings.get(account.id)?.valuation ?? null,
     goal:
       account.goalAmount && !account.isArchived && account.type !== "credit_card"

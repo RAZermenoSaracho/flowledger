@@ -65,6 +65,7 @@ export const ACCOUNTS: Account[] = [
     statementClosingDay: 15, paymentDueRule: "days_after_closing", paymentDueValue: 20, billingTimeZone: "America/Mexico_City",
     currentBalance: "-12000.00", currentBalanceInPreferredCurrency: -12000
   },
+  { ...baseAccount, id: "acc-wallet", name: "Exchange wallet", type: "crypto", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0 },
   {
     ...baseAccount, id: "acc-invest", name: "Brokerage", type: "investment", currency: "USD", currentBalance: "0.00", currentBalanceInPreferredCurrency: 0,
     holdingsValuation: { currency: "USD", value: "0.00", status: "empty", missingCount: 0, holdingCount: 0, outdatedAsOf: "2025-01-05T10:00:00.000Z" },
