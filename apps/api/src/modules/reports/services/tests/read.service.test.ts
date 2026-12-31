@@ -154,7 +154,7 @@ describe("getSummaryReport", () => {
   it("uses net amounts for reportIncome/reportExpenses by default", async () => {
     groupByMock
       .mockResolvedValueOnce([groupByRow(1000)] as never)
-      .mockResolvedValueOnce([groupByRow(800)] as never)
+      .mockResolvedValueOnce([groupByRow(200)] as never) // offset income, off net income
       .mockResolvedValueOnce([groupByRow(400)] as never)
       .mockResolvedValueOnce([groupByRow(200)] as never)
       .mockResolvedValueOnce([] as never)
@@ -273,6 +273,38 @@ describe("getMonthlyCashflowReport — cap", () => {
 
     expect(result.partial).toBe(true);
     expect(result.cashflow[0]).toMatchObject({ income: MAX_CASHFLOW_TRANSACTIONS });
+  });
+});
+
+describe("getMonthlyCashflowReport — truncated shares", () => {
+  const record = (id: string, day: string) => ({
+    id,
+    date: new Date(day),
+    type: "expense",
+    amount: new Prisma.Decimal(10),
+    executionCurrency: "USD",
+    categoryId: null,
+    expenseOffsetCategoryId: null
+  });
+  const share = (source: ReturnType<typeof record>) => ({
+    id: `share-${source.id}`,
+    participantName: "Ana",
+    shareAmount: new Prisma.Decimal(4),
+    currency: "USD",
+    sharedExpense: { id: `expense-${source.id}`, title: "Dinner", transaction: { ...source, accountAmount: null, account: null } }
+  });
+
+  it("nets only the shares of the records it read", async () => {
+    const kept = record("kept", "2024-01-15T12:00:00Z");
+    const cut = record("cut", "2024-02-15T12:00:00Z");
+    prismaMock.transaction.findMany.mockResolvedValue([kept, cut] as never);
+    prismaMock.sharedExpenseParticipant.findMany.mockReset();
+    prismaMock.sharedExpenseParticipant.findMany.mockResolvedValue([] as never).mockResolvedValueOnce([share(kept), share(cut)] as never);
+
+    const result = await getMonthlyCashflowReport("user-1", { currency: "USD" }, 1);
+
+    expect(result.partial).toBe(true);
+    expect(result.cashflow.map((row) => [row.month, row.netExpenses])).toEqual([["2024-01", 6]]);
   });
 });
 
@@ -494,9 +526,9 @@ describe("credit-card reporting", () => {
     const incomeWheres = wheres.filter((w) => w.type === "income" && w.AND);
     expect(incomeWheres.length).toBe(2);
     const offset = wheres.find(
-      (w) => w.type === "income" && typeof w.expenseOffsetCategoryId === "object" && w.expenseOffsetCategoryId?.not === null
+      (w) => w.type === "income" && typeof w.expenseOffsetCategoryId === "object" && w.expenseOffsetCategoryId?.not === null && !w.AND
     );
-    expect(offset!.AND).toBeUndefined();
+    expect(offset).toBeDefined();
   });
 });
 

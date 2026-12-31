@@ -45,9 +45,9 @@ const transactionsSieve = createSieve(prisma.transaction, {
 const totalsSieve = createSieve(prisma.transaction, { fields: LIST_QUERY_FIELDS.transactions });
 
 /** Lists `userId`'s transactions matching the DSQL expression in `rawQuery` (the decoded `query` request param). `meta.truncated` is true when a request without pagination matched more rows than `MAX_TRANSACTION_PAGE_SIZE`. */
-export async function listTransactions(userId: string, rawQuery: string | undefined) {
+export async function listTransactions(userId: string, rawQuery: string | undefined, timeZone?: string) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
-  const where = await buildTransactionsWhere(userId, input);
+  const where = await buildTransactionsWhere(userId, input, timeZone);
 
   // No fallback for sort: an omission reaches datasieve as an omission, and the
   // frontend supplies its own default (e.g. date desc) when building the request.
@@ -77,10 +77,11 @@ export async function listTransactions(userId: string, rawQuery: string | undefi
  */
 export async function getTransactionsSummary(
   userId: string,
-  rawQuery: string | undefined
+  rawQuery: string | undefined,
+  timeZone?: string
 ) {
   const input = parseQueryParam<TransactionsQueryInput>(rawQuery, "transactions");
-  const [where, currency] = await Promise.all([buildTransactionsWhere(userId, input), valueTargetCurrency(userId)]);
+  const [where, currency] = await Promise.all([buildTransactionsWhere(userId, input, timeZone), valueTargetCurrency(userId)]);
 
   const totalsQuery = (queryWhere: WhereInput<TransactionRecord>) =>
     totalsSieve.query<TransactionRecord>({

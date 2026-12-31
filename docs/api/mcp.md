@@ -12,6 +12,8 @@ The MCP server (`/mcp`) exposes the same data. Read credentials get 30 tools (`l
 
 **Safe retries.** `create_transaction` accepts an optional `idempotencyKey`; reuse it when retrying so no duplicate is created (rules: [Create a transaction](rest-v1.md#create-a-transaction)).
 
+**Account asset rules.** `list_accounts` returns `acceptsCrypto`; `create_account` and `update_account` accept it, and `update_holdings` rejects kinds the account does not accept, with the [REST rules](rest-v1.md#holding-instruments-and-valuation).
+
 **Savings goals.** `list_accounts` returns each account's `goal` progress and `update_account` sets it with `goalAmount` / `goalDate` (`null` clears), with the [REST rules](../domains/accounts/README.md#savings-goals). `list_accounts` and `list_holdings` carry the total's `outdatedAsOf` (null when current).
 
 **Dates and time zones.** `create_transaction` and `update_transaction` accept a datetime or a bare `YYYY-MM-DD` (12:00 local on that date) plus an optional IANA `timeZone`; `search_transactions`, `get_transaction_summary` and `get_report` read bare `dateFrom`/`dateTo` as whole local days in `timeZone`. When `timeZone` is omitted the profile zone applies (`update_preferences` sets it; `get_profile` shows it), else UTC. A datetime `dateTo` is exclusive.
