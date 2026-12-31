@@ -4,7 +4,7 @@ import { useShareResponse } from "../../Debts/hooks/useShareResponse";
 import { shareCategoryType } from "../../../utils/sharedExpenseOrigin";
 import type { SharedExpense } from "../../../types/sharedExpenses.types";
 import { formatMoney } from "../../../utils/currency";
-import { formatFilterValue } from "../../../utils/dateTime";
+import { formatTransactionDate } from "../../../utils/dateTime";
 import { formatEnumLabel } from "../../../utils/enumLabels";
 import { isNonZero } from "../../../utils/money";
 
@@ -58,7 +58,7 @@ export function SharedExpenseParticipantsTab({
                 ) : null}
                 {participant.corrections?.map((entry) => (
                   <span key={entry.at} className="block text-xs text-slate-500 dark:text-slate-400">
-                    {formatFilterValue(entry.at)}: {formatMoney(entry.from, entry.fromCurrency ?? entry.currency)} → {formatMoney(entry.to, entry.currency)}
+                    {formatTransactionDate({ date: entry.at })}: {formatMoney(entry.from, entry.fromCurrency ?? entry.currency)} → {formatMoney(entry.to, entry.currency)}
                     {entry.paidTo !== undefined
                       ? `, paid ${formatMoney(entry.paidFrom!, entry.fromCurrency ?? entry.currency)} → ${formatMoney(entry.paidTo, entry.currency)}`
                       : ""}
@@ -114,10 +114,10 @@ export function SharedExpenseParticipantsTab({
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Original transaction deleted
           <span className="block">
-            Original date: {sharedExpense.originDate ? formatFilterValue(sharedExpense.originDate) : "unknown"}
+            Original date: {sharedExpense.originDate ? formatTransactionDate({ date: sharedExpense.originDate }) : "unknown"}
           </span>
           {sharedExpense.originTransactionDeletedAt ? (
-            <span className="block">{formatFilterValue(sharedExpense.originTransactionDeletedAt)}</span>
+            <span className="block">{formatTransactionDate({ date: sharedExpense.originTransactionDeletedAt })}</span>
           ) : null}
         </p>
       ) : onManage ? (
