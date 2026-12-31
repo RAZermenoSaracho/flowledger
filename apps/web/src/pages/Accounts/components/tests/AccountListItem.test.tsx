@@ -94,6 +94,11 @@ describe("AccountListItem holdings value", () => {
     outdatedAsOf: null
   };
 
+  it("says when the account's cash is negative", () => {
+    renderItem(makeAccount({ holdingsValuation: { ...valuation, cash: "-100.00" } }));
+    expect(screen.getByText(/Negative cash: -\$100\.00/)).toBeInTheDocument();
+  });
+
   it("shows only the total value, not the ledger balance, for a holdings account", () => {
     renderItem(
       makeAccount({

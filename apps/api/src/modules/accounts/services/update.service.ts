@@ -132,10 +132,13 @@ function goalPatch(
  * that check and the write run in one Serializable transaction, and a serialization failure is a 409.
  * A type or `acceptsCrypto` change runs its holdings check and the write in one Serializable transaction too, so it cannot interleave with a concurrent holdings edit (409 on a serialization failure).
  * The savings goal follows {@link goalPatch}: 400 naming `goalAmount`/`goalDate` for a goal on a card, a date without an amount or excess precision.
-* A currency change to one the account holds as cash is a 400 naming `currency`, checked in a Serializable transaction.
+ * A currency change to one the account holds as cash is a 400 naming `currency`, checked in a Serializable transaction.
+ * `removeHoldingIds` deletes those holdings first, in that same transaction (404 for one that is not this account's),
+ * so nothing is saved unless the whole request is.
  * A request with a goal field re-reads the row and writes in one Serializable transaction (409 on a serialization failure).
  */
-export async function updateAccount(userId: string, id: string, body: UpdateAccountInput) {
+export async function updateAccount(userId: string, id: string, input: UpdateAccountInput) {
+  const { removeHoldingIds = [], ...body } = input;
   const existing = await prisma.account.findFirst({
     where: { id, userId }
   });
@@ -168,6 +171,12 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     const row =
       setsGoal || setsAssets ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
+    // Removed first, so one request can drop the cash of the currency the account is changing to.
+    if (removeHoldingIds.length > 0) {
+      const ids = [...new Set(removeHoldingIds)];
+      const { count } = await tx.holding.deleteMany({ where: { id: { in: ids }, accountId: existing.id, userId } });
+      if (count !== ids.length) throw notFound("Holding");
+    }
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
     if (
       currencyChanges &&
@@ -224,7 +233,7 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
       );
   }
 
-  if (leavesCard || setsAssets || changesCurrency || setsGoal) {
+  if (leavesCard || setsAssets || changesCurrency || setsGoal || removeHoldingIds.length > 0) {
     return runSerializable(
       async (tx) => {
         if (changesCardCurrency) await assertNoStatementAmount(tx, existing.id, userId);

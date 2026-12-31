@@ -156,7 +156,7 @@ The cycle fields (`statementClosingDay`, `paymentDueRule`, `paymentDueValue`, `b
 
 Relations: `transactions` (from account), `transferDestinationTransactions` (to account in transfers), `providerAccounts`, `holdings`
 
-Only `investment` and `crypto` accounts may have holdings. Their value always equals the sum of known holding values, or zero when empty; their transaction-derived balance never counts toward net worth (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept crypto and cash holdings; investment accounts accept every kind, crypto only with `acceptsCrypto`.
+Only `investment` and `crypto` accounts may have holdings. Their value is the account balance (their cash) plus the sum of known holding values (see [Holdings](../domains/accounts/holdings.md)). Crypto accounts accept crypto and cash holdings; investment accounts accept every kind, crypto only with `acceptsCrypto`.
 
 ---
 

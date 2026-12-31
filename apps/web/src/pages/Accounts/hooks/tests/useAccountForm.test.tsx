@@ -1,3 +1,4 @@
+import type { Holding } from "@flowledger/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -165,6 +166,33 @@ describe("useAccountForm", () => {
     await act(() => result.current.save());
 
     expect(body).toEqual({ name: "Brokerage", initialBalance: "1" });
+  });
+
+  it("removes the cash of the new currency in the account update itself", async () => {
+    let body: unknown;
+    server.use(
+      http.put(`${API_URL}/accounts/acc-1`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ account });
+      })
+    );
+    const euros = {
+      id: "h-eur", accountId: "acc-1", kind: "fiat", code: "EUR", name: null, unit: null, quantity: "10",
+      manualUnitPrice: null, manualPriceCurrency: null, manualPricedAt: null, exchange: null, quoteCurrency: null
+    } as unknown as Holding;
+    const saveHoldings = vi.fn();
+    const investment: Account = { ...account, type: "investment" };
+    const binding = { saved: [euros], save: saveHoldings };
+    const { result } = renderHook(() => useAccountForm(investment, undefined, binding), { wrapper });
+
+    act(() => {
+      result.current.setField("currency", "EUR");
+      result.current.setField("holdings", []);
+    });
+    await act(() => result.current.save());
+
+    expect(body).toEqual({ currency: "EUR", removeHoldingIds: ["h-eur"] });
+    expect(saveHoldings).not.toHaveBeenCalled();
   });
 
   describe("new account", () => {

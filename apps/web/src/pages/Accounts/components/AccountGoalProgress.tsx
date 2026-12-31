@@ -26,7 +26,7 @@ export function AccountGoalProgress({ goal, currency }: { goal: SavingsGoalProgr
         {!goal.reached && goal.requiredPerMonth ? <> · needs {money(goal.requiredPerMonth)} per month until {date}</> : null}
       </p>
       {goal.partial ? (
-        <p className="text-amber-700 dark:text-amber-400">Partial: the account has no holdings or some have no value.</p>
+        <p className="text-amber-700 dark:text-amber-400">Partial: some holdings have no value.</p>
       ) : null}
     </div>
   );

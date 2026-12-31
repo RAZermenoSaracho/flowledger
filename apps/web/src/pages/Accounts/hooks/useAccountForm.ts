@@ -6,6 +6,7 @@ import { getFieldError } from "../../../services/api.client";
 import type { Holding } from "@flowledger/shared";
 import type { Account, HoldingsChangeSet } from "../../../types/accounts.types";
 import type { AccountDraft } from "../types/accounts.types";
+import { accountHoldingsKey } from "./useAccountHoldings";
 import { creditCardBody, creditCardFields } from "../utils/creditCardDraft";
 import { validateAccountDraft } from "../utils/accountValidation";
 import {
@@ -108,6 +109,14 @@ export function useAccountForm(
       }
       if (!account) return;
       const accountKeys = changedKeys.filter((key) => key !== "holdings");
+      // Removed cash of the new currency goes with the account update: saved apart, either half would be refused or stranded.
+      const removedWithCurrency =
+        holdings && accountKeys.includes("currency") && changedKeys.includes("holdings")
+          ? holdings.saved
+              .filter((holding) => holding.kind === "fiat" && holding.code === values.currency)
+              .filter((holding) => !values.holdings.some((row) => row.id === holding.id))
+              .map((holding) => holding.id)
+          : [];
       if (accountKeys.length > 0) {
         const body: Parameters<typeof accountsClient.updateAccount>[1] = {};
         for (const key of accountKeys) {
@@ -132,6 +141,7 @@ export function useAccountForm(
         // Sent with every change to investment: the server would otherwise turn it on for a former crypto account.
         if (values.type === "investment" && (accountKeys.includes("acceptsCrypto") || accountKeys.includes("type")))
           body.acceptsCrypto = values.acceptsCrypto;
+        if (removedWithCurrency.length > 0) body.removeHoldingIds = removedWithCurrency;
         try {
           await accountsClient.updateAccount(account.id, body);
         } catch (error) {
@@ -142,12 +152,20 @@ export function useAccountForm(
         }
         await queryClient.invalidateQueries({ queryKey: ["accounts"] });
         await queryClient.invalidateQueries({ queryKey: ["transactions"] });
+        if (removedWithCurrency.length > 0) {
+          await queryClient.invalidateQueries({ queryKey: accountHoldingsKey(account.id) });
+          await queryClient.invalidateQueries({ queryKey: ["financial-overview"] });
+        }
       }
       if (holdings && changedKeys.includes("holdings")) {
+        const changes = buildHoldingsChangeSet(
+          values.holdings,
+          holdings.saved.filter((holding) => !removedWithCurrency.includes(holding.id))
+        );
+        // The server refuses an empty change set, which is what is left when the account update took the only removal.
+        if (removedWithCurrency.length > 0 && changes.upsert.length + changes.remove.length === 0) return;
         try {
-          await holdings.save(
-            buildHoldingsChangeSet(values.holdings, holdings.saved)
-          );
+          await holdings.save(changes);
         } catch (error) {
           const identity = (error as { duplicateHolding?: Parameters<typeof duplicateHoldingRowIndex>[1] })
             .duplicateHolding;

@@ -38,6 +38,10 @@
 - **WHEN** a `crypto` account already stores a `fiat` holding and the user edits its quantity
 - **THEN** the update is rejected with the incompatible-type message, while the holding stays valued, and removing it succeeds
 
+#### Scenario: Cash of the new currency removed with the change
+- **WHEN** one account update changes the currency and removes the cash holding of that currency
+- **THEN** both are saved, or neither is
+
 #### Scenario: Stored own-currency cash
 - **WHEN** an account still stores a cash holding in its own currency
 - **THEN** reads succeed and count it apart from the balance, and only removing it is allowed

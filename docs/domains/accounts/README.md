@@ -7,7 +7,7 @@ An `Account` is a financial account owned by one user (module `apps/api/src/modu
 `cash`, `checking`, `savings`, `credit_card`, `investment`, `crypto` and `other`.
 
 - [Credit cards](credit-cards.md) carry a limit, a billing cycle and an interest rate.
-- `investment` and `crypto` accounts hold [holdings](holdings.md); their value is the sum of known holding values and their transaction-derived balance never counts toward net worth.
+- `investment` and `crypto` accounts hold [holdings](holdings.md); their value is their cash (the transaction-derived balance) plus the sum of known holding values.
 
 ## Currency and balances
 
