@@ -1,5 +1,5 @@
 import type { PublicUser } from "./users.types";
-import type { CreditCardKind, PossibleDuplicate, TransactionType } from "@flowledger/shared";
+import type { CreditCardKind, PossibleDuplicate, RateNotes, TransactionType } from "@flowledger/shared";
 import type { Account } from "./accounts.types";
 import type { Category } from "./categories.types";
 import type { Group } from "./groups.types";
@@ -142,7 +142,9 @@ export type TransactionsSummary = {
   income: number;
   expenses: number;
   balance: number;
-};
+  /** The original amounts of the same records per currency, unconverted. */
+  byCurrency: { currency: string; income: number; expenses: number }[];
+} & Partial<Pick<RateNotes, "partial" | "excluded" | "disclosures" | "pricesAsOf">>;
 
 /** Pagination/total metadata returned alongside a DSQL query result. */
 export type DataSieveMeta = {

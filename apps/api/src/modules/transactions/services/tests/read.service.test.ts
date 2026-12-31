@@ -412,6 +412,7 @@ describe("getTransactionsSummary", () => {
       income: 0,
       expenses: 0,
       balance: 0,
+      byCurrency: [],
       estimated: false,
       partial: false,
       excluded: [],
@@ -423,12 +424,17 @@ describe("getTransactionsSummary", () => {
     (groupByMock as unknown as { mockImplementation: (fn: (args: unknown) => Promise<unknown>) => void }).mockImplementation((args) =>
       Promise.resolve(
         /"amountInPreferredCurrency":(null|\{"equals":null)/.test(JSON.stringify(args))
-          ? [{ executionCurrency: "XMR" }, { executionCurrency: "DAI" }]
-          : [{ type: "expense", valueCurrency: "MXN", total: "400" }]
+          ? [{ type: "expense", executionCurrency: "XMR", original: "2" }, { type: "expense", executionCurrency: "DAI", original: "3" }]
+          : [{ type: "expense", valueCurrency: "MXN", executionCurrency: "MXN", total: "400", original: "400" }]
       ));
 
     expect(await getTransactionsSummary("user-1", undefined)).toMatchObject({
       expenses: 400,
+      byCurrency: [
+        { currency: "DAI", income: 0, expenses: 3 },
+        { currency: "MXN", income: 0, expenses: 400 },
+        { currency: "XMR", income: 0, expenses: 2 }
+      ],
       partial: true,
       excluded: ["DAI", "XMR"],
       disclosures: ["rates_missing"]

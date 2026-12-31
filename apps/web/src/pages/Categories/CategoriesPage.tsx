@@ -191,8 +191,14 @@ export function CategoriesPage() {
       {budgetsQuery.data?.budgets.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Budgets this month</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Only you: your expenses and the shares you accepted.</p>
           {budgetsQuery.data.total ? (
-            <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+            <>
+              <BudgetProgress label="All budgets" figures={budgetsQuery.data.total} />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                The sum of your category cards with a budget. Filters or paging can hide some of them.
+              </p>
+            </>
           ) : (
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Your budgets use different currencies, so there is no total.
@@ -203,7 +209,7 @@ export function CategoriesPage() {
       {budgetsQuery.data?.groupSpending?.length ? (
         <Card>
           <h2 className="text-lg font-semibold">Group categories this month</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Your net expense; no personal limit.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Only your net expense; no personal limit.</p>
           <ul className="mt-2 grid gap-2 text-sm">
             {budgetsQuery.data.groupSpending.map((line) => (
               <li key={line.categoryId} className="flex flex-wrap justify-between gap-x-4">
