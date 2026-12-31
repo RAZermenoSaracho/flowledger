@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { AccountDraft } from "../../types/accounts.types";
 import {
   addHoldingRow,
-  allowedHoldingKinds,
   buildHoldingsChangeSet,
   duplicateHoldingMessage,
   duplicateHoldingRowIndex,
@@ -14,7 +13,8 @@ import {
   newHoldingDraft,
   patchHoldingRow,
   removeHoldingRow,
-  validateHoldingRows
+  validateHoldingRows,
+  OWN_CURRENCY_CASH_MESSAGE
 } from "../holdingsDraft";
 
 const valuation = {
@@ -175,7 +175,7 @@ describe("row reducers", () => {
   const draft = { type: "investment", currency: "USD", holdings: [] } as unknown as AccountDraft;
 
   it("adds, patches and removes a row", () => {
-    const added = addHoldingRow(draft);
+    const added = addHoldingRow(draft, ["stock"]);
     const id = added.holdings[0]!.draftId;
     const patched = patchHoldingRow(added, id, { code: "BTC" });
     expect(patched.holdings[0]!.code).toBe("BTC");
@@ -183,18 +183,12 @@ describe("row reducers", () => {
   });
 
   it("adds crypto rows to a crypto account and stock rows to an investment account", () => {
-    expect(addHoldingRow({ ...draft, type: "crypto" }).holdings[0]!.kind).toBe("crypto");
-    expect(addHoldingRow(draft).holdings[0]!.kind).toBe("stock");
+    expect(addHoldingRow(draft, ["crypto", "fiat"]).holdings[0]!.kind).toBe("crypto");
+    expect(addHoldingRow(draft, ["fiat", "stock", "etf", "other"]).holdings[0]!.kind).toBe("stock");
   });
 });
 
 describe("kinds and price sources", () => {
-  it("limits kinds by account type", () => {
-    expect(allowedHoldingKinds("crypto")).toEqual(["crypto"]);
-    expect(allowedHoldingKinds("investment")).toEqual(["crypto", "fiat", "stock", "etf", "other"]);
-    expect(allowedHoldingKinds("checking")).toEqual([]);
-  });
-
   it("starts crypto on the automatic source and everything else manual", () => {
     expect(newHoldingDraft("crypto", "MXN").priceSource).toBe("automatic");
     expect(newHoldingDraft("stock", "MXN").priceSource).toBe("manual");
@@ -379,5 +373,13 @@ describe("validateHoldingRows duplicate messages", () => {
   it("keeps the already-listed message for two new rows", () => {
     const row = { ...newHoldingDraft("stock", "USD"), code: "TSLA", ...price };
     expect(validateHoldingRows([row, { ...row }])["holdings.1.code"]).toBe("TSLA is already listed");
+  });
+});
+
+describe("cash in the account currency", () => {
+  it("is refused as a new holding, while another currency is accepted", () => {
+    const row = (code: string) => ({ ...newHoldingDraft("fiat", "USD"), code, quantity: "10" });
+    expect(validateHoldingRows([row("USD")], "USD")["holdings.0.code"]).toBe(OWN_CURRENCY_CASH_MESSAGE);
+    expect(validateHoldingRows([row("EUR")], "USD")).toEqual({});
   });
 });

@@ -14,16 +14,16 @@ beforeAll(async () => {
 afterAll(async () => { await stopTestDatabase(); }, 60_000);
 
 describe("account contributions lifecycle", () => {
-  it("recomputes transfers after creation, edits and deletion while preserving holdings value", async () => {
+  it("recomputes transfers after creation, edits and deletion moving cash beside an unchanged holding", async () => {
     const { token } = await createAuthedUser(app);
     const auth = { Authorization: `Bearer ${token}` };
     const checking = await request(app).post("/accounts").set(auth).send({ name: "Checking", type: "checking", currency: "USD", initialBalance: "1000" });
-    const investment = await request(app).post("/accounts").set(auth).send({ name: "Investment", type: "investment", currency: "USD", initialBalance: "999" });
+    const investment = await request(app).post("/accounts").set(auth).send({ name: "Investment", type: "investment", currency: "USD", initialBalance: "0" });
     expect(checking.status).toBe(201);
     expect(investment.status).toBe(201);
     const source = checking.body.account.id as string;
     const destination = investment.body.account.id as string;
-    const holdings = await request(app).patch(`/accounts/${destination}/holdings`).set(auth).send({ upsert: [{ kind: "fiat", code: "USD", quantity: "50" }] });
+    const holdings = await request(app).patch(`/accounts/${destination}/holdings`).set(auth).send({ upsert: [{ kind: "other", name: "Gold", quantity: "1", manualUnitPrice: "50", manualPriceCurrency: "USD" }] });
     expect(holdings.status).toBe(200);
 
     const check = async (incoming: string, outgoing: string, net: string, transferCount: number) => {
@@ -31,7 +31,7 @@ describe("account contributions lifecycle", () => {
       expect(response.status).toBe(200);
       const account = response.body.accounts.find((row: { id: string }) => row.id === destination);
       expect(account.contributions).toEqual({ currency: "USD", incoming, outgoing, net, transferCount, excludedCount: 0 });
-      expect(account.holdingsValuation.value).toBe("50.00");
+      expect(account.holdingsValuation).toMatchObject({ cash: net, value: (50 + Number(net)).toFixed(2) });
       expect(response.body.accounts.find((row: { id: string }) => row.id === source).contributions).toBeNull();
     };
     const transfer = async (accountId: string, transferToAccountId: string, amount: string) => {

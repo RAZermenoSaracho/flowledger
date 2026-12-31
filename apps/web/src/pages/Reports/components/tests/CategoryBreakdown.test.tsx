@@ -129,10 +129,11 @@ describe("CategoryBreakdown", () => {
     ).toBeInTheDocument();
   });
 
-  it("says Show records needs Net mode when gross figures offer none", () => {
-    renderWithProviders(<CategoryBreakdown title="Expenses" rows={[makeRow()]} emptyText="None" type="expense" currency="USD" />);
+  it("offers how every row is calculated, income and gross figures included", () => {
+    renderWithProviders(
+      <CategoryBreakdown title="Income" rows={[makeRow({ displayName: "Salary" })]} emptyText="None" type="income" currency="USD" recordsQuery={{ amountMode: "gross" }} />
+    );
 
-    expect(screen.queryByRole("button", { name: /Show records/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Show records is available in Net mode.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How is Salary calculated?" })).toBeInTheDocument();
   });
 });

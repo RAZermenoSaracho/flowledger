@@ -71,13 +71,12 @@ describe("getAccountHoldings", () => {
     expect(prismaMock.holding.findMany).not.toHaveBeenCalled();
   });
 
-  it("scopes holdings by user and account without reading transactions and returns exact strings with the aggregate", async () => {
+  it("scopes holdings by user and account and returns exact strings with the aggregate", async () => {
     seed(
       [
         row("USD", { kind: "fiat", quantity: dec("250") }),
         row("BTC", { quantity: dec("0.010000000000000001") })
-      ],
-      { initialBalance: dec("1000") }
+      ]
     );
 
     const body = serialize(await getAccountHoldings("user-1", "acc-1"));
@@ -85,7 +84,9 @@ describe("getAccountHoldings", () => {
     expect(prismaMock.holding.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "user-1", accountId: { in: ["acc-1"] } } })
     );
-    expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ userId: "user-1" }) })
+    );
     expect(body.holdings[1]).toMatchObject({
       code: "BTC",
       quantity: "0.010000000000000001",
@@ -94,6 +95,7 @@ describe("getAccountHoldings", () => {
     });
     expect(body.valuation).toEqual({
       currency: "USD",
+      cash: "0.00",
       value: "850.00",
       status: "complete",
       missingCount: 0,
@@ -190,7 +192,9 @@ describe("stablecoin and cash", () => {
     expect(result.holdings[0]!.valuation).toMatchObject({ source: "market", valuedAt: null });
     expect(result.holdings[1]!.valuation).toMatchObject({ source: "cash", valuedAt: null });
     expect(priceMock).toHaveBeenCalledTimes(1);
-    expect(prismaMock.transaction.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ userId: "user-1" }) })
+    );
   });
 });
 

@@ -204,10 +204,11 @@ async function expandVirtualConditions(
 /** The datasieve `where` for `userId`'s transaction query: ownership-scoped, with the virtual fields expanded. */
 export async function buildTransactionsWhere(
   userId: string,
-  input: TransactionsQueryInput
+  input: TransactionsQueryInput,
+  requestTimeZone?: string
 ): Promise<WhereInput<TransactionRecord>> {
   const cache: SettlementIdsCache = {};
-  const timeZone = await resolveEffectiveTimeZone(userId);
+  const timeZone = await resolveEffectiveTimeZone(userId, requestTimeZone);
   const expandedWhere = await expandVirtualConditions(input.where, userId, cache, timeZone);
   const userCondition: WhereInput<TransactionRecord> = {
     field: "userId",

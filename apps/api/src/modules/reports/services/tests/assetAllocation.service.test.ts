@@ -19,7 +19,7 @@ const { getAssetAllocationReport } = await import("../assetAllocation.service.js
 
 const dec = (n: number | string) => new Prisma.Decimal(n);
 
-const account = (id: string, currency = "USD", type = "investment") => ({ id, name: `Acct ${id}`, type, currency });
+const account = (id: string, currency = "USD", type = "investment") => ({ id, name: `Acct ${id}`, type, currency, initialBalance: dec(0) });
 
 let sequence = 0;
 function holding(accountId: string, kind: string, extra: Record<string, unknown> = {}) {
@@ -65,6 +65,7 @@ function quoteRow(symbol: string, extra: Record<string, unknown> = {}) {
 
 function seed(accounts: ReturnType<typeof account>[], holdings: ReturnType<typeof holding>[], quotes: unknown[] = []) {
   prismaMock.account.findMany.mockResolvedValue(accounts as never);
+  prismaMock.transaction.findMany.mockResolvedValue([]);
   prismaMock.holding.findMany.mockResolvedValue(holdings as never);
   prismaMock.securityQuote.findMany.mockResolvedValue(quotes as never);
 }
@@ -96,6 +97,7 @@ describe("getAssetAllocationReport", () => {
         { kind: "etf", value: 250, percent: 25 }
       ],
       excluded: [],
+      negativeCash: [],
       stale: [],
       accountsWithoutHoldings: [],
       oldestPriceAt: "2026-11-01T00:00:00.000Z"
@@ -247,5 +249,15 @@ describe("getAssetAllocationReport", () => {
       partial: false,
       accountsWithoutHoldings: ["Acct a1"]
     });
+  });
+
+  it("counts positive account cash as Cash and leaves negative cash out, named and partial", async () => {
+    seed([{ ...account("a"), initialBalance: dec(150) }, { ...account("b"), initialBalance: dec(-40) }], [holding("a", "stock", manual(850))]);
+    const report = await getAssetAllocationReport("user-1", {});
+    expect(report).toMatchObject({ total: 1000, partial: true, negativeCash: ["Acct b"], accountsWithoutHoldings: [] });
+    expect(report.rows).toEqual([
+      { kind: "stock", value: 850, percent: 85 },
+      { kind: "fiat", value: 150, percent: 15 }
+    ]);
   });
 });

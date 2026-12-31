@@ -72,6 +72,11 @@ export function AccountListItem({
                 </span>
               ) : null}
             </p>
+              {account.holdingsValuation.cash.startsWith("-") ? (
+                <p className="break-words text-sm text-coral dark:text-orange-300">
+                  Negative cash: {formatMoney(account.holdingsValuation.cash, account.holdingsValuation.currency)}
+                </p>
+              ) : null}
               <OutdatedNotice asOf={account.holdingsValuation.outdatedAsOf} />
             </>
           ) : (

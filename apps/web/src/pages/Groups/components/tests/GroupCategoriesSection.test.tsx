@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../tests/mocks/server";
+import { TestRouter } from "../../../../tests/utils/TestRouter";
 import type { Category } from "../../../../types/categories.types";
 import { useGroupCategoryManagement } from "../../hooks/useGroupCategoryManagement";
 import { GroupCategoriesSection } from "../GroupCategoriesSection";
@@ -45,7 +46,9 @@ function renderSection(canManageActive = true) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <Harness canManageActive={canManageActive} />
+      <TestRouter>
+        <Harness canManageActive={canManageActive} />
+      </TestRouter>
     </QueryClientProvider>
   );
 }

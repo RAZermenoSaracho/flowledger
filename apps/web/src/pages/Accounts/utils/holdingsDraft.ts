@@ -1,5 +1,5 @@
 import {
-  HOLDING_KINDS_BY_ACCOUNT_TYPE,
+  HOLDING_ACCOUNT_TYPES,
   type AccountType,
   type Holding,
   type HoldingKind,
@@ -24,18 +24,9 @@ const POSITIVE_DECIMAL = /^\d+(\.\d+)?$/;
 const SYMBOL = /^[A-Z0-9]{2,10}$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 
-/** Asset kinds a holdings account of `type` accepts, in selector order; empty for types without holdings. */
-export function allowedHoldingKinds(type: AccountType): readonly HoldingKind[] {
-  return (
-    (HOLDING_KINDS_BY_ACCOUNT_TYPE as Partial<Record<AccountType, readonly HoldingKind[]>>)[
-      type
-    ] ?? []
-  );
-}
-
 /** Whether `type` is an investment or crypto account, whose value comes from holdings rather than an initial balance. */
 export function isHoldingType(type: AccountType): boolean {
-  return allowedHoldingKinds(type).length > 0;
+  return (HOLDING_ACCOUNT_TYPES as readonly string[]).includes(type);
 }
 
 /** The price source a saved holding is shown with: automatic for crypto or a provider-linked listing without a manual price, otherwise manual. */
@@ -238,8 +229,11 @@ export function duplicateHoldingRowIndex(
   );
 }
 
+/** Why cash in the account's own currency cannot be a holding. */
+export const OWN_CURRENCY_CASH_MESSAGE = "This currency's cash is the account balance";
+
 /** Validates the holdings rows; errors are keyed `holdings.<index>.<field>` (field: code, name, unit, quantity, manualUnitPrice, manualPriceCurrency, manualPricedAt). Code rules follow the kind (crypto symbol, stock/ETF ticker, fiat ISO currency); `other` needs a name. A manual source needs a price. Precision errors reuse the shared amount-precision messages. */
-export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
+export function validateHoldingRows(rows: HoldingDraft[], accountCurrency?: string): FormErrors {
   const errors: FormErrors = {};
   const seen = new Map<string, HoldingDraft>();
   rows.forEach((row, index) => {
@@ -252,6 +246,7 @@ export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
         if (row.unit.trim().length > 20) errors[key("unit")] = "At most 20 characters";
       } else if (row.kind === "fiat") {
         if (!isIsoCurrency(code)) errors[key("code")] = "Choose a cash currency";
+        else if (code === accountCurrency) errors[key("code")] = OWN_CURRENCY_CASH_MESSAGE;
       } else if (row.kind === "crypto") {
         if (!SYMBOL.test(code)) errors[key("code")] = "Enter a code such as BTC";
         else if (isIsoCurrency(code))
@@ -295,9 +290,9 @@ export function validateHoldingRows(rows: HoldingDraft[]): FormErrors {
   return errors;
 }
 
-/** Appends a new empty row to the draft: crypto in a crypto account, a stock in any other holdings account. */
-export function addHoldingRow(draft: AccountDraft): AccountDraft {
-  const kind = draft.type === "crypto" ? "crypto" : "stock";
+/** Appends a new empty row to the draft: a stock when the account's `kinds` include it, otherwise their first (crypto in a crypto account). */
+export function addHoldingRow(draft: AccountDraft, kinds: readonly HoldingKind[]): AccountDraft {
+  const kind = kinds.includes("stock") ? "stock" : kinds[0]!;
   return {
     ...draft,
     holdings: [...draft.holdings, newHoldingDraft(kind, draft.currency)]

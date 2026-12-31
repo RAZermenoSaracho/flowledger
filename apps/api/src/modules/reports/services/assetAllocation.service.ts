@@ -7,13 +7,15 @@ import {
 } from "@flowledger/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
-import { valueAccountHoldings } from "../../accounts/services/holdings.read.service.js";
+import { valueAccountHoldings, withCashBalances } from "../../accounts/services/holdings.read.service.js";
 import { createDisplayConverter } from "../../currencies/utils/displayConverter.js";
 import { valueInCurrency } from "../../currencies/utils/valuation.js";
 import { resolveReportCurrency } from "./read.service.js";
 
 /**
- * Value of the user's holdings per asset kind over non-archived accounts, in the requested or preferred currency.
+ * Value of the cash and holdings of non-archived investment and crypto accounts per asset kind, in the requested or
+ * preferred currency. Positive account cash counts under `fiat`; an account with negative cash is named in
+ * `negativeCash`, that cash is left out of the rows and the report is partial.
  * Exact values are summed per account currency and kind and converted once. Holdings without a price or rate, and
  * accounts whose currency cannot be converted, are named in `excluded` and make the report partial. Holdings valued
  * from an outdated quote, and accounts converted with an outdated rate, are counted and named in `stale` with the time
@@ -26,9 +28,9 @@ export async function getAssetAllocationReport(
   const currency = await resolveReportCurrency(userId, query);
   const accounts = await prisma.account.findMany({
     where: { userId, isArchived: false, type: { in: [...HOLDING_ACCOUNT_TYPES] } },
-    select: { id: true, name: true, type: true, currency: true },
+    select: { id: true, name: true, type: true, currency: true, initialBalance: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }]
-  });
+  }).then((rows) => withCashBalances(userId, rows));
   const exactValues: { holding: Holding; exact: Prisma.Decimal }[] = [];
   const valued = await valueAccountHoldings(userId, accounts, (holding, exact) =>
     exactValues.push({ holding, exact })
@@ -37,6 +39,7 @@ export async function getAssetAllocationReport(
   const excluded: string[] = [];
   const stale: AssetAllocationReport["stale"] = [];
   const accountsWithoutHoldings: string[] = [];
+  const negativeCash: string[] = [];
   const priceDates: string[] = [];
   const sums = new Map<string, { from: string; kind: HoldingKind; sum: Prisma.Decimal }>();
   const currencyById = new Map(accounts.map((account) => [account.id, account.currency]));
@@ -44,6 +47,12 @@ export async function getAssetAllocationReport(
     const from = currencyById.get(holding.accountId)!;
     const key = `${from}:${holding.kind}`;
     sums.set(key, { from, kind: holding.kind, sum: exact.plus(sums.get(key)?.sum ?? 0) });
+  }
+
+  for (const { currency: from, currentBalance } of accounts) {
+    if (!currentBalance.greaterThan(0)) continue;
+    const key = `${from}:fiat`;
+    sums.set(key, { from, kind: "fiat", sum: currentBalance.plus(sums.get(key)?.sum ?? 0) });
   }
 
   const converter = createDisplayConverter(currency);
@@ -62,7 +71,10 @@ export async function getAssetAllocationReport(
 
   for (const account of accounts) {
     const { holdings } = valued.get(account.id)!;
-    if (holdings.length === 0) accountsWithoutHoldings.push(account.name);
+    const cash = account.currentBalance;
+    if (cash.lessThan(0)) negativeCash.push(account.name);
+    if (holdings.length === 0 && cash.isZero()) accountsWithoutHoldings.push(account.name);
+    else if (holdings.length === 0 && cash.lessThan(0)) continue;
     else if (unconvertible.has(account.currency)) excluded.push(account.name);
     else {
       if (outdatedRates.has(account.currency)) stale.push({ name: account.name, asOf: outdatedRates.get(account.currency)! });
@@ -83,7 +95,7 @@ export async function getAssetAllocationReport(
   return {
     currency,
     total: total.toNumber(),
-    partial: excluded.length > 0,
+    partial: excluded.length > 0 || negativeCash.length > 0,
     rows: [...byKind]
       .sort(([, a], [, b]) => b.comparedTo(a))
       .map(([kind, value]) => ({
@@ -92,6 +104,7 @@ export async function getAssetAllocationReport(
         percent: total.isZero() ? 0 : value.div(total).times(100).toDecimalPlaces(1).toNumber()
       })),
     excluded,
+    negativeCash,
     stale,
     accountsWithoutHoldings,
     oldestPriceAt: priceDates.sort()[0] ?? null

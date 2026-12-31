@@ -27,7 +27,10 @@ import type { SearchBarQuery } from "../../components/SearchBar";
 import { createEmptyGroup, hasConditionOn } from "../../utils/searchDomain";
 import { useAuth } from "../../hooks/useAuth";
 import * as accountsClient from "../../services/accounts.client";
+import { formatMoney } from "../../utils/currency";
+import { ShowRecords } from "../../components/ShowRecords";
 import { AccountGoalSection } from "./components/AccountGoalSection";
+import { OpeningBalanceHistory } from "./components/OpeningBalanceHistory";
 import { AccountSyncPanel } from "./components/AccountSyncPanel";
 import { AddAccountCard } from "./components/AddAccountCard";
 import { CreditCardTab } from "./components/CreditCardTab";
@@ -201,16 +204,23 @@ export function AccountDetailPage() {
                 onChange={(event) => draft.setField("name", event.target.value)}
               />
             </EditableField>
-            <EditableField label="Type" {...field("type")}>
+            <EditableField
+              label="Type"
+              {...field("type")}
+              onRevert={() => {
+                draft.revertField("type");
+                draft.revertField("acceptsCrypto");
+              }}
+            >
               <select
                 className={editableControlClassName}
                 value={values.type}
-                onChange={(event) =>
-                  draft.setField(
-                    "type",
-                    event.target.value as AccountDraft["type"]
-                  )
-                }
+                onChange={(event) => {
+                  const type = event.target.value as AccountDraft["type"];
+                  draft.setField("type", type);
+                  // A crypto account turned into an investment one keeps what it holds.
+                  if (account?.type === "crypto") draft.setField("acceptsCrypto", type === "investment");
+                }}
               >
                 {ACCOUNT_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -236,23 +246,23 @@ export function AccountDetailPage() {
                 disabled={draft.isSaving}
               />
             </EditableField>
-            {isHoldingType(values.type) ? null : (
-              <EditableField
-                label="Initial balance"
-                {...field("initialBalance")}
-              >
-                <input
-                  className={editableControlClassName}
-                  type="number"
-                  step="any"
-                  value={values.initialBalance}
-                  onChange={(event) =>
-                    draft.setField("initialBalance", event.target.value)
-                  }
-                />
-              </EditableField>
-            )}
+            <EditableField
+              label="Initial balance"
+              {...field("initialBalance")}
+            >
+              <input
+                className={editableControlClassName}
+                type="number"
+                step="any"
+                value={values.initialBalance}
+                onChange={(event) =>
+                  draft.setField("initialBalance", event.target.value)
+                }
+              />
+            </EditableField>
           </div>
+
+          {account ? <OpeningBalanceHistory account={account} /> : null}
 
           <AccountTypeSections type={values.type} draft={draft} />
 
@@ -336,6 +346,7 @@ export function AccountDetailPage() {
                       accountId={id}
                       draft={draft}
                       accountType={account.type}
+                      acceptsCrypto={account.acceptsCrypto}
                       accountCurrency={account.currency}
                       saved={savedHoldings ?? []}
                       isLoading={holdings.query.isLoading}
@@ -365,8 +376,24 @@ export function AccountDetailPage() {
               : undefined
           }
           headerExtra={
-            account?.holdingsValuation ? (
-              <HoldingsValueSummary valuation={account.holdingsValuation} />
+            account ? (
+              <div className="grid min-w-0 gap-2">
+                {account.holdingsValuation ? (
+                  <HoldingsValueSummary valuation={account.holdingsValuation} />
+                ) : (
+                  <dl className="text-sm">
+                    <dt className="text-slate-500 dark:text-slate-400">Balance</dt>
+                    <dd className="break-all font-semibold">{formatMoney(account.currentBalance ?? 0, account.currency)}</dd>
+                  </dl>
+                )}
+                <ShowRecords
+                  key={account.id}
+                  scope="accounts"
+                  label={`the balance of ${account.name}`}
+                  query={{ accountId: account.id }}
+                  openingNote={account.openingBalance?.changes.length ? <p>Its changes are listed under Initial balance.</p> : null}
+                />
+              </div>
             ) : undefined
           }
           draft={draft}

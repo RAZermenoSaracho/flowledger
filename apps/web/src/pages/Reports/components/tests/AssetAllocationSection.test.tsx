@@ -17,6 +17,7 @@ const report: AssetAllocationReport = {
   ],
   excluded: [],
   stale: [],
+  negativeCash: [],
   accountsWithoutHoldings: [],
   oldestPriceAt: null
 };
@@ -31,11 +32,11 @@ function renderWith(body: Partial<AssetAllocationReport>) {
 }
 
 describe("AssetAllocationSection", () => {
-  it("shows each kind with its value and share, labelled as a holdings-only estimate", async () => {
+  it("shows each kind with its value and share, labelled as a current estimate", async () => {
     renderWith({});
 
     expect(await screen.findByText("Crypto")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Holdings only, current estimate" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Holdings and cash, current estimate" })).toBeInTheDocument();
     expect(screen.getByText("$750.00")).toBeInTheDocument();
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("ETF")).toBeInTheDocument();
@@ -75,13 +76,13 @@ describe("AssetAllocationSection", () => {
 
     expect(await screen.findByText(/Partial total\. Price unavailable: Broker · XYZ/)).toBeInTheDocument();
     expect(screen.getByText(/Price not current.*Broker · AAA \(2026\/11\/\d\d \d\d:\d\d\)/)).toBeInTheDocument();
-    expect(screen.getByText(/No holdings recorded in.*Wallet/)).toBeInTheDocument();
+    expect(screen.getByText(/No holdings or cash recorded in.*Wallet/)).toBeInTheDocument();
   });
 
   it("shows an empty state without percentages when there are no holdings", async () => {
     renderWith({ total: 0, rows: [] });
 
-    expect(await screen.findByText(/No holdings yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No holdings or cash yet/)).toBeInTheDocument();
     expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
 
@@ -92,5 +93,11 @@ describe("AssetAllocationSection", () => {
     renderWithProviders(<AssetAllocationSection currency="USD" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+  });
+
+  it("names accounts whose negative cash is left out", async () => {
+    renderWith({ partial: true, negativeCash: ["Broker"] });
+    expect(await screen.findByText(/Negative cash is not in these figures: Broker/)).toBeInTheDocument();
+    expect(screen.queryByText(/Price unavailable/)).not.toBeInTheDocument();
   });
 });

@@ -29,13 +29,23 @@ export type ReportFilters = z.infer<typeof reportFiltersSchema>;
 
 /**
  * Query for `GET /reports/category-records`: the report filters, with `categoryId` naming the category explained
- * (omitted: Uncategorized) and `limit` capping the rows returned per line.
+ * (omitted: Uncategorized) and `limit` capping the rows returned per line. `recordType` picks the expense (default) or
+ * income figure; `scope: "group"` explains a group budget figure for the whole group, in the group's own month and
+ * currency: the category's with `categoryId`, else all of `groupId`'s spending, or with `outsideBudgets` what no counted
+ * limit covers (the other filters are ignored).
  */
 export const categoryRecordsQuerySchema = reportFiltersSchema.extend({
+  recordType: z.enum(["expense", "income"]).optional(),
+  scope: z.enum(["group"]).optional(),
+  outsideBudgets: z.enum(["true"]).optional(),
   limit: z.coerce.number().int().min(1).max(10000).optional()
 });
 
 export type CategoryRecordsQuery = z.infer<typeof categoryRecordsQuerySchema>;
+
+/** Query of `GET /accounts/:id/breakdown`: `limit` caps the rows per line. */
+export const accountBreakdownQuerySchema = categoryRecordsQuerySchema.pick({ limit: true });
+export type AccountBreakdownQuery = z.infer<typeof accountBreakdownQuerySchema>;
 
 /** Query for `GET /reports/financial-overview`: only the IANA time zone used to pick the last complete month. */
 export const financialOverviewQuerySchema = z.object({
@@ -51,6 +61,7 @@ export const financialOverviewDisclosureSchema = z.enum([
   "past_month_current_rates",
   "investment_recorded_balance",
   "investment_without_holdings",
+  "negative_account_cash",
   "synced_balances",
   "crypto_usdt_as_usd",
   "stale_prices",
@@ -108,7 +119,8 @@ export const assetAllocationQuerySchema = reportFiltersSchema.pick({ currency: t
 export type AssetAllocationQuery = z.infer<typeof assetAllocationQuerySchema>;
 
 /**
- * Response of `GET /reports/asset-allocation`: holdings only (no bank balances), current estimate. `excluded` names
+ * Response of `GET /reports/asset-allocation`: investment and crypto cash (under `fiat`) and holdings, current estimate.
+ * `negativeCash` names accounts whose negative cash is left out of the rows (`partial` is then true). `excluded` names
  * holdings or accounts left out (`partial` is then true); `stale` names counted holdings or accounts that use a price that
  * is not current, with its time;
  * `oldestPriceAt` is when the oldest price in the total was stored or entered, `null` when only cash is counted.
@@ -119,6 +131,7 @@ export type AssetAllocationReport = {
   partial: boolean;
   rows: { kind: HoldingKind; value: number; percent: number }[];
   excluded: string[];
+  negativeCash: string[];
   stale: { name: string; asOf: string | null }[];
   accountsWithoutHoldings: string[];
   oldestPriceAt: string | null;

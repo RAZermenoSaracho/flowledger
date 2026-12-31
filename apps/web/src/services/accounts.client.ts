@@ -165,7 +165,7 @@ export function resyncProviderAccount(providerAccountId: string) {
 
 /** Confirms which fetched provider accounts to link to existing or new FlowLedger accounts. */
 export function confirmProviderAccounts(
-  accounts: { providerAccountId: string; accountId?: string }[]
+  accounts: { providerAccountId: string; accountId?: string; replaceBalanceOfAccountId?: string }[]
 ) {
   return apiRequest<{ accounts: ProviderImportedAccount[] }>(
     "/providers/accounts/confirm",
