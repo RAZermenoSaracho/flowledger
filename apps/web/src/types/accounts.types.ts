@@ -1,3 +1,4 @@
+import type { OpeningBalanceChange } from "@flowledger/shared";
 import type { RateStatus } from "@flowledger/shared";
 import type {
   AccountContributions,
@@ -19,6 +20,12 @@ export type Account = {
   identifier?: string | null;
   currency: string;
   initialBalance: string;
+  /** Bank snapshot and recorded changes of `initialBalance`; null for a manual account never changed. */
+  openingBalance?: {
+    balanceAsOf: string | null;
+    historyMayBeCountedTwice: boolean;
+    changes: (Omit<OpeningBalanceChange, "at"> & { at: string })[];
+  } | null;
   creditLimit?: string | null;
   statementClosingDay?: number | null;
   paymentDueRule?: PaymentDueRule | null;

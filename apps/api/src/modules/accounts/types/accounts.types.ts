@@ -31,6 +31,7 @@ type AccountProviderAccountRef = {
   lastSyncFailureAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  balanceAsOf?: Date | null;
   connection: AccountConnectionRef | null;
 };
 

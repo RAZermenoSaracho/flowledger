@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { notFound } from "../../../utils/httpError.js";
 import { SHARED_EXPENSE_RETRY_MESSAGE } from "../../shared-expenses/utils/sharedExpenseOrigin.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
+import { keepingBankBalances } from "../../accounts/services/openingBalance.service.js";
 import { financialSnapshot } from "../utils/transactionCorrection.js";
 import { lowestShare, removeSharedExpense } from "../../shared-expenses/services/apply.service.js";
 import { assertConfirmed, consequenceOf, isCancelled, mustKeep } from "../../shared-expenses/utils/corrections.js";
@@ -99,5 +100,7 @@ export async function deleteTransactionInTx(tx: Prisma.TransactionClient, userId
     }
   });
 
-  await tx.transaction.delete({ where: { id: existing.id } });
+  await keepingBankBalances(tx, userId, [existing.id], "transaction_delete", () =>
+    tx.transaction.delete({ where: { id: existing.id } })
+  );
 }

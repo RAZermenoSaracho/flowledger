@@ -433,7 +433,7 @@ Deleting a user deletes the reversal rows they are a party of (cascade on both u
 
 ### TransactionCorrection
 
-Append-only history of financial edits and deletions. Forward-only: nothing is backfilled and creation writes no row.
+Append-only history of financial edits and deletions. Changes of an account's `initialBalance` are stored here too, with the account id as `transactionId`, `previous` `{initialBalance}` and `corrected` `{initialBalance, reason, transactionIds}` (`bank_link`, `manual_edit`, `historical_import`, `transaction_edit`, `transaction_delete`). Forward-only: nothing is backfilled and creation writes no row.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -518,6 +518,7 @@ A bank account imported from a provider. Links to a user's FlowLedger Account on
 | `providerAccountId` | String | Provider's account ID |
 | `institutionMetadata` | Json? | Raw institution data |
 | `accountMetadata` | Json? | `{name, type, currency, balance}` |
+| `balanceAsOf` | DateTime? | When we fetched the bank balance behind the linked account; set on confirming a link, `null` when unknown ([Accounts](../domains/accounts/README.md#bank-balance-snapshot)) |
 | `status` | String | `active`, `sync_failed`, `reconnect_required` |
 | `failureReason` | String? | Error message if failed |
 | `requiresManualReconnect` | Boolean | True when connection requires re-auth |

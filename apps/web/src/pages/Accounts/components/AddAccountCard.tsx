@@ -236,12 +236,17 @@ export function AddAccountCard({
                           sync.providerAccountLinkTargets[providerAccount.id] ??
                           ""
                         }
-                        onChange={(event) =>
+                        onChange={(event) => {
                           sync.setProviderAccountLinkTargets((targets) => ({
                             ...targets,
                             [providerAccount.id]: event.target.value
-                          }))
-                        }
+                          }));
+                          // A confirmation is for one account: choosing another asks again.
+                          sync.setProviderAccountReplacements((replacements) => ({
+                            ...replacements,
+                            [providerAccount.id]: ""
+                          }));
+                        }}
                         disabled={!isSelected}
                       >
                         <option value="">Create new account</option>
@@ -253,6 +258,35 @@ export function AddAccountCard({
                           )
                         )}
                       </SelectField>
+                      {isSelected &&
+                      sync.providerAccountLinkTargets[providerAccount.id] &&
+                      providerAccount.balance !== null &&
+                      providerAccount.balance !== undefined ? (
+                        <label className="flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1 h-4 w-4 shrink-0"
+                            checked={
+                              sync.providerAccountReplacements[providerAccount.id] ===
+                              sync.providerAccountLinkTargets[providerAccount.id]
+                            }
+                            onChange={(event) =>
+                              sync.setProviderAccountReplacements((replacements) => ({
+                                ...replacements,
+                                [providerAccount.id]: event.target.checked
+                                  ? (sync.providerAccountLinkTargets[providerAccount.id] ?? "")
+                                  : ""
+                              }))
+                            }
+                          />
+                          <span className="min-w-0 break-words">
+                            Replace this account's balance with the bank's{" "}
+                            {formatMoney(providerAccount.balance, providerAccount.currency ?? "USD")}. Unchecked, its
+                            balance stays as it is. Either way, transactions dated before the bank balance was fetched
+                            count as already included.
+                          </span>
+                        </label>
+                      ) : null}
                     </div>
                   );
                 }

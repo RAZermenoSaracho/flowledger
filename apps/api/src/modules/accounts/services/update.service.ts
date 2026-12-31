@@ -5,7 +5,7 @@ import {
   type UpdateAccountInput
 } from "@flowledger/shared";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../db/prisma.js";
 import { badRequest, notFound } from "../../../utils/httpError.js";
 import type { CardBillingAccount } from "../types/creditCardBilling.types.js";
@@ -13,6 +13,7 @@ import { toCycleConfig } from "../utils/creditCardBilling.js";
 import { validateCycleSequence } from "../utils/creditCardCycle.js";
 import { runSerializable } from "../../../utils/serializableTransaction.js";
 import { loadCardOverrides } from "./creditCard.read.service.js";
+import { recordOpeningBalanceChange } from "./openingBalance.service.js";
 
 const CARD_FIELDS = [
   "creditLimit",
@@ -143,6 +144,15 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     const row = setsGoal ? await tx.account.findFirst({ where: { id: existing.id, userId } }) : existing;
     if (!row) throw notFound("Account");
     const currencyChanges = body.currency !== undefined && body.currency !== row.currency;
+    if (body.initialBalance !== undefined) {
+      const { initialBalance } = await tx.account.findFirstOrThrow({
+        where: { id: existing.id, userId },
+        select: { initialBalance: true }
+      });
+      if (!initialBalance.equals(body.initialBalance)) {
+        await recordOpeningBalanceChange(tx, userId, existing.id, initialBalance, new Prisma.Decimal(body.initialBalance), "manual_edit");
+      }
+    }
     return tx.account.update({
       where: { id: existing.id },
       data: { ...cleared, ...body, ...goalPatch(row, body, currencyChanges) }
@@ -190,7 +200,10 @@ export async function updateAccount(userId: string, id: string, body: UpdateAcco
     );
   }
 
-  return write(prisma);
+  // The recorded "before" must be the value this write replaces.
+  return body.initialBalance !== undefined
+    ? runSerializable(write, "The account was changed at the same time. Please retry")
+    : write(prisma);
 }
 
 /** Marks an account archived, throwing a 404 if it isn't owned by `userId`. */

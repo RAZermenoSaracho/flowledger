@@ -1,0 +1,4 @@
+- [x] Column, migration, snapshot on confirm
+- [x] Opening balance in balances, billing, overview, reminders
+- [x] Confirmation, history, web view
+- [x] Regression tests, docs
